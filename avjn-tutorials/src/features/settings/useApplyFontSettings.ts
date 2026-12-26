@@ -16,7 +16,6 @@ import {
     fontsFor,
     HEADER_LEVELS,
 } from "./fontSettingsSlice";
-import { headGradient } from "./headColor";
 import { applyTheme } from "./theme";
 import { useEffect, useMemo } from "react";
 
@@ -57,12 +56,15 @@ export function useApplyFontSettings() {
     const headColor = layers.headColor;
 
     useEffect(() => {
-        const style = document.documentElement.style;
-        if (headColor) {
-            style.setProperty("--head-bg", headGradient(headColor));
-        } else {
-            style.removeProperty("--head-bg");
+        // Out of the box there is nothing to draw, so the palette isn't even loaded.
+        if (!headColor && !document.documentElement.hasAttribute("data-theme-color")) {
+            return;
         }
+        let stale = false;
+        void import("./themePalette").then(({ paintTheme }) => !stale && paintTheme(headColor));
+        return () => {
+            stale = true;
+        };
     }, [headColor]);
 
     useEffect(() => setSpeechRate(speechRate), [speechRate]);

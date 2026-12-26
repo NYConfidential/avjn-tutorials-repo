@@ -1,4 +1,4 @@
-import { headGradient } from "../../features/settings/headColor";
+import { blend, headGradient, isTinted, readable, STANDARD_COLOR, untinted } from "../../features/settings/themePalette";
 
 export interface HeadParts {
     from: string;
@@ -13,10 +13,7 @@ export const STANDARD: HeadParts = { from: "#1d5fd6", to: "#1d5fd6", strength: 5
 export const joinParts = ({ from, to, strength, fade, angle }: HeadParts) => [from, to, strength, fade, angle].join(",");
 
 export function splitParts(value: string): HeadParts {
-    if (value === "") {
-        return STANDARD;
-    }
-    const [from, to, strength, fade, angle] = value.split(",");
+    const [from, to, strength, fade, angle] = (value || STANDARD_COLOR).split(",");
     return { from, to, strength: Number(strength), fade: Number(fade), angle: Number(angle) };
 }
 
@@ -37,7 +34,17 @@ export const THEMES: readonly { name: string; value: string }[] = [
 ];
 
 export function headColorName(value: string): string {
-    return THEMES.find((entry) => entry.value === value)?.name ?? "Custom";
+    const name = THEMES.find((entry) => entry.value === untinted(value))?.name ?? "Custom";
+    return isTinted(value) ? `${name}, tinted background` : name;
+}
+
+/** The value with the background tint on or off, keeping its colors. */
+export const withTint = (value: string, on: boolean) => (on ? `${untinted(value) || STANDARD_COLOR},1` : untinted(value));
+
+/** A sample's page color: tinted like the page, or left to the stylesheet. */
+export function samplePage(value: string): string | undefined {
+    const main = value.slice(0, 7);
+    return isTinted(value) ? `light-dark(${blend(main, 6, "#ffffff")},${blend(main, 7, "#16171d")})` : undefined;
 }
 
 /** The app's own blue as index.css draws it, written so that both themes can be shown at once. */
@@ -45,7 +52,22 @@ const BLUE =
     "linear-gradient(90deg,light-dark(color-mix(in srgb,#eef4ff,#bcd3fb 30%),color-mix(in srgb,#1f2a40,#3d5a8f 30%))," +
     "light-dark(color-mix(in srgb,#eef4ff,#fff 60%),color-mix(in srgb,#1f2a40,#16171d 60%)))";
 
-export const sampleGradient = (value: string) => (value === "" ? BLUE : headGradient(value));
+/** The stripe beside a sample heading: the theme's main color, readable in either theme. */
+export const sampleStripe = (value: string) =>
+    untinted(value) === ""
+        ? "light-dark(#1d5fd6,#6ea8fe)"
+        : `light-dark(${readable(value.slice(0, 7), "#ffffff", 6.2)},${readable(value.slice(0, 7), "#16171d", 7)})`;
+
+/** The badge on a sample heading; badges are white in both themes. */
+export function sampleBadge(value: string) {
+    if (untinted(value) === "") {
+        return { color: "#1650c7", borderColor: "#8ab4f5" };
+    }
+    const main = value.slice(0, 7);
+    return { color: readable(main, "#ffffff", 7), borderColor: `color-mix(in srgb,${main} 50%,#fff)` };
+}
+
+export const sampleGradient = (value: string) => (untinted(value) === "" ? BLUE : headGradient(value));
 
 /** The hue slider runs from red to blue, which leaves purple out. */
 export const HUE_MAX = 225;
@@ -99,4 +121,28 @@ export function parseHex(text: string): string | null {
     const [hue, saturation, lightness] = hexToHsl(hex);
     const readable = Math.min(0.62, Math.max(0.25, lightness));
     return readable === lightness ? hex : hslToHex(hue, saturation, readable);
+}
+
+/** A color as the drag area sees it: hue in degrees, saturation and brightness from 0 to 1. */
+export interface Shade {
+    hue: number;
+    saturation: number;
+    brightness: number;
+}
+
+/** The palest and darkest the drag area goes, so that no pick washes a heading out or blacks it over. */
+export const SHADE_MIN = { saturation: 0.15, brightness: 0.35 };
+
+export function shadeToHex({ hue, saturation, brightness }: Shade): string {
+    const lightness = brightness * (1 - saturation / 2);
+    const room = Math.min(lightness, 1 - lightness);
+    return hslToHex(hue, room === 0 ? 0 : (brightness - lightness) / room, lightness);
+}
+
+export function hexToShade(hex: string): Shade {
+    const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
+    const brightness = Math.max(r, g, b);
+    const range = brightness - Math.min(r, g, b);
+    // The color's own hue, even past the slider's ends, so that dragging keeps it.
+    return { hue: hexToHsl(hex)[0], saturation: brightness === 0 ? 0 : range / brightness, brightness };
 }

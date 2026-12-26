@@ -76,7 +76,7 @@ export function settingChanges(before: FontLayers, after: FontLayers, voiceName:
     add("Narration speed", (l) => `${Math.round(effectiveSpeechRate(l) * 100)}%`);
     add("Voice", (l) => voiceName(l.speechVoice));
     add("Theme", (l) => THEME_LABELS[l.theme]);
-    add("Header color", (l) => headColorName(l.headColor));
+    add("Theme color", (l) => headColorName(l.headColor));
     FONT_GROUP_IDS.forEach(addFont);
     add("Menu row spacing", (l) => `${effectiveRowSpacing(l)}%`);
     add("Menu badge font size", (l) => `${effectiveBadgeSize(l)}%`);

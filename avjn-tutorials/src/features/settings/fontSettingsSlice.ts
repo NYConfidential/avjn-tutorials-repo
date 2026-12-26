@@ -143,7 +143,7 @@ export type FontGroups = Record<FontGroupId, FontGroupSettings>;
 export interface FontChoices {
     /** Light or dark, on the Application tab alone. */
     theme: Theme;
-    /** The headings' color, on the Application tab alone; see headColor.ts. */
+    /** The theme color and the headings' gradient, on the Application tab alone; see headColor.ts. */
     headColor: string;
     app: FontGroupSettings;
     /** Whether the Application font size is the one set in the browser or on the device. */

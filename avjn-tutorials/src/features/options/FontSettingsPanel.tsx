@@ -660,7 +660,7 @@ function ThemeField() {
     );
 }
 
-/** The headings' color, with a sample of it. Only the Application tab has it: it is for the whole app. */
+/** The theme color, with a sample of it. Only the Application tab has it: it is for the whole app. */
 function HeadColorField({ onPick }: { onPick: () => void }) {
     const color = useAppSelector((state) => state.fontSettings.current.headColor);
     const baseColor = useAppSelector((state) => state.fontSettings.current.base.headColor);
@@ -674,7 +674,7 @@ function HeadColorField({ onPick }: { onPick: () => void }) {
                     </div>
                 )}
                 <button type="button" className="reset-button head-color-button" aria-haspopup="dialog" onClick={onPick}>
-                    Header color <span aria-hidden="true" />
+                    Theme color <span aria-hidden="true" />
                 </button>
             </div>
         </Tag>

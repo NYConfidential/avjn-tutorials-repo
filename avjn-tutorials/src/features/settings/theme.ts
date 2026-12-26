@@ -13,6 +13,13 @@ export function normaliseTheme(raw: unknown): Theme {
     return THEMES.find((value) => value === raw) ?? FACTORY_THEME;
 }
 
+/** Colors the status bar as the page: a tinted background's own color (themePalette.ts), or else the usual one. */
+export function paintStatusBar() {
+    const look = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+    const tint = document.documentElement.style.getPropertyValue(`--bar-${look}`);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", tint || BAR_COLORS[look]);
+}
+
 /**
  * Sets data-theme on <html> to "light" or "dark", which every dark style in the app reads. With "system" it changes
  * with the device's setting; the returned function stops watching that.
@@ -23,7 +30,7 @@ export function applyTheme(theme: Theme): () => void {
     const set = () => {
         const look = theme === "system" ? (dark.matches ? "dark" : "light") : theme;
         document.documentElement.dataset.theme = look;
-        document.querySelector('meta[name="theme-color"]')?.setAttribute("content", BAR_COLORS[look]);
+        paintStatusBar();
     };
 
     set();

@@ -1,7 +1,22 @@
 import "./headerColor.css";
+import { isTinted, untinted } from "../../features/settings/themePalette";
 import { Dialog } from "../Dialog";
 import { Tag } from "../Tag";
-import { HUE_MAX, hueColor, hueOf, joinParts, parseHex, sampleGradient, splitParts, THEMES } from "./themes";
+import { ShadeArea } from "./ShadeArea";
+import {
+    HUE_MAX,
+    hueColor,
+    hueOf,
+    joinParts,
+    parseHex,
+    sampleBadge,
+    sampleGradient,
+    samplePage,
+    sampleStripe,
+    splitParts,
+    THEMES,
+    withTint,
+} from "./themes";
 import { type CSSProperties, useId, useState } from "react";
 
 interface HeaderColorPickerProps {
@@ -19,16 +34,20 @@ const DIRECTIONS = [
     { angle: 135, label: "Diagonal \u2198" },
 ];
 
-/** A window for choosing the headings' color: ready-made themes, then one's own colors and shape. */
+/** A window for choosing the app's theme color: ready-made themes, then one's own colors and shape. */
 export function HeaderColorPicker({ open, value, onChange, onClose }: HeaderColorPickerProps) {
     const parts = splitParts(value);
-    const set = (change: Partial<typeof parts>) => onChange(joinParts({ ...parts, ...change }));
+    const tinted = isTinted(value);
+    // Choosing a theme or a color leaves the background switch as it is.
+    const set = (change: Partial<typeof parts>) => onChange(withTint(joinParts({ ...parts, ...change }), tinted));
+    // While the headings are one color, a new main color takes the second along; a two-color theme keeps its second.
+    const setMain = (from: string) => set({ from, to: parts.to === parts.from ? from : parts.to });
 
     return (
         <Tag name="HeaderColorPicker">
             <Dialog
                 open={open}
-                title="Header color"
+                title="Theme color"
                 onClose={onClose}
                 className="options header-color"
                 footer={
@@ -44,17 +63,17 @@ export function HeaderColorPicker({ open, value, onChange, onClose }: HeaderColo
             >
                 {open && (
                     <>
-                        <div className="head-previews" role="group" aria-label="Preview">
-                            {(["light", "dark"] as const).map((scheme) => (
-                                <div
-                                    key={scheme}
-                                    className={scheme}
-                                    style={{ colorScheme: scheme, background: sampleGradient(value) }}
-                                >
-                                    {scheme === "light" ? "Light" : "Dark"}
-                                </div>
-                            ))}
-                        </div>
+                        <Sample value={value} />
+
+                        <label className="choice head-tint">
+                            <input
+                                type="checkbox"
+                                role="switch"
+                                checked={tinted}
+                                onChange={(e) => onChange(withTint(value, e.target.checked))}
+                            />
+                            <span>Tint the background</span>
+                        </label>
 
                         <h3>Themes</h3>
                         <div className="head-themes">
@@ -63,18 +82,25 @@ export function HeaderColorPicker({ open, value, onChange, onClose }: HeaderColo
                                     key={theme.name}
                                     type="button"
                                     className="reset-button"
-                                    aria-pressed={value === theme.value}
-                                    onClick={() => onChange(theme.value)}
+                                    aria-pressed={untinted(value) === theme.value}
+                                    onClick={() => onChange(withTint(theme.value, tinted))}
                                 >
-                                    <span aria-hidden="true" style={{ background: sampleGradient(theme.value) }} />
+                                    <span
+                                        aria-hidden="true"
+                                        style={{
+                                            background: sampleGradient(theme.value),
+                                            borderLeftColor: sampleStripe(theme.value),
+                                        }}
+                                    />
                                     {theme.name}
                                 </button>
                             ))}
                         </div>
 
                         <h3>Custom</h3>
-                        <ColorField label="Start color" value={parts.from} onChange={(from) => set({ from })} />
-                        <ColorField label="End color" value={parts.to} onChange={(to) => set({ to })} />
+                        <ShadeArea value={parts.from} onChange={setMain} />
+                        <ColorField label="Main color" value={parts.from} onChange={setMain} />
+                        <ColorField label="Second heading color" value={parts.to} onChange={(to) => set({ to })} />
                         <AmountField
                             label="Strength"
                             min={10}
@@ -108,6 +134,38 @@ export function HeaderColorPicker({ open, value, onChange, onClose }: HeaderColo
                     </>
                 )}
             </Dialog>
+        </Tag>
+    );
+}
+
+/** A lesson heading as it will look, in either theme. It stays in view while the choices scroll under it. */
+function Sample({ value }: { value: string }) {
+    // Starts in the look the page has now.
+    const [scheme, setScheme] = useState(() => (document.documentElement.dataset.theme === "dark" ? "dark" : "light"));
+
+    return (
+        <Tag name="Sample">
+            <div className="head-previews" role="group" aria-label="Preview">
+                <div className="head-schemes">
+                    {["light", "dark"].map((each) => (
+                        <button
+                            key={each}
+                            type="button"
+                            className="reset-button"
+                            aria-pressed={scheme === each}
+                            onClick={() => setScheme(each)}
+                        >
+                            {each === "light" ? "Light" : "Dark"}
+                        </button>
+                    ))}
+                </div>
+                <div className={`head-sample ${scheme}`} style={{ colorScheme: scheme, background: samplePage(value) }}>
+                    <div style={{ background: sampleGradient(value), borderLeftColor: sampleStripe(value) }}>
+                        <span style={sampleBadge(value)}>M3</span>
+                        Operators and Expressions
+                    </div>
+                </div>
+            </div>
         </Tag>
     );
 }
