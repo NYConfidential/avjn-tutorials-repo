@@ -4,7 +4,7 @@ import { Tag } from "./Tag";
 import { type ReactNode, useId } from "react";
 
 interface FontControlProps {
-    /** The bold heading: what the control sizes. */
+    /** The heading: what the control sizes. */
     title: string;
     /** Shown before the title, such as a level's badge. */
     badge?: ReactNode;
@@ -24,21 +24,30 @@ interface FontControlProps {
     follows?: boolean;
 }
 
+/** The heading's size at 100%. */
+const TITLE_EM = 0.88;
+
 /**
- * One font's weight and size under a bold header. It holds no settings of its own, so any window can use it: it shows
+ * One font's weight and size under a header that shows them. It holds no settings of its own, so any window can use it: it shows
  * the values it is given and reports what the reader picks.
  */
 export function FontControl(props: FontControlProps) {
     const { title, badge, font, weight, onWeight, size, min, max, step, onSize, follows } = props;
     const id = useId();
     const shown = resolveWeight(font, weight);
+    const look = { fontFamily: font.stack, fontWeight: shown.weight, WebkitTextStrokeWidth: shown.stroke };
 
     return (
         <Tag name="FontControl">
             <div className="font-control" role="group" aria-label={title}>
                 <div className="font-control-head">
                     {badge}
-                    <label className="font-control-title" htmlFor={`${id}-size`}>
+                    {/* The heading is a live sample: it is drawn with the font, weight and size picked below. */}
+                    <label
+                        className="font-control-title"
+                        htmlFor={`${id}-size`}
+                        style={{ ...look, fontSize: `${(TITLE_EM * size) / 100}em` }}
+                    >
                         {title}
                     </label>
                     {follows !== undefined && (
@@ -52,7 +61,7 @@ export function FontControl(props: FontControlProps) {
                     <select
                         aria-label={`${title} weight`}
                         value={weight}
-                        style={{ fontFamily: font.stack, fontWeight: shown.weight, WebkitTextStrokeWidth: shown.stroke }}
+                        style={look}
                         onChange={(e) => onWeight(Number(e.target.value))}
                     >
                         {WEIGHT_STEPS.map((value) => (
