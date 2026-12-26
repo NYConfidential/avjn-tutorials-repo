@@ -101,7 +101,13 @@ const UNSCORED_INSTRUCTIONS: Record<DiscussMode, string> = {
 };
 
 /** For a quiz question after the quiz is scored, which may have more than one right option. */
-const SCORED_INSTRUCTIONS = QUESTION_INSTRUCTIONS;
+const SCORED_INSTRUCTIONS: Record<DiscussMode, string> = {
+    explain:
+        "Explain this question: why the correct answer is right, why each other option is wrong, and the underlying " +
+        `${subject} behaviour a senior engineer should be able to explain in an interview.`,
+    tradeoffs: QUESTION_INSTRUCTIONS.tradeoffs,
+    quiz: QUESTION_INSTRUCTIONS.quiz,
+};
 
 const INTERVIEW_INSTRUCTIONS: Record<DiscussMode, string> = {
     explain:

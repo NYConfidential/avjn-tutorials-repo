@@ -1,5 +1,6 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { tutorialUrl } from "../../app/tutorials";
+import { FontControl } from "../../components/FontControl";
 import { Tag } from "../../components/Tag";
 import {
     canSpeak,
@@ -21,7 +22,7 @@ import {
     shownLanguage,
     voiceLanguages,
 } from "../narration/voiceLanguages";
-import { findFont, resolveWeight, strongWeight, WEIGHT_NAMES, WEIGHT_STEPS } from "../settings/fonts";
+import { findFont, resolveWeight, strongWeight } from "../settings/fonts";
 import {
     baseRestored,
     changesDiscarded,
@@ -36,6 +37,7 @@ import {
     codeFullScreenChanged,
     codeLinesChanged,
     codeWidthChanged,
+    CONTENT_LEVELS,
     CONTENT_WIDTH_MAX,
     CONTENT_WIDTH_MIN,
     CONTENT_WIDTH_STEP,
@@ -58,9 +60,12 @@ import {
     type FontField,
     type FontGroupId,
     type FontGroupSettings,
+    type FontLayers,
     type FontOverrides,
     type FontScopeId,
     fontsFor,
+    headerFollows,
+    itemFollows,
     resolveGroup,
     sameAsBase,
     sameLayers,
@@ -87,16 +92,7 @@ import { MenuPreview } from "./MenuPreview";
 import { BadgeSizeField, RowSpacingField } from "./MenuSliderFields";
 import { ShareButton } from "./ShareButton";
 import { type Viewer, VIEWER_TITLES } from "./viewers";
-import {
-    type CSSProperties,
-    type KeyboardEvent,
-    type ReactNode,
-    useEffect,
-    useId,
-    useRef,
-    useState,
-    useSyncExternalStore,
-} from "react";
+import { type CSSProperties, type KeyboardEvent, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 
 const SCOPE_LABELS: Record<FontScopeId, { tab: string; heading: string; hint: string }> = {
     app: {
@@ -134,13 +130,20 @@ function tabLabel(tab: OptionsTab): string {
 const FIELD_NAMES: Record<FontField, string> = { font: "font", scale: "font size", weight: "weight" };
 
 /** "font and font size", "font, font size and weight". */
-function listFields(fields: readonly FontField[]): string {
-    const names = fields.map((field) => FIELD_NAMES[field]);
+function listNames(names: readonly string[]): string {
     return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-function ownFields(own: FontOverrides): FontField[] {
-    return FONT_FIELDS.filter((field) => own[field] !== undefined);
+/** What a part has of its own, in words: its own font, size or weight, and any level with its own. */
+function ownNames(layers: FontLayers, group: FontGroupId): string[] {
+    const names = FONT_FIELDS.filter((field) => layers[group][field] !== undefined).map((field) => FIELD_NAMES[field]);
+    if (group === "menu" && !CONTENT_LEVELS.every((level) => itemFollows(layers, level))) {
+        names.push("menu item sizes or weights");
+    }
+    if (group === "content" && !CONTENT_LEVELS.every((level) => headerFollows(layers, level))) {
+        names.push("header sizes or weights");
+    }
+    return names;
 }
 
 interface FontSettingsPanelProps {
@@ -270,19 +273,14 @@ function AppFields({ onOpenViewer }: { onOpenViewer: (viewer: Viewer) => void })
                     <Description name="About the other tabs">
                         <ul>
                             {FONT_GROUP_IDS.map((group) => {
-                                const own = ownFields(layers[group]);
+                                const own = ownNames(layers, group);
                                 return (
                                     <li key={group}>
                                         <span className="app-follower-name">{SCOPE_LABELS[group].tab}</span>{" "}
                                         {own.length === 0 ? (
                                             <span className="field-source">follows all settings</span>
-                                        ) : own.length === FONT_FIELDS.length ? (
-                                            <span className="field-source custom">own font, font size and weight</span>
                                         ) : (
-                                            <span className="field-source custom">
-                                                follows {listFields(FONT_FIELDS.filter((field) => !own.includes(field)))}, own{" "}
-                                                {listFields(own)}
-                                            </span>
+                                            <span className="field-source custom">own {listNames(own)}</span>
                                         )}
                                     </li>
                                 );
@@ -315,7 +313,7 @@ function GroupFields({ group }: { group: FontGroupId }) {
     const layers = useAppSelector((state) => state.fontSettings.current);
     const own = layers[group];
     const values = resolveGroup(layers, group);
-    const custom = ownFields(own);
+    const custom = ownNames(layers, group);
     const appFont = findFont(fontsFor("app"), layers.app.font);
 
     let fontNote: string | undefined;
@@ -336,7 +334,7 @@ function GroupFields({ group }: { group: FontGroupId }) {
                     <p className="field-note">
                         {custom.length === 0
                             ? "Follows the Application settings."
-                            : `${custom.length === FONT_FIELDS.length ? "Uses its own font, font size and weight." : `Own ${listFields(custom)}; the rest follows Application.`} Turn on Same as Application to follow it again.`}
+                            : `Own ${listNames(custom)}; the rest follows Application. Reset to defaults on the Application tab goes back to your defaults.`}
                     </p>
                 </Description>
                 <FontFields
@@ -347,33 +345,10 @@ function GroupFields({ group }: { group: FontGroupId }) {
                     onFont={(value) => dispatch(fontChanged({ scope: group, value }))}
                     onScale={(value) => dispatch(scaleChanged({ scope: group, value }))}
                     onWeight={(value) => dispatch(weightChanged({ scope: group, value }))}
-                    onInheritChange={(field, inherit) =>
-                        dispatch(inherit ? fieldInherited({ group, field }) : fieldCustomised({ group, field }))
+                    onInheritChange={(inherit) =>
+                        dispatch(inherit ? fieldInherited({ group, field: "font" }) : fieldCustomised({ group, field: "font" }))
                     }
-                >
-                    {group === "content" && (
-                        <div className="field">
-                            <FontSizeField
-                                scope="content"
-                                values={values}
-                                sample={<FontPreview scope="content" values={values} />}
-                                source={
-                                    <InheritToggle
-                                        inherited={own.scale === undefined}
-                                        onChange={(inherit) =>
-                                            dispatch(
-                                                inherit
-                                                    ? fieldInherited({ group, field: "scale" })
-                                                    : fieldCustomised({ group, field: "scale" }),
-                                            )
-                                        }
-                                    />
-                                }
-                                onScale={(value) => dispatch(scaleChanged({ scope: group, value }))}
-                            />
-                        </div>
-                    )}
-                </FontFields>
+                />
                 {group === "menu" && <ItemSizeFields />}
                 {group === "content" && <HeaderSizeFields />}
                 {group === "content" && <ContentWidthField />}
@@ -547,7 +522,7 @@ function CodeCommentsField() {
                     </p>
                 </Description>
                 {codeComments !== baseComments && (
-                    <div className="weight-source">
+                    <div className="choice-source">
                         <span className="field-source custom">Custom</span>
                     </div>
                 )}
@@ -592,7 +567,7 @@ function CodeLinesField() {
                     </ul>
                 </Description>
                 {codeLines !== baseLines && (
-                    <div className="weight-source">
+                    <div className="choice-source">
                         <span className="field-source custom">Custom</span>
                     </div>
                 )}
@@ -659,7 +634,7 @@ function ThemeField() {
             <fieldset className="field code-lines-options">
                 <legend>Theme</legend>
                 {theme !== baseTheme && (
-                    <div className="weight-source">
+                    <div className="choice-source">
                         <span className="field-source custom">Custom</span>
                     </div>
                 )}
@@ -1012,63 +987,6 @@ function weightStyle(weight: { weight: number; stroke: string }): CSSProperties 
     return { fontWeight: weight.weight, WebkitTextStrokeWidth: weight.stroke };
 }
 
-interface FontSizeFieldProps {
-    scope: FontScopeId;
-    values: FontGroupSettings;
-    source: ReactNode;
-    /** Shown above the slider. */
-    sample?: ReactNode;
-    onScale: (value: number) => void;
-}
-
-/** The size slider. On the Contents tab it sizes the text alone, as the headers have sizes of their own. */
-function FontSizeField({ scope, values, source, sample, onScale }: FontSizeFieldProps) {
-    const labels = SCOPE_LABELS[scope];
-    const label = scope === "content" ? "Content font size" : "Font size";
-    const id = useId();
-
-    return (
-        <Tag name="FontSizeField">
-            <div className="field">
-                <div className="field-label-row">
-                    <label htmlFor={`${id}-size`}>{label}</label>
-                    {source}
-                </div>
-                {sample}
-                <div className="size-control">
-                    <button
-                        type="button"
-                        aria-label={`Smaller ${labels.tab.toLowerCase()} text`}
-                        disabled={values.scale <= FONT_SCALE_MIN}
-                        onClick={() => onScale(values.scale - FONT_SCALE_STEP)}
-                    >
-                        A−
-                    </button>
-                    <input
-                        id={`${id}-size`}
-                        type="range"
-                        min={FONT_SCALE_MIN}
-                        max={FONT_SCALE_MAX}
-                        step={FONT_SCALE_STEP}
-                        value={values.scale}
-                        aria-valuetext={`${values.scale}%`}
-                        onChange={(e) => onScale(Number(e.target.value))}
-                    />
-                    <button
-                        type="button"
-                        aria-label={`Larger ${labels.tab.toLowerCase()} text`}
-                        disabled={values.scale >= FONT_SCALE_MAX}
-                        onClick={() => onScale(values.scale + FONT_SCALE_STEP)}
-                    >
-                        A+
-                    </button>
-                    <output htmlFor={`${id}-size`}>{values.scale}%</output>
-                </div>
-            </div>
-        </Tag>
-    );
-}
-
 /** A sample of a part's text in its font, weight and real size. */
 function FontPreview({ scope, values }: { scope: FontScopeId; values: FontGroupSettings }) {
     const font = findFont(fontsFor(scope), values.font);
@@ -1116,97 +1034,65 @@ interface FontFieldsProps {
     onFont: (value: string) => void;
     onScale: (value: number) => void;
     onWeight: (value: number) => void;
-    onInheritChange?: (field: FontField, inherit: boolean) => void;
-    /** What goes between the font and the weight. */
-    children?: ReactNode;
+    onInheritChange?: (inherit: boolean) => void;
 }
 
-function FontFields({ scope, values, own, fontNote, onFont, onScale, onWeight, onInheritChange, children }: FontFieldsProps) {
+const TEXT_TITLES: Record<FontScopeId, string> = { app: "Text", menu: "Menu", code: "Code text", content: "Lesson text" };
+
+function FontFields({ scope, values, own, fontNote, onFont, onScale, onWeight, onInheritChange }: FontFieldsProps) {
     const fonts = fontsFor(scope);
     const font = findFont(fonts, values.font);
     const id = useId();
 
-    const anySimulated = WEIGHT_STEPS.some((weight) => resolveWeight(font, weight).simulated);
-
-    function source(field: FontField) {
-        if (!own || !onInheritChange) {
-            return null;
-        }
-        return <InheritToggle inherited={own[field] === undefined} onChange={(inherit) => onInheritChange(field, inherit)} />;
-    }
-
     return (
         <Tag name="FontFields">
             <>
-                {fontNote && (
-                    <Description name="About the code font">
-                        <p className="field-note">{fontNote}</p>
-                    </Description>
-                )}
-                <div className="font-fields-row">
-                    <div className="field">
-                        <div className="field-label-row">
-                            <label htmlFor={`${id}-font`}>Font</label>
-                            {source("font")}
-                        </div>
-                        <select id={`${id}-font`} value={font.id} onChange={(e) => onFont(e.target.value)}>
-                            {fonts.map((option) => (
-                                <option key={option.id} value={option.id} style={{ fontFamily: option.stack }}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </select>
+                <div className="field">
+                    <div className="field-label-row">
+                        <label htmlFor={`${id}-font`}>Font</label>
+                        {own && onInheritChange && (
+                            <InheritToggle inherited={own.font === undefined} onChange={onInheritChange} />
+                        )}
                     </div>
-
-                    {scope !== "content" && (
-                        <FontSizeField scope={scope} values={values} source={source("scale")} onScale={onScale} />
+                    <select id={`${id}-font`} value={font.id} onChange={(e) => onFont(e.target.value)}>
+                        {fonts.map((option) => (
+                            <option key={option.id} value={option.id} style={{ fontFamily: option.stack }}>
+                                {option.label}
+                            </option>
+                        ))}
+                    </select>
+                    {fontNote && (
+                        <Description name="About the code font">
+                            <p className="field-note">{fontNote}</p>
+                        </Description>
                     )}
                 </div>
 
                 {scope === "menu" ? (
+                    // The menu's sizes and weights are set level by level, further down.
                     <>
                         <BadgeSizeField />
                         <RowSpacingField />
                     </>
                 ) : (
-                    scope !== "content" && <FontPreview scope={scope} values={values} />
+                    <>
+                        <div className="field">
+                            <FontControl
+                                title={TEXT_TITLES[scope]}
+                                font={font}
+                                weight={values.weight}
+                                onWeight={onWeight}
+                                size={values.scale}
+                                min={FONT_SCALE_MIN}
+                                max={FONT_SCALE_MAX}
+                                step={FONT_SCALE_STEP}
+                                onSize={onScale}
+                                follows={own && own.scale === undefined && own.weight === undefined}
+                            />
+                        </div>
+                        <FontPreview scope={scope} values={values} />
+                    </>
                 )}
-
-                {children}
-
-                <fieldset className="field weight-options">
-                    <legend>Weight</legend>
-                    {anySimulated && (
-                        <Description name="About simulated weights">
-                            <p className="weight-note">
-                                {font.label} doesn&rsquo;t have the weights marked simulated, so they are drawn with a thin
-                                outline.
-                            </p>
-                        </Description>
-                    )}
-                    {own && <div className="weight-source">{source("weight")}</div>}
-                    {WEIGHT_STEPS.map((weight) => {
-                        const resolved = resolveWeight(font, weight);
-                        return (
-                            <label key={weight}>
-                                <input
-                                    type="radio"
-                                    name={`${id}-weight`}
-                                    value={weight}
-                                    checked={values.weight === weight}
-                                    onChange={() => onWeight(weight)}
-                                />
-                                <span className="weight-name" style={{ fontFamily: font.stack, ...weightStyle(resolved) }}>
-                                    {WEIGHT_NAMES[weight]}
-                                </span>
-                                <span className="weight-example" style={{ fontFamily: font.stack, ...weightStyle(resolved) }}>
-                                    Example
-                                </span>
-                                {resolved.simulated && <span className="weight-simulated">(simulated)</span>}
-                            </label>
-                        );
-                    })}
-                </fieldset>
             </>
         </Tag>
     );

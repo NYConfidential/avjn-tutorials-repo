@@ -77,14 +77,14 @@ test("The Menu example is resized by its bar, and the item sizes size its rows",
     const titleSize = await size(title);
     const sizes = [await size(module), await size(lesson)];
     for (let i = 0; i < 4; i++) {
-        await dialog.getByRole("button", { name: "Larger module menu items" }).click();
+        await dialog.getByRole("button", { name: "Larger module size" }).click();
     }
     expect(await size(module)).toBeCloseTo(sizes[0] * 1.2, 1);
     expect(await size(lesson)).toBe(sizes[1]);
     expect(await size(title)).toBeCloseTo(titleSize * 1.2, 1);
 
     await dialog.getByRole("tab", { name: "Contents" }).click();
-    await expect(dialog.getByRole("group", { name: "Header font size" })).toBeVisible();
+    await expect(dialog.getByRole("group", { name: "Headers" })).toBeVisible();
 });
 
 for (const name of ["Instructions", "Update history"]) {
@@ -117,7 +117,7 @@ test("The Options window's own text grows with the Application font size", async
     const before = await size();
 
     for (let i = 0; i < 10; i++) {
-        await dialog.getByRole("button", { name: "Larger application text" }).click();
+        await dialog.getByRole("button", { name: "Larger text size" }).click();
     }
 
     (await size()).forEach((now, i) => expect(now).toBeGreaterThan(before[i]));

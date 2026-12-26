@@ -1,5 +1,7 @@
+import { strongWeight } from "./fonts";
 import {
     CONTENT_LEVELS,
+    effectiveScale,
     factoryFontLayers,
     FONT_FIELDS,
     FONT_GROUP_IDS,
@@ -9,6 +11,7 @@ import {
     type FontLayers,
     type FontOverrides,
     type FontSettingsState,
+    HEADER_MIN_WEIGHT,
     normaliseAppSettings,
     normaliseCodeComments,
     normaliseCodeFullScreen,
@@ -16,7 +19,7 @@ import {
     normaliseCodeWidth,
     normaliseContentWidth,
     normaliseHeaderSizes,
-    normaliseHeaderWeight,
+    normaliseLevelWeights,
     normaliseOverrides,
     normaliseRevision,
     normaliseRowSpacing,
@@ -44,6 +47,9 @@ type StoredLayers = Partial<Record<"app" | FontGroupId, Partial<FontGroupSetting
     fitScreen?: unknown;
     headerSizes?: unknown;
     itemSizes?: unknown;
+    headerWeights?: unknown;
+    itemWeights?: unknown;
+    /** One weight for all the headers, before each level had its own. */
     headerWeight?: unknown;
     rowSpacing?: unknown;
     badgeSize?: unknown;
@@ -115,7 +121,38 @@ function parseLayers(raw: StoredLayers | undefined): FontLayers {
             choices.app.scale = 100;
         }
     }
-    return { ...choices, base };
+    return foldMenuText({ ...choices, base });
+}
+
+/** The one old header weight, given to every level. The factory one was bold, which a header that follows still is. */
+function oldHeaderWeights(weight: unknown) {
+    return weight === undefined || Number(weight) === HEADER_MIN_WEIGHT
+        ? {}
+        : Object.fromEntries(CONTENT_LEVELS.map((level) => [level, weight]));
+}
+
+/**
+ * The Menu tab once had a size and a weight of its own for the whole menu. They are folded into the five levels, so
+ * that the menu looks as it did.
+ */
+function foldMenuText(layers: FontLayers): FontLayers {
+    const factor = effectiveScale(layers, "menu") / effectiveScale(layers, "app");
+    for (const choices of [layers, layers.base]) {
+        const weight = choices.menu.weight;
+        if (weight !== undefined) {
+            for (const level of CONTENT_LEVELS) {
+                choices.itemWeights[level] ??= level === "module" ? strongWeight(weight) : weight;
+            }
+        }
+    }
+    for (const level of CONTENT_LEVELS) {
+        layers.base.itemSizes[level] *= factor;
+    }
+    for (const choices of [layers, layers.base]) {
+        delete choices.menu.scale;
+        delete choices.menu.weight;
+    }
+    return layers;
 }
 
 function parseChoices(raw: StoredLayers | undefined): FontChoices {
@@ -132,7 +169,8 @@ function parseChoices(raw: StoredLayers | undefined): FontChoices {
         // Sizes saved under the older names were measured differently, so they are left behind.
         headerSizes: normaliseHeaderSizes(raw?.headerSizes),
         itemSizes: normaliseHeaderSizes(raw?.itemSizes),
-        headerWeight: normaliseHeaderWeight(raw?.headerWeight),
+        headerWeights: normaliseLevelWeights(raw?.headerWeights ?? oldHeaderWeights(raw?.headerWeight)),
+        itemWeights: normaliseLevelWeights(raw?.itemWeights),
         rowSpacing: normaliseRowSpacing(raw?.rowSpacing),
         badgeSize: normaliseRowSpacing(raw?.badgeSize),
         codeLines: normaliseCodeLines(raw?.codeLines),
@@ -175,7 +213,7 @@ function v2Overrides(group: FontGroupId, raw: Partial<FontGroupSettings> | undef
 /** The settings version 2 had in use become the defaults; the saved defaults it had are dropped, as nothing returns to them now. */
 export function migrateV2FontSettings(v2: V2FontSettings): FontLayers {
     const own = (group: FontGroupId) => v2Overrides(group, v2.current?.[group]);
-    return { ...factoryFontLayers, menu: own("menu"), code: own("code"), content: own("content") };
+    return parseLayers({ menu: own("menu"), code: own("code"), content: own("content") });
 }
 
 /** The one old setting was for the whole page, which is what the Application settings are now. */

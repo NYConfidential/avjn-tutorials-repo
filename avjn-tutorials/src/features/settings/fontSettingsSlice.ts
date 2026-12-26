@@ -1,5 +1,5 @@
 import type { ContentLevel } from "../../types/lesson";
-import { CODE_FONTS, type FontOption, nearestWeight, TEXT_FONTS } from "./fonts";
+import { CODE_FONTS, type FontOption, nearestWeight, strongWeight, TEXT_FONTS } from "./fonts";
 import { FACTORY_THEME, type Theme } from "./theme";
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
@@ -24,7 +24,8 @@ export const ROW_SPACING_MIN = 50;
 export const ROW_SPACING_MAX = 150;
 export const ROW_SPACING_STEP = 5;
 /** The lesson headers are bold until chosen otherwise. */
-export const FACTORY_HEADER_WEIGHT = 700;
+/** The lightest a heading that follows the Application is drawn: bold, as the headers always were. */
+export const HEADER_MIN_WEIGHT = 700;
 
 /**
  * What a code line too long for its box does. "auto" wraps it on narrow screens (phones, small tablets and a phone held
@@ -80,12 +81,6 @@ export function normaliseRowSpacing(raw: unknown): number {
     return Number.isFinite(value) && value > 0 ? Math.min(ROW_SPACING_MAX, Math.max(ROW_SPACING_MIN, value)) : 100;
 }
 
-/** A stored header weight made valid; a missing or unusable one is bold, as the headers always were. */
-export function normaliseHeaderWeight(raw: unknown): number {
-    const value = Number(raw);
-    return Number.isFinite(value) && value > 0 ? nearestWeight(value) : FACTORY_HEADER_WEIGHT;
-}
-
 export const CONTENT_LEVELS: readonly ContentLevel[] = ["module", "lesson", "topic", "section", "subsection"];
 
 export type HeaderSizes = Record<ContentLevel, number>;
@@ -95,6 +90,21 @@ export function normaliseHeaderSizes(raw: unknown): HeaderSizes {
     const stored = (raw ?? {}) as Partial<Record<ContentLevel, unknown>>;
     const entries = CONTENT_LEVELS.map((level) => [level, normaliseHeadingScale(stored[level])]);
     return Object.fromEntries(entries) as HeaderSizes;
+}
+
+/** A level's own weight; one that is missing follows the Application. */
+export type LevelWeights = Partial<Record<ContentLevel, number>>;
+
+export function normaliseLevelWeights(raw: unknown): LevelWeights {
+    const stored = (raw ?? {}) as Partial<Record<ContentLevel, unknown>>;
+    const weights: LevelWeights = {};
+    for (const level of CONTENT_LEVELS) {
+        const value = Number(stored[level]);
+        if (Number.isFinite(value) && value > 0) {
+            weights[level] = nearestWeight(value);
+        }
+    }
+    return weights;
 }
 
 /** The three parts of the page that each have their own font settings. */
@@ -148,8 +158,10 @@ export interface FontChoices {
     rowSpacing: number;
     /** The size of the contents menu's badges, as a percentage of the usual, on the Menu tab alone. */
     badgeSize: number;
-    /** The weight of the lesson headers, one for all five levels, on the Contents tab alone. */
-    headerWeight: number;
+    /** The weight of each level's lesson headers, on the Contents tab alone. */
+    headerWeights: LevelWeights;
+    /** The weight of each level's rows in the contents menu, on the Menu tab alone. */
+    itemWeights: LevelWeights;
     /** Long code lines, on the Code tab alone, like the width on the Contents tab. */
     codeLines: CodeLines;
     /** The Full screen button on code examples, on the Code tab alone. */
@@ -225,7 +237,8 @@ const factoryChoices: FontChoices = {
     itemSizes: normaliseHeaderSizes(undefined),
     rowSpacing: 100,
     badgeSize: 100,
-    headerWeight: FACTORY_HEADER_WEIGHT,
+    headerWeights: {},
+    itemWeights: {},
     codeLines: FACTORY_CODE_LINES,
     codeFullScreen: FACTORY_CODE_FULL_SCREEN,
     showExamples: false,
@@ -392,6 +405,25 @@ export function effectiveItemSize(layers: FontLayers, level: ContentLevel): numb
     return scaled(layers.base.itemSizes[level], layers.itemSizes[level]);
 }
 
+/** What a level's headers are drawn with: its own weight, or one that follows the Application and stays bold. */
+export function effectiveHeaderWeight(layers: FontLayers, level: ContentLevel): number {
+    return layers.headerWeights[level] ?? Math.max(HEADER_MIN_WEIGHT, strongWeight(layers.app.weight));
+}
+
+/** As above for the rows of the contents menu, where module titles stand out as strong text does. */
+export function effectiveItemWeight(layers: FontLayers, level: ContentLevel): number {
+    return layers.itemWeights[level] ?? (level === "module" ? strongWeight(layers.app.weight) : layers.app.weight);
+}
+
+/** Whether a level's header still has the Application's own size and weight. */
+export function headerFollows(layers: FontLayers, level: ContentLevel): boolean {
+    return layers.headerWeights[level] === undefined && effectiveHeaderSize(layers, level) === FACTORY_HEADING_SCALE;
+}
+
+export function itemFollows(layers: FontLayers, level: ContentLevel): boolean {
+    return layers.itemWeights[level] === undefined && effectiveItemSize(layers, level) === FACTORY_HEADING_SCALE;
+}
+
 export function effectiveRowSpacing(layers: FontLayers): number {
     return scaled(layers.base.rowSpacing, layers.rowSpacing);
 }
@@ -427,7 +459,7 @@ function sameChoices(a: FontChoices, b: FontChoices): boolean {
         a.contentWidth === b.contentWidth &&
         a.fitScreen === b.fitScreen &&
         CONTENT_LEVELS.every((l) => a.headerSizes[l] === b.headerSizes[l] && a.itemSizes[l] === b.itemSizes[l]) &&
-        a.headerWeight === b.headerWeight &&
+        CONTENT_LEVELS.every((l) => a.headerWeights[l] === b.headerWeights[l] && a.itemWeights[l] === b.itemWeights[l]) &&
         a.rowSpacing === b.rowSpacing &&
         a.badgeSize === b.badgeSize &&
         a.codeLines === b.codeLines &&
@@ -461,7 +493,8 @@ function copyChoices(layers: FontChoices): FontChoices {
         itemSizes: { ...layers.itemSizes },
         rowSpacing: layers.rowSpacing,
         badgeSize: layers.badgeSize,
-        headerWeight: layers.headerWeight,
+        headerWeights: { ...layers.headerWeights },
+        itemWeights: { ...layers.itemWeights },
         codeLines: layers.codeLines,
         codeFullScreen: layers.codeFullScreen,
         showExamples: layers.showExamples,
@@ -500,9 +533,9 @@ function fromBase(base: FontChoices): FontChoices {
 /** The settings each tab holds. */
 const TAB_KEYS: Record<FontScopeId, readonly (keyof FontChoices)[]> = {
     app: ["theme", "app", "followSystemSize", "showExamples", "showExercises", "speechRate", "speechVoice"],
-    menu: ["menu", "rowSpacing", "badgeSize", "itemSizes"],
+    menu: ["menu", "rowSpacing", "badgeSize", "itemSizes", "itemWeights"],
     code: ["code", "codeLines", "codeWidth", "codeComments", "codeFullScreen"],
-    content: ["content", "contentWidth", "fitScreen", "headerSizes", "headerWeight"],
+    content: ["content", "contentWidth", "fitScreen", "headerSizes", "headerWeights"],
 };
 
 function copyKeys(from: FontChoices, to: FontChoices, keys: readonly (keyof FontChoices)[]) {
@@ -618,8 +651,19 @@ const fontSettingsSlice = createSlice({
         badgeSizeChanged(state, action: PayloadAction<number>) {
             state.current.badgeSize = normaliseRowSpacing(action.payload);
         },
-        headerWeightChanged(state, action: PayloadAction<number>) {
-            state.current.headerWeight = normaliseHeaderWeight(action.payload);
+        headerWeightChanged(state, action: PayloadAction<{ level: ContentLevel; value: number }>) {
+            const { level, value } = action.payload;
+            delete state.current.headerWeights[level];
+            if (nearestWeight(value) !== effectiveHeaderWeight(state.current, level)) {
+                state.current.headerWeights[level] = nearestWeight(value);
+            }
+        },
+        itemWeightChanged(state, action: PayloadAction<{ level: ContentLevel; value: number }>) {
+            const { level, value } = action.payload;
+            delete state.current.itemWeights[level];
+            if (nearestWeight(value) !== effectiveItemWeight(state.current, level)) {
+                state.current.itemWeights[level] = nearestWeight(value);
+            }
         },
         codeLinesChanged(state, action: PayloadAction<CodeLines>) {
             state.current.codeLines = normaliseCodeLines(action.payload);
@@ -715,6 +759,12 @@ const fontSettingsSlice = createSlice({
                         layers[group] = {};
                         layers.base[group] = {};
                     }
+                    for (const choices of [layers, layers.base]) {
+                        choices.headerSizes = normaliseHeaderSizes(undefined);
+                        choices.itemSizes = normaliseHeaderSizes(undefined);
+                        choices.headerWeights = {};
+                        choices.itemWeights = {};
+                    }
                 }
             }
         },
@@ -736,6 +786,7 @@ export const {
     headerScaleChanged,
     headerWeightChanged,
     itemScaleChanged,
+    itemWeightChanged,
     rowSpacingChanged,
     badgeSizeChanged,
     codeLinesChanged,

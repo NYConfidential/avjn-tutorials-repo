@@ -1,17 +1,44 @@
 # Rules for Claude
 
-This repository holds several projects. These files are the single source of truth for how to work on them.
+The rules for every project in this repository. This file is their single source of truth. Each project folder has its own `CLAUDE.md` with what only it needs.
 
-1. Read `docs/rules.json` first. It applies to every project.
-2. Then read the `CLAUDE.md` in the folder of the project you're working on.
+## Top rule
 
-**Before starting any implementation, ask on a decision card.**
+- Before starting any implementation, ask me with a decision card. The only exceptions are my reply to a card or words like "start now", "do it" or "push". When unsure, show the card.
+- Never push to master or main, and never force push.
 
-| Folder | Project |
-| --- | --- |
-| `avjn-tutorials/` | React tutorials app |
-| `AvjnTutorials.Api/` | ASP.NET API |
-| `api/` | Azure Functions for the site |
-| `database/` | SQL database project |
+## Cards
 
-Change a rule only in these files. Don't copy it elsewhere.
+- Answer my question or idea first and restate it in one line. Then describe the work in short bullets with bold labels, followed by the card.
+- The card has two options: "Implement and deploy" (push that task to dev without asking again) and "Hold off" (I want to add comments first; it isn't a no).
+- If I remind you of an unanswered box, say "this box has been waiting for you" and show it again. For a box waiting in another thread, link to it.
+- Ask with a card before changing these rules or the project settings.
+
+## Git
+
+- "Implement and deploy" lets the threads push that task's work to dev. Otherwise ask me before every push; each approval covers one push only.
+- When asking to push a change that has a screen, attach brief phone, tablet and desktop screenshots.
+- Tests run after each dev deploy and never hold up a push. A failed run shows a "Bug found" bar in the app.
+
+## Working
+
+- Add new items on the same topic to the active thread. Start a new thread only for a new topic.
+- Use Sonnet by default. Use Opus only for hard design or debugging work, and tell me why first. If a Sonnet thread gets stuck, tell me and restart it on Opus.
+- Give me terminal steps one at a time and wait for my confirmation.
+- Keep updates short and don't repeat what is already on my screen. Tell me when work is pushed and how to pull it (`npm run git:all:in` in `avjn-tutorials/`).
+- The company is spelled AVJN.
+
+## Screens and previews
+
+- My devices are a Samsung Galaxy S25 Plus, a Lenovo P12 and a desktop. Small phones must work too.
+- For anything with a screen, check phone, tablet and desktop screenshots before calling the work done.
+- Whenever a badge stands beside text, centre it vertically on that text, however many lines the text takes.
+- Show one preview example, not several variants. Preview on a phone first, where sizing matters most.
+- Send separate preview images, each clearly labelled, such as BEFORE (phone) and AFTER (phone). Don't combine several screenshots in one image.
+
+## Projects
+
+- `avjn-tutorials/`: React tutorials app
+- `AvjnTutorials.Api/`: ASP.NET API
+- `api/`: Azure Functions for the site
+- `database/`: SQL database project

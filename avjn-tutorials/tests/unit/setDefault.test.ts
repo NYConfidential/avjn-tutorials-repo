@@ -6,6 +6,7 @@ import {
     contentWidthChanged,
     effectiveBadgeSize,
     effectiveHeaderSize,
+    effectiveHeaderWeight,
     effectiveItemSize,
     effectiveRowSpacing,
     effectiveScale,
@@ -65,11 +66,12 @@ describe("Set as default", () => {
     });
 
     it("keeps the header weight, which starts at bold", () => {
-        expect(initialFontSettings.current.headerWeight).toBe(700);
+        expect(effectiveHeaderWeight(initialFontSettings.current, "topic")).toBe(700);
+        const picked = (value: number) => headerWeightChanged({ level: "topic", value });
 
-        const state = run(headerWeightChanged(500), baseSaved("content"), headerWeightChanged(800), baseRestored());
+        const state = run(picked(500), baseSaved("content"), picked(800), baseRestored());
 
-        expect(state.current.headerWeight).toBe(500);
+        expect(state.current.headerWeights.topic).toBe(500);
     });
 
     it("shows the saved size as 100% and keeps the look", () => {

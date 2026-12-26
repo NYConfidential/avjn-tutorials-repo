@@ -21,11 +21,12 @@ import { lazy, Suspense, useState } from "react";
 import { flushSync } from "react-dom";
 
 // Loaded apart from the first screen's script, which is at its limit.
-const Splitter = lazy(async () => ({ default: (await import("./features/layout/Splitter")).Splitter }));
-
+// The Quizzes and Interview Questions pages load when first opened, to keep the first screen small.
 const AssessmentPage = lazy(async () => ({
     default: (await import("./features/assessments/AssessmentPage")).AssessmentPage,
 }));
+
+const Splitter = lazy(async () => ({ default: (await import("./features/layout/Splitter")).Splitter }));
 
 function App() {
     const dispatch = useAppDispatch();
