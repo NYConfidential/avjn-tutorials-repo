@@ -76,10 +76,16 @@ test("Close turns into Apply after a change, and back after OK or Cancel", async
     for (const answer of ["Cancel", "OK"]) {
         await expect(footer.getByRole("button", { name: "Close" })).toBeVisible();
         await options.getByRole("button", { name: "Smaller text size" }).click();
+        await expect(footer.getByRole("button", { name: "Cancel" })).toBeEnabled();
         await footer.getByRole("button", { name: "Apply" }).click();
         await question.getByRole("button", { name: answer }).click();
         await expect(size).toHaveValue(answer === "OK" ? "95" : "100");
     }
+
+    // Cancel in the bottom bar takes the change back without asking, and the window stays open.
+    await options.getByRole("button", { name: "Smaller text size" }).click();
+    await footer.getByRole("button", { name: "Cancel" }).click();
+    await expect(size).toHaveValue("95");
 
     await footer.getByRole("button", { name: "Close" }).click();
     await expect(options).toBeHidden();
