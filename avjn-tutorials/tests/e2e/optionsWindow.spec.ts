@@ -48,7 +48,7 @@ test("The Menu example stays pinned above the sliders and follows them", async (
     expect(Math.abs((await preview.boundingBox())!.y - (tabs.y + tabs.height))).toBeLessThan(2);
 });
 
-test("The Menu example is resized by its bar, and the header sizes size its badges", async ({ page }) => {
+test("The Menu example is resized by its bar, and the item sizes size its rows", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Options" }).first().click();
     const dialog = page.getByRole("dialog", { name: "Options" });
@@ -73,12 +73,18 @@ test("The Menu example is resized by its bar, and the header sizes size its badg
 
     const [module, lesson] = [preview.locator('.level-label[data-level="1"]'), preview.locator('.level-label[data-level="2"]')];
     const size = (badge: typeof module) => badge.first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    const title = preview.locator(".tree-title").first();
+    const titleSize = await size(title);
     const sizes = [await size(module), await size(lesson)];
     for (let i = 0; i < 4; i++) {
-        await dialog.getByRole("button", { name: "Larger module headers" }).click();
+        await dialog.getByRole("button", { name: "Larger module menu items" }).click();
     }
     expect(await size(module)).toBeCloseTo(sizes[0] * 1.2, 1);
     expect(await size(lesson)).toBe(sizes[1]);
+    expect(await size(title)).toBeCloseTo(titleSize * 1.2, 1);
+
+    await dialog.getByRole("tab", { name: "Contents" }).click();
+    await expect(dialog.getByRole("group", { name: "Header font size" })).toBeVisible();
 });
 
 for (const name of ["Instructions", "Update history"]) {

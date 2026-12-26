@@ -4,6 +4,7 @@ import {
     CONTENT_LEVELS,
     effectiveBadgeSize,
     effectiveHeaderSize,
+    effectiveItemSize,
     effectiveRowSpacing,
     effectiveScale,
     effectiveSpeechRate,
@@ -78,6 +79,7 @@ export function settingChanges(before: FontLayers, after: FontLayers, voiceName:
     add("Lesson width", (l) => `${effectiveWidth(l)}%`);
     add("Fit to screen", (l) => onOff(l.fitScreen));
     add("Header weight", (l) => WEIGHT_NAMES[l.headerWeight]);
+    CONTENT_LEVELS.forEach((level) => add(`${LEVEL_NAMES[level]} menu item font size`, (l) => `${effectiveItemSize(l, level)}%`));
     CONTENT_LEVELS.forEach((level) => add(`${LEVEL_NAMES[level]} header font size`, (l) => `${effectiveHeaderSize(l, level)}%`));
     return rows;
 }

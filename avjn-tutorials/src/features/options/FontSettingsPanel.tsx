@@ -80,8 +80,8 @@ import { THEMES } from "../settings/theme";
 import { useShowUsage } from "../usage/owner";
 import { UsagePanel } from "../usage/UsagePanel";
 import { Description } from "./Description";
-import { HeaderSizeFields } from "./HeaderSizeFields";
 import { CODE_COMMENTS_LABELS, CODE_LINES_LABELS, THEME_LABELS } from "./labels";
+import { HeaderSizeFields, ItemSizeFields } from "./LevelSizeFields";
 import { MenuPreview } from "./MenuPreview";
 import { BadgeSizeField, RowSpacingField } from "./MenuSliderFields";
 import { ShareButton } from "./ShareButton";
@@ -106,7 +106,7 @@ const SCOPE_LABELS: Record<FontScopeId, { tab: string; heading: string; hint: st
     menu: {
         tab: "Menu",
         heading: "Contents menu",
-        hint: "The tree of modules and lessons on the left, and the sizes of the headers.",
+        hint: "The tree of modules and lessons on the left.",
     },
     code: {
         tab: "Code",
@@ -116,7 +116,7 @@ const SCOPE_LABELS: Record<FontScopeId, { tab: string; heading: string; hint: st
     content: {
         tab: "Contents",
         heading: "Lesson content",
-        hint: "Lesson text, and the width of the lesson column with everything in it.",
+        hint: "Lesson text, the headers' sizes, and the width of the lesson column with everything in it.",
     },
 };
 
@@ -373,7 +373,8 @@ function GroupFields({ group }: { group: FontGroupId }) {
                         </div>
                     )}
                 </FontFields>
-                {group === "menu" && <HeaderSizeFields />}
+                {group === "menu" && <ItemSizeFields />}
+                {group === "content" && <HeaderSizeFields />}
                 {group === "content" && <ContentWidthField />}
                 {group === "code" && <CodeLinesField />}
                 {group === "code" && <CodeWidthField />}

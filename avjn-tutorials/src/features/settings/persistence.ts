@@ -43,6 +43,7 @@ type StoredLayers = Partial<Record<"app" | FontGroupId, Partial<FontGroupSetting
     contentWidth?: unknown;
     fitScreen?: unknown;
     headerSizes?: unknown;
+    itemSizes?: unknown;
     headerWeight?: unknown;
     rowSpacing?: unknown;
     badgeSize?: unknown;
@@ -90,9 +91,11 @@ function parseBase(raw: StoredLayers | undefined): FontChoices {
         }
     }
     base.contentWidth = normaliseUnit(raw?.contentWidth, 100);
-    const headers = (raw?.headerSizes ?? {}) as Partial<Record<string, unknown>>;
-    for (const level of CONTENT_LEVELS) {
-        base.headerSizes[level] = normaliseUnit(headers[level], 100);
+    for (const key of ["headerSizes", "itemSizes"] as const) {
+        const sizes = (raw?.[key] ?? {}) as Partial<Record<string, unknown>>;
+        for (const level of CONTENT_LEVELS) {
+            base[key][level] = normaliseUnit(sizes[level], 100);
+        }
     }
     base.speechRate = normaliseUnit(raw?.speechRate, 1);
     base.rowSpacing = normaliseUnit(raw?.rowSpacing, 100);
@@ -128,6 +131,7 @@ function parseChoices(raw: StoredLayers | undefined): FontChoices {
         fitScreen: raw?.fitScreen === true,
         // Sizes saved under the older names were measured differently, so they are left behind.
         headerSizes: normaliseHeaderSizes(raw?.headerSizes),
+        itemSizes: normaliseHeaderSizes(raw?.itemSizes),
         headerWeight: normaliseHeaderWeight(raw?.headerWeight),
         rowSpacing: normaliseRowSpacing(raw?.rowSpacing),
         badgeSize: normaliseRowSpacing(raw?.badgeSize),
