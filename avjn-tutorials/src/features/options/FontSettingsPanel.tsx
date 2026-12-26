@@ -25,6 +25,7 @@ import {
 import { findFont, resolveWeight, strongWeight } from "../settings/fonts";
 import {
     baseRestored,
+    changesDiscarded,
     CODE_COMMENTS,
     CODE_FALLBACK_FONT,
     CODE_LINES,
@@ -915,10 +916,11 @@ interface FontDefaultsButtonsProps {
 }
 
 /**
- * The bottom row of the Options window: Set as default on the settings tabs, then Apply and Close. Set as default saves
- * what the tab shows as the user's own default, so its sliders read 100%. Apply keeps the settings on screen, for this
- * visit and every later one, and Close closes the window, the same as the × button. The Application tab also has Reset
- * to defaults, which takes every tab back to the saved defaults; like any change it waits for Apply.
+ * The bottom buttons of the Options window: Set as default on the settings tabs, then Cancel and Apply. Set as default
+ * saves what the tab shows as the user's own default, so its sliders read 100%. Apply keeps the settings on screen, for
+ * this visit and every later one. Cancel drops what isn't applied and closes the window; the × button closes it and
+ * leaves the changes on screen. The Application tab also has Reset to defaults, which takes every tab back to the saved
+ * defaults; like any change it waits for Apply.
  */
 export function FontDefaultsButtons({ tab, onSetDefault, onApply, onClose }: FontDefaultsButtonsProps) {
     const dispatch = useAppDispatch();
@@ -957,15 +959,23 @@ export function FontDefaultsButtons({ tab, onSetDefault, onApply, onClose }: Fon
                 )}
                 <button
                     type="button"
-                    className="reset-button primary footer-push"
+                    className="reset-button"
+                    title="Drops the changes that aren’t applied and closes the Options window"
+                    onClick={() => {
+                        dispatch(changesDiscarded());
+                        onClose();
+                    }}
+                >
+                    Cancel
+                </button>
+                <button
+                    type="button"
+                    className="reset-button primary"
                     disabled={!pending}
                     title="Keeps these settings, also the next time you open the app"
                     onClick={onApply}
                 >
                     Apply
-                </button>
-                <button type="button" className="reset-button" title="Closes the Options window" onClick={onClose}>
-                    Close
                 </button>
             </>
         </Tag>
