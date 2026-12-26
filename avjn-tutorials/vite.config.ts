@@ -68,6 +68,6 @@ export default defineConfig({
         strictPort: true,
         open: false,
         // The Instructions tab reads the repository's shared rules, one folder above the app.
-        fs: { allow: [".", "../docs"] },
+        fs: { allow: [".", "../CLAUDE.md"] },
     },
 });
