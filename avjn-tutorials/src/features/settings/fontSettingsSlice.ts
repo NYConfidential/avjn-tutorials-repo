@@ -140,13 +140,15 @@ export interface FontChoices {
     contentWidth: number;
     /** Whether the lesson fills the screen, with only a small margin at the edges. The width is then 100%. */
     fitScreen: boolean;
-    /** The size of the lesson headings on top of the text size, on the Menu tab alone. */
+    /** The size of the lesson headings on top of the text size, on the Contents tab alone. */
     headerSizes: HeaderSizes;
+    /** The size of each level's rows in the contents menu, badge and title, on top of the menu's size; Menu tab alone. */
+    itemSizes: HeaderSizes;
     /** The space between the rows of the contents menu, on the Menu tab alone. */
     rowSpacing: number;
     /** The size of the contents menu's badges, as a percentage of the usual, on the Menu tab alone. */
     badgeSize: number;
-    /** The weight of the lesson headers, one for all five levels, on the Menu tab alone. */
+    /** The weight of the lesson headers, one for all five levels, on the Contents tab alone. */
     headerWeight: number;
     /** Long code lines, on the Code tab alone, like the width on the Contents tab. */
     codeLines: CodeLines;
@@ -220,6 +222,7 @@ const factoryChoices: FontChoices = {
     contentWidth: FACTORY_CONTENT_WIDTH,
     fitScreen: false,
     headerSizes: normaliseHeaderSizes(undefined),
+    itemSizes: normaliseHeaderSizes(undefined),
     rowSpacing: 100,
     badgeSize: 100,
     headerWeight: FACTORY_HEADER_WEIGHT,
@@ -385,6 +388,10 @@ export function effectiveHeaderSize(layers: FontLayers, level: ContentLevel): nu
     return scaled(layers.base.headerSizes[level], layers.headerSizes[level]);
 }
 
+export function effectiveItemSize(layers: FontLayers, level: ContentLevel): number {
+    return scaled(layers.base.itemSizes[level], layers.itemSizes[level]);
+}
+
 export function effectiveRowSpacing(layers: FontLayers): number {
     return scaled(layers.base.rowSpacing, layers.rowSpacing);
 }
@@ -419,7 +426,7 @@ function sameChoices(a: FontChoices, b: FontChoices): boolean {
         a.followSystemSize === b.followSystemSize &&
         a.contentWidth === b.contentWidth &&
         a.fitScreen === b.fitScreen &&
-        CONTENT_LEVELS.every((level) => a.headerSizes[level] === b.headerSizes[level]) &&
+        CONTENT_LEVELS.every((l) => a.headerSizes[l] === b.headerSizes[l] && a.itemSizes[l] === b.itemSizes[l]) &&
         a.headerWeight === b.headerWeight &&
         a.rowSpacing === b.rowSpacing &&
         a.badgeSize === b.badgeSize &&
@@ -451,6 +458,7 @@ function copyChoices(layers: FontChoices): FontChoices {
         contentWidth: layers.contentWidth,
         fitScreen: layers.fitScreen,
         headerSizes: { ...layers.headerSizes },
+        itemSizes: { ...layers.itemSizes },
         rowSpacing: layers.rowSpacing,
         badgeSize: layers.badgeSize,
         headerWeight: layers.headerWeight,
@@ -482,6 +490,7 @@ function fromBase(base: FontChoices): FontChoices {
     }
     choices.contentWidth = FACTORY_CONTENT_WIDTH;
     choices.headerSizes = normaliseHeaderSizes(undefined);
+    choices.itemSizes = normaliseHeaderSizes(undefined);
     choices.speechRate = FACTORY_SPEECH_RATE;
     choices.rowSpacing = 100;
     choices.badgeSize = 100;
@@ -491,9 +500,9 @@ function fromBase(base: FontChoices): FontChoices {
 /** The settings each tab holds. */
 const TAB_KEYS: Record<FontScopeId, readonly (keyof FontChoices)[]> = {
     app: ["theme", "app", "followSystemSize", "showExamples", "showExercises", "speechRate", "speechVoice"],
-    menu: ["menu", "rowSpacing", "badgeSize", "headerSizes", "headerWeight"],
+    menu: ["menu", "rowSpacing", "badgeSize", "itemSizes"],
     code: ["code", "codeLines", "codeWidth", "codeComments", "codeFullScreen"],
-    content: ["content", "contentWidth", "fitScreen"],
+    content: ["content", "contentWidth", "fitScreen", "headerSizes", "headerWeight"],
 };
 
 function copyKeys(from: FontChoices, to: FontChoices, keys: readonly (keyof FontChoices)[]) {
@@ -600,6 +609,9 @@ const fontSettingsSlice = createSlice({
         headerScaleChanged(state, action: PayloadAction<{ level: ContentLevel; value: number }>) {
             state.current.headerSizes[action.payload.level] = normaliseHeadingScale(action.payload.value);
         },
+        itemScaleChanged(state, action: PayloadAction<{ level: ContentLevel; value: number }>) {
+            state.current.itemSizes[action.payload.level] = normaliseHeadingScale(action.payload.value);
+        },
         rowSpacingChanged(state, action: PayloadAction<number>) {
             state.current.rowSpacing = normaliseRowSpacing(action.payload);
         },
@@ -677,11 +689,14 @@ const fontSettingsSlice = createSlice({
                 next.rowSpacing = effectiveRowSpacing(current);
                 next.badgeSize = effectiveBadgeSize(current);
                 for (const level of CONTENT_LEVELS) {
-                    next.headerSizes[level] = effectiveHeaderSize(current, level);
+                    next.itemSizes[level] = effectiveItemSize(current, level);
                 }
             }
             if (tab === "content") {
                 next.contentWidth = effectiveWidth(current);
+                for (const level of CONTENT_LEVELS) {
+                    next.headerSizes[level] = effectiveHeaderSize(current, level);
+                }
             }
             copyKeys(next, current.base, TAB_KEYS[tab]);
             copyKeys(fromBase(current.base), current, TAB_KEYS[tab]);
@@ -716,6 +731,7 @@ export const {
     fitScreenChanged,
     headerScaleChanged,
     headerWeightChanged,
+    itemScaleChanged,
     rowSpacingChanged,
     badgeSizeChanged,
     codeLinesChanged,

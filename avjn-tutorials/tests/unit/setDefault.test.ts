@@ -6,6 +6,7 @@ import {
     contentWidthChanged,
     effectiveBadgeSize,
     effectiveHeaderSize,
+    effectiveItemSize,
     effectiveRowSpacing,
     effectiveScale,
     effectiveWidth,
@@ -14,6 +15,7 @@ import {
     headerScaleChanged,
     headerWeightChanged,
     initialFontSettings,
+    itemScaleChanged,
     rowSpacingChanged,
     sameLayers,
     scaleChanged,
@@ -47,17 +49,25 @@ describe("Set as default", () => {
         expect(effectiveBadgeSize(state.defaults)).toBe(70);
     });
 
-    it("saves the header sizes with the Menu tab", () => {
-        const state = run(headerScaleChanged({ level: "module", value: 130 }), baseSaved("menu"));
+    it("saves the header sizes with the Contents tab", () => {
+        const state = run(headerScaleChanged({ level: "module", value: 130 }), baseSaved("content"));
 
         expect(state.current.headerSizes.module).toBe(100);
         expect(effectiveHeaderSize(state.defaults, "module")).toBe(130);
     });
 
+    it("saves the menu item sizes with the Menu tab, apart from the headers", () => {
+        const state = run(itemScaleChanged({ level: "lesson", value: 120 }), baseSaved("menu"));
+
+        expect(state.current.itemSizes.lesson).toBe(100);
+        expect(effectiveItemSize(state.defaults, "lesson")).toBe(120);
+        expect(effectiveHeaderSize(state.defaults, "lesson")).toBe(100);
+    });
+
     it("keeps the header weight, which starts at bold", () => {
         expect(initialFontSettings.current.headerWeight).toBe(700);
 
-        const state = run(headerWeightChanged(500), baseSaved("menu"), headerWeightChanged(800), baseRestored());
+        const state = run(headerWeightChanged(500), baseSaved("content"), headerWeightChanged(800), baseRestored());
 
         expect(state.current.headerWeight).toBe(500);
     });
