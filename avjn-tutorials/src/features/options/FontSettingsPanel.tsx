@@ -195,12 +195,12 @@ export function FontSettingsPanel({ active, onActiveChange, onOpenViewer }: Font
                                         tabRefs.current[tab] = el;
                                     }}
                                     type="button"
-                                    className="section-button"
                                     role="tab"
                                     id={`${id}-tab-${tab}`}
                                     aria-controls={`${id}-panel-${tab}`}
                                     aria-selected={active === tab}
                                     tabIndex={active === tab ? 0 : -1}
+                                    data-label={tabLabel(tab)}
                                     onClick={() => onActiveChange(tab)}
                                     onKeyDown={onTabKeyDown}
                                 >
