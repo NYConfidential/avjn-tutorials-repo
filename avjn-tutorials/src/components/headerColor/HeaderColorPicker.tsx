@@ -2,6 +2,7 @@ import "./headerColor.css";
 import { isTinted, untinted } from "../../features/settings/themePalette";
 import { Dialog } from "../Dialog";
 import { Tag } from "../Tag";
+import { HoldSlider } from "./HoldSlider";
 import { ShadeArea } from "./ShadeArea";
 import {
     HUE_MAX,
@@ -195,15 +196,14 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
                         }}
                     />
                 </div>
-                <input
+                <HoldSlider
                     id={id}
-                    type="range"
                     className="head-hue"
                     min={0}
                     max={HUE_MAX}
                     value={hueOf(value)}
                     style={{ "--thumb": value } as CSSProperties}
-                    onChange={(e) => onChange(hueColor(Number(e.target.value)))}
+                    onChange={(next) => onChange(hueColor(next))}
                 />
             </div>
         </Tag>
@@ -229,15 +229,14 @@ function AmountField({ label, min, value, track, thumb, onChange }: AmountFieldP
                     <label htmlFor={id}>{label}</label>
                     <output htmlFor={id}>{value}%</output>
                 </div>
-                <input
+                <HoldSlider
                     id={id}
-                    type="range"
                     min={min}
                     max={100}
                     step={5}
                     value={value}
                     style={{ "--track": track, "--thumb": thumb } as CSSProperties}
-                    onChange={(e) => onChange(Number(e.target.value))}
+                    onChange={onChange}
                 />
             </div>
         </Tag>

@@ -1,6 +1,8 @@
 import { Tag } from "../Tag";
+import { HoldSlider } from "./HoldSlider";
 import { hexToShade, HUE_MAX, hueOf, type Shade, SHADE_MIN, shadeToHex } from "./themes";
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, useState } from "react";
+import { useHold } from "./useHold";
+import { type CSSProperties, type KeyboardEvent, useState } from "react";
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
@@ -12,7 +14,7 @@ const ARROWS: Record<string, [number, number]> = {
 };
 
 /**
- * A square to drag a finger across, paler to richer from left to right and darker toward the bottom, with a strip for
+ * A square to drag a finger across after a press and hold, paler to richer from left to right and darker toward the bottom, with a strip for
  * the hue under it.
  */
 export function ShadeArea({ value, onChange }: { value: string; onChange: (value: string) => void }) {
@@ -31,18 +33,12 @@ export function ShadeArea({ value, onChange }: { value: string; onChange: (value
     const span = (share: number, min: number) => min + clamp(share, 0, 1) * (1 - min);
     const place = (amount: number, min: number) => clamp((amount - min) / (1 - min), 0, 1) * 100;
 
-    function onPointer(event: PointerEvent<HTMLDivElement>) {
-        if (event.type === "pointerdown") {
-            event.currentTarget.setPointerCapture(event.pointerId);
-        } else if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
-            return;
-        }
-        const box = event.currentTarget.getBoundingClientRect();
+    const hold = useHold<HTMLDivElement>((x, y, box) => {
         set({
-            saturation: span((event.clientX - box.left) / box.width, SHADE_MIN.saturation),
-            brightness: span(1 - (event.clientY - box.top) / box.height, SHADE_MIN.brightness),
+            saturation: span((x - box.left) / box.width, SHADE_MIN.saturation),
+            brightness: span(1 - (y - box.top) / box.height, SHADE_MIN.brightness),
         });
-    }
+    }, true);
 
     function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
         const step = ARROWS[event.key];
@@ -72,8 +68,7 @@ export function ShadeArea({ value, onChange }: { value: string; onChange: (value
                             "--pale": shadeToHex({ hue, saturation: SHADE_MIN.saturation, brightness: 1 }),
                         } as CSSProperties
                     }
-                    onPointerDown={onPointer}
-                    onPointerMove={onPointer}
+                    {...hold}
                     onKeyDown={onKeyDown}
                 >
                     <span
@@ -84,15 +79,14 @@ export function ShadeArea({ value, onChange }: { value: string; onChange: (value
                         }}
                     />
                 </div>
-                <input
-                    type="range"
+                <HoldSlider
                     className="shade-hue"
-                    aria-label="Hue"
+                    label="Hue"
                     min={0}
                     max={HUE_MAX}
                     value={hueOf(value)}
                     style={{ "--thumb": value } as CSSProperties}
-                    onChange={(e) => set({ hue: Number(e.target.value) })}
+                    onChange={(next) => set({ hue: next })}
                 />
             </div>
         </Tag>
