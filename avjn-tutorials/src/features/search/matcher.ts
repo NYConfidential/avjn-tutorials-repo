@@ -48,11 +48,14 @@ export function buildMatcher(typed: string, options: SearchOptions): Matcher | n
         .map((pattern) => `(?:${pattern})`)
         .join("|");
 
-    if (options.wholeWord) {
-        source = `(?<!${WORD})(?:${source})(?!${WORD})`;
+    // A regular expression says for itself where in a word it matches.
+    const part = options.regex ? "contains" : options.part;
+
+    if (part !== "contains") {
+        source = `(?<!${WORD})(?:${source})${part === "word" ? `(?!${WORD})` : ""}`;
     }
 
-    const flags = `${options.matchCase ? "" : "i"}${options.wholeWord ? "u" : ""}`;
+    const flags = `${options.matchCase ? "" : "i"}${part === "contains" ? "" : "u"}`;
     // The "u" flag, which the word boundaries need, refuses escapes that are harmless without it.
     const first = new RegExp(source, flags);
     const every = new RegExp(source, `${flags}g`);
