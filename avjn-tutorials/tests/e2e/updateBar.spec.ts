@@ -39,9 +39,9 @@ test("Set as default asks first", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Options" }).first().click();
     const options = page.getByRole("dialog", { name: "Options" });
-    const smaller = options.getByRole("button", { name: "Smaller application text" });
+    const smaller = options.getByRole("button", { name: "Smaller text size" });
     await smaller.click();
-    const size = options.getByLabel("Font size", { exact: true });
+    const size = options.getByLabel("Text font size", { exact: true });
     await expect(size).toHaveValue("95");
 
     const question = page.getByRole("dialog", { name: "Set as default?" });
