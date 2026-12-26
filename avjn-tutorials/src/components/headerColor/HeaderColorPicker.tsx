@@ -12,7 +12,6 @@ import {
     sampleBadge,
     sampleGradient,
     samplePage,
-    sampleStripe,
     splitParts,
     THEMES,
     withTint,
@@ -85,13 +84,7 @@ export function HeaderColorPicker({ open, value, onChange, onClose }: HeaderColo
                                     aria-pressed={untinted(value) === theme.value}
                                     onClick={() => onChange(withTint(theme.value, tinted))}
                                 >
-                                    <span
-                                        aria-hidden="true"
-                                        style={{
-                                            background: sampleGradient(theme.value),
-                                            borderLeftColor: sampleStripe(theme.value),
-                                        }}
-                                    />
+                                    <span aria-hidden="true" style={{ background: sampleGradient(theme.value) }} />
                                     {theme.name}
                                 </button>
                             ))}
@@ -160,7 +153,7 @@ function Sample({ value }: { value: string }) {
                     ))}
                 </div>
                 <div className={`head-sample ${scheme}`} style={{ colorScheme: scheme, background: samplePage(value) }}>
-                    <div style={{ background: sampleGradient(value), borderLeftColor: sampleStripe(value) }}>
+                    <div style={{ background: sampleGradient(value) }}>
                         <span style={sampleBadge(value)}>M3</span>
                         Operators and Expressions
                     </div>

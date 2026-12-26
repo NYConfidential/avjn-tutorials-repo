@@ -52,12 +52,6 @@ const BLUE =
     "linear-gradient(90deg,light-dark(color-mix(in srgb,#eef4ff,#bcd3fb 30%),color-mix(in srgb,#1f2a40,#3d5a8f 30%))," +
     "light-dark(color-mix(in srgb,#eef4ff,#fff 60%),color-mix(in srgb,#1f2a40,#16171d 60%)))";
 
-/** The stripe beside a sample heading: the theme's main color, readable in either theme. */
-export const sampleStripe = (value: string) =>
-    untinted(value) === ""
-        ? "light-dark(#1d5fd6,#6ea8fe)"
-        : `light-dark(${readable(value.slice(0, 7), "#ffffff", 6.2)},${readable(value.slice(0, 7), "#16171d", 7)})`;
-
 /** The badge on a sample heading; badges are white in both themes. */
 export function sampleBadge(value: string) {
     if (untinted(value) === "") {
