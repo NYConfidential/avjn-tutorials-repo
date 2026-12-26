@@ -177,7 +177,7 @@ export interface FontChoices {
  */
 export interface FontLayers extends FontChoices {
     /**
-     * What "Set as default" saved and "Reset to defaults" goes back to; the factory settings until then. Its slider
+     * What "Set default" saved and "Reset default" goes back to; the factory settings until then. Its slider
      * values are the real sizes that 100% stands for.
      */
     base: FontChoices;
@@ -501,14 +501,14 @@ function copyKeys(from: FontChoices, to: FontChoices, keys: readonly (keyof Font
     Object.assign(to, Object.fromEntries(keys.map((key) => [key, source[key]])));
 }
 
-/** Whether a tab shows anything other than its saved defaults, so "Set as default" would change something. */
+/** Whether a tab shows anything other than its saved defaults, so "Set default" would change something. */
 export function differsFromBase(layers: FontLayers, tab: FontScopeId): boolean {
     const merged = { ...copyChoices(layers) };
     copyKeys(fromBase(layers.base), merged, TAB_KEYS[tab]);
     return !sameChoices(layers, merged);
 }
 
-/** Whether Reset to defaults would change anything. */
+/** Whether Reset default would change anything. */
 export function sameAsBase(layers: FontLayers): boolean {
     return sameChoices(layers, fromBase(layers.base));
 }
@@ -655,7 +655,7 @@ const fontSettingsSlice = createSlice({
             state.defaults = copyLayers(state.current);
         },
         /**
-         * "Set as default": what the tab shows becomes its default, and its sliders read 100% from now on. It is saved at
+         * "Set default": what the tab shows becomes its default, and its sliders read 100% from now on. It is saved at
          * once. A part's tab saves only itself; the Application tab also makes every part follow it again.
          */
         baseSaved(state, action: PayloadAction<FontScopeId>) {

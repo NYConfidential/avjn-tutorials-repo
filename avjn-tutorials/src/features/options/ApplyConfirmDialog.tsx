@@ -65,7 +65,7 @@ export function ApplyConfirmDialog({ open, onClose }: ApplyConfirmDialogProps) {
 
 const TAB_NAMES: Record<FontScopeId, string> = { app: "Application", menu: "Menu", code: "Code", content: "Contents" };
 
-/** Asks before "Set as default" saves the tab's settings as the starting point. */
+/** Asks before "Set default" saves the tab's settings as the starting point. */
 export function SetDefaultConfirmDialog({ tab, onClose }: { tab: FontScopeId | null; onClose: () => void }) {
     const dispatch = useAppDispatch();
     const name = tab ? TAB_NAMES[tab] : "";
@@ -74,7 +74,7 @@ export function SetDefaultConfirmDialog({ tab, onClose }: { tab: FontScopeId | n
         <Tag name="SetDefaultConfirmDialog">
             <Dialog
                 open={tab !== null}
-                title="Set as default?"
+                title="Set default?"
                 className="confirm"
                 onClose={onClose}
                 footer={
