@@ -299,7 +299,7 @@ function InterviewCard({ module, topicId, question, number, open, onToggle, onRe
                                                         <p className="follow-up-question">{followUp.question}</p>
                                                         <button
                                                             type="button"
-                                                            className="link-button"
+                                                            className="button reveal-button"
                                                             aria-expanded={followOpen}
                                                             aria-controls={id}
                                                             onClick={() => setOpenFollowUps((c) => ({ ...c, [i]: !c[i] }))}
