@@ -25,7 +25,7 @@ import { describe, expect, it } from "vitest";
 
 const run = (...actions: UnknownAction[]): FontSettingsState => actions.reduce(fontSettingsReducer, initialFontSettings);
 
-describe("Set default", () => {
+describe("Set as default", () => {
     it("moves font sizes in steps of 5", () => {
         const state = run(scaleChanged({ scope: "content", value: 85 }), scaleChanged({ scope: "menu", value: 87 }));
 
@@ -71,7 +71,7 @@ describe("Set default", () => {
         expect(sameLayers(state.current, state.applied)).toBe(true);
     });
 
-    it("is where Reset default goes back to", () => {
+    it("is where Reset to defaults goes back to", () => {
         const state = run(
             contentWidthChanged(80),
             baseSaved("content"),
