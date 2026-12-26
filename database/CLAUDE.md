@@ -1,6 +1,6 @@
 # Database (SQL project)
 
-Shared rules are in `../docs/rules.json`. This folder adds:
+Shared rules are in `../CLAUDE.md`. This folder adds:
 
 - `README.md`: setup, import and export.
 - Each table is one `.sql` file. Build from the repository root: `dotnet build database`

@@ -40,14 +40,7 @@ function tutorialsOf(file) {
     if (content) return [content[1]];
 
     // The last two are the files the Instructions window shows.
-    const shared = [
-        `${APP}/src/`,
-        `${APP}/public/`,
-        `${APP}/index.html`,
-        "api/",
-        `${APP}/docs/tutorial-rules.json`,
-        "docs/rules.json",
-    ];
+    const shared = [`${APP}/src/`, `${APP}/public/`, `${APP}/index.html`, "api/", `${APP}/docs/tutorial-rules.json`, "CLAUDE.md"];
 
     return shared.some((path) => file.startsWith(path)) ? ALL : [];
 }
