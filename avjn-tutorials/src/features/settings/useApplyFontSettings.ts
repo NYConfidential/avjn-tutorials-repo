@@ -7,6 +7,7 @@ import {
     effectiveBadgeSize,
     effectiveGroups,
     effectiveHeaderSize,
+    effectiveItemSize,
     effectiveRowSpacing,
     effectiveSpeechRate,
     effectiveWidth,
@@ -89,9 +90,11 @@ export function useApplyFontSettings() {
         style.setProperty("--row-space", `${(effectiveRowSpacing(layers) - 100) / 10}px`);
         style.setProperty("--badge-scale", String(effectiveBadgeSize(layers) / 100));
         setWeight(style, "header", contentFont, layers.headerWeight);
-        CONTENT_LEVELS.forEach((level, index) =>
-            style.setProperty(`--head-${index + 1}`, String(effectiveHeaderSize(layers, level) / 100)),
-        );
+        // --item-1 to --item-5 size each level's rows in the contents menu in the same way; levelMenu.css reads them.
+        CONTENT_LEVELS.forEach((level, index) => {
+            style.setProperty(`--head-${index + 1}`, String(effectiveHeaderSize(layers, level) / 100));
+            style.setProperty(`--item-${index + 1}`, String(effectiveItemSize(layers, level) / 100));
+        });
         apply(style, "app", findFont(fontsFor("app"), app.font), app, zoom);
         // App.css wraps or scrolls long code lines by this attribute.
         document.documentElement.dataset.codeLines = codeLines;
