@@ -5,20 +5,20 @@ import { LEVEL_NAMES, LEVEL_PREFIXES } from "../curriculum/levelLabels";
 import { findFont } from "../settings/fonts";
 import {
     CONTENT_LEVELS,
+    defaultTicked,
     effectiveHeaderWeight,
     effectiveItemWeight,
     fontsFor,
-    headerFollows,
     headerScaleChanged,
     headerWeightChanged,
     HEADING_SCALE_MAX,
     HEADING_SCALE_MIN,
     HEADING_SCALE_STEP,
-    itemFollows,
     itemScaleChanged,
     itemWeightChanged,
     resolveGroup,
 } from "../settings/fontSettingsSlice";
+import { headerFollows, itemFollows } from "../settings/isDefault";
 import { Description } from "./Description";
 import type { ReactNode } from "react";
 
@@ -59,6 +59,7 @@ export function HeaderSizeFields() {
                         step={HEADING_SCALE_STEP}
                         onSize={(value) => dispatch(headerScaleChanged({ level, value }))}
                         follows={headerFollows(layers, level)}
+                        onDefault={() => dispatch(defaultTicked({ sizes: "headerSizes", level }))}
                     />
                 ))}
             </LevelGroup>
@@ -100,6 +101,7 @@ export function ItemSizeFields() {
                         step={HEADING_SCALE_STEP}
                         onSize={(value) => dispatch(itemScaleChanged({ level, value }))}
                         follows={itemFollows(layers, level)}
+                        onDefault={() => dispatch(defaultTicked({ sizes: "itemSizes", level }))}
                     />
                 ))}
             </LevelGroup>

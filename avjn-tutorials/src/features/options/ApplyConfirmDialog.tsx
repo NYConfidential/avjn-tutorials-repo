@@ -2,11 +2,13 @@ import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { Dialog } from "../../components/Dialog";
 import { Tag } from "../../components/Tag";
 import { getVoiceList } from "../narration/speech";
-import { baseSaved, changesApplied, type FontScopeId } from "../settings/fontSettingsSlice";
+import { baseSaved, changesApplied, changesDiscarded, type FontScopeId } from "../settings/fontSettingsSlice";
 import { settingChanges } from "./changes";
 
 interface ApplyConfirmDialogProps {
     open: boolean;
+    /** The tab on screen, which is what Cancel puts back. */
+    tab: FontScopeId;
     onClose: () => void;
 }
 
@@ -17,8 +19,8 @@ function voiceName(uri: string): string {
     return getVoiceList().find((voice) => voice.voiceURI === uri)?.name ?? "Not on this device";
 }
 
-/** Asks before Apply saves: it lists what will change. Cancel saves nothing and leaves the changes on screen. */
-export function ApplyConfirmDialog({ open, onClose }: ApplyConfirmDialogProps) {
+/** Asks before Apply saves: it lists what will change. Cancel undoes the current tab's changes; closing the question keeps them. */
+export function ApplyConfirmDialog({ open, tab, onClose }: ApplyConfirmDialogProps) {
     const dispatch = useAppDispatch();
     const { current, applied } = useAppSelector((state) => state.fontSettings);
     const changes = settingChanges(applied, current, voiceName);
@@ -42,13 +44,23 @@ export function ApplyConfirmDialog({ open, onClose }: ApplyConfirmDialogProps) {
                         >
                             OK
                         </button>
-                        <button type="button" className="reset-button" onClick={onClose}>
+                        <button
+                            type="button"
+                            className="reset-button"
+                            onClick={() => {
+                                dispatch(changesDiscarded(tab));
+                                onClose();
+                            }}
+                        >
                             Cancel
                         </button>
                     </>
                 }
             >
-                <p>Clicking Apply applies these settings application-wide: on every page and in every tutorial.</p>
+                <p>
+                    OK applies these settings application-wide: on every page and in every tutorial. Cancel undoes the changes on
+                    the {TAB_NAMES[tab]} tab.
+                </p>
                 <h3 className="confirm-heading">What will change:</h3>
                 {changes.length === 0 && <p>Only your saved defaults; nothing on screen changes.</p>}
                 <ul className="confirm-changes">

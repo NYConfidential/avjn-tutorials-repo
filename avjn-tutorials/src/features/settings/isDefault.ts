@@ -1,0 +1,49 @@
+/*
+ * Whether a "Same as default" box is ticked. Only the Options window asks, so this stays out of the slice and of the
+ * first screen's script.
+ */
+import type { ContentLevel } from "../../types/lesson";
+import fontSettingsReducer, {
+    type DefaultTarget,
+    defaultTicked,
+    effectiveHeaderSize,
+    effectiveHeaderWeight,
+    effectiveItemSize,
+    effectiveItemWeight,
+    effectiveScale,
+    type FontField,
+    type FontLayers,
+    resolveGroup,
+} from "./fontSettingsSlice";
+
+/** Whether the target already shows its default. */
+export function isDefault(layers: FontLayers, target: DefaultTarget): boolean {
+    const state = { current: layers, applied: layers, defaults: layers };
+    const reset = fontSettingsReducer(state, defaultTicked(target)).current;
+
+    if ("level" in target) {
+        const { sizes, level } = target;
+        const size = sizes === "headerSizes" ? effectiveHeaderSize : effectiveItemSize;
+        const weight = sizes === "headerSizes" ? effectiveHeaderWeight : effectiveItemWeight;
+        return size(layers, level) === size(reset, level) && weight(layers, level) === weight(reset, level);
+    }
+
+    const { scope, fields } = target;
+
+    const shown = (from: FontLayers, field: FontField) => {
+        if (field === "scale") {
+            return effectiveScale(from, scope);
+        }
+        return (scope === "app" ? from.app : resolveGroup(from, scope))[field];
+    };
+
+    return fields.every((field) => shown(layers, field) === shown(reset, field));
+}
+
+export function headerFollows(layers: FontLayers, level: ContentLevel): boolean {
+    return isDefault(layers, { sizes: "headerSizes", level });
+}
+
+export function itemFollows(layers: FontLayers, level: ContentLevel): boolean {
+    return isDefault(layers, { sizes: "itemSizes", level });
+}

@@ -64,3 +64,23 @@ test("Refresh opens the update history, which closes back to the page", async ({
     await expect(viewer).toBeHidden();
     await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("Close turns into Apply after a change, and back after OK or Cancel", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Options" }).first().click();
+    const options = page.getByRole("dialog", { name: "Options" });
+    const footer = options.locator(".dialog-footer");
+    const question = page.getByRole("dialog", { name: "Apply these settings?" });
+    const size = options.getByLabel("Text font size", { exact: true });
+
+    for (const answer of ["Cancel", "OK"]) {
+        await expect(footer.getByRole("button", { name: "Close" })).toBeVisible();
+        await options.getByRole("button", { name: "Smaller text size" }).click();
+        await footer.getByRole("button", { name: "Apply" }).click();
+        await question.getByRole("button", { name: answer }).click();
+        await expect(size).toHaveValue(answer === "OK" ? "95" : "100");
+    }
+
+    await footer.getByRole("button", { name: "Close" }).click();
+    await expect(options).toBeHidden();
+});

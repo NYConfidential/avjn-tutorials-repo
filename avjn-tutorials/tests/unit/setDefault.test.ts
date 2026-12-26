@@ -1,8 +1,10 @@
 import {
+    appDefaultRestored,
     badgeSizeChanged,
     baseRestored,
     baseSaved,
     changesApplied,
+    changesDiscarded,
     contentWidthChanged,
     effectiveBadgeSize,
     effectiveHeaderSize,
@@ -21,6 +23,7 @@ import {
     sameLayers,
     scaleChanged,
     systemRestored,
+    tabBaseRestored,
 } from "../../src/features/settings/fontSettingsSlice";
 import fontSettingsReducer from "../../src/features/settings/fontSettingsSlice";
 import type { UnknownAction } from "@reduxjs/toolkit";
@@ -139,5 +142,54 @@ describe("Set as default", () => {
         expect(effectiveScale(state.current, "app")).toBe(125);
         expect(state.current.app.scale).toBe(100);
         expect(sameLayers(state.current, state.applied)).toBe(true);
+    });
+});
+
+describe("Reset to app default", () => {
+    it("makes a tab follow the Application again, past the tab's own default", () => {
+        const state = run(
+            scaleChanged({ scope: "menu", value: 85 }),
+            rowSpacingChanged(150),
+            baseSaved("menu"),
+            scaleChanged({ scope: "content", value: 80 }),
+            appDefaultRestored("menu"),
+        );
+
+        expect(state.current.menu).toEqual({});
+        expect(state.current.base.menu).toEqual({});
+        expect(effectiveRowSpacing(state.current)).toBe(100);
+        expect(state.current.content.scale).toBe(80);
+        expect(sameLayers(state.current, state.applied)).toBe(false);
+    });
+});
+
+describe("Reset to defaults on a part's tab", () => {
+    it("goes back to the tab's own default, and leaves the other tabs alone", () => {
+        const state = run(
+            rowSpacingChanged(150),
+            baseSaved("menu"),
+            rowSpacingChanged(75),
+            scaleChanged({ scope: "content", value: 80 }),
+            tabBaseRestored("menu"),
+        );
+
+        expect(effectiveRowSpacing(state.current)).toBe(150);
+        expect(state.current.content.scale).toBe(80);
+    });
+});
+
+describe("Cancel", () => {
+    it("undoes the current tab's changes only, back to that tab's default", () => {
+        const state = run(
+            rowSpacingChanged(150),
+            baseSaved("menu"),
+            rowSpacingChanged(75),
+            scaleChanged({ scope: "content", value: 80 }),
+            changesDiscarded("menu"),
+        );
+
+        expect(effectiveRowSpacing(state.current)).toBe(150);
+        expect(state.current.rowSpacing).toBe(100);
+        expect(state.current.content.scale).toBe(80);
     });
 });

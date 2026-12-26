@@ -2,7 +2,7 @@ import "./options.css";
 import { Dialog } from "../../components/Dialog";
 import { Tag } from "../../components/Tag";
 import { SAMPLE_ID, stopIfSpeaking } from "../narration/speech";
-import type { FontScopeId } from "../settings/fontSettingsSlice";
+import { FONT_SCOPE_IDS, type FontScopeId } from "../settings/fontSettingsSlice";
 import { ApplyConfirmDialog, SetDefaultConfirmDialog } from "./ApplyConfirmDialog";
 import { FontDefaultsButtons, FontSettingsPanel, type OptionsTab } from "./FontSettingsPanel";
 import { ViewerDialog } from "./ViewerDialog";
@@ -49,7 +49,11 @@ export function OptionsDialog({ open, onClose }: OptionsDialogProps) {
                 </Dialog>
                 {/* Beside the Options window, not inside it, so that closing this one leaves Options open. */}
                 <ViewerDialog viewer={open ? viewer : null} onClose={() => setViewer(null)} />
-                <ApplyConfirmDialog open={open && confirming} onClose={() => setConfirming(false)} />
+                <ApplyConfirmDialog
+                    open={open && confirming}
+                    tab={FONT_SCOPE_IDS.find((id) => id === active) ?? "app"}
+                    onClose={() => setConfirming(false)}
+                />
                 <SetDefaultConfirmDialog tab={open ? defaulting : null} onClose={() => setDefaulting(null)} />
             </>
         </Tag>

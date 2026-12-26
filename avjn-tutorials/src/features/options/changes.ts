@@ -35,7 +35,7 @@ const onOff = (value: boolean) => (value ? "On" : "Off");
 function fieldValue(layers: FontLayers, scope: FontScopeId, field: FontField): string {
     const value = layers[scope][field];
     if (value === undefined) {
-        return "Same as Application";
+        return "Same as default";
     }
     if (field === "font") {
         return findFont(fontsFor(scope), String(value)).label;

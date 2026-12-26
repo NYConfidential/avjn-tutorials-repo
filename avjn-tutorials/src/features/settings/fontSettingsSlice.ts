@@ -415,13 +415,38 @@ export function effectiveItemWeight(layers: FontLayers, level: ContentLevel): nu
     return layers.itemWeights[level] ?? (level === "module" ? strongWeight(layers.app.weight) : layers.app.weight);
 }
 
-/** Whether a level's header still has the Application's own size and weight. */
-export function headerFollows(layers: FontLayers, level: ContentLevel): boolean {
-    return layers.headerWeights[level] === undefined && effectiveHeaderSize(layers, level) === FACTORY_HEADING_SCALE;
-}
+/** What one "Same as default" box covers: fields of a tab's text, or one level's size and weight. */
+export type DefaultTarget =
+    { scope: FontScopeId; fields: readonly FontField[] } | { sizes: "headerSizes" | "itemSizes"; level: ContentLevel };
 
-export function itemFollows(layers: FontLayers, level: ContentLevel): boolean {
-    return layers.itemWeights[level] === undefined && effectiveItemSize(layers, level) === FACTORY_HEADING_SCALE;
+/**
+ * Puts the target back to its default: what the tab's own "Set as default" saved, or the Application's value where the
+ * tab saved none.
+ */
+function toDefault(layers: FontLayers, target: DefaultTarget) {
+    if ("level" in target) {
+        const { sizes, level } = target;
+        const weights = sizes === "headerSizes" ? "headerWeights" : "itemWeights";
+        layers[sizes][level] = 100;
+        const saved = layers.base[weights][level];
+        delete layers[weights][level];
+        if (saved !== undefined) {
+            layers[weights][level] = saved;
+        }
+        return;
+    }
+
+    const { scope, fields } = target;
+    for (const field of fields) {
+        const own = layers[scope] as Record<FontField, unknown>;
+        // A saved size reads 100% of itself; the Application tab's always does.
+        const saved = field === "scale" && (scope === "app" || layers.base[scope].scale !== undefined);
+        const value = saved ? 100 : layers.base[scope][field];
+        delete own[field];
+        if (value !== undefined) {
+            own[field] = value;
+        }
+    }
 }
 
 export function effectiveRowSpacing(layers: FontLayers): number {
@@ -532,7 +557,17 @@ function fromBase(base: FontChoices): FontChoices {
 
 /** The settings each tab holds. */
 const TAB_KEYS: Record<FontScopeId, readonly (keyof FontChoices)[]> = {
-    app: ["theme", "app", "followSystemSize", "showExamples", "showExercises", "speechRate", "speechVoice"],
+    app: [
+        "theme",
+        "app",
+        "followSystemSize",
+        "showExamples",
+        "examplesRevision",
+        "showExercises",
+        "exercisesRevision",
+        "speechRate",
+        "speechVoice",
+    ],
     menu: ["menu", "rowSpacing", "badgeSize", "itemSizes", "itemWeights"],
     code: ["code", "codeLines", "codeWidth", "codeComments", "codeFullScreen"],
     content: ["content", "contentWidth", "fitScreen", "headerSizes", "headerWeights"],
@@ -558,11 +593,6 @@ export function sameAsBase(layers: FontLayers): boolean {
 interface ScopePayload<T> {
     scope: FontScopeId;
     value: T;
-}
-
-interface FieldPayload {
-    group: FontGroupId;
-    field: FontField;
 }
 
 function setField<F extends FontField>(state: FontSettingsState, scope: FontScopeId, field: F, raw: unknown) {
@@ -689,30 +719,20 @@ const fontSettingsSlice = createSlice({
         speechVoiceChanged(state, action: PayloadAction<string>) {
             state.current.speechVoice = normaliseSpeechVoice(action.payload);
         },
-        /** Makes one field of a part follow the Application again. */
-        fieldInherited(state, action: PayloadAction<FieldPayload>) {
-            delete state.current[action.payload.group][action.payload.field];
-        },
-        /** Makes one field of a part its own, starting from the value it shows now. */
-        fieldCustomised(state, action: PayloadAction<FieldPayload>) {
-            const { group, field } = action.payload;
-            const unit = state.current.base[group].scale ?? 100;
-
-            const value =
-                field === "scale"
-                    ? (effectiveScale(state.current, group) * 100) / unit
-                    : resolveGroup(state.current, group)[field];
-
-            setField(state, group, field, value);
+        /** A ticked "Same as default" box. Like any change, it waits for Apply. */
+        defaultTicked(state, action: PayloadAction<DefaultTarget>) {
+            toDefault(state.current, action.payload);
         },
         /** Keeps the settings on screen and opens the app with them every time. */
         changesApplied(state) {
             state.applied = copyLayers(state.current);
             state.defaults = copyLayers(state.current);
         },
-        /** Cancel: puts back what the app had before the changes that aren't applied. */
-        changesDiscarded(state) {
-            state.current = copyLayers(state.applied);
+        /** Cancel on the Apply question: puts back what the app had on one tab. Other tabs' changes stay. */
+        changesDiscarded(state, action: PayloadAction<FontScopeId>) {
+            const keys = TAB_KEYS[action.payload];
+            copyKeys(state.applied, state.current, keys);
+            copyKeys(state.applied.base, state.current.base, keys);
         },
         /**
          * "Set as default": what the tab shows becomes its default, and its sliders read 100% from now on. It is saved at
@@ -768,6 +788,19 @@ const fontSettingsSlice = createSlice({
                 }
             }
         },
+        /** "Reset to defaults" on a part's tab: back to what the tab's own "Set as default" saved, else Application. */
+        tabBaseRestored(state, action: PayloadAction<FontGroupId>) {
+            copyKeys(fromBase(state.current.base), state.current, TAB_KEYS[action.payload]);
+        },
+        /**
+         * "Reset to app default", on a part's tab: everything on the tab follows the Application again, and the tab's own
+         * defaults are forgotten. Like any change, it waits for Apply.
+         */
+        appDefaultRestored(state, action: PayloadAction<FontGroupId>) {
+            const keys = TAB_KEYS[action.payload];
+            copyKeys(factoryFontLayers, state.current, keys);
+            copyKeys(factoryFontLayers, state.current.base, keys);
+        },
         /** Shows the user's defaults on every tab. Like any change, it waits for Apply. */
         baseRestored(state) {
             restore(state, state.current.base);
@@ -797,11 +830,12 @@ export const {
     codeCommentsChanged,
     speechRateChanged,
     speechVoiceChanged,
-    fieldInherited,
-    fieldCustomised,
+    defaultTicked,
     changesApplied,
     changesDiscarded,
     baseSaved,
     baseRestored,
+    appDefaultRestored,
+    tabBaseRestored,
 } = fontSettingsSlice.actions;
 export default fontSettingsSlice.reducer;

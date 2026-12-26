@@ -17,11 +17,10 @@ interface FontControlProps {
     max: number;
     step: number;
     onSize: (size: number) => void;
-    /**
-     * Whether it still has the Application's own size and weight. It is only shown, never clicked. Left out where there
-     * is nothing to follow.
-     */
+    /** Whether its size and weight are the default ones. Left out where there is no default to show. */
     follows?: boolean;
+    /** Puts the default size and weight back. */
+    onDefault?: () => void;
 }
 
 /** The heading's size at 100%. */
@@ -32,7 +31,7 @@ const TITLE_EM = 0.88;
  * the values it is given and reports what the reader picks.
  */
 export function FontControl(props: FontControlProps) {
-    const { title, badge, font, weight, onWeight, size, min, max, step, onSize, follows } = props;
+    const { title, badge, font, weight, onWeight, size, min, max, step, onSize, follows, onDefault } = props;
     const id = useId();
     const shown = resolveWeight(font, weight);
     const look = { fontFamily: font.stack, fontWeight: shown.weight, WebkitTextStrokeWidth: shown.stroke };
@@ -52,8 +51,8 @@ export function FontControl(props: FontControlProps) {
                     </label>
                     {follows !== undefined && (
                         <label className="font-control-follows">
-                            <input type="checkbox" checked={follows} disabled />
-                            Same as Application
+                            <input type="checkbox" checked={follows} disabled={follows} onChange={onDefault} />
+                            Same as default
                         </label>
                     )}
                 </div>

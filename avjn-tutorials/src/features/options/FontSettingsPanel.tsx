@@ -24,8 +24,8 @@ import {
 } from "../narration/voiceLanguages";
 import { findFont, resolveWeight, strongWeight } from "../settings/fonts";
 import {
+    appDefaultRestored,
     baseRestored,
-    changesDiscarded,
     CODE_COMMENTS,
     CODE_FALLBACK_FONT,
     CODE_LINES,
@@ -42,13 +42,13 @@ import {
     CONTENT_WIDTH_MIN,
     CONTENT_WIDTH_STEP,
     contentWidthChanged,
+    type DefaultTarget,
+    defaultTicked,
     differsFromBase,
     effectiveScale,
     effectiveWidth,
     FACTORY_CODE_WIDTH,
     FACTORY_SPEECH_RATE,
-    fieldCustomised,
-    fieldInherited,
     fitScreenChanged,
     FONT_FIELDS,
     FONT_GROUP_IDS,
@@ -61,11 +61,8 @@ import {
     type FontGroupId,
     type FontGroupSettings,
     type FontLayers,
-    type FontOverrides,
     type FontScopeId,
     fontsFor,
-    headerFollows,
-    itemFollows,
     resolveGroup,
     sameAsBase,
     sameLayers,
@@ -78,9 +75,12 @@ import {
     speechRateChanged,
     speechVoiceChanged,
     systemRestored,
+    tabBaseRestored,
     themeChanged,
     weightChanged,
 } from "../settings/fontSettingsSlice";
+import fontSettingsReducer from "../settings/fontSettingsSlice";
+import { headerFollows, isDefault, itemFollows } from "../settings/isDefault";
 import { systemScale } from "../settings/systemSize";
 import { THEMES } from "../settings/theme";
 import { useShowUsage } from "../usage/owner";
@@ -136,7 +136,10 @@ function listNames(names: readonly string[]): string {
 
 /** What a part has of its own, in words: its own font, size or weight, and any level with its own. */
 function ownNames(layers: FontLayers, group: FontGroupId): string[] {
-    const names = FONT_FIELDS.filter((field) => layers[group][field] !== undefined).map((field) => FIELD_NAMES[field]);
+    const names = FONT_FIELDS.filter((field) => !isDefault(layers, { scope: group, fields: [field] })).map(
+        (field) => FIELD_NAMES[field],
+    );
+
     if (group === "menu" && !CONTENT_LEVELS.every((level) => itemFollows(layers, level))) {
         names.push("menu item sizes or weights");
     }
@@ -250,10 +253,10 @@ function ScopeNote() {
                 </p>
                 <Description name="About Apply and defaults">
                     <p className="field-note">
-                        Every change shows right away. Apply keeps it, also the next time you open the app. Set as default makes
-                        this tab&rsquo;s settings your own starting point, shown as 100%; on the Application tab it also makes the
-                        other tabs follow Application again. Reset to defaults, there too, takes every tab back to your starting
-                        point.
+                        Every change shows right away, and Apply keeps it. Set as default makes this tab&rsquo;s settings your
+                        starting point, shown as 100%. On the Application tab it is the starting point for every tab; on another
+                        tab it is that tab&rsquo;s own. Reset to defaults goes back to it, and Reset to app default goes back to
+                        the Application&rsquo;s. Reset to system default goes back to the device&rsquo;s.
                     </p>
                 </Description>
             </div>
@@ -334,20 +337,16 @@ function GroupFields({ group }: { group: FontGroupId }) {
                     <p className="field-note">
                         {custom.length === 0
                             ? "Follows the Application settings."
-                            : `Own ${listNames(custom)}; the rest follows Application. Reset to defaults on the Application tab goes back to your defaults.`}
+                            : `Own ${listNames(custom)}; the rest follows Application. Reset to app default, below, makes this tab follow Application again.`}
                     </p>
                 </Description>
                 <FontFields
                     scope={group}
                     values={values}
-                    own={own}
                     fontNote={fontNote}
                     onFont={(value) => dispatch(fontChanged({ scope: group, value }))}
                     onScale={(value) => dispatch(scaleChanged({ scope: group, value }))}
                     onWeight={(value) => dispatch(weightChanged({ scope: group, value }))}
-                    onInheritChange={(inherit) =>
-                        dispatch(inherit ? fieldInherited({ group, field: "font" }) : fieldCustomised({ group, field: "font" }))
-                    }
                 />
                 {group === "menu" && <ItemSizeFields />}
                 {group === "content" && <HeaderSizeFields />}
@@ -916,66 +915,73 @@ interface FontDefaultsButtonsProps {
 }
 
 /**
- * The bottom buttons of the Options window: Set as default on the settings tabs, then Cancel and Apply. Set as default
- * saves what the tab shows as the user's own default, so its sliders read 100%. Apply keeps the settings on screen, for
- * this visit and every later one. Cancel drops what isn't applied and closes the window; the × button closes it and
- * leaves the changes on screen. The Application tab also has Reset to defaults, which takes every tab back to the saved
- * defaults; like any change it waits for Apply.
+ * The bottom buttons of the Options window: the resets above, Set as default and Close below; Close turns into Apply once
+ * something changes. There are three levels of defaults: the device's (Reset to system default, on the Application tab),
+ * the Application's (its Set as default) and each part's own (its tab's Set as default). Reset to defaults goes back to
+ * the tab's own level and Reset to app default, on a part's tab, to the Application's. Both wait for Apply.
  */
 export function FontDefaultsButtons({ tab, onSetDefault, onApply, onClose }: FontDefaultsButtonsProps) {
     const dispatch = useAppDispatch();
-    const { current, applied } = useAppSelector((state) => state.fontSettings);
+    const state = useAppSelector((store) => store.fontSettings);
+    const { current, applied } = state;
     const pending = !sameLayers(current, applied);
-    const scope = FONT_SCOPE_IDS.find((id) => id === tab);
+    const found = FONT_SCOPE_IDS.find((id) => id === tab);
+    // The Usage tab has no settings, so it has only Close or Apply.
+    const scope = found ?? "app";
+    const reset = scope === "app" ? baseRestored() : tabBaseRestored(scope);
+    const canReset = scope === "app" ? !sameAsBase(current) : differsFromBase(current, scope);
 
     return (
         <Tag name="FooterButtons">
             <>
-                {tab === "app" && (
-                    <button
-                        type="button"
-                        className="reset-button"
-                        disabled={sameAsBase(current)}
-                        title="Shows your defaults on every tab. Apply keeps them."
-                        onClick={() => dispatch(baseRestored())}
-                    >
-                        Reset to defaults
-                    </button>
-                )}
-                {scope && (
-                    <button
-                        type="button"
-                        className="reset-button"
-                        disabled={!differsFromBase(current, scope)}
-                        title={
-                            scope === "app"
-                                ? "Saves these as the default for the whole app; the other tabs follow them"
-                                : "Saves this tab’s settings as your default, shown as 100%"
-                        }
-                        onClick={() => onSetDefault(scope)}
-                    >
-                        Set as default
-                    </button>
+                {found && (
+                    <>
+                        <button
+                            type="button"
+                            className="reset-button"
+                            disabled={!canReset}
+                            title={
+                                scope === "app"
+                                    ? "Shows your defaults on every tab. Apply keeps them."
+                                    : "Goes back to this tab’s own saved default. Apply keeps it."
+                            }
+                            onClick={() => dispatch(reset)}
+                        >
+                            Reset to defaults
+                        </button>
+                        {scope !== "app" && (
+                            <button
+                                type="button"
+                                className="reset-button"
+                                disabled={sameLayers(current, fontSettingsReducer(state, appDefaultRestored(scope)).current)}
+                                title="Makes everything on this tab follow Application again. Apply keeps it."
+                                onClick={() => dispatch(appDefaultRestored(scope))}
+                            >
+                                Reset to app default
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            className="reset-button"
+                            disabled={!differsFromBase(current, scope)}
+                            title={
+                                scope === "app"
+                                    ? "Saves these as the default for the whole app; the other tabs follow them"
+                                    : "Saves this tab’s settings as your default, shown as 100%"
+                            }
+                            onClick={() => onSetDefault(scope)}
+                        >
+                            Set as default
+                        </button>
+                    </>
                 )}
                 <button
                     type="button"
-                    className="reset-button"
-                    title="Drops the changes that aren’t applied and closes the Options window"
-                    onClick={() => {
-                        dispatch(changesDiscarded());
-                        onClose();
-                    }}
+                    className={pending ? "reset-button primary" : "reset-button"}
+                    title={pending ? "Keeps these settings, also the next time you open the app" : "Closes the Options window"}
+                    onClick={pending ? onApply : onClose}
                 >
-                    Cancel
-                </button>
-                <button
-                    type="button"
-                    className="reset-button primary"
-                    disabled={!pending}
-                    title="Keeps these settings, also the next time you open the app"
-                    onClick={onApply}
-                >
-                    Apply
+                    {pending ? "Apply" : "Close"}
                 </button>
             </>
         </Tag>
@@ -1028,18 +1034,19 @@ interface FontFieldsProps {
     scope: FontScopeId;
     /** The values in use, resolved from the Application settings where the part follows them. */
     values: FontGroupSettings;
-    /** The part's own choices. Left out on the Application tab, which follows nothing. */
-    own?: FontOverrides;
     fontNote?: string;
     onFont: (value: string) => void;
     onScale: (value: number) => void;
     onWeight: (value: number) => void;
-    onInheritChange?: (inherit: boolean) => void;
 }
 
 const TEXT_TITLES: Record<FontScopeId, string> = { app: "Text", menu: "Menu", code: "Code text", content: "Lesson text" };
 
-function FontFields({ scope, values, own, fontNote, onFont, onScale, onWeight, onInheritChange }: FontFieldsProps) {
+function FontFields({ scope, values, fontNote, onFont, onScale, onWeight }: FontFieldsProps) {
+    const dispatch = useAppDispatch();
+    const layers = useAppSelector((state) => state.fontSettings.current);
+    const fontTarget: DefaultTarget = { scope, fields: ["font"] };
+    const textTarget: DefaultTarget = { scope, fields: ["scale", "weight"] };
     const fonts = fontsFor(scope);
     const font = findFont(fonts, values.font);
     const id = useId();
@@ -1050,9 +1057,10 @@ function FontFields({ scope, values, own, fontNote, onFont, onScale, onWeight, o
                 <div className="field">
                     <div className="field-label-row">
                         <label htmlFor={`${id}-font`}>Font</label>
-                        {own && onInheritChange && (
-                            <InheritToggle inherited={own.font === undefined} onChange={onInheritChange} />
-                        )}
+                        <DefaultToggle
+                            checked={isDefault(layers, fontTarget)}
+                            onCheck={() => dispatch(defaultTicked(fontTarget))}
+                        />
                     </div>
                     <select id={`${id}-font`} value={font.id} onChange={(e) => onFont(e.target.value)}>
                         {fonts.map((option) => (
@@ -1087,7 +1095,8 @@ function FontFields({ scope, values, own, fontNote, onFont, onScale, onWeight, o
                                 max={FONT_SCALE_MAX}
                                 step={FONT_SCALE_STEP}
                                 onSize={onScale}
-                                follows={own && own.scale === undefined && own.weight === undefined}
+                                follows={isDefault(layers, textTarget)}
+                                onDefault={() => dispatch(defaultTicked(textTarget))}
                             />
                         </div>
                         <FontPreview scope={scope} values={values} />
@@ -1098,14 +1107,14 @@ function FontFields({ scope, values, own, fontNote, onFont, onScale, onWeight, o
     );
 }
 
-/** Shows whether a field follows Application or is the part's own, and switches between the two. */
-function InheritToggle({ inherited, onChange }: { inherited: boolean; onChange: (inherit: boolean) => void }) {
+/** Ticked while a field shows its default; ticking it puts the default back. Changing the field unticks it. */
+function DefaultToggle({ checked, onCheck }: { checked: boolean; onCheck: () => void }) {
     return (
         <span className="field-source-row">
-            {!inherited && <span className="field-source custom">Custom</span>}
+            {!checked && <span className="field-source custom">Custom</span>}
             <label className="inherit-toggle">
-                <input type="checkbox" checked={inherited} onChange={(e) => onChange(e.target.checked)} />
-                Same as Application
+                <input type="checkbox" checked={checked} disabled={checked} onChange={onCheck} />
+                Same as default
             </label>
         </span>
     );

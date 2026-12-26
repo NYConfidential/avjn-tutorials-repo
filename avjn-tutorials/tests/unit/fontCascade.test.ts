@@ -1,19 +1,21 @@
 import {
     baseSaved,
+    defaultTicked,
     effectiveHeaderWeight,
     effectiveItemSize,
     effectiveItemWeight,
-    headerFollows,
+    effectiveScale,
     headerScaleChanged,
     headerWeightChanged,
     initialFontSettings,
-    itemFollows,
     itemScaleChanged,
     itemWeightChanged,
+    scaleChanged,
     systemRestored,
     weightChanged,
 } from "../../src/features/settings/fontSettingsSlice";
 import reducer from "../../src/features/settings/fontSettingsSlice";
+import { headerFollows, isDefault, itemFollows } from "../../src/features/settings/isDefault";
 import { loadFontSettings, migrateV2FontSettings } from "../../src/features/settings/persistence";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -96,5 +98,20 @@ describe("settings saved before each level had its own weight", () => {
 
         expect(effectiveItemSize(layers, "module")).toBe(110);
         expect(layers.menu.scale).toBeUndefined();
+    });
+});
+
+describe("Same as default", () => {
+    it("is unticked by a different value, and ticking it goes back to the tab's own default", () => {
+        const target = { scope: "content", fields: ["scale", "weight"] } as const;
+        const saved = run(scaleChanged({ scope: "content", value: 80 }), baseSaved("content"));
+        expect(isDefault(saved.current, target)).toBe(true);
+
+        const changed = reducer(saved, scaleChanged({ scope: "content", value: 120 }));
+        expect(isDefault(changed.current, target)).toBe(false);
+
+        const ticked = reducer(changed, defaultTicked(target));
+        expect(isDefault(ticked.current, target)).toBe(true);
+        expect(effectiveScale(ticked.current, "content")).toBe(effectiveScale(saved.current, "content"));
     });
 });
