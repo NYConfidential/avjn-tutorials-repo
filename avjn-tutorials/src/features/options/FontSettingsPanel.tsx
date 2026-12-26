@@ -246,9 +246,9 @@ function ScopeNote() {
                 </p>
                 <Description name="About Apply and defaults">
                     <p className="field-note">
-                        Every change shows right away. Apply keeps it, also the next time you open the app. Set default makes this
-                        tab&rsquo;s settings your own starting point, shown as 100%; on the Application tab it also makes the
-                        other tabs follow Application again. Reset default, there too, takes every tab back to your starting
+                        Every change shows right away. Apply keeps it, also the next time you open the app. Set as default makes
+                        this tab&rsquo;s settings your own starting point, shown as 100%; on the Application tab it also makes the
+                        other tabs follow Application again. Reset to defaults, there too, takes every tab back to your starting
                         point.
                     </p>
                 </Description>
@@ -387,7 +387,7 @@ function GroupFields({ group }: { group: FontGroupId }) {
 
 /**
  * The width of the lesson column: text, headings, code boxes, quizzes and the Quizzes and Interview Questions pages.
- * Only the Contents tab has it, so it has no "Same as Application" switch; Reset default on the Application tab takes it back to the saved default.
+ * Only the Contents tab has it, so it has no "Same as Application" switch; Reset to defaults on the Application tab takes it back to the saved default.
  */
 function ContentWidthField() {
     const dispatch = useAppDispatch();
@@ -458,7 +458,7 @@ function ContentWidthField() {
 
 /**
  * The width the C# examples are formatted for, from 40 to 120 characters, shown as 50% to 150% of the factory 80. Only the Code tab has it, so it has no "Same
- * as Application" switch; Reset default on the Application tab sets it back to 80.
+ * as Application" switch; Reset to defaults on the Application tab sets it back to 80.
  */
 function CodeWidthField() {
     const dispatch = useAppDispatch();
@@ -520,7 +520,7 @@ function CodeWidthField() {
 /**
  * Where an output comment, such as "// Output 1: …" at the end of a line that prints, shows. Every other comment
  * explains the code and always sits on its own line above it, so this setting never moves one. Only the Code tab has
- * it, so it has no "Same as Application" switch; Reset default on the Application tab sets it back to the line below when the line is too long.
+ * it, so it has no "Same as Application" switch; Reset to defaults on the Application tab sets it back to the line below when the line is too long.
  */
 function CodeCommentsField() {
     const dispatch = useAppDispatch();
@@ -568,7 +568,7 @@ function CodeCommentsField() {
 }
 
 /**
- * What long code lines do. Only the Code tab has it, so it has no "Same as Application" switch; Reset default on the
+ * What long code lines do. Only the Code tab has it, so it has no "Same as Application" switch; Reset to defaults on the
  * Application tab sets it back to wrapping on narrow screens.
  */
 function CodeLinesField() {
@@ -613,7 +613,7 @@ function CodeLinesField() {
 }
 
 /**
- * Whether examples and exercises have a Full screen button. Only the Code tab has it; Reset default on the
+ * Whether examples and exercises have a Full screen button. Only the Code tab has it; Reset to defaults on the
  * Application tab shows the button again.
  */
 function CodeFullScreenField() {
@@ -712,7 +712,7 @@ function SystemDefaultField() {
                         </button>
                         <Description name="About system default">
                             <p className="field-note">
-                                Puts every setting on every tab back to follow this device. Set default, below, then saves your
+                                Puts every setting on every tab back to follow this device. Set as default, below, then saves your
                                 own starting point for the whole app.
                             </p>
                         </Description>
@@ -940,7 +940,7 @@ interface FontDefaultsButtonsProps {
 }
 
 /**
- * The bottom row of the Options window: Set default on the settings tabs, then Apply and Close. Set default saves
+ * The bottom row of the Options window: Set as default on the settings tabs, then Apply and Close. Set as default saves
  * what the tab shows as the user's own default, so its sliders read 100%. Apply keeps the settings on screen, for this
  * visit and every later one, and Close closes the window, the same as the × button. The Application tab also has Reset
  * to defaults, which takes every tab back to the saved defaults; like any change it waits for Apply.
@@ -962,7 +962,7 @@ export function FontDefaultsButtons({ tab, onSetDefault, onApply, onClose }: Fon
                         title="Shows your defaults on every tab. Apply keeps them."
                         onClick={() => dispatch(baseRestored())}
                     >
-                        Reset default
+                        Reset to defaults
                     </button>
                 )}
                 {scope && (
@@ -977,7 +977,7 @@ export function FontDefaultsButtons({ tab, onSetDefault, onApply, onClose }: Fon
                         }
                         onClick={() => onSetDefault(scope)}
                     >
-                        Set default
+                        Set as default
                     </button>
                 )}
                 <button

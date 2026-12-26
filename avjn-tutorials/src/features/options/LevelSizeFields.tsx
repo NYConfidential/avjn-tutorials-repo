@@ -24,7 +24,7 @@ import { type CSSProperties, type ReactNode, useId } from "react";
 
 /**
  * The headers on the lesson pages: a size for each level and one weight for all, apart from the text size; they keep the
- * text's font. Only the Contents tab has them; Reset default on the Application tab sets them back to 100%.
+ * text's font. Only the Contents tab has them; Reset to defaults on the Application tab sets them back to 100%.
  */
 export function HeaderSizeFields() {
     const dispatch = useAppDispatch();

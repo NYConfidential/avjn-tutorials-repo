@@ -35,7 +35,7 @@ test("the update bar stays above the Quiz window", async ({ page }) => {
     await expectBarAbove(page, ".practice-panel");
 });
 
-test("Set default asks first", async ({ page }) => {
+test("Set as default asks first", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Options" }).first().click();
     const options = page.getByRole("dialog", { name: "Options" });
@@ -44,12 +44,12 @@ test("Set default asks first", async ({ page }) => {
     const size = options.getByLabel("Font size", { exact: true });
     await expect(size).toHaveValue("95");
 
-    const question = page.getByRole("dialog", { name: "Set default?" });
-    await options.getByRole("button", { name: "Set default", exact: true }).click();
+    const question = page.getByRole("dialog", { name: "Set as default?" });
+    await options.getByRole("button", { name: "Set as default", exact: true }).click();
     await question.getByRole("button", { name: "Cancel" }).click();
     await expect(size).toHaveValue("95");
 
-    await options.getByRole("button", { name: "Set default", exact: true }).click();
+    await options.getByRole("button", { name: "Set as default", exact: true }).click();
     await question.getByRole("button", { name: "OK" }).click();
     await expect(size).toHaveValue("100");
 });
