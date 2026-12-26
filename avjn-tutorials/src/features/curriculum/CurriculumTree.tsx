@@ -7,7 +7,7 @@ import { STACKED_QUERY } from "../layout/useSidebarWidth";
 import { fetchModuleContent } from "../lessons/lessonsSlice";
 import { leaveMenuStep } from "../navigation/history";
 import { Highlighted } from "../search/Highlighted";
-import { SearchPanel } from "../search/SearchPanel";
+import { SearchSlot } from "../search/SearchSlot";
 import { useMenuSearch } from "../search/useMenuSearch";
 import { uiZoom } from "../settings/uiZoom";
 import { anchorSelected, assessmentAnchorSelected, assessmentSelected, nodeSelected, practiceFromSet } from "./curriculumSlice";
@@ -560,8 +560,7 @@ export function CurriculumTree({ modules, onPick }: Props) {
     return (
         <Tag name="CurriculumTree">
             <nav className="curriculum-tree" aria-label="Contents">
-                {searchOpen && <SearchPanel search={search} />}
-                {renderBulkActions("top")}
+                <SearchSlot open={searchOpen} search={search} actions={renderBulkActions("top")} />
                 <ul role="tree" aria-label="Contents" ref={treeRef} onKeyDown={onKeyDown}>
                     {items.map((item, i) => renderItem(item, i, items))}
                 </ul>

@@ -5,9 +5,15 @@ import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 /** What besides the titles a search looks through. */
 export type SearchArea = "text" | "types" | "quizzes" | "interview";
 
+/** Where in a word a match may be: anywhere in it, at its start, or all of it. */
+export type WordPart = "contains" | "starts" | "word";
+
+/** The id of the search box, which the header's Search button gives the keyboard. */
+export const SEARCH_INPUT_ID = "menu-search";
+
 export interface SearchOptions {
     matchCase: boolean;
-    wholeWord: boolean;
+    part: WordPart;
     /** The words as typed, or each word wherever it is. */
     match: "phrase" | "any";
     areas: Record<SearchArea, boolean>;
@@ -24,18 +30,28 @@ export interface SearchState {
 
 export const DEFAULT_OPTIONS: SearchOptions = {
     matchCase: false,
-    wholeWord: false,
+    part: "contains",
     match: "phrase",
-    areas: { text: true, types: false, quizzes: false, interview: false },
-    code: false,
+    areas: { text: true, types: true, quizzes: true, interview: true },
+    code: true,
     regex: false,
 };
 
-const STORAGE_KEY = "csharp-tutorial:search-options";
+const STORAGE_KEY = "csharp-tutorial:search-options:v2";
+const V1_STORAGE_KEY = "csharp-tutorial:search-options";
+
+type SavedOptions = Partial<SearchOptions> & { wholeWord?: boolean };
+
+/** The first version's choices carry over, except where to look, which now starts as everywhere. */
+function fromV1(): SavedOptions {
+    const { matchCase, match, regex, wholeWord } = JSON.parse(localStorage.getItem(V1_STORAGE_KEY) ?? "{}") as SavedOptions;
+    return JSON.parse(JSON.stringify({ matchCase, match, regex, part: wholeWord ? "word" : undefined })) as SavedOptions;
+}
 
 function loadOptions(): SearchOptions {
     try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as Partial<SearchOptions>;
+        const stored = localStorage.getItem(STORAGE_KEY);
+        const saved = stored ? (JSON.parse(stored) as SavedOptions) : fromV1();
         return { ...DEFAULT_OPTIONS, ...saved, areas: { ...DEFAULT_OPTIONS.areas, ...saved.areas } };
     } catch {
         return DEFAULT_OPTIONS;
