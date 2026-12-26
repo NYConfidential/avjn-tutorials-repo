@@ -5,7 +5,6 @@ import { AppVersion } from "./components/AppVersion";
 import { StatusMessage } from "./components/StatusMessage";
 import { Tag } from "./components/Tag";
 import { UpdateBar } from "./components/UpdateBar";
-import { AssessmentPage } from "./features/assessments/AssessmentPage";
 import { CurriculumTree } from "./features/curriculum/CurriculumTree";
 import { useCurriculum } from "./features/curriculum/useCurriculum";
 import { STACKED_QUERY, useSidebarOpen, useSidebarWidth } from "./features/layout/useSidebarWidth";
@@ -23,6 +22,10 @@ import { flushSync } from "react-dom";
 
 // Loaded apart from the first screen's script, which is at its limit.
 const Splitter = lazy(async () => ({ default: (await import("./features/layout/Splitter")).Splitter }));
+
+const AssessmentPage = lazy(async () => ({
+    default: (await import("./features/assessments/AssessmentPage")).AssessmentPage,
+}));
 
 function App() {
     const dispatch = useAppDispatch();
@@ -208,7 +211,13 @@ function App() {
                     )}
                     <Tag name="Main">
                         <main className="app-main">
-                            {showingAssessment ? <AssessmentPage /> : <LessonPage onPick={onPick} />}
+                            {showingAssessment ? (
+                                <Suspense>
+                                    <AssessmentPage />
+                                </Suspense>
+                            ) : (
+                                <LessonPage onPick={onPick} />
+                            )}
                         </main>
                     </Tag>
                 </div>

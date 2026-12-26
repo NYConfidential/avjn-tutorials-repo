@@ -666,6 +666,10 @@ const fontSettingsSlice = createSlice({
             state.applied = copyLayers(state.current);
             state.defaults = copyLayers(state.current);
         },
+        /** Cancel: puts back what the app had before the changes that aren't applied. */
+        changesDiscarded(state) {
+            state.current = copyLayers(state.applied);
+        },
         /**
          * "Set as default": what the tab shows becomes its default, and its sliders read 100% from now on. It is saved at
          * once. A part's tab saves only itself; the Application tab also makes every part follow it again.
@@ -745,6 +749,7 @@ export const {
     fieldInherited,
     fieldCustomised,
     changesApplied,
+    changesDiscarded,
     baseSaved,
     baseRestored,
 } = fontSettingsSlice.actions;
