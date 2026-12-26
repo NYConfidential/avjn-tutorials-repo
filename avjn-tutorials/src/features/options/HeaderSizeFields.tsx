@@ -34,10 +34,6 @@ export function HeaderSizeFields() {
                     <span>Header font size</span>
                     {custom && <span className="field-source custom">Custom</span>}
                 </div>
-                {CONTENT_LEVELS.map((level, index) => (
-                    <HeaderSizeRow key={level} level={level} depth={index + 1} />
-                ))}
-                <HeaderWeightField />
                 <Description name="About header sizes">
                     <p className="field-note">
                         The headers on the lesson pages, and the contents menu&rsquo;s badges at the same level, without changing
@@ -45,6 +41,10 @@ export function HeaderSizeFields() {
                         content&rsquo;s.
                     </p>
                 </Description>
+                {CONTENT_LEVELS.map((level, index) => (
+                    <HeaderSizeRow key={level} level={level} depth={index + 1} />
+                ))}
+                <HeaderWeightField />
             </div>
         </Tag>
     );

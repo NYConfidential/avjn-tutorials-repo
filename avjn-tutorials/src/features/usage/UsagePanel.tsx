@@ -136,6 +136,13 @@ function Numbers({ usage }: { usage: Usage }) {
     return (
         <Tag name="UsageNumbers">
             <>
+                <Description name="About these numbers">
+                    <p className="field-note">
+                        Resource group {usage.resourceGroup}. Read from Azure{" "}
+                        {new Date(usage.fetchedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}; Azure's
+                        cost figures can be a day behind. The limits are those of the free plans, and the day is counted in UTC.
+                    </p>
+                </Description>
                 <Section title="Cost this month" error={"error" in cost ? cost.error : undefined}>
                     {!("error" in cost) && (
                         <>
@@ -176,14 +183,6 @@ function Numbers({ usage }: { usage: Usage }) {
                         </dl>
                     )}
                 </Section>
-
-                <Description name="About these numbers">
-                    <p className="field-note">
-                        Resource group {usage.resourceGroup}. Read from Azure{" "}
-                        {new Date(usage.fetchedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}; Azure's
-                        cost figures can be a day behind. The limits are those of the free plans, and the day is counted in UTC.
-                    </p>
-                </Description>
             </>
         </Tag>
     );

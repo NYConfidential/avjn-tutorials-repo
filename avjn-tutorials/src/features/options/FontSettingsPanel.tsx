@@ -265,13 +265,6 @@ function AppFields({ onOpenViewer }: { onOpenViewer: (viewer: Viewer) => void })
         <Tag name="AppFields">
             <>
                 <ScopeHeading scope="app" />
-                <FontFields
-                    scope="app"
-                    values={layers.app}
-                    onFont={(value) => dispatch(fontChanged({ scope: "app", value }))}
-                    onScale={(value) => dispatch(scaleChanged({ scope: "app", value }))}
-                    onWeight={(value) => dispatch(weightChanged({ scope: "app", value }))}
-                />
                 <div className="app-followers" role="group" aria-label="Which parts follow these settings">
                     <Description name="About the other tabs">
                         <ul>
@@ -296,6 +289,13 @@ function AppFields({ onOpenViewer }: { onOpenViewer: (viewer: Viewer) => void })
                         </ul>
                     </Description>
                 </div>
+                <FontFields
+                    scope="app"
+                    values={layers.app}
+                    onFont={(value) => dispatch(fontChanged({ scope: "app", value }))}
+                    onScale={(value) => dispatch(scaleChanged({ scope: "app", value }))}
+                    onWeight={(value) => dispatch(weightChanged({ scope: "app", value }))}
+                />
                 <ShowFields />
                 {canSpeak && <SpeechRateField />}
                 {canSpeak && <SpeechVoiceField />}
@@ -399,6 +399,12 @@ function ContentWidthField() {
     return (
         <Tag name="ContentWidthField">
             <div className="field content-width-field">
+                <Description name="About lesson width">
+                    <p className="field-note">
+                        How much of the room for the lesson its text, code boxes and quizzes take. Above 100% the page scrolls
+                        sideways. Fit to screen fills the screen, with only a small margin at the edges.
+                    </p>
+                </Description>
                 <div className="field-label-row">
                     <label htmlFor={`${id}-width`}>Width</label>
                     <label className="inherit-toggle">
@@ -444,12 +450,6 @@ function ContentWidthField() {
                         Variables hold values your program works with. Each one has a type, a name and a value.
                     </p>
                 </div>
-                <Description name="About lesson width">
-                    <p className="field-note">
-                        How much of the room for the lesson its text, code boxes and quizzes take. Above 100% the page scrolls
-                        sideways. Fit to screen fills the screen, with only a small margin at the edges.
-                    </p>
-                </Description>
             </div>
         </Tag>
     );
@@ -470,6 +470,14 @@ function CodeWidthField() {
     return (
         <Tag name="CodeWidthField">
             <div className="field code-width-field">
+                <Description name="About code width">
+                    <p className="field-note">
+                        Lays out the C# examples, as CSharpier would, for lines of at most {width} characters: a smaller width
+                        breaks long statements over more lines, a larger one keeps more on each line. The code boxes always take
+                        the whole width of the lesson; Long lines above says what happens to a line that is still too long for its
+                        box.
+                    </p>
+                </Description>
                 <div className="field-label-row">
                     <label htmlFor={`${id}-code-width`}>Format code for</label>
                     {width !== baseWidth && <span className="field-source custom">Custom</span>}
@@ -503,14 +511,6 @@ function CodeWidthField() {
                     </button>
                     <output htmlFor={`${id}-code-width`}>{percent}%</output>
                 </div>
-                <Description name="About code width">
-                    <p className="field-note">
-                        Lays out the C# examples, as CSharpier would, for lines of at most {width} characters: a smaller width
-                        breaks long statements over more lines, a larger one keeps more on each line. The code boxes always take
-                        the whole width of the lesson; Long lines above says what happens to a line that is still too long for its
-                        box.
-                    </p>
-                </Description>
             </div>
         </Tag>
     );
@@ -531,6 +531,19 @@ function CodeCommentsField() {
         <Tag name="CodeCommentsField">
             <fieldset className="field code-lines-options">
                 <legend>Output comments</legend>
+                <Description name="About output comments">
+                    <ul>
+                        {CODE_COMMENTS.map((value) => (
+                            <li key={value}>
+                                <strong>{CODE_COMMENTS_LABELS[value].label}:</strong> {CODE_COMMENTS_LABELS[value].hint}
+                            </li>
+                        ))}
+                    </ul>
+                    <p className="field-note">
+                        For the comment that shows what a line prints, such as <code>// Output 1: Hello</code>. A comment that
+                        explains the code is always on its own line above it, whatever is chosen here.
+                    </p>
+                </Description>
                 {codeComments !== baseComments && (
                     <div className="weight-source">
                         <span className="field-source custom">Custom</span>
@@ -548,19 +561,6 @@ function CodeCommentsField() {
                         <span>{CODE_COMMENTS_LABELS[value].label}</span>
                     </label>
                 ))}
-                <Description name="About output comments">
-                    <ul>
-                        {CODE_COMMENTS.map((value) => (
-                            <li key={value}>
-                                <strong>{CODE_COMMENTS_LABELS[value].label}:</strong> {CODE_COMMENTS_LABELS[value].hint}
-                            </li>
-                        ))}
-                    </ul>
-                    <p className="field-note">
-                        For the comment that shows what a line prints, such as <code>// Output 1: Hello</code>. A comment that
-                        explains the code is always on its own line above it, whatever is chosen here.
-                    </p>
-                </Description>
             </fieldset>
         </Tag>
     );
@@ -580,6 +580,15 @@ function CodeLinesField() {
         <Tag name="CodeLinesField">
             <fieldset className="field code-lines-options">
                 <legend>Long lines</legend>
+                <Description name="About long lines">
+                    <ul>
+                        {CODE_LINES.map((value) => (
+                            <li key={value}>
+                                <strong>{CODE_LINES_LABELS[value].label}:</strong> {CODE_LINES_LABELS[value].hint}
+                            </li>
+                        ))}
+                    </ul>
+                </Description>
                 {codeLines !== baseLines && (
                     <div className="weight-source">
                         <span className="field-source custom">Custom</span>
@@ -597,15 +606,6 @@ function CodeLinesField() {
                         <span>{CODE_LINES_LABELS[value].label}</span>
                     </label>
                 ))}
-                <Description name="About long lines">
-                    <ul>
-                        {CODE_LINES.map((value) => (
-                            <li key={value}>
-                                <strong>{CODE_LINES_LABELS[value].label}:</strong> {CODE_LINES_LABELS[value].hint}
-                            </li>
-                        ))}
-                    </ul>
-                </Description>
             </fieldset>
         </Tag>
     );
@@ -623,6 +623,12 @@ function CodeFullScreenField() {
     return (
         <Tag name="CodeFullScreenField">
             <div className="field code-fullscreen-field">
+                <Description name="About the Full screen button">
+                    <p className="field-note">
+                        Opens the example and its output, or the exercise, over the whole screen, which suits a phone held
+                        sideways. Back, Escape or the × button close it.
+                    </p>
+                </Description>
                 <div className="field-label-row">
                     <label className="choice">
                         <input
@@ -634,12 +640,6 @@ function CodeFullScreenField() {
                     </label>
                     {codeFullScreen !== baseFullScreen && <span className="field-source custom">Custom</span>}
                 </div>
-                <Description name="About the Full screen button">
-                    <p className="field-note">
-                        Opens the example and its output, or the exercise, over the whole screen, which suits a phone held
-                        sideways. Back, Escape or the × button close it.
-                    </p>
-                </Description>
             </div>
         </Tag>
     );
@@ -706,15 +706,15 @@ function SystemDefaultField() {
                     </div>
                 ) : (
                     <>
-                        <button type="button" className="reset-button" onClick={() => setAsking(true)}>
-                            Reset to system default
-                        </button>
                         <Description name="About system default">
                             <p className="field-note">
                                 Puts every setting on every tab back to follow this device. Set default, below, then saves your
                                 own starting point for the whole app.
                             </p>
                         </Description>
+                        <button type="button" className="reset-button" onClick={() => setAsking(true)}>
+                            Reset to system default
+                        </button>
                     </>
                 )}
             </div>
@@ -735,6 +735,11 @@ function ShowFields() {
     return (
         <Tag name="ShowFields">
             <div className="field">
+                <Description name="About examples and exercises">
+                    <p className="field-note">
+                        Shows or hides every example or exercise in all tutorials. Each one still opens and hides on its own.
+                    </p>
+                </Description>
                 {fields.map(({ label, checked, usual, change }) => (
                     <div key={label} className="field-label-row">
                         <label className="choice">
@@ -744,11 +749,6 @@ function ShowFields() {
                         {checked !== usual && <span className="field-source custom">Custom</span>}
                     </div>
                 ))}
-                <Description name="About examples and exercises">
-                    <p className="field-note">
-                        Shows or hides every example or exercise in all tutorials. Each one still opens and hides on its own.
-                    </p>
-                </Description>
             </div>
         </Tag>
     );
@@ -791,6 +791,9 @@ function SpeechRateField() {
     return (
         <Tag name="SpeechRateField">
             <div className="field speech-rate-field">
+                <Description name="About narration speed">
+                    <p className="field-note">The speed of the voice behind the Play button, from the next sentence it reads.</p>
+                </Description>
                 <div className="field-label-row">
                     <label htmlFor={`${id}-rate`}>Narration speed</label>
                     {rate !== FACTORY_SPEECH_RATE && <span className="field-source custom">Custom</span>}
@@ -824,9 +827,6 @@ function SpeechRateField() {
                     </button>
                     <output htmlFor={`${id}-rate`}>{shown}</output>
                 </div>
-                <Description name="About narration speed">
-                    <p className="field-note">The speed of the voice behind the Play button, from the next sentence it reads.</p>
-                </Description>
             </div>
         </Tag>
     );
@@ -860,6 +860,12 @@ function SpeechVoiceField() {
     return (
         <Tag name="SpeechVoiceField">
             <div className="field speech-voice-field">
+                <Description name="About voices">
+                    <p className="field-note">
+                        A voice on this device, used from the next sentence read. The tutorials are in English, so a voice for
+                        another language may sound odd.
+                    </p>
+                </Description>
                 <div className="field-label-row">
                     <label htmlFor={`${id}-language`}>Voice language</label>
                 </div>
@@ -908,12 +914,6 @@ function SpeechVoiceField() {
                         {playing ? "Stop sample" : "Play sample"}
                     </button>
                 </div>
-                <Description name="About voices">
-                    <p className="field-note">
-                        A voice on this device, used from the next sentence read. The tutorials are in English, so a voice for
-                        another language may sound odd.
-                    </p>
-                </Description>
             </div>
         </Tag>
     );
@@ -1127,6 +1127,11 @@ function FontFields({ scope, values, own, fontNote, onFont, onScale, onWeight, o
     return (
         <Tag name="FontFields">
             <>
+                {fontNote && (
+                    <Description name="About the code font">
+                        <p className="field-note">{fontNote}</p>
+                    </Description>
+                )}
                 <div className="font-fields-row">
                     <div className="field">
                         <div className="field-label-row">
@@ -1140,11 +1145,6 @@ function FontFields({ scope, values, own, fontNote, onFont, onScale, onWeight, o
                                 </option>
                             ))}
                         </select>
-                        {fontNote && (
-                            <Description name="About the code font">
-                                <p className="field-note">{fontNote}</p>
-                            </Description>
-                        )}
                     </div>
 
                     {scope !== "content" && (
@@ -1165,6 +1165,14 @@ function FontFields({ scope, values, own, fontNote, onFont, onScale, onWeight, o
 
                 <fieldset className="field weight-options">
                     <legend>Weight</legend>
+                    {anySimulated && (
+                        <Description name="About simulated weights">
+                            <p className="weight-note">
+                                {font.label} doesn&rsquo;t have the weights marked simulated, so they are drawn with a thin
+                                outline.
+                            </p>
+                        </Description>
+                    )}
                     {own && <div className="weight-source">{source("weight")}</div>}
                     {WEIGHT_STEPS.map((weight) => {
                         const resolved = resolveWeight(font, weight);
@@ -1187,14 +1195,6 @@ function FontFields({ scope, values, own, fontNote, onFont, onScale, onWeight, o
                             </label>
                         );
                     })}
-                    {anySimulated && (
-                        <Description name="About simulated weights">
-                            <p className="weight-note">
-                                {font.label} doesn&rsquo;t have the weights marked simulated, so they are drawn with a thin
-                                outline.
-                            </p>
-                        </Description>
-                    )}
                 </fieldset>
             </>
         </Tag>
