@@ -16,6 +16,7 @@ import {
     fontsFor,
     HEADER_LEVELS,
 } from "./fontSettingsSlice";
+import { isDarkBack } from "./headColor";
 import { applyTheme } from "./theme";
 import { useEffect, useMemo } from "react";
 
@@ -51,21 +52,23 @@ export function useApplyFontSettings() {
 
     const speechRate = effectiveSpeechRate(layers);
 
-    useEffect(() => applyTheme(theme), [theme]);
+    const backColor = layers.backColor;
+
+    useEffect(() => applyTheme(backColor && isDarkBack(backColor) ? "dark" : theme), [theme, backColor]);
 
     const headColor = layers.headColor;
 
     useEffect(() => {
         // Out of the box there is nothing to draw, so the palette isn't even loaded.
-        if (!headColor && !document.documentElement.hasAttribute("data-theme-color")) {
+        if (!headColor && !backColor && !document.documentElement.hasAttribute("data-theme-color")) {
             return;
         }
         let stale = false;
-        void import("./themePalette").then(({ paintTheme }) => !stale && paintTheme(headColor));
+        void import("./themePalette").then(({ paintTheme }) => !stale && paintTheme(headColor, backColor));
         return () => {
             stale = true;
         };
-    }, [headColor]);
+    }, [headColor, backColor, theme]);
 
     useEffect(() => setSpeechRate(speechRate), [speechRate]);
 

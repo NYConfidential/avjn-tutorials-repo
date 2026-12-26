@@ -1,6 +1,6 @@
-import { headColorName, hexToShade, parseHex, shadeToHex, THEMES, withTint } from "../../src/components/headerColor/themes";
-import { normaliseHeadColor } from "../../src/features/settings/headColor";
-import { blend, contrast, headGradient, paintTheme, readable } from "../../src/features/settings/themePalette";
+import { BACKGROUNDS, headColorName, hexToShade, parseHex, shadeToHex, THEMES } from "../../src/components/headerColor/themes";
+import { isDarkBack, normaliseBackColor, normaliseHeadColor } from "../../src/features/settings/headColor";
+import { contrast, headGradient, paintable, paintTheme, readable } from "../../src/features/settings/themePalette";
 import { describe, expect, it } from "vitest";
 
 describe("header color", () => {
@@ -34,33 +34,42 @@ describe("header color", () => {
 
     it("colors the whole app, and takes it all back for the blue", () => {
         const { style } = document.documentElement;
-        paintTheme("#0f8a83,#0f8a83,55,70,90");
+        paintTheme("#0f8a83,#0f8a83,55,70,90", "");
         for (const name of ["--head-bg", "--accent", "--level-badge-text", "--code-accent"]) {
             expect(style.getPropertyValue(name)).not.toBe("");
         }
-        paintTheme("");
+        paintTheme("", "");
         expect(style.getPropertyValue("--accent")).toBe("");
         expect(style.getPropertyValue("--head-bg")).toBe("");
     });
 
-    it("tints the background only when asked, whichever the color", () => {
+    it("paints the background apart from the headings", () => {
         const { style } = document.documentElement;
-        const tintedBlue = withTint("", true);
-        expect(normaliseHeadColor(tintedBlue)).toBe(tintedBlue);
-        paintTheme(tintedBlue);
-        expect(style.getPropertyValue("--bg")).toContain("light-dark(");
+        paintTheme("", "#fff6dc");
+        expect(style.getPropertyValue("--bg")).toContain("light-dark(#fff6dc,");
         expect(style.getPropertyValue("--accent")).toBe("");
-        paintTheme(withTint("#0f8a83,#0f8a83,55,70,90", false));
+        paintTheme("#0f8a83,#0f8a83,55,70,90", "");
         expect(style.getPropertyValue("--bg")).toBe("");
-        expect(withTint(tintedBlue, false)).toBe("");
+        expect(style.getPropertyValue("--accent")).not.toBe("");
+        paintTheme("", "");
     });
 
-    it("keeps text readable on every tinted background", () => {
-        for (const { value } of THEMES.slice(1)) {
-            const main = value.slice(0, 7);
-            expect(contrast("#454c5a", blend(main, 6, "#ffffff"))).toBeGreaterThanOrEqual(7);
-            expect(contrast("#b4bcc9", blend(main, 7, "#16171d"))).toBeGreaterThanOrEqual(7);
+    it("keeps text readable on every background", () => {
+        for (const { value } of BACKGROUNDS.slice(1)) {
+            expect(paintable(value)).toBe(value);
         }
+        for (const hard of ["#ff0000", "#1d5fd6", "#808080", "#00ff00"]) {
+            const text = isDarkBack(hard) ? "#b4bcc9" : "#454c5a";
+            expect(contrast(paintable(hard), text)).toBeGreaterThanOrEqual(7);
+        }
+    });
+
+    it("brings the old tint switch over as a background color", () => {
+        const tinted = "#0f8a83,#0f8a83,55,70,90,1";
+        expect(normaliseHeadColor(tinted)).toBe("#0f8a83,#0f8a83,55,70,90");
+        expect(normaliseBackColor(undefined, tinted)).toBe("#f1f8f8");
+        expect(normaliseBackColor(undefined, "#0f8a83,#0f8a83,55,70,90")).toBe("");
+        expect(normaliseBackColor("", tinted)).toBe("");
     });
 
     it("turns a color into a shade and back", () => {

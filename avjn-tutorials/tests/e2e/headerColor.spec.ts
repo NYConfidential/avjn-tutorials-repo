@@ -50,21 +50,28 @@ test("Dragging on the shade square changes the color while the sample bars stay 
     await expect(sample.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("The background tint is off at first and turns the page's white into a pale color", async ({ page }) => {
+test("The background has a color of its own, which leaves the headings alone", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Options" }).first().click();
     await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme color" }).click();
     const picker = page.getByRole("dialog", { name: "Theme color" });
-    const toggle = picker.getByRole("switch", { name: "Tint the background" });
-    const background = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-    const white = await background();
 
-    await expect(toggle).not.toBeChecked();
-    await toggle.check();
-    await expect.poll(background).not.toBe(white);
-    await picker.getByRole("button", { name: "Reset to Blue" }).click();
-    await expect.poll(background).toBe(white);
-    await expect(toggle).not.toBeChecked();
+    const painted = () =>
+        page.evaluate(() => {
+            const root = document.documentElement;
+            return [getComputedStyle(root).backgroundColor, root.dataset.theme, root.style.getPropertyValue("--head-bg")];
+        });
+
+    const [white] = await painted();
+
+    await picker.getByRole("button", { name: "Background", exact: true }).click();
+    await picker.getByRole("button", { name: "Mint" }).click();
+    await expect.poll(painted).toEqual(["rgb(226, 246, 234)", "light", ""]);
+    // A dark background takes the dark look, so that the text is light.
+    await picker.getByRole("button", { name: "Navy" }).click();
+    await expect.poll(painted).toEqual(["rgb(15, 27, 48)", "dark", ""]);
+    await picker.getByRole("button", { name: "Reset to White" }).click();
+    await expect.poll(painted).toEqual([white, "light", ""]);
 });
 
 test("A finger scrolls past the color controls, and moves them only after a press and hold", async ({ page }) => {

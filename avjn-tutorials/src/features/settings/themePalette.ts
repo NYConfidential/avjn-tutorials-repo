@@ -3,6 +3,7 @@
  * is chosen, so it costs the first screen nothing.
  */
 
+import { isDarkBack } from "./headColor";
 import { paintStatusBar } from "./theme";
 
 const DARK_PAGE = "#16171d";
@@ -84,56 +85,49 @@ export function themeVariables(value: string): Record<string, string> {
     };
 }
 
-/** The app's own blue written as a chosen color, which is what tinting the background of the blue theme stores. */
+/** The app's own blue written as a chosen color. */
 export const STANDARD_COLOR = "#1d5fd6,#1d5fd6,55,70,90";
 
-export const isTinted = (value: string) => value.split(",")[5] === "1";
-/** The colors and shape without the tint; "" for the app's own blue. */
-export function untinted(value: string): string {
-    const base = value.split(",").slice(0, 5).join(",");
-    return base === STANDARD_COLOR ? "" : base;
-}
+const toHex = (values: number[]) => `#${values.map((value) => Math.round(value).toString(16).padStart(2, "0")).join("")}`;
 
-const channelsToHex = (values: number[]) => `#${values.map((value) => Math.round(value).toString(16).padStart(2, "0")).join("")}`;
-
-/** A share of the color over a page color, as a plain hex code, which the browser's status bar needs. */
+/** A share of the color over a page color, as a plain hex code. */
 export function blend(color: string, percent: number, page: string): string {
     const under = channels(page);
-    return channelsToHex(channels(color).map((value, i) => under[i] + ((value - under[i]) * percent) / 100));
+    return toHex(channels(color).map((value, i) => under[i] + ((value - under[i]) * percent) / 100));
 }
 
-/** The backgrounds that are white, or near black, out of the box: very pale or very dark, so all text stays readable. */
-export function tintVariables(value: string): Record<string, string> {
-    const main = value.slice(0, 7);
-    const [light, dark] = [blend(main, 6, "#ffffff"), blend(main, 7, DARK_PAGE)];
-    return {
-        "--bg": both(light, dark),
-        "--code-surface": both(blend(main, 3, "#ffffff"), blend(main, 5, "#14161c")),
-        "--bar-light": light,
-        "--bar-dark": dark,
-    };
-}
+/**
+ * A background that text reads on: a light color is paled, or a dark one deepened, until the page's softer text has
+ * enough contrast against it.
+ */
+export function paintable(color: string): string {
+    const [text, toward] = isDarkBack(color) ? ["#b4bcc9", "#000000"] : ["#454c5a", "#ffffff"];
+    let shade = color;
 
-/** Writes a theme color to <html>, over index.css; "" takes it away again, which brings the blue back. */
-export function paintTheme(value: string) {
-    const root = document.documentElement;
-    const color = untinted(value);
-    const main = value || STANDARD_COLOR;
-
-    const sets: [Record<string, string>, boolean][] = [
-        [themeVariables(color || STANDARD_COLOR), color !== ""],
-        [tintVariables(main), isTinted(value)],
-    ];
-
-    for (const [variables, on] of sets) {
-        for (const [name, shade] of Object.entries(variables)) {
-            if (on) {
-                root.style.setProperty(name, shade);
-            } else {
-                root.style.removeProperty(name);
-            }
-        }
+    for (let share = 4; share <= 100 && contrast(shade, text) < 7; share += 4) {
+        shade = blend(toward, share, color);
     }
-    root.toggleAttribute("data-theme-color", value !== "");
+    return shade;
+}
+
+/** The page's color in each look. A light background has a dark partner for the dark theme; a dark one is used as is. */
+export function backPages(back: string): [light: string, dark: string] {
+    const own = paintable(back);
+    return [own, isDarkBack(back) ? own : paintable(blend(own, 18, DARK_PAGE))];
+}
+
+/** Writes the theme color and the background to <html>, over index.css; "" takes one away again. */
+export function paintTheme(head: string, back: string) {
+    const root = document.documentElement;
+    const [light, dark] = back ? backPages(back) : ["", ""];
+    const backVariables = { "--bg": back && both(light, dark), "--bar-light": light, "--bar-dark": dark };
+    const headNames = Object.keys(themeVariables(STANDARD_COLOR));
+    const headVariables = head ? themeVariables(head) : Object.fromEntries(headNames.map((name) => [name, ""]));
+
+    // Setting a property to "" removes it.
+    for (const [name, shade] of Object.entries({ ...headVariables, ...backVariables })) {
+        root.style.setProperty(name, shade);
+    }
+    root.toggleAttribute("data-theme-color", Boolean(head || back));
     paintStatusBar();
 }

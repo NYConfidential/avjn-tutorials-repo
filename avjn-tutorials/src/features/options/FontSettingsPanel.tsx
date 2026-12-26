@@ -664,11 +664,13 @@ function ThemeField() {
 function HeadColorField({ onPick }: { onPick: () => void }) {
     const color = useAppSelector((state) => state.fontSettings.current.headColor);
     const baseColor = useAppSelector((state) => state.fontSettings.current.base.headColor);
+    const back = useAppSelector((state) => state.fontSettings.current.backColor);
+    const baseBack = useAppSelector((state) => state.fontSettings.current.base.backColor);
 
     return (
         <Tag name="HeadColorField">
             <div className="field">
-                {color !== baseColor && (
+                {(color !== baseColor || back !== baseBack) && (
                     <div className="choice-source">
                         <span className="field-source custom">Custom</span>
                     </div>

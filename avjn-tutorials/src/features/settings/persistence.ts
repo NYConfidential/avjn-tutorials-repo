@@ -28,7 +28,7 @@ import {
     normaliseSpeechRate,
     normaliseSpeechVoice,
 } from "./fontSettingsSlice";
-import { normaliseHeadColor } from "./headColor";
+import { normaliseBackColor, normaliseHeadColor } from "./headColor";
 import { systemScale } from "./systemSize";
 import { normaliseTheme } from "./theme";
 
@@ -45,6 +45,7 @@ const V1_STORAGE_KEY = "csharp-tutorial:font-settings:v1";
 type StoredLayers = Partial<Record<"app" | FontGroupId, Partial<FontGroupSettings>>> & {
     theme?: unknown;
     headColor?: unknown;
+    backColor?: unknown;
     followSystemSize?: unknown;
     contentWidth?: unknown;
     fitScreen?: unknown;
@@ -168,6 +169,7 @@ function parseChoices(raw: StoredLayers | undefined): FontChoices {
     return {
         theme: normaliseTheme(raw?.theme),
         headColor: normaliseHeadColor(raw?.headColor),
+        backColor: normaliseBackColor(raw?.backColor, raw?.headColor),
         app: normaliseAppSettings(raw?.app),
         followSystemSize: raw?.followSystemSize === true,
         menu: normaliseOverrides("menu", raw?.menu),

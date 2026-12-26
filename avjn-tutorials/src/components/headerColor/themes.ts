@@ -1,4 +1,4 @@
-import { blend, headGradient, isTinted, readable, STANDARD_COLOR, untinted } from "../../features/settings/themePalette";
+import { headGradient, readable, STANDARD_COLOR } from "../../features/settings/themePalette";
 
 export interface HeadParts {
     from: string;
@@ -34,18 +34,33 @@ export const THEMES: readonly { name: string; value: string }[] = [
 ];
 
 export function headColorName(value: string): string {
-    const name = THEMES.find((entry) => entry.value === untinted(value))?.name ?? "Custom";
-    return isTinted(value) ? `${name}, tinted background` : name;
+    return THEMES.find((entry) => entry.value === value)?.name ?? "Custom";
 }
 
-/** The value with the background tint on or off, keeping its colors. */
-export const withTint = (value: string, on: boolean) => (on ? `${untinted(value) || STANDARD_COLOR},1` : untinted(value));
+/** Ready-made page backgrounds. The first is the usual one: white, or near black in the dark theme. */
+export const BACKGROUNDS: readonly { name: string; value: string }[] = [
+    { name: "White (default)", value: "" },
+    { name: "Cream", value: "#fff6dc" },
+    { name: "Sand", value: "#f6ead8" },
+    { name: "Blush", value: "#fdeaea" },
+    { name: "Mint", value: "#e2f6ea" },
+    { name: "Sky", value: "#e3f1fd" },
+    { name: "Gray", value: "#edeff2" },
+    { name: "Charcoal", value: "#1c1d21" },
+    { name: "Navy", value: "#0f1b30" },
+    { name: "Pine", value: "#0f2119" },
+    { name: "Espresso", value: "#231a14" },
+];
 
-/** A sample's page color: tinted like the page, or left to the stylesheet. */
-export function samplePage(value: string): string | undefined {
-    const main = value.slice(0, 7);
-    return isTinted(value) ? `light-dark(${blend(main, 6, "#ffffff")},${blend(main, 7, "#16171d")})` : undefined;
+export function backColorName(value: string): string {
+    return BACKGROUNDS.find((entry) => entry.value === value)?.name ?? "Custom";
 }
+
+/** The shades the drag area offers for a background: all of them pale, or all of them deep, so that text reads. */
+export const BACK_SHADES = {
+    light: { saturation: [0, 0.35], brightness: [0.88, 1] },
+    dark: { saturation: [0, 0.65], brightness: [0.07, 0.24] },
+} as const;
 
 /** The app's own blue as index.css draws it, written so that both themes can be shown at once. */
 const BLUE =
@@ -54,14 +69,14 @@ const BLUE =
 
 /** The badge on a sample heading; badges are white in both themes. */
 export function sampleBadge(value: string) {
-    if (untinted(value) === "") {
+    if (value === "") {
         return { color: "#1650c7", borderColor: "#8ab4f5" };
     }
     const main = value.slice(0, 7);
     return { color: readable(main, "#ffffff", 7), borderColor: `color-mix(in srgb,${main} 50%,#fff)` };
 }
 
-export const sampleGradient = (value: string) => (untinted(value) === "" ? BLUE : headGradient(value));
+export const sampleGradient = (value: string) => (value === "" ? BLUE : headGradient(value));
 
 /** The hue slider runs from red to blue, which leaves purple out. */
 export const HUE_MAX = 225;
@@ -106,12 +121,16 @@ export function hueOf(hex: string): number {
  * A typed code made usable, or null while it isn't a color yet. Very light and very dark colors are brought toward the
  * middle, so that heading text stays readable in both themes.
  */
-export function parseHex(text: string): string | null {
+export function parseCode(text: string): string | null {
     const match = /^#?([0-9a-f]{6})$/i.exec(text.trim());
-    if (!match) {
+    return match ? `#${match[1].toLowerCase()}` : null;
+}
+
+export function parseHex(text: string): string | null {
+    const hex = parseCode(text);
+    if (!hex) {
         return null;
     }
-    const hex = `#${match[1].toLowerCase()}`;
     const [hue, saturation, lightness] = hexToHsl(hex);
     const readable = Math.min(0.62, Math.max(0.25, lightness));
     return readable === lightness ? hex : hslToHex(hue, saturation, readable);
@@ -124,8 +143,13 @@ export interface Shade {
     brightness: number;
 }
 
-/** The palest and darkest the drag area goes, so that no pick washes a heading out or blacks it over. */
-export const SHADE_MIN = { saturation: 0.15, brightness: 0.35 };
+/** How far the drag area goes. For headings: no pick washes one out or blacks it over. */
+export interface ShadeRange {
+    saturation: readonly [number, number];
+    brightness: readonly [number, number];
+}
+
+export const HEAD_SHADES: ShadeRange = { saturation: [0.15, 1], brightness: [0.35, 1] };
 
 export function shadeToHex({ hue, saturation, brightness }: Shade): string {
     const lightness = brightness * (1 - saturation / 2);
