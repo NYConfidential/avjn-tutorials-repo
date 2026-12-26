@@ -11,6 +11,7 @@ import {
     type FontLayers,
     type FontOverrides,
     type FontSettingsState,
+    HEADER_LEVELS,
     HEADER_MIN_WEIGHT,
     normaliseAppSettings,
     normaliseCodeComments,
@@ -98,8 +99,8 @@ function parseBase(raw: StoredLayers | undefined): FontChoices {
     }
     base.contentWidth = normaliseUnit(raw?.contentWidth, 100);
     for (const key of ["headerSizes", "itemSizes"] as const) {
-        const sizes = (raw?.[key] ?? {}) as Partial<Record<string, unknown>>;
-        for (const level of CONTENT_LEVELS) {
+        const sizes: Partial<Record<string, unknown>> = withBlock(raw?.[key]) ?? {};
+        for (const level of HEADER_LEVELS) {
             base[key][level] = normaliseUnit(sizes[level], 100);
         }
     }
@@ -128,7 +129,13 @@ function parseLayers(raw: StoredLayers | undefined): FontLayers {
 function oldHeaderWeights(weight: unknown) {
     return weight === undefined || Number(weight) === HEADER_MIN_WEIGHT
         ? {}
-        : Object.fromEntries(CONTENT_LEVELS.map((level) => [level, weight]));
+        : Object.fromEntries(HEADER_LEVELS.map((level) => [level, weight]));
+}
+
+/** Settings saved before the block headings had their own took the subsection's, so they start from it. */
+function withBlock(raw: unknown) {
+    const stored = raw as Partial<Record<string, unknown>> | undefined;
+    return stored && { block: stored.subsection, ...stored };
 }
 
 /**
@@ -167,9 +174,9 @@ function parseChoices(raw: StoredLayers | undefined): FontChoices {
         contentWidth: normaliseContentWidth(raw?.fitScreen === undefined ? undefined : raw.contentWidth),
         fitScreen: raw?.fitScreen === true,
         // Sizes saved under the older names were measured differently, so they are left behind.
-        headerSizes: normaliseHeaderSizes(raw?.headerSizes),
+        headerSizes: normaliseHeaderSizes(withBlock(raw?.headerSizes)),
         itemSizes: normaliseHeaderSizes(raw?.itemSizes),
-        headerWeights: normaliseLevelWeights(raw?.headerWeights ?? oldHeaderWeights(raw?.headerWeight)),
+        headerWeights: normaliseLevelWeights(withBlock(raw?.headerWeights) ?? oldHeaderWeights(raw?.headerWeight)),
         itemWeights: normaliseLevelWeights(raw?.itemWeights),
         rowSpacing: normaliseRowSpacing(raw?.rowSpacing),
         badgeSize: normaliseRowSpacing(raw?.badgeSize),

@@ -3,7 +3,6 @@ import { PHONE_QUERY } from "../layout/useSidebarWidth";
 import { setSpeechRate, setSpeechVoice } from "../narration/speech";
 import { findFont, type FontOption, resolveWeight, strongWeight } from "./fonts";
 import {
-    CONTENT_LEVELS,
     effectiveBadgeSize,
     effectiveGroups,
     effectiveHeaderSize,
@@ -15,6 +14,7 @@ import {
     effectiveWidth,
     type FontGroupSettings,
     fontsFor,
+    HEADER_LEVELS,
 } from "./fontSettingsSlice";
 import { applyTheme } from "./theme";
 import { useEffect, useMemo } from "react";
@@ -87,12 +87,13 @@ export function useApplyFontSettings() {
         style.setProperty("--content-width", String(contentWidth / 100));
         // App.css narrows the margins round the lesson by this attribute.
         document.documentElement.toggleAttribute("data-fit-screen", fitScreen);
-        // --head-1 is the module headers' size, down to --head-5 for subsections; App.css picks one for each header.
+        // --head-1 is the module headers' size, down to --head-5 for subsections and --head-6 for the block headings;
+        // App.css picks one for each header.
         // Added above and below each row of the contents menu; each 10% is a pixel.
         style.setProperty("--row-space", `${(effectiveRowSpacing(layers) - 100) / 10}px`);
         style.setProperty("--badge-scale", String(effectiveBadgeSize(layers) / 100));
         // --item-1 to --item-5 size each level's rows in the contents menu in the same way; levelMenu.css reads them.
-        CONTENT_LEVELS.forEach((level, index) => {
+        HEADER_LEVELS.forEach((level, index) => {
             style.setProperty(`--head-${index + 1}`, String(effectiveHeaderSize(layers, level) / 100));
             style.setProperty(`--item-${index + 1}`, String(effectiveItemSize(layers, level) / 100));
             setWeight(style, `head-${index + 1}`, contentFont, effectiveHeaderWeight(layers, level));

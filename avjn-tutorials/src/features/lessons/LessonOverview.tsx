@@ -70,7 +70,7 @@ export function LessonOverview({ lesson, goal, onPick }: Props) {
 export function ModuleOverview({ module, onPick }: { module: CurriculumModule; onPick: () => void }) {
     return (
         <Tag name="ModuleOverview">
-            <div className="lesson-overview">
+            <div className="lesson-overview module-overview">
                 <h3>Lessons</h3>
                 <Cards items={module.lessons} onPick={onPick} />
             </div>

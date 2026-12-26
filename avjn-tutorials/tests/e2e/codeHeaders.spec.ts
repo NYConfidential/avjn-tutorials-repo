@@ -1,7 +1,7 @@
-/** An example's or exercise's header has the font of its subsection's title, at every subsection size in Options. */
+/** An example's or exercise's header takes the Block headings size in Options, and looks like the title at equal sizes. */
 import { expect, openPlace, test } from "./fixtures.ts";
 
-test("example and exercise headers match the subsection title", async ({ page }) => {
+test("example and exercise headers follow the block heading size", async ({ page }) => {
     await openPlace(page, "3.2.2.1.2");
     const subsection = page.locator('article[id="3.2.2.1.2"]');
     const labels = subsection.locator("figcaption .code-label.disclosure");
@@ -23,13 +23,22 @@ test("example and exercise headers match the subsection title", async ({ page })
         });
 
     for (const scale of ["1", "1.5"]) {
-        await subsection.evaluate((part, value) => (part as HTMLElement).style.setProperty("--head-5", value), scale);
+        await subsection.evaluate((part, value) => {
+            const style = (part as HTMLElement).style;
+            style.setProperty("--head-5", value);
+            style.setProperty("--head-6", value);
+        }, scale);
         const { title, labels: found, overflow } = await read();
 
         expect(found.length).toBeGreaterThan(0);
         expect(found).toEqual(found.map(() => title));
         expect(overflow).toBeLessThanOrEqual(0);
     }
+
+    // The subsection's own size no longer moves them.
+    await subsection.evaluate((part) => (part as HTMLElement).style.setProperty("--head-5", "1"));
+    const { title, labels: found } = await read();
+    expect(found).not.toContain(title);
 });
 
 /** Every header bar's round buttons are one size, centred in it, and type names use the Type definitions font. */

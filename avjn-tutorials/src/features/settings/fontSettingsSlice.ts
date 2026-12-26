@@ -83,22 +83,27 @@ export function normaliseRowSpacing(raw: unknown): number {
 
 export const CONTENT_LEVELS: readonly ContentLevel[] = ["module", "lesson", "topic", "section", "subsection"];
 
-export type HeaderSizes = Record<ContentLevel, number>;
+/** The headings with their own size and weight: the five levels, and the small ones over a block inside a page. */
+export type HeaderLevel = ContentLevel | "block";
+
+export const HEADER_LEVELS: readonly HeaderLevel[] = [...CONTENT_LEVELS, "block"];
+
+export type HeaderSizes = Record<HeaderLevel, number>;
 
 /** Each level's stored size made valid; a level without one is at 100%. */
 export function normaliseHeaderSizes(raw: unknown): HeaderSizes {
-    const stored = (raw ?? {}) as Partial<Record<ContentLevel, unknown>>;
-    const entries = CONTENT_LEVELS.map((level) => [level, normaliseHeadingScale(stored[level])]);
+    const stored = (raw ?? {}) as Partial<Record<HeaderLevel, unknown>>;
+    const entries = HEADER_LEVELS.map((level) => [level, normaliseHeadingScale(stored[level])]);
     return Object.fromEntries(entries) as HeaderSizes;
 }
 
 /** A level's own weight; one that is missing follows the Application. */
-export type LevelWeights = Partial<Record<ContentLevel, number>>;
+export type LevelWeights = Partial<Record<HeaderLevel, number>>;
 
 export function normaliseLevelWeights(raw: unknown): LevelWeights {
-    const stored = (raw ?? {}) as Partial<Record<ContentLevel, unknown>>;
+    const stored = (raw ?? {}) as Partial<Record<HeaderLevel, unknown>>;
     const weights: LevelWeights = {};
-    for (const level of CONTENT_LEVELS) {
+    for (const level of HEADER_LEVELS) {
         const value = Number(stored[level]);
         if (Number.isFinite(value) && value > 0) {
             weights[level] = nearestWeight(value);
@@ -397,27 +402,27 @@ export function effectiveWidth(layers: FontLayers): number {
     return Math.min(CONTENT_WIDTH_MAX, Math.max(CONTENT_WIDTH_MIN, width));
 }
 
-export function effectiveHeaderSize(layers: FontLayers, level: ContentLevel): number {
+export function effectiveHeaderSize(layers: FontLayers, level: HeaderLevel): number {
     return scaled(layers.base.headerSizes[level], layers.headerSizes[level]);
 }
 
-export function effectiveItemSize(layers: FontLayers, level: ContentLevel): number {
+export function effectiveItemSize(layers: FontLayers, level: HeaderLevel): number {
     return scaled(layers.base.itemSizes[level], layers.itemSizes[level]);
 }
 
 /** What a level's headers are drawn with: its own weight, or one that follows the Application and stays bold. */
-export function effectiveHeaderWeight(layers: FontLayers, level: ContentLevel): number {
+export function effectiveHeaderWeight(layers: FontLayers, level: HeaderLevel): number {
     return layers.headerWeights[level] ?? Math.max(HEADER_MIN_WEIGHT, strongWeight(layers.app.weight));
 }
 
 /** As above for the rows of the contents menu, where module titles stand out as strong text does. */
-export function effectiveItemWeight(layers: FontLayers, level: ContentLevel): number {
+export function effectiveItemWeight(layers: FontLayers, level: HeaderLevel): number {
     return layers.itemWeights[level] ?? (level === "module" ? strongWeight(layers.app.weight) : layers.app.weight);
 }
 
 /** What one "Same as default" box covers: fields of a tab's text, or one level's size and weight. */
 export type DefaultTarget =
-    { scope: FontScopeId; fields: readonly FontField[] } | { sizes: "headerSizes" | "itemSizes"; level: ContentLevel };
+    { scope: FontScopeId; fields: readonly FontField[] } | { sizes: "headerSizes" | "itemSizes"; level: HeaderLevel };
 
 /**
  * Puts the target back to its default: what the tab's own "Set as default" saved, or the Application's value where the
@@ -483,8 +488,8 @@ function sameChoices(a: FontChoices, b: FontChoices): boolean {
         a.followSystemSize === b.followSystemSize &&
         a.contentWidth === b.contentWidth &&
         a.fitScreen === b.fitScreen &&
-        CONTENT_LEVELS.every((l) => a.headerSizes[l] === b.headerSizes[l] && a.itemSizes[l] === b.itemSizes[l]) &&
-        CONTENT_LEVELS.every((l) => a.headerWeights[l] === b.headerWeights[l] && a.itemWeights[l] === b.itemWeights[l]) &&
+        HEADER_LEVELS.every((l) => a.headerSizes[l] === b.headerSizes[l] && a.itemSizes[l] === b.itemSizes[l]) &&
+        HEADER_LEVELS.every((l) => a.headerWeights[l] === b.headerWeights[l] && a.itemWeights[l] === b.itemWeights[l]) &&
         a.rowSpacing === b.rowSpacing &&
         a.badgeSize === b.badgeSize &&
         a.codeLines === b.codeLines &&
@@ -669,7 +674,7 @@ const fontSettingsSlice = createSlice({
                 state.current.contentWidth = FACTORY_CONTENT_WIDTH;
             }
         },
-        headerScaleChanged(state, action: PayloadAction<{ level: ContentLevel; value: number }>) {
+        headerScaleChanged(state, action: PayloadAction<{ level: HeaderLevel; value: number }>) {
             state.current.headerSizes[action.payload.level] = normaliseHeadingScale(action.payload.value);
         },
         itemScaleChanged(state, action: PayloadAction<{ level: ContentLevel; value: number }>) {
@@ -681,7 +686,7 @@ const fontSettingsSlice = createSlice({
         badgeSizeChanged(state, action: PayloadAction<number>) {
             state.current.badgeSize = normaliseRowSpacing(action.payload);
         },
-        headerWeightChanged(state, action: PayloadAction<{ level: ContentLevel; value: number }>) {
+        headerWeightChanged(state, action: PayloadAction<{ level: HeaderLevel; value: number }>) {
             const { level, value } = action.payload;
             delete state.current.headerWeights[level];
             if (nearestWeight(value) !== effectiveHeaderWeight(state.current, level)) {
@@ -762,7 +767,7 @@ const fontSettingsSlice = createSlice({
             }
             if (tab === "content") {
                 next.contentWidth = effectiveWidth(current);
-                for (const level of CONTENT_LEVELS) {
+                for (const level of HEADER_LEVELS) {
                     next.headerSizes[level] = effectiveHeaderSize(current, level);
                 }
             }

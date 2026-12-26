@@ -2,7 +2,6 @@
  * Whether a "Same as default" box is ticked. Only the Options window asks, so this stays out of the slice and of the
  * first screen's script.
  */
-import type { ContentLevel } from "../../types/lesson";
 import fontSettingsReducer, {
     type DefaultTarget,
     defaultTicked,
@@ -13,6 +12,7 @@ import fontSettingsReducer, {
     effectiveScale,
     type FontField,
     type FontLayers,
+    type HeaderLevel,
     resolveGroup,
 } from "./fontSettingsSlice";
 
@@ -40,10 +40,10 @@ export function isDefault(layers: FontLayers, target: DefaultTarget): boolean {
     return fields.every((field) => shown(layers, field) === shown(reset, field));
 }
 
-export function headerFollows(layers: FontLayers, level: ContentLevel): boolean {
+export function headerFollows(layers: FontLayers, level: HeaderLevel): boolean {
     return isDefault(layers, { sizes: "headerSizes", level });
 }
 
-export function itemFollows(layers: FontLayers, level: ContentLevel): boolean {
+export function itemFollows(layers: FontLayers, level: HeaderLevel): boolean {
     return isDefault(layers, { sizes: "itemSizes", level });
 }

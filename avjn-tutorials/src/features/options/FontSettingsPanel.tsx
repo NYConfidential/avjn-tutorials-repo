@@ -64,6 +64,7 @@ import {
     type FontLayers,
     type FontScopeId,
     fontsFor,
+    HEADER_LEVELS,
     resolveGroup,
     sameAsBase,
     sameLayers,
@@ -144,7 +145,7 @@ function ownNames(layers: FontLayers, group: FontGroupId): string[] {
     if (group === "menu" && !CONTENT_LEVELS.every((level) => itemFollows(layers, level))) {
         names.push("menu item sizes or weights");
     }
-    if (group === "content" && !CONTENT_LEVELS.every((level) => headerFollows(layers, level))) {
+    if (group === "content" && !HEADER_LEVELS.every((level) => headerFollows(layers, level))) {
         names.push("header sizes or weights");
     }
     return names;

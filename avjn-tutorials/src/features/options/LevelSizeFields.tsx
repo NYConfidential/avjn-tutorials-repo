@@ -9,6 +9,7 @@ import {
     effectiveHeaderWeight,
     effectiveItemWeight,
     fontsFor,
+    HEADER_LEVELS,
     headerScaleChanged,
     headerWeightChanged,
     HEADING_SCALE_MAX,
@@ -39,17 +40,18 @@ export function HeaderSizeFields() {
                     <Description name="About header sizes">
                         <p className="field-note">
                             The headers on the lesson pages, without changing the text. They keep the same font, and grow and
-                            shrink with the Application font size, not the content&rsquo;s.
+                            shrink with the Application font size, not the content&rsquo;s. Block headings are the small ones over
+                            an example, an exercise, sources, type definitions, pitfalls and each question.
                         </p>
                     </Description>
                 }
-                custom={!CONTENT_LEVELS.every((level) => headerFollows(layers, level))}
+                custom={!HEADER_LEVELS.every((level) => headerFollows(layers, level))}
             >
-                {CONTENT_LEVELS.map((level, index) => (
+                {HEADER_LEVELS.map((level, index) => (
                     <FontControl
                         key={level}
-                        title={LEVEL_NAMES[level]}
-                        badge={<LevelBadge depth={index + 1} />}
+                        title={level === "block" ? "Block headings" : LEVEL_NAMES[level]}
+                        badge={level === "block" ? undefined : <LevelBadge depth={index + 1} />}
                         font={font}
                         weight={effectiveHeaderWeight(layers, level)}
                         onWeight={(value) => dispatch(headerWeightChanged({ level, value }))}
@@ -119,13 +121,13 @@ function LevelBadge({ depth }: { depth: number }) {
 
 interface LevelGroupProps {
     label: string;
-    /** The closed description, above the five controls. */
+    /** The closed description, above the controls. */
     about: ReactNode;
     custom: boolean;
     children: ReactNode;
 }
 
-/** The frame both tabs share round their five levels. */
+/** The frame both tabs share round their levels. */
 function LevelGroup({ label, about, custom, children }: LevelGroupProps) {
     return (
         <div className="field level-size-group" role="group" aria-label={label}>

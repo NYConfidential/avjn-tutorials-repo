@@ -18,6 +18,8 @@ import {
     type FontLayers,
     type FontScopeId,
     fontsFor,
+    HEADER_LEVELS,
+    type HeaderLevel,
 } from "../settings/fontSettingsSlice";
 import { CODE_COMMENTS_LABELS, CODE_LINES_LABELS, THEME_LABELS } from "./labels";
 
@@ -28,6 +30,8 @@ export interface SettingChange {
 }
 
 const GROUP_NAMES: Record<FontGroupId, string> = { menu: "Menu", code: "Code", content: "Contents" };
+
+const headerName = (level: HeaderLevel) => (level === "block" ? "Block" : LEVEL_NAMES[level]);
 
 const onOff = (value: boolean) => (value ? "On" : "Off");
 
@@ -81,12 +85,12 @@ export function settingChanges(before: FontLayers, after: FontLayers, voiceName:
     add("Lesson width", (l) => `${effectiveWidth(l)}%`);
     add("Fit to screen", (l) => onOff(l.fitScreen));
     CONTENT_LEVELS.forEach((level) => add(`${LEVEL_NAMES[level]} menu item font size`, (l) => `${effectiveItemSize(l, level)}%`));
-    CONTENT_LEVELS.forEach((level) => add(`${LEVEL_NAMES[level]} header font size`, (l) => `${effectiveHeaderSize(l, level)}%`));
+    HEADER_LEVELS.forEach((level) => add(`${headerName(level)} header font size`, (l) => `${effectiveHeaderSize(l, level)}%`));
     CONTENT_LEVELS.forEach((level) =>
         add(`${LEVEL_NAMES[level]} menu item weight`, (l) => WEIGHT_NAMES[effectiveItemWeight(l, level)]),
     );
-    CONTENT_LEVELS.forEach((level) =>
-        add(`${LEVEL_NAMES[level]} header weight`, (l) => WEIGHT_NAMES[effectiveHeaderWeight(l, level)]),
+    HEADER_LEVELS.forEach((level) =>
+        add(`${headerName(level)} header weight`, (l) => WEIGHT_NAMES[effectiveHeaderWeight(l, level)]),
     );
     return rows;
 }
