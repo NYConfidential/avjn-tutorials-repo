@@ -1,8 +1,10 @@
 import "./options.css";
+import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { Dialog } from "../../components/Dialog";
+import { HeaderColorPicker } from "../../components/headerColor/HeaderColorPicker";
 import { Tag } from "../../components/Tag";
 import { SAMPLE_ID, stopIfSpeaking } from "../narration/speech";
-import { FONT_SCOPE_IDS, type FontScopeId } from "../settings/fontSettingsSlice";
+import { FONT_SCOPE_IDS, type FontScopeId, headColorChanged } from "../settings/fontSettingsSlice";
 import { ApplyConfirmDialog, SetDefaultConfirmDialog } from "./ApplyConfirmDialog";
 import { FontDefaultsButtons, FontSettingsPanel, type OptionsTab } from "./FontSettingsPanel";
 import { ViewerDialog } from "./ViewerDialog";
@@ -19,6 +21,9 @@ export function OptionsDialog({ open, onClose }: OptionsDialogProps) {
     const [confirming, setConfirming] = useState(false);
     const [defaulting, setDefaulting] = useState<FontScopeId | null>(null);
     const [viewer, setViewer] = useState<Viewer | null>(null);
+    const [picking, setPicking] = useState(false);
+    const headColor = useAppSelector((state) => state.fontSettings.current.headColor);
+    const dispatch = useAppDispatch();
 
     // A voice sample doesn't outlast the window.
     useEffect(() => {
@@ -45,10 +50,21 @@ export function OptionsDialog({ open, onClose }: OptionsDialogProps) {
                         />
                     }
                 >
-                    <FontSettingsPanel active={active} onActiveChange={setActive} onOpenViewer={setViewer} />
+                    <FontSettingsPanel
+                        active={active}
+                        onActiveChange={setActive}
+                        onOpenViewer={setViewer}
+                        onPickColor={() => setPicking(true)}
+                    />
                 </Dialog>
                 {/* Beside the Options window, not inside it, so that closing this one leaves Options open. */}
                 <ViewerDialog viewer={open ? viewer : null} onClose={() => setViewer(null)} />
+                <HeaderColorPicker
+                    open={open && picking}
+                    value={headColor}
+                    onChange={(value) => dispatch(headColorChanged(value))}
+                    onClose={() => setPicking(false)}
+                />
                 <ApplyConfirmDialog
                     open={open && confirming}
                     tab={FONT_SCOPE_IDS.find((id) => id === active) ?? "app"}

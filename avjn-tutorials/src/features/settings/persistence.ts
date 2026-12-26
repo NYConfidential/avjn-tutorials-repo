@@ -28,6 +28,7 @@ import {
     normaliseSpeechRate,
     normaliseSpeechVoice,
 } from "./fontSettingsSlice";
+import { normaliseHeadColor } from "./headColor";
 import { systemScale } from "./systemSize";
 import { normaliseTheme } from "./theme";
 
@@ -43,6 +44,7 @@ const V1_STORAGE_KEY = "csharp-tutorial:font-settings:v1";
 /** Settings saved before the Content width or the Code tab's own settings existed lack them; they open at the factory values. */
 type StoredLayers = Partial<Record<"app" | FontGroupId, Partial<FontGroupSettings>>> & {
     theme?: unknown;
+    headColor?: unknown;
     followSystemSize?: unknown;
     contentWidth?: unknown;
     fitScreen?: unknown;
@@ -165,6 +167,7 @@ function foldMenuText(layers: FontLayers): FontLayers {
 function parseChoices(raw: StoredLayers | undefined): FontChoices {
     return {
         theme: normaliseTheme(raw?.theme),
+        headColor: normaliseHeadColor(raw?.headColor),
         app: normaliseAppSettings(raw?.app),
         followSystemSize: raw?.followSystemSize === true,
         menu: normaliseOverrides("menu", raw?.menu),

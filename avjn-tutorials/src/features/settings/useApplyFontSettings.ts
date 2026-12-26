@@ -16,6 +16,7 @@ import {
     fontsFor,
     HEADER_LEVELS,
 } from "./fontSettingsSlice";
+import { headGradient } from "./headColor";
 import { applyTheme } from "./theme";
 import { useEffect, useMemo } from "react";
 
@@ -52,6 +53,17 @@ export function useApplyFontSettings() {
     const speechRate = effectiveSpeechRate(layers);
 
     useEffect(() => applyTheme(theme), [theme]);
+
+    const headColor = layers.headColor;
+
+    useEffect(() => {
+        const style = document.documentElement.style;
+        if (headColor) {
+            style.setProperty("--head-bg", headGradient(headColor));
+        } else {
+            style.removeProperty("--head-bg");
+        }
+    }, [headColor]);
 
     useEffect(() => setSpeechRate(speechRate), [speechRate]);
 

@@ -155,9 +155,10 @@ interface FontSettingsPanelProps {
     active: OptionsTab;
     onActiveChange: (tab: OptionsTab) => void;
     onOpenViewer: (viewer: Viewer) => void;
+    onPickColor: () => void;
 }
 
-export function FontSettingsPanel({ active, onActiveChange, onOpenViewer }: FontSettingsPanelProps) {
+export function FontSettingsPanel({ active, onActiveChange, onOpenViewer, onPickColor }: FontSettingsPanelProps) {
     const tabRefs = useRef<Partial<Record<OptionsTab, HTMLButtonElement | null>>>({});
     const id = useId();
     const showUsage = useShowUsage();
@@ -220,7 +221,7 @@ export function FontSettingsPanel({ active, onActiveChange, onOpenViewer }: Font
                             hidden={active !== tab}
                             className="font-group"
                         >
-                            {active === tab && <TabContent tab={tab} onOpenViewer={onOpenViewer} />}
+                            {active === tab && <TabContent tab={tab} onOpenViewer={onOpenViewer} onPickColor={onPickColor} />}
                         </div>
                     </Tag>
                 ))}
@@ -231,10 +232,12 @@ export function FontSettingsPanel({ active, onActiveChange, onOpenViewer }: Font
     );
 }
 
-function TabContent({ tab, onOpenViewer }: { tab: OptionsTab; onOpenViewer: (viewer: Viewer) => void }) {
+type AppFieldsProps = Pick<FontSettingsPanelProps, "onOpenViewer" | "onPickColor">;
+
+function TabContent({ tab, ...appProps }: AppFieldsProps & { tab: OptionsTab }) {
     switch (tab) {
         case "app":
-            return <AppFields onOpenViewer={onOpenViewer} />;
+            return <AppFields {...appProps} />;
         case "usage":
             return <UsagePanel />;
         default:
@@ -266,7 +269,7 @@ function ScopeNote() {
     );
 }
 
-function AppFields({ onOpenViewer }: { onOpenViewer: (viewer: Viewer) => void }) {
+function AppFields({ onOpenViewer, onPickColor }: AppFieldsProps) {
     const dispatch = useAppDispatch();
     const layers = useAppSelector((state) => state.fontSettings.current);
 
@@ -304,6 +307,7 @@ function AppFields({ onOpenViewer }: { onOpenViewer: (viewer: Viewer) => void })
                 {canSpeak && <SpeechRateField />}
                 {canSpeak && <SpeechVoiceField />}
                 <ThemeField />
+                <HeadColorField onPick={onPickColor} />
                 {/* Here, not under the panel as on the other tabs, so that the reset stays the very last thing. */}
                 <ScopeNote />
                 <AppActions onOpenViewer={onOpenViewer} />
@@ -652,6 +656,27 @@ function ThemeField() {
                     </label>
                 ))}
             </fieldset>
+        </Tag>
+    );
+}
+
+/** The headings' color, with a sample of it. Only the Application tab has it: it is for the whole app. */
+function HeadColorField({ onPick }: { onPick: () => void }) {
+    const color = useAppSelector((state) => state.fontSettings.current.headColor);
+    const baseColor = useAppSelector((state) => state.fontSettings.current.base.headColor);
+
+    return (
+        <Tag name="HeadColorField">
+            <div className="field">
+                {color !== baseColor && (
+                    <div className="choice-source">
+                        <span className="field-source custom">Custom</span>
+                    </div>
+                )}
+                <button type="button" className="reset-button head-color-button" aria-haspopup="dialog" onClick={onPick}>
+                    Header color <span aria-hidden="true" />
+                </button>
+            </div>
         </Tag>
     );
 }

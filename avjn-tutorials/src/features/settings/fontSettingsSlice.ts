@@ -1,5 +1,6 @@
 import type { ContentLevel } from "../../types/lesson";
 import { CODE_FONTS, type FontOption, nearestWeight, strongWeight, TEXT_FONTS } from "./fonts";
+import { normaliseHeadColor } from "./headColor";
 import { FACTORY_THEME, type Theme } from "./theme";
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
@@ -142,6 +143,8 @@ export type FontGroups = Record<FontGroupId, FontGroupSettings>;
 export interface FontChoices {
     /** Light or dark, on the Application tab alone. */
     theme: Theme;
+    /** The headings' color, on the Application tab alone; see headColor.ts. */
+    headColor: string;
     app: FontGroupSettings;
     /** Whether the Application font size is the one set in the browser or on the device. */
     followSystemSize: boolean;
@@ -231,6 +234,7 @@ export const factoryAppSettings: FontGroupSettings = { font: "system", scale: 10
 /** Out of the box every part follows the Application settings. */
 const factoryChoices: FontChoices = {
     theme: FACTORY_THEME,
+    headColor: "",
     app: factoryAppSettings,
     followSystemSize: false,
     menu: {},
@@ -485,6 +489,7 @@ export function sameSettings(a: FontOverrides, b: FontOverrides): boolean {
 function sameChoices(a: FontChoices, b: FontChoices): boolean {
     return (
         a.theme === b.theme &&
+        a.headColor === b.headColor &&
         a.followSystemSize === b.followSystemSize &&
         a.contentWidth === b.contentWidth &&
         a.fitScreen === b.fitScreen &&
@@ -512,6 +517,7 @@ export function sameLayers(a: FontLayers, b: FontLayers): boolean {
 function copyChoices(layers: FontChoices): FontChoices {
     return {
         theme: layers.theme,
+        headColor: layers.headColor,
         app: { ...layers.app },
         followSystemSize: layers.followSystemSize,
         menu: { ...layers.menu },
@@ -564,6 +570,7 @@ function fromBase(base: FontChoices): FontChoices {
 const TAB_KEYS: Record<FontScopeId, readonly (keyof FontChoices)[]> = {
     app: [
         "theme",
+        "headColor",
         "app",
         "followSystemSize",
         "showExamples",
@@ -637,6 +644,9 @@ const fontSettingsSlice = createSlice({
     reducers: {
         themeChanged(state, action: PayloadAction<Theme>) {
             state.current.theme = action.payload;
+        },
+        headColorChanged(state, action: PayloadAction<string>) {
+            state.current.headColor = normaliseHeadColor(action.payload);
         },
         // The new font simulates the chosen weight if it lacks it, so the weight is kept.
         fontChanged(state, action: PayloadAction<ScopePayload<string>>) {
@@ -815,6 +825,7 @@ const fontSettingsSlice = createSlice({
 
 export const {
     themeChanged,
+    headColorChanged,
     fontChanged,
     scaleChanged,
     systemRestored,
