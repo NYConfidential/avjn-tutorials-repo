@@ -11,7 +11,8 @@ test("Options fills a narrow screen and keeps its tabs in view", async ({ page }
 
     const tabs = dialog.getByRole("tab");
     const rows = new Set(await tabs.evaluateAll((all) => all.map((tab) => Math.round(tab.getBoundingClientRect().top))));
-    expect(rows.size).toBe(1);
+    // The section buttons take two rows of two on a narrow phone.
+    expect(rows.size).toBe(width < 400 ? 2 : 1);
 
     const before = await tabs.first().boundingBox();
     await dialog.locator(".dialog-body").evaluate((body) => body.scrollTo({ top: 600 }));
