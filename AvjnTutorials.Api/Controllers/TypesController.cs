@@ -1,5 +1,7 @@
+using AvjnTutorials.Api.Caching;
 using AvjnTutorials.Api.Data;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.EntityFrameworkCore;
 
 namespace AvjnTutorials.Api.Controllers
@@ -12,6 +14,7 @@ namespace AvjnTutorials.Api.Controllers
     {
         /// <summary>The declaration of each type a tutorial's lessons list, such as /api/tutorials/csharp/types.</summary>
         [HttpGet("types")]
+        [OutputCache(PolicyName = ContentCaching.Policy)]
         public async Task<ActionResult<Dictionary<string, string>>> GetTypes(
             string tutorialKey, CancellationToken cancellation)
         {
@@ -27,6 +30,7 @@ namespace AvjnTutorials.Api.Controllers
 
         /// <summary>What each of those types is for. A tutorial with no descriptions answers with an empty list.</summary>
         [HttpGet("descriptions")]
+        [OutputCache(PolicyName = ContentCaching.Policy)]
         public async Task<ActionResult<Dictionary<string, string>>> GetDescriptions(
             string tutorialKey, CancellationToken cancellation)
         {

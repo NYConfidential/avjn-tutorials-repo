@@ -1,3 +1,4 @@
+using AvjnTutorials.Api.Caching;
 using AvjnTutorials.Api.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -30,6 +31,9 @@ namespace AvjnTutorials.Api
             // No more than so many calls from one visitor: see VisitorLimit.cs.
             VisitorLimit.Add(builder);
 
+            // Lessons and curricula are kept in memory and in the browser. See Caching/ContentCaching.cs.
+            builder.Services.AddContentCaching();
+
             var app = builder.Build();
 
             // Configure the HTTP request pipeline.
@@ -47,6 +51,8 @@ namespace AvjnTutorials.Api
 
             // After CORS, so the site can read a refusal too, and before anything that asks the database.
             app.UseRateLimiter();
+
+            app.UseContentCaching();
 
             app.UseAuthorization();
 
