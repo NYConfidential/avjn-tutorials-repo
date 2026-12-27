@@ -1,3 +1,4 @@
+import "../../components/dialog.css";
 import "./options.css";
 import { Dialog } from "../../components/Dialog";
 import { Tag } from "../../components/Tag";

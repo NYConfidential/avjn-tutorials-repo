@@ -1,3 +1,4 @@
+import "../../components/dialog.css";
 import "./options.css";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { Dialog } from "../../components/Dialog";
