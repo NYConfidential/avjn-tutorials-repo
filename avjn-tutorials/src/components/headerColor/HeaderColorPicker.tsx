@@ -13,6 +13,7 @@ import {
     sampleGradient,
     splitBack,
     splitParts,
+    STANDARD,
     THEMES,
 } from "./themes";
 import { type CSSProperties, type ReactNode, useId, useState } from "react";
@@ -100,8 +101,13 @@ function HeaderChoices({ value, onChange }: { value: string; onChange: (value: s
         <Tag name="HeaderChoices">
             <PaintEditor
                 paint={parts}
-                onChange={set}
-                look={(colors) => sampleGradient(joinParts({ ...parts, kind: "linear", colors }))}
+                onChange={(change) => {
+                    // A color picked by hand shows as picked: a ready-made theme's soft, fading look is let go.
+                    const picked = change.colors && change.colors.join() !== parts.colors.join();
+                    const soft = parts.strength === STANDARD.strength && parts.fade === STANDARD.fade;
+                    set(picked && soft ? { strength: 100, fade: 0, ...change } : change);
+                }}
+                look={(colors) => `linear-gradient(90deg,${colors})`}
                 swatches={(solid) =>
                     THEMES.filter((theme) => {
                         const own = splitParts(theme.value).kind === "solid";
@@ -184,32 +190,34 @@ function Sample({ value, back, children }: { value: string; back: string; childr
     return (
         <Tag name="Sample">
             <div className="head-previews" role="group" aria-label="Preview">
-                <div className="head-schemes">
-                    {["light", "dark"].map((each) => (
-                        <button
-                            key={each}
-                            type="button"
-                            className="reset-button"
-                            aria-pressed={scheme === each}
-                            disabled={forced !== "" && forced !== each}
-                            title={forced && forced !== each ? `This background uses the ${forced} look` : undefined}
-                            onClick={() => setPicked(each)}
-                        >
-                            {each === "light" ? "Light" : "Dark"}
-                        </button>
-                    ))}
-                </div>
                 <div
                     className={`head-sample ${scheme}`}
                     style={{ colorScheme: scheme, background: [painted.image, painted.color].filter(Boolean).join(" ") }}
                 >
                     <div style={{ background: sampleGradient(value) }}>
                         <span style={sampleBadge(value)}>M3</span>
-                        Operators and Expressions
+                        <b>Operators and Expressions</b>
                     </div>
-                    <p>Calculate and compare values.</p>
+                    <p>Text</p>
                 </div>
-                {children}
+                <div className="head-bar">
+                    <div className="head-schemes">
+                        {["light", "dark"].map((each) => (
+                            <button
+                                key={each}
+                                type="button"
+                                className="reset-button"
+                                aria-pressed={scheme === each}
+                                disabled={forced !== "" && forced !== each}
+                                title={forced && forced !== each ? `This background uses the ${forced} look` : undefined}
+                                onClick={() => setPicked(each)}
+                            >
+                                {each === "light" ? "Light" : "Dark"}
+                            </button>
+                        ))}
+                    </div>
+                    {children}
+                </div>
             </div>
         </Tag>
     );

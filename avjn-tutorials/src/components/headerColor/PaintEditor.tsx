@@ -1,7 +1,7 @@
 import { Tag } from "../Tag";
 import { HoldSlider } from "./HoldSlider";
 import { ShadeArea } from "./ShadeArea";
-import { fromNumbers, type Paint, PALETTE, parseCode, shadesOf, toNumbers, variationsOf } from "./themes";
+import { fromNumbers, GRADIENT_PALETTE, type Paint, PALETTE, parseCode, shadesOf, toNumbers, variationsOf } from "./themes";
 import { type CSSProperties, type ReactNode, useId, useState } from "react";
 
 interface PaintEditorProps {
@@ -67,31 +67,11 @@ export function PaintEditor({ paint, onChange, swatches, look, children }: Paint
 
                 {gradient && (
                     <>
-                        <div
-                            className="head-stops"
-                            role="group"
-                            aria-label="Gradient colors"
-                            style={{ background: `linear-gradient(90deg, ${stops.join(",")})` }}
-                        >
+                        <div className="head-parts head-stops" role="group" aria-label="Gradient colors">
                             {stops.map((each, i) => (
-                                <button
-                                    key={i}
-                                    type="button"
-                                    aria-label={`Color ${i + 1}`}
-                                    aria-pressed={stop === i}
-                                    style={{ background: each }}
-                                    onClick={() => setAt(i)}
-                                />
-                            ))}
-                        </div>
-                        <div className="head-parts" role="group" aria-label="Shape">
-                            {SHAPES.map((shape) => (
-                                <Choice
-                                    key={shape.kind}
-                                    label={shape.label}
-                                    pressed={(solid ? "linear" : kind) === shape.kind}
-                                    onClick={() => onChange({ kind: shape.kind, colors: stops })}
-                                />
+                                <Choice key={i} label={`Color ${i + 1}`} pressed={stop === i} onClick={() => setAt(i)}>
+                                    <span aria-hidden="true" style={{ background: each }} />
+                                </Choice>
                             ))}
                             <Choice
                                 label={stops.length > 2 ? "\u2212 Color" : "+ Color"}
@@ -103,6 +83,16 @@ export function PaintEditor({ paint, onChange, swatches, look, children }: Paint
                                     onChange({ kind: solid ? "linear" : kind, colors: next });
                                 }}
                             />
+                        </div>
+                        <div className="head-parts" role="group" aria-label="Shape">
+                            {SHAPES.map((shape) => (
+                                <Choice
+                                    key={shape.kind}
+                                    label={shape.label}
+                                    pressed={(solid ? "linear" : kind) === shape.kind}
+                                    onClick={() => onChange({ kind: shape.kind, colors: stops })}
+                                />
+                            ))}
                         </div>
                         {kind !== "radial" && (
                             <div className="head-field">
@@ -135,12 +125,19 @@ export function PaintEditor({ paint, onChange, swatches, look, children }: Paint
                               <Swatch
                                   key={i}
                                   name={`Shade ${i + 1}`}
+                                  pressed={each === stops}
                                   color={look(each)}
                                   onClick={() => onChange({ kind: solid ? "linear" : kind, colors: each })}
                               />
                           ))
                         : shadesOf(color).map((each, i) => (
-                              <Swatch key={i} name={`Shade ${i + 1}`} color={each} onClick={() => setColor(each)} />
+                              <Swatch
+                                  key={i}
+                                  name={`Shade ${i + 1}`}
+                                  pressed={each === color}
+                                  color={each}
+                                  onClick={() => setColor(each)}
+                              />
                           ))}
                 </div>
 
@@ -148,7 +145,19 @@ export function PaintEditor({ paint, onChange, swatches, look, children }: Paint
                 <div className="head-themes" role="group" aria-label="Swatches">
                     {swatches(!gradient)}
                 </div>
-                {!gradient && (
+                {gradient ? (
+                    <div className="head-themes head-palette" role="group" aria-label="Standard gradients">
+                        {GRADIENT_PALETTE.map((each) => (
+                            <Swatch
+                                key={each.join()}
+                                name={each.join(" to ")}
+                                pressed={each.join() === stops.join()}
+                                color={look(each)}
+                                onClick={() => onChange({ kind: solid ? "linear" : kind, colors: each })}
+                            />
+                        ))}
+                    </div>
+                ) : (
                     <div className="head-themes head-palette" role="group" aria-label="Standard colors">
                         {PALETTE.map((each) => (
                             <Swatch key={each} name={each} pressed={color === each} color={each} onClick={() => setColor(each)} />
@@ -175,9 +184,18 @@ export function Swatch({ name, pressed, color, onClick }: SwatchProps) {
     );
 }
 
-function Choice({ label, pressed, onClick }: { label: string; pressed?: boolean; onClick: () => void }) {
+interface ChoiceProps {
+    label: string;
+    pressed?: boolean;
+    onClick: () => void;
+    /** Shown before the label. */
+    children?: ReactNode;
+}
+
+function Choice({ label, pressed, onClick, children }: ChoiceProps) {
     return (
         <button type="button" className="reset-button" aria-pressed={pressed} onClick={onClick}>
+            {children}
             {label}
         </button>
     );

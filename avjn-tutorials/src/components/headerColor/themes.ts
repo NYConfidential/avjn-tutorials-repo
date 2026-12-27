@@ -2,8 +2,6 @@ import { headGradient, readable, STANDARD_COLOR, stopsOf } from "../../features/
 
 /** The hue slider runs from red to blue, which leaves purple out. */
 export const HUE_MAX = 225;
-const HUE_SATURATION = 0.75;
-const HUE_LIGHTNESS = 0.43;
 
 function hslToHex(hue: number, saturation: number, lightness: number): string {
     const amount = saturation * Math.min(lightness, 1 - lightness);
@@ -87,20 +85,20 @@ const theme = (name: string, from: string, to: string = from) => ({
 /** Ready-made colors. The first is the app's own blue. */
 export const THEMES: readonly { name: string; value: string }[] = [
     { name: "Blue (default)", value: "" },
-    theme("Sky", "#0e8fc4"),
-    theme("Lagoon", "#1d5fd6", "#0f8a83"),
-    theme("Teal", "#0f8a83"),
-    theme("Forest", "#2f7d32"),
-    theme("Meadow", "#5a8f1e", "#c9a20c"),
-    theme("Amber", "#c98a0c"),
-    theme("Sunset", "#e0701a", "#d0453f"),
     theme("Crimson", "#c62f3b"),
-    theme("Slate", "#4f5d73"),
-    theme("Ocean", "#0f3f8f", "#0e8fc4"),
-    theme("Mint", "#0f8a83", "#8bc34a"),
-    theme("Gold", "#e8b400", "#e0701a"),
     theme("Rose", "#d0453f", "#f08aa0"),
+    theme("Sunset", "#e0701a", "#d0453f"),
+    theme("Amber", "#c98a0c"),
+    theme("Gold", "#e8b400", "#e0701a"),
     theme("Earth", "#8a5a2b", "#5a8f1e"),
+    theme("Meadow", "#5a8f1e", "#c9a20c"),
+    theme("Forest", "#2f7d32"),
+    theme("Mint", "#0f8a83", "#8bc34a"),
+    theme("Teal", "#0f8a83"),
+    theme("Lagoon", "#1d5fd6", "#0f8a83"),
+    theme("Ocean", "#0f3f8f", "#0e8fc4"),
+    theme("Sky", "#0e8fc4"),
+    theme("Slate", "#4f5d73"),
     theme("Ink", "#111827", "#4f5d73"),
 ];
 
@@ -111,70 +109,97 @@ export function headColorName(value: string): string {
 /** Ready-made page backgrounds. The first is the usual one: white, or near black in the dark theme. */
 export const BACKGROUNDS: readonly { name: string; value: string }[] = [
     { name: "White (default)", value: "" },
-    { name: "Cream", value: "#fff6dc" },
-    { name: "Sand", value: "#f6ead8" },
-    { name: "Blush", value: "#fdeaea" },
-    { name: "Mint", value: "#e2f6ea" },
-    { name: "Sky", value: "#e3f1fd" },
     { name: "Gray", value: "#edeff2" },
     { name: "Charcoal", value: "#1c1d21" },
-    { name: "Navy", value: "#0f1b30" },
-    { name: "Pine", value: "#0f2119" },
+    { name: "Blush", value: "#fdeaea" },
+    { name: "Cream", value: "#fff6dc" },
+    { name: "Sand", value: "#f6ead8" },
     { name: "Espresso", value: "#231a14" },
+    { name: "Mint", value: "#e2f6ea" },
+    { name: "Pine", value: "#0f2119" },
+    { name: "Sky", value: "#e3f1fd" },
+    { name: "Navy", value: "#0f1b30" },
 ];
 
 /** Ready-made gradients, from the palest to the darkest. */
 export const BACK_GRADIENTS: readonly { name: string; value: string }[] = [
     ["Pearl", "linear,160,#ffffff,#eceff4"],
-    ["Dune", "linear,160,#f6ead8,#ffffff"],
-    ["Sea", "linear,160,#cdeffd,#d7f7e4"],
-    ["Dawn", "linear,160,#ffd9c2,#fff6dc"],
-    ["Rose", "linear,160,#fdd9dd,#fff1e6"],
-    ["Spring", "linear,160,#e3f7c8,#fff9d1"],
-    ["Glow", "radial,0,#fff7c2,#ffc266"],
-    ["Sunrise", "linear,160,#ffe27a,#ff9a62"],
-    ["Meadow", "linear,160,#c9e265,#5ab552"],
-    ["Aqua", "linear,160,#7ee8d0,#3aa6e0"],
-    ["Sunset", "linear,160,#ffb36b,#ff6f61"],
     ["Steel", "linear,160,#b7c4d6,#5d6f8a"],
-    ["Lagoon", "linear,160,#1d5fd6,#0f8a83"],
-    ["Brick", "linear,160,#b3482f,#5a1f16"],
-    ["Forest", "linear,160,#1f5b36,#0b1f14"],
-    ["Night", "linear,160,#0f1b30,#15384a"],
-    ["Ember", "radial,0,#5a2320,#160d0c"],
     ["Black", "linear,160,#2a2d34,#000000"],
+    ["Rose", "linear,160,#fdd9dd,#fff1e6"],
+    ["Brick", "linear,160,#b3482f,#5a1f16"],
+    ["Ember", "radial,0,#5a2320,#160d0c"],
+    ["Dawn", "linear,160,#ffd9c2,#fff6dc"],
+    ["Sunset", "linear,160,#ffb36b,#ff6f61"],
+    ["Dune", "linear,160,#f6ead8,#ffffff"],
+    ["Sunrise", "linear,160,#ffe27a,#ff9a62"],
+    ["Glow", "radial,0,#fff7c2,#ffc266"],
+    ["Spring", "linear,160,#e3f7c8,#fff9d1"],
+    ["Meadow", "linear,160,#c9e265,#5ab552"],
+    ["Forest", "linear,160,#1f5b36,#0b1f14"],
+    ["Sea", "linear,160,#cdeffd,#d7f7e4"],
+    ["Aqua", "linear,160,#7ee8d0,#3aa6e0"],
+    ["Lagoon", "linear,160,#1d5fd6,#0f8a83"],
+    ["Night", "linear,160,#0f1b30,#15384a"],
 ].map(([name, value]) => ({ name, value }));
 
-/** The standard colors, six to a row: grays from white to black, then each hue from its palest to its darkest. */
-export const PALETTE: readonly string[] = (() => {
-    const grays = [255, 230, 191, 128, 64, 0].map((v) => `#${v.toString(16).padStart(2, "0").repeat(3)}`);
-    // Red, orange, yellow, green, teal and blue.
-    const hues = [0, 28, 50, 125, 175, 218];
+/** The color families of the standard swatches, around the color wheel, eight to a block: hue and saturation. */
+const FAMILIES: readonly (readonly (readonly [number, number])[])[] = [
+    // Rose, red, orange, amber, yellow, lime, green and emerald.
+    [340, 0, 24, 40, 52, 85, 125, 155].map((hue) => [hue, 0.8] as const),
+    // Teal, cyan, sky, blue and cobalt, then brown, olive and slate.
+    [...[175, 190, 202, 215, 228].map((hue) => [hue, 0.8] as const), [24, 0.45], [70, 0.45], [215, 0.18]],
+];
 
-    const rows = [0.93, 0.83, 0.72, 0.6, 0.48, 0.37, 0.26, 0.14].map((lightness) =>
-        hues.map((hue) => hslToHex(hue, 0.8, lightness)),
-    );
+const grays = [255, 230, 204, 166, 128, 89, 45, 0].map((v) => `#${v.toString(16).padStart(2, "0").repeat(3)}`);
 
-    return [...grays, ...rows.flat()];
-})();
+/** The standard colors, eight to a row: grays from white to black, then each family from its palest to its darkest. */
+export const PALETTE: readonly string[] = [
+    ...grays,
+    ...FAMILIES.flatMap((block) =>
+        [0.92, 0.8, 0.66, 0.52, 0.38, 0.22].flatMap((lightness) =>
+            block.map(([hue, saturation]) => hslToHex(hue, saturation, lightness)),
+        ),
+    ),
+];
+
+/** The standard gradients, in the same columns: each runs from its family's color toward the next one along. */
+export const GRADIENT_PALETTE: readonly string[][] = FAMILIES.flatMap((block) =>
+    [0.86, 0.68, 0.46, 0.2].flatMap((lightness) =>
+        block.map(([hue, saturation]) => {
+            // The blues turn back toward cyan, so that none runs into purple.
+            const next = hue >= 210 && hue <= 230 ? hue - 25 : hue + 25;
+            return [hslToHex(hue, saturation, lightness + 0.07), hslToHex(next, saturation, lightness - 0.05)];
+        }),
+    ),
+);
 
 const LEVELS = [0.97, 0.91, 0.83, 0.72, 0.6, 0.48, 0.37, 0.27, 0.17, 0.08];
 
-/** The color at hand, from nearly white to nearly black. */
+const nearest = (lightness: number) =>
+    LEVELS.reduce((best, level, i) => (Math.abs(level - lightness) < Math.abs(LEVELS[best] - lightness) ? i : best), 0);
+
+/** The color at hand among its shades, from nearly white to nearly black; it stands where the closest shade would. */
 export function shadesOf(color: string): string[] {
-    const [hue, saturation] = hexToHsl(color);
-    return LEVELS.map((lightness) => hslToHex(hue, saturation, lightness));
+    const [hue, saturation, own] = hexToHsl(color);
+    const shades = LEVELS.map((lightness) => hslToHex(hue, saturation, lightness));
+    shades[nearest(own)] = color;
+    return shades;
 }
 
-/** The gradient at hand, each time with all its colors lighter or darker by the same step. */
+/** The gradient at hand among lighter and darker ones, each with all its colors moved by the same step. */
 export function variationsOf(colors: string[]): string[][] {
     const parts = colors.map(hexToHsl);
     const middle = parts.reduce((sum, part) => sum + part[2], 0) / parts.length;
-    return LEVELS.map((level) =>
+
+    const variations = LEVELS.map((level) =>
         parts.map(([hue, saturation, lightness]) =>
             hslToHex(hue, saturation, Math.min(1, Math.max(0, lightness + level - middle))),
         ),
     );
+
+    variations[nearest(middle)] = colors;
+    return variations;
 }
 
 export function backColorName(value: string): string {
@@ -196,8 +221,6 @@ export function sampleBadge(value: string) {
 }
 
 export const sampleGradient = (value: string) => (value === "" ? BLUE : headGradient(value));
-
-export const hueColor = (hue: number) => hslToHex(hue, HUE_SATURATION, HUE_LIGHTNESS);
 
 /** Where a color sits on the hue slider; one beyond its ends sits at the nearer end. */
 export function hueOf(hex: string): number {

@@ -33,8 +33,8 @@ describe("header color", () => {
     it("draws both themes from one value", () => {
         expect(headGradient("#0f8a83,#0f8a83,60,50,180")).toBe(
             "linear-gradient(180deg," +
-                "light-dark(color-mix(in srgb,#0f8a83 30%,#fff),color-mix(in srgb,#0f8a83 42%,#16171d))," +
-                "light-dark(color-mix(in srgb,#0f8a83 15%,#fff),color-mix(in srgb,#0f8a83 21%,#16171d)))",
+                "light-dark(color-mix(in srgb,#0f8a83 36%,#fff),color-mix(in srgb,#0f8a83 45%,#16171d))," +
+                "light-dark(color-mix(in srgb,#0f8a83 18%,#fff),color-mix(in srgb,#0f8a83 23%,#16171d)))",
         );
     });
 
@@ -116,7 +116,8 @@ describe("header color", () => {
         const shades = shadesOf("#0f8a83");
         expect(contrast(shades[0], "#ffffff")).toBeLessThan(1.2);
         expect(contrast(shades[shades.length - 1], "#000000")).toBeLessThan(1.5);
-        expect(variationsOf(["#cdeffd", "#d7f7e4"])[9]).toHaveLength(2);
+        expect(shades).toContain("#0f8a83");
+        expect(variationsOf(["#cdeffd", "#d7f7e4"])).toContainEqual(["#cdeffd", "#d7f7e4"]);
     });
 
     it("brings the old tint switch over as a background color", () => {

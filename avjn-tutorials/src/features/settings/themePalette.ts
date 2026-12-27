@@ -44,16 +44,37 @@ const both = (light: string, dark: string) => `light-dark(${light},${dark})`;
 export const gradient = (radial: boolean, angle: string | number, stops: string[], from = "50% 20%") =>
     radial ? `radial-gradient(circle at ${from},${stops})` : `linear-gradient(${angle}deg,${stops})`;
 
+/** The ready-made themes' strength. */
+const SOFT_STRENGTH = 55;
+
 /** The headings' gradient: strength is how deep the color is, fade how much of it is gone at the far end. */
 export function headGradient(value: string): string {
     const [from, to, strength, fade, angle, ...extra] = value.split(",");
     const third = extra.find((part) => part.startsWith("#"));
     const colors = third ? [from, third, to] : [from, to];
 
+    // Up to the ready-made themes' strength a heading is a soft tint; past it the color deepens to as picked, though
+    // never so far that the heading's text is lost on it.
+    const amount = Number(strength);
+    const deep = Math.max(0, amount - SOFT_STRENGTH) / (100 - SOFT_STRENGTH);
+    const light = Math.min(amount, SOFT_STRENGTH) * 0.5 + deep * (100 - SOFT_STRENGTH * 0.5);
+    const dark = Math.min(amount, SOFT_STRENGTH) * 0.7 + deep * (100 - SOFT_STRENGTH * 0.7);
+
     const stops = colors.map((color, i) => {
         const share = 1 - ((Number(fade) / 100) * i) / (colors.length - 1);
-        const percent = (factor: number) => Math.round(Number(strength) * factor * share);
-        return both(mix(color, percent(0.5), "#fff"), mix(color, percent(0.7), DARK_PAGE));
+
+        const percent = (target: number, page: string, text: string) => {
+            let shown = Math.round(target * share);
+            while (shown > 0 && contrast(blend(color, shown, page), text) < 4.5) {
+                shown--;
+            }
+            return shown;
+        };
+
+        return both(
+            mix(color, percent(light, "#ffffff", "#0b0d12"), "#fff"),
+            mix(color, percent(dark, DARK_PAGE, "#f3f4f6"), DARK_PAGE),
+        );
     });
 
     return gradient(extra.includes("r"), angle, stops, "0% 50%");
@@ -194,6 +215,8 @@ export function paintTheme(head: string, back: string) {
     }
     root.toggleAttribute("data-theme-color", Boolean(head || back));
     root.toggleAttribute("data-page-gradient", Boolean(image));
+    // Headings in a deep color take plain text: the accent would be lost on them.
+    root.toggleAttribute("data-head-deep", Number(head.split(",")[2]) > SOFT_STRENGTH);
     if (look) {
         root.dataset.force = look;
     } else {
