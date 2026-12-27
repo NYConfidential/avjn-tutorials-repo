@@ -1,5 +1,6 @@
 /** Loading from the API, which reads the database. json.ts loads the same things from the site's files. */
 import type { Curriculum } from "../../types/curriculum";
+import type { ModuleContent } from "../../types/lesson";
 import { tutorial } from "../tutorials";
 import type { ListedTutorial } from "./types";
 
@@ -26,4 +27,9 @@ export function loadTutorialListFromApi(cancel: AbortSignal): Promise<ListedTuto
 /** The open tutorial's modules, with their lessons and topics. */
 export function loadCurriculumFromApi(): Promise<Curriculum> {
     return getFromApi<Curriculum>(`tutorials/${tutorial.id}/curriculum`);
+}
+
+/** One module's lessons, shaped like its lessons/module-NN.json. */
+export function loadModuleFromApi(moduleId: string): Promise<ModuleContent> {
+    return getFromApi<ModuleContent>(`tutorials/${tutorial.id}/lessons/${moduleId}`);
 }
