@@ -2,8 +2,8 @@ import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { breakable } from "../../components/breakable";
 import { Tag } from "../../components/Tag";
 import { nodeSelected } from "../curriculum/curriculumSlice";
-import { LevelLabel } from "../curriculum/LevelLabel";
-import { listPages, type Page } from "../curriculum/pages";
+import { LevelLabel } from "../outline/LevelLabel";
+import { listPages, type Page } from "../outline/pages";
 
 // Loaded apart from the first screen's styles, which are at their limit.
 void import("./pageNav.css");

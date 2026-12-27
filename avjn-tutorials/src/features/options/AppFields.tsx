@@ -1,5 +1,6 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { tutorialUrl } from "../../app/tutorials";
+import { Description } from "../../components/Description";
 import { Tag } from "../../components/Tag";
 import { canSpeak } from "../narration/speech";
 import {
@@ -16,9 +17,7 @@ import { systemScale } from "../settings/systemSize";
 import { THEMES } from "../settings/theme";
 import { ChoiceGroup } from "./ChoiceGroup";
 import { CustomMark } from "./CustomMark";
-import { Description } from "./Description";
 import { FontFields } from "./FontFields";
-import { type FontSettingsPanelProps } from "./FontSettingsPanel";
 import { THEME_LABELS } from "./labels";
 import { listNames, ownNames, SCOPE_LABELS } from "./optionsTabs";
 import { ScopeHeading } from "./ScopeHeading";
@@ -28,7 +27,10 @@ import { SpeechRateField, SpeechVoiceField } from "./SpeechFields";
 import { type Viewer, VIEWER_TITLES } from "./viewers";
 import { useState } from "react";
 
-export type AppFieldsProps = Pick<FontSettingsPanelProps, "onOpenViewer" | "onPickColor">;
+export interface AppFieldsProps {
+    onOpenViewer: (viewer: Viewer) => void;
+    onPickColor: () => void;
+}
 
 export function AppFields({ onOpenViewer, onPickColor }: AppFieldsProps) {
     const dispatch = useAppDispatch();

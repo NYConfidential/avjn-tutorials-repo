@@ -3,7 +3,7 @@ import { breakable } from "../../components/breakable";
 import { Tag } from "../../components/Tag";
 import type { CurriculumLesson, CurriculumModule } from "../../types/curriculum";
 import { nodeSelected } from "../curriculum/curriculumSlice";
-import { LevelLabel } from "../curriculum/LevelLabel";
+import { LevelLabel } from "../outline/LevelLabel";
 import { RefText } from "../refs/RefText";
 
 // Loaded apart from the first screen's styles, which are at their limit.

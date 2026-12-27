@@ -1,8 +1,8 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { Tag } from "../../components/Tag";
+import { findNode } from "../content/lessonsSlice";
 import { nodeSelected, practiceSpotSet } from "../curriculum/curriculumSlice";
-import { LevelLabel } from "../curriculum/LevelLabel";
-import { findNode } from "../lessons/lessonsSlice";
+import { LevelLabel } from "../outline/LevelLabel";
 
 /** The section or subsection a topic's question is about, above the question: tapping it goes back there to read. */
 export function CoveredTag({ id, questionId }: { id: string; questionId: string }) {

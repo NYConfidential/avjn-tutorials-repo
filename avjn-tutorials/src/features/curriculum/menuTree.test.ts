@@ -1,7 +1,7 @@
 /** The outline rules of docs/tutorial-rules.json, checked against every tutorial's real content. */
 import { readCurriculum, readModule, TUTORIAL_IDS } from "../../../tests/outlines";
 import type { ContentNode } from "../../types/lesson";
-import { levelLabel, levelPath } from "./levelLabels";
+import { levelLabel, levelPath } from "../outline/levelLabels";
 import { buildMenuTree, type MenuItem } from "./menuTree";
 import { describe, expect, it } from "vitest";
 

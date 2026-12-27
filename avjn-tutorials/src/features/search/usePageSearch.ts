@@ -1,7 +1,7 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { pageScrolls } from "../../app/screen";
-import { anchorElementId } from "../discuss/deepLinks";
-import { uiZoom } from "../settings/uiZoom";
+import { uiZoom } from "../../app/uiZoom";
+import { anchorElementId } from "../outline/deepLinks";
 import { buildMatcher } from "./matcher";
 import { findInPage, inLookIn } from "./pageMatches";
 import { nothingPicked, startReached } from "./searchSlice";

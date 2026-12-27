@@ -1,5 +1,5 @@
 import { paneScroller } from "../../app/screen";
-import { uiZoom } from "../settings/uiZoom";
+import { uiZoom } from "../../app/uiZoom";
 
 /** A type's header sticks under the "Type definitions" header while the type is read. */
 

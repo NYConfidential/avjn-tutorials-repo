@@ -1,4 +1,5 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { Description } from "../../components/Description";
 import { Tag } from "../../components/Tag";
 import { findFont } from "../settings/fonts";
 import {
@@ -13,7 +14,6 @@ import {
 } from "../settings/fontSettingsSlice";
 import { CodeCommentsField, CodeFullScreenField, CodeLinesField, CodeWidthField } from "./CodeFields";
 import { ContentWidthField } from "./ContentWidthField";
-import { Description } from "./Description";
 import { FontFields } from "./FontFields";
 import { HeaderSizeFields, ItemSizeFields } from "./LevelSizeFields";
 import { MenuPreview } from "./MenuPreview";

@@ -15,7 +15,7 @@ import { useShownCode } from "./useShownCode";
 import { type CSSProperties, lazy, type MouseEvent, type ReactNode, Suspense, useId, useRef } from "react";
 
 // Compact styles that load apart from the first screen's, which are at their limit.
-void import("./compact.css");
+void import("../lessons/compact.css");
 
 // Loaded when first opened, to keep the first screen small.
 const CodeFullScreen = lazy(async () => ({ default: (await import("./CodeFullScreen")).CodeFullScreen }));

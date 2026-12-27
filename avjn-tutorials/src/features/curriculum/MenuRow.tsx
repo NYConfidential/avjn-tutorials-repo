@@ -1,9 +1,9 @@
 import { breakable } from "../../components/breakable";
 import { Tag } from "../../components/Tag";
+import { LevelLabel } from "../outline/LevelLabel";
 import type { Hit } from "../search/findHits";
 import { Highlighted } from "../search/Highlighted";
 import type { Matcher } from "../search/matcher";
-import { LevelLabel } from "./LevelLabel";
 import type { MenuItem } from "./menuTree";
 
 interface MenuRowProps {

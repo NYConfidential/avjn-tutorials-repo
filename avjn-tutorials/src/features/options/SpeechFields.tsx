@@ -1,4 +1,5 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { Description } from "../../components/Description";
 import { StepSlider } from "../../components/StepSlider";
 import { Tag } from "../../components/Tag";
 import {
@@ -29,7 +30,6 @@ import {
     speechVoiceChanged,
 } from "../settings/fontSettingsSlice";
 import { CustomMark } from "./CustomMark";
-import { Description } from "./Description";
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
 
 /** How fast the Listen button reads. Only the Application tab has it: it is about the lessons, like the Show boxes. */

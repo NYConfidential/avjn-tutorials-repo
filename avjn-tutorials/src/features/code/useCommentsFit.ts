@@ -1,6 +1,6 @@
 import { useAppSelector } from "../../app/hooks";
 import { isStacked } from "../../app/screen";
-import { uiZoom } from "../settings/uiZoom";
+import { uiZoom } from "../../app/uiZoom";
 import { type RefObject, useLayoutEffect } from "react";
 
 /**

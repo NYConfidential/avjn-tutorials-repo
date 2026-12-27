@@ -7,7 +7,7 @@ import { type AssessmentKind, assessmentNodeId, type InterviewFile, type QuizFil
 import { type ContentNode, isSubsection, type ModuleContent, type SubsectionNode } from "../../types/lesson";
 import { hasTopicPractice } from "../assessments/hasTopicPractice";
 import type { MenuItem } from "../curriculum/menuTree";
-import { assessmentAnchorPath, exampleAnchorId } from "../discuss/deepLinks";
+import { assessmentAnchorPath, exampleAnchorId } from "../outline/deepLinks";
 
 /** Where in an item a match is, from the most telling to the least. */
 export const FIELDS = ["title", "text", "type", "code", "quizzes", "interview"] as const;

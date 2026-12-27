@@ -1,8 +1,8 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import type { CurriculumModule } from "../../types/curriculum";
 import { fetchAssessmentFile } from "../assessments/assessmentsSlice";
+import { fetchModuleContent } from "../content/lessonsSlice";
 import type { MenuItem } from "../curriculum/menuTree";
-import { fetchModuleContent } from "../lessons/lessonsSlice";
 import { findHits, type Hit } from "./findHits";
 import { buildMatcher, type Matcher } from "./matcher";
 import { indexPassages } from "./searchIndex";

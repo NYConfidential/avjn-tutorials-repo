@@ -1,8 +1,8 @@
 import { isStacked } from "../../app/screen";
 import { readStored, store } from "../../app/storage";
-import { parseDeepLink } from "../discuss/deepLinks";
+import { uiZoom } from "../../app/uiZoom";
 import { reloadedOnMenu } from "../navigation/reload";
-import { uiZoom } from "../settings/uiZoom";
+import { parseDeepLink } from "../outline/deepLinks";
 import { useCallback, useState } from "react";
 
 export const SIDEBAR_MIN = 220;

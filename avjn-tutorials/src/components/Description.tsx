@@ -1,4 +1,4 @@
-import { Tag } from "../../components/Tag";
+import { Tag } from "./Tag";
 import type { ReactNode } from "react";
 
 /** A description in the Options window: closed until its short name is tapped, so that the settings stay in view. */

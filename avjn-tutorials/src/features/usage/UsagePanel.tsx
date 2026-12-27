@@ -1,5 +1,5 @@
+import { Description } from "../../components/Description";
 import { Tag } from "../../components/Tag";
-import { Description } from "../options/Description";
 import { SIGN_IN_URL, SIGN_OUT_URL, signedInName } from "./owner";
 import { type ReactNode, useEffect, useState } from "react";
 

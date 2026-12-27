@@ -1,4 +1,5 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { Description } from "../../components/Description";
 import { StepSlider } from "../../components/StepSlider";
 import { Tag } from "../../components/Tag";
 import {
@@ -15,7 +16,6 @@ import {
 } from "../settings/fontSettingsSlice";
 import { ChoiceGroup } from "./ChoiceGroup";
 import { CustomMark } from "./CustomMark";
-import { Description } from "./Description";
 import { CODE_COMMENTS_LABELS, CODE_LINES_LABELS } from "./labels";
 import { useId } from "react";
 

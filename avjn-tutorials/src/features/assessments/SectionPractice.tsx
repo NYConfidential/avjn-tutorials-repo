@@ -3,8 +3,8 @@ import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { Tag } from "../../components/Tag";
 import { type AssessmentKind, assessmentNodeId, type InterviewFile, type QuizFile } from "../../types/assessment";
 import { nodeSelected, practiceFromSet } from "../curriculum/curriculumSlice";
-import { levelLabel } from "../curriculum/levelLabels";
-import { pageIdOf } from "../curriculum/pages";
+import { levelLabel } from "../outline/levelLabels";
+import { pageIdOf } from "../outline/pages";
 import { hasTopicPractice } from "./hasTopicPractice";
 import { isAbout } from "./related";
 

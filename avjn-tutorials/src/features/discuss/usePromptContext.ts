@@ -1,6 +1,6 @@
 import { useAppSelector } from "../../app/hooks";
-import { LEVEL_PREFIXES, levelLabel, levelPath } from "../curriculum/levelLabels";
-import { findNode } from "../lessons/lessonsSlice";
+import { findNode } from "../content/lessonsSlice";
+import { LEVEL_PREFIXES, levelLabel, levelPath } from "../outline/levelLabels";
 import { useMemo } from "react";
 
 /**

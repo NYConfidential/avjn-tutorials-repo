@@ -1,7 +1,7 @@
 import "./discuss.css";
 import { readStored, store } from "../../app/storage";
+import { uiZoom } from "../../app/uiZoom";
 import { Tag } from "../../components/Tag";
-import { uiZoom } from "../settings/uiZoom";
 import { type BuiltPrompt, type CodeDiscussMode, DISCUSS_MODES, type DiscussMode, type DiscussModeOption } from "./prompts";
 import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 

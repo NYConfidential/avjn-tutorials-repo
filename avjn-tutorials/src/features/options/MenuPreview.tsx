@@ -1,6 +1,6 @@
 import { readStored, store } from "../../app/storage";
 import { Tag } from "../../components/Tag";
-import { LevelLabel } from "../curriculum/LevelLabel";
+import { LevelLabel } from "../outline/LevelLabel";
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useId, useRef, useState } from "react";
 
 interface Row {

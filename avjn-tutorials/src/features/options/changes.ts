@@ -1,5 +1,5 @@
 import { backColorName, headColorName } from "../../components/headerColor/themes";
-import { LEVEL_NAMES } from "../curriculum/levelLabels";
+import { LEVEL_NAMES } from "../outline/levelLabels";
 import { findFont, WEIGHT_NAMES } from "../settings/fonts";
 import {
     CONTENT_LEVELS,

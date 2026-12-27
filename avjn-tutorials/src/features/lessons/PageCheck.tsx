@@ -1,5 +1,5 @@
 import { Tag } from "../../components/Tag";
-import type { Page } from "../curriculum/pages";
+import type { Page } from "../outline/pages";
 
 /** "2026-12-24" as "24 December 2026", the same in every time zone. */
 function dateText(date: string) {

@@ -1,5 +1,5 @@
+import { uiZoom } from "../../app/uiZoom";
 import { Tag } from "../../components/Tag";
-import { uiZoom } from "../settings/uiZoom";
 import { SIDEBAR_MIN, sidebarMax } from "./useSidebarWidth";
 import type { KeyboardEvent, PointerEvent } from "react";
 

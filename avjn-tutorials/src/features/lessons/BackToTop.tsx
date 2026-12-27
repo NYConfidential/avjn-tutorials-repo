@@ -2,7 +2,7 @@ import { useAppDispatch } from "../../app/hooks";
 import { Tag } from "../../components/Tag";
 import { useHasTopicPractice } from "../assessments/hasTopicPractice";
 import { menuRevealRequested, nodeSelected } from "../curriculum/curriculumSlice";
-import { levelLabel } from "../curriculum/levelLabels";
+import { levelLabel } from "../outline/levelLabels";
 
 /**
  * At the end of a subsection, one for each level above and its own: back up to that heading. A lesson's heading is on

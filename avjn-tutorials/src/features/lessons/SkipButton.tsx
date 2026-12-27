@@ -1,9 +1,9 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { Tag } from "../../components/Tag";
+import { findNode, selectModuleEntry } from "../content/lessonsSlice";
 import { nodeSelected } from "../curriculum/curriculumSlice";
-import { levelLabel } from "../curriculum/levelLabels";
-import { listPages, pageIdOf } from "../curriculum/pages";
-import { findNode, selectModuleEntry } from "./lessonsSlice";
+import { levelLabel } from "../outline/levelLabels";
+import { listPages, pageIdOf } from "../outline/pages";
 
 interface Target {
     id: string;

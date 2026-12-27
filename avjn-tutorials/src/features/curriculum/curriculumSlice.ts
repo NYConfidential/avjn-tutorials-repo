@@ -2,10 +2,10 @@ import type { LoadStatus } from "../../app/content";
 import type { RootState } from "../../app/store";
 import { type AssessmentKind, assessmentNodeId } from "../../types/assessment";
 import type { Curriculum, CurriculumModule } from "../../types/curriculum";
-import { parseDeepLink } from "../discuss/deepLinks";
 import type { SavedScroll } from "../navigation/scrollPosition";
+import { parseDeepLink } from "../outline/deepLinks";
+import { listPages, type Page, pageIdOf } from "../outline/pages";
 import { type CurriculumSource, loadCurriculum } from "./loadCurriculum";
-import { listPages, type Page, pageIdOf } from "./pages";
 import { createAsyncThunk, createSelector, createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
 export interface CurriculumState {

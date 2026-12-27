@@ -19,6 +19,7 @@
  */
 
 import { isPhone, isStacked } from "../../app/screen";
+import { uiZoom } from "../../app/uiZoom";
 import {
     anchorSelected,
     assessmentAnchorSelected,
@@ -31,9 +32,8 @@ import {
     panelClosed,
     quizOpened,
 } from "../curriculum/curriculumSlice";
-import { pageIdOf } from "../curriculum/pages";
-import { parseDeepLink } from "../discuss/deepLinks";
-import { uiZoom } from "../settings/uiZoom";
+import { parseDeepLink } from "../outline/deepLinks";
+import { pageIdOf } from "../outline/pages";
 import { noteOnMenu, reloaded } from "./reload";
 import { readScroll, restoreScroll, type SavedScroll } from "./scrollPosition";
 import { steps } from "./steps";

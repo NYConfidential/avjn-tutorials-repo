@@ -1,10 +1,10 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { Tag } from "../../components/Tag";
 import type { QuizQuestion } from "../../types/lesson";
-import { deepLinkUrl, quizAnchorId } from "../discuss/deepLinks";
+import { BoxHeading } from "../code/BoxHeading";
 import { DiscussWithClaude } from "../discuss/DiscussWithClaude";
 import { buildQuestionPrompt } from "../discuss/prompts";
-import { BoxHeading } from "../lessons/BoxHeading";
+import { deepLinkUrl, quizAnchorId } from "../outline/deepLinks";
 import { RefText } from "../refs/RefText";
 import { answerCleared, answerSelected } from "./quizSlice";
 

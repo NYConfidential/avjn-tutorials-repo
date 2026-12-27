@@ -1,7 +1,7 @@
 import { useAppSelector } from "../../app/hooks";
+import { Description } from "../../components/Description";
 import { Tag } from "../../components/Tag";
 import { sameLayers } from "../settings/fontSettingsSlice";
-import { Description } from "./Description";
 
 /** Says what the bottom buttons do, and whether there are changes still to apply. */
 export function ScopeNote() {

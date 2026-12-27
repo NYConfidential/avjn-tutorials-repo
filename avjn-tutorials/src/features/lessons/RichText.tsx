@@ -3,7 +3,7 @@
  * lines starting with "1. " a numbered one, and **text** is bold. Everything else is shown as written.
  */
 
-import { toBlocks } from "./richTextBlocks";
+import { toBlocks } from "../content/richTextBlocks";
 import type { ReactNode } from "react";
 
 /** Renders one run of prose, bold or not, out of its paragraph or list item. */

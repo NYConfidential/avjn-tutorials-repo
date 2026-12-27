@@ -4,8 +4,8 @@ import { isStacked } from "../../app/screen";
 import { Tag } from "../../components/Tag";
 import type { CurriculumModule } from "../../types/curriculum";
 import { menuLeft, nodeSelected } from "../curriculum/curriculumSlice";
-import { levelLabel } from "../curriculum/levelLabels";
 import { followReference } from "../navigation/history";
+import { levelLabel } from "../outline/levelLabels";
 import { badgePath, parseRefs, type Reference } from "./parseRefs";
 import type { MouseEvent } from "react";
 

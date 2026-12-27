@@ -1,4 +1,4 @@
-import { uiZoom } from "../settings/uiZoom";
+import { uiZoom } from "../../app/uiZoom";
 import { type RefObject, useEffect, useRef } from "react";
 
 /**

@@ -1,6 +1,6 @@
 import "./selectionSearch.css";
+import { uiZoom } from "../../app/uiZoom";
 import { Tag } from "../../components/Tag";
-import { uiZoom } from "../settings/uiZoom";
 import { MIN_LENGTH } from "./matcher";
 import { useEffect, useState } from "react";
 

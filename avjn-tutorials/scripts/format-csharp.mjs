@@ -72,7 +72,7 @@ function snippetHolders(node, plainIsCSharp, found = []) {
 
 /**
  * A short key for a snippet's code: the 32-bit FNV-1a hash of its UTF-16 code units, in hex. The app computes the
- * same key in src/features/lessons/codeWidths.ts to find a snippet in a width file, so the two must stay the same.
+ * same key in src/features/code/codeWidths.ts to find a snippet in a width file, so the two must stay the same.
  */
 export function codeKey(code) {
     let hash = 0x811c9dc5;

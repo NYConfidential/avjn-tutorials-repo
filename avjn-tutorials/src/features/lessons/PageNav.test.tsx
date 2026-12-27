@@ -1,6 +1,6 @@
 /** The Next block at the end of a topic's page: it names only the page it goes to. */
 import { OUTLINE, renderWithOutline } from "../../test/render";
-import { listPages } from "../curriculum/pages";
+import { listPages } from "../outline/pages";
 import { PageNav } from "./PageNav";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

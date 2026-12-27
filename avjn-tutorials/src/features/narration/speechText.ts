@@ -1,5 +1,5 @@
 import { type ContentNode, isSubsection, type SubsectionNode } from "../../types/lesson";
-import { toBlocks } from "../lessons/richTextBlocks";
+import { toBlocks } from "../content/richTextBlocks";
 
 /** Long utterances are cut off by some voices, so the text is read a sentence or so at a time. */
 const MAX_LENGTH = 200;

@@ -1,4 +1,5 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { Description } from "../../components/Description";
 import { FontControl } from "../../components/FontControl";
 import { Tag } from "../../components/Tag";
 import { findFont, resolveWeight, strongWeight } from "../settings/fonts";
@@ -15,7 +16,6 @@ import {
 } from "../settings/fontSettingsSlice";
 import { isDefault } from "../settings/isDefault";
 import { CustomMark } from "./CustomMark";
-import { Description } from "./Description";
 import { BadgeSizeField, RowSpacingField } from "./MenuSliderFields";
 import { type CSSProperties, useId } from "react";
 

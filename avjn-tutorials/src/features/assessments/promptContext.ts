@@ -1,8 +1,8 @@
 import type { AssessmentKind } from "../../types/assessment";
 import type { CurriculumModule } from "../../types/curriculum";
 import type { ModuleContent } from "../../types/lesson";
-import { ASSESSMENT_NAMES, levelPath } from "../curriculum/levelLabels";
-import { findNode } from "../lessons/lessonsSlice";
+import { findNode } from "../content/lessonsSlice";
+import { ASSESSMENT_NAMES, levelPath } from "../outline/levelLabels";
 
 /**
  * The level path and titles for a "Discuss with Claude" prompt about a question on a module's Quizzes or Interview

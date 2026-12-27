@@ -1,7 +1,7 @@
 import sharedRules from "../../../../CLAUDE.md?raw";
 import tutorialRules from "../../../docs/tutorial-rules.json";
 import { Tag } from "../../components/Tag";
-import { highlightCode } from "../lessons/highlight";
+import { highlightCode } from "../code/highlight";
 import { CopyButton } from "./CopyButton";
 import { useState } from "react";
 

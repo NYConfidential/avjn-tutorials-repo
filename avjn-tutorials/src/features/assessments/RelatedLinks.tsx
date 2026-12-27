@@ -1,9 +1,9 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { Tag } from "../../components/Tag";
 import type { CurriculumModule } from "../../types/curriculum";
+import { findNode } from "../content/lessonsSlice";
 import { nodeSelected } from "../curriculum/curriculumSlice";
-import { LevelLabel } from "../curriculum/LevelLabel";
-import { findNode } from "../lessons/lessonsSlice";
+import { LevelLabel } from "../outline/LevelLabel";
 
 interface Props {
     module: CurriculumModule;

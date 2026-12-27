@@ -1,7 +1,7 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { paneScroller } from "../../app/screen";
+import { uiZoom } from "../../app/uiZoom";
 import { nodeInView } from "../curriculum/curriculumSlice";
-import { uiZoom } from "../settings/uiZoom";
 import { type RefObject, useEffect } from "react";
 
 /** A heading counts as current once its top passes this far down the lesson pane. */

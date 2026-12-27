@@ -1,6 +1,7 @@
 import { useAppDispatch, useAppSelector } from "./app/hooks";
 import { isStacked } from "./app/screen";
 import { tutorial, tutorialUrl } from "./app/tutorials";
+import { uiZoom } from "./app/uiZoom";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { LoadFailed } from "./components/LoadFailed";
 import { StatusMessage } from "./components/StatusMessage";
@@ -24,7 +25,6 @@ import {
 } from "./features/search/searchSlice";
 import { PageSearchSlot } from "./features/search/SearchSlot";
 import { useResultsOnReturn } from "./features/search/useResultsOnReturn";
-import { uiZoom } from "./features/settings/uiZoom";
 import { useApplyFontSettings } from "./features/settings/useApplyFontSettings";
 import type { CSSProperties } from "react";
 import { lazy, Suspense, useState } from "react";

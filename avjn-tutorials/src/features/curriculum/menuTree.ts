@@ -9,8 +9,8 @@
 import { type AssessmentKind, assessmentNodeId } from "../../types/assessment";
 import type { CurriculumModule } from "../../types/curriculum";
 import type { ContentNode, ModuleContent } from "../../types/lesson";
-import { findNode } from "../lessons/lessonsSlice";
-import { ASSESSMENT_NAMES } from "./levelLabels";
+import { findNode } from "../content/lessonsSlice";
+import { ASSESSMENT_NAMES } from "../outline/levelLabels";
 
 export type MenuLevel = "module" | "lesson" | "topic" | "section" | "subsection" | AssessmentKind;
 

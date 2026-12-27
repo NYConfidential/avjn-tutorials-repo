@@ -1,5 +1,5 @@
+import { Description } from "../../components/Description";
 import { type FontScopeId } from "../settings/fontSettingsSlice";
-import { Description } from "./Description";
 import { SCOPE_LABELS } from "./optionsTabs";
 
 export function ScopeHeading({ scope }: { scope: FontScopeId }) {

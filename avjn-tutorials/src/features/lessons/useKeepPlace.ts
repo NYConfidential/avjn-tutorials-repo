@@ -1,5 +1,5 @@
 import { paneScroller } from "../../app/screen";
-import { uiZoom } from "../settings/uiZoom";
+import { uiZoom } from "../../app/uiZoom";
 import { type RefObject, useEffect } from "react";
 
 /** The pieces of a lesson that can hold the reader's place, from headings down to paragraphs and code boxes. */

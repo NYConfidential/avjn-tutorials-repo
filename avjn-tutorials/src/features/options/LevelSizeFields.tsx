@@ -1,7 +1,8 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { Description } from "../../components/Description";
 import { FontControl } from "../../components/FontControl";
 import { Tag } from "../../components/Tag";
-import { LEVEL_NAMES, LEVEL_PREFIXES } from "../curriculum/levelLabels";
+import { LEVEL_NAMES, LEVEL_PREFIXES } from "../outline/levelLabels";
 import { findFont } from "../settings/fonts";
 import {
     CONTENT_LEVELS,
@@ -21,7 +22,6 @@ import {
 } from "../settings/fontSettingsSlice";
 import { headerFollows, itemFollows } from "../settings/isDefault";
 import { CustomMark } from "./CustomMark";
-import { Description } from "./Description";
 import type { ReactNode } from "react";
 
 /**

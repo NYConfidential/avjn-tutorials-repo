@@ -1,6 +1,6 @@
 import assessmentsReducer from "../features/assessments/assessmentsSlice";
+import lessonsReducer from "../features/content/lessonsSlice";
 import curriculumReducer from "../features/curriculum/curriculumSlice";
-import lessonsReducer from "../features/lessons/lessonsSlice";
 import { historyMiddleware } from "../features/navigation/history";
 import { loadProgress, saveProgress } from "../features/progress/persistence";
 import progressReducer from "../features/progress/progressSlice";

@@ -25,6 +25,7 @@ nests itself, such as `TreeItem`, appears once.
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `App.tsx`                                  | App, Header, SidebarToggle, TitleButton, HomeLink, SearchButton, Sidebar, Main                                                                                    |
 | `components/BackBadge.tsx`                 | BackBadge                                                                                                                                                         |
+| `components/Description.tsx`               | Description                                                                                                                                                       |
 | `components/Dialog.tsx`                    | Dialog, Header, CloseButton, Body, Footer                                                                                                                         |
 | `components/FontControl.tsx`               | FontControl                                                                                                                                                       |
 | `components/LoadFailed.tsx`                | LoadFailed                                                                                                                                                        |
@@ -39,18 +40,17 @@ nests itself, such as `TreeItem`, appears once.
 | `features/assessments/SectionPractice.tsx` | QuizButton, InterviewButton, SectionPractice                                                                                                                      |
 | `features/assessments/Sources.tsx`         | Sources                                                                                                                                                           |
 | `features/assessments/TopicPractice.tsx`   | TopicPractice, Card, OpenButton                                                                                                                                   |
+| `features/code/CodeFullScreen.tsx`         | CodeFullScreen, WrapToggle, CloseButton                                                                                                                           |
+| `features/code/CodePanel.tsx`              | CodePanel, Caption, CollapseButton, Code, Output                                                                                                                  |
+| `features/code/FullScreenButton.tsx`       | FullScreenButton                                                                                                                                                  |
 | `features/curriculum/BulkActions.tsx`      | BulkActions, ExpandAllButton, CollapseAllButton                                                                                                                   |
 | `features/curriculum/CurriculumTree.tsx`   | CurriculumTree                                                                                                                                                    |
-| `features/curriculum/LevelLabel.tsx`       | LevelLabel                                                                                                                                                        |
 | `features/curriculum/MenuRow.tsx`          | Title                                                                                                                                                             |
 | `features/curriculum/TreeItem.tsx`         | TreeItem, Row, Toggle, Loading                                                                                                                                    |
 | `features/discuss/DiscussWithClaude.tsx`   | DiscussWithClaude, Button, Menu, MenuItem                                                                                                                         |
 | `features/home/HomePage.tsx`               | HomePage, Header, TutorialCard                                                                                                                                    |
 | `features/layout/Splitter.tsx`             | Splitter                                                                                                                                                          |
 | `features/lessons/BackToTop.tsx`           | BackToTop                                                                                                                                                         |
-| `features/lessons/CodeFullScreen.tsx`      | CodeFullScreen, WrapToggle, CloseButton                                                                                                                           |
-| `features/lessons/CodePanel.tsx`           | CodePanel, Caption, CollapseButton, Code, Output                                                                                                                  |
-| `features/lessons/FullScreenButton.tsx`    | FullScreenButton                                                                                                                                                  |
 | `features/lessons/LessonOverview.tsx`      | LessonOverview, TopicLink                                                                                                                                         |
 | `features/lessons/LessonPage.tsx`          | NodeView, Heading, Breadcrumb, LessonPage                                                                                                                         |
 | `features/lessons/PageCheck.tsx`           | PageCheck                                                                                                                                                         |
@@ -65,7 +65,6 @@ nests itself, such as `TreeItem`, appears once.
 | `features/options/CodeFields.tsx`          | CodeWidthField, CodeCommentsField, CodeLinesField, CodeFullScreenField                                                                                            |
 | `features/options/ContentWidthField.tsx`   | ContentWidthField                                                                                                                                                 |
 | `features/options/CopyButton.tsx`          | CopyButton                                                                                                                                                        |
-| `features/options/Description.tsx`         | Description                                                                                                                                                       |
 | `features/options/FontFields.tsx`          | FontFields, FontPreview                                                                                                                                           |
 | `features/options/FontSettingsPanel.tsx`   | FontSettingsPanel, Tabs, Tab, TabPanel                                                                                                                            |
 | `features/options/FooterButtons.tsx`       | FooterButtons                                                                                                                                                     |
@@ -81,6 +80,7 @@ nests itself, such as `TreeItem`, appears once.
 | `features/options/SpeechFields.tsx`        | SpeechRateField, SpeechVoiceField                                                                                                                                 |
 | `features/options/UpdateHistoryPanel.tsx`  | UpdateHistoryPanel, Entry                                                                                                                                         |
 | `features/options/ViewerDialog.tsx`        | ViewerDialog                                                                                                                                                      |
+| `features/outline/LevelLabel.tsx`          | LevelLabel                                                                                                                                                        |
 | `features/quiz/Quiz.tsx`                   | Quiz, Option, TryAgainButton                                                                                                                                      |
 | `features/refs/RefBack.tsx`                | RefBack                                                                                                                                                           |
 | `features/refs/RefText.tsx`                | RefLink                                                                                                                                                           |

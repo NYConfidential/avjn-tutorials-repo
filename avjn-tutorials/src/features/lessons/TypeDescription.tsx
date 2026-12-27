@@ -2,8 +2,8 @@ import { breakable } from "../../components/breakable";
 import { StatusMessage } from "../../components/StatusMessage";
 import { Tag } from "../../components/Tag";
 import type { TypeDeclaration } from "../../types/lesson";
+import { definitionKey } from "../content/typeDefinitions";
 import { richText } from "./RichText";
-import { definitionKey } from "./typeDefinitions";
 import { fetchDescriptions } from "./typeDescriptions";
 import { useEffect, useState } from "react";
 

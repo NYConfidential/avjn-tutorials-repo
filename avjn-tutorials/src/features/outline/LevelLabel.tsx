@@ -1,7 +1,7 @@
 import { useAppDispatch } from "../../app/hooks";
 import { Tag } from "../../components/Tag";
 import { assessmentKindOf } from "../../types/assessment";
-import { menuRevealRequested } from "./curriculumSlice";
+import { menuRevealRequested } from "../curriculum/curriculumSlice";
 import { levelLabel, levelPath, levelPathTitle } from "./levelLabels";
 
 interface Props {

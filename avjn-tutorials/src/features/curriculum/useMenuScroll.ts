@@ -1,9 +1,9 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { isStacked, pageScrolls } from "../../app/screen";
+import { uiZoom } from "../../app/uiZoom";
 import { reloaded } from "../navigation/reload";
 import { firstShown } from "../search/searchSlice";
 import type { useMenuSearch } from "../search/useMenuSearch";
-import { uiZoom } from "../settings/uiZoom";
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 
 /** How long after the reader last touched the menu it stays put while the lesson scrolls. */

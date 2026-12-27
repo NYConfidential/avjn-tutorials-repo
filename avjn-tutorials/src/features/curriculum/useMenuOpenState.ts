@@ -1,6 +1,6 @@
 import { useAppDispatch } from "../../app/hooks";
 import type { CurriculumModule } from "../../types/curriculum";
-import { fetchModuleContent } from "../lessons/lessonsSlice";
+import { fetchModuleContent } from "../content/lessonsSlice";
 import { reloaded } from "../navigation/reload";
 import type { useMenuSearch } from "../search/useMenuSearch";
 import { ancestorIds, pathTo } from "./menuPaths";

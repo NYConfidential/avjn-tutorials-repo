@@ -4,9 +4,9 @@
  */
 
 import { paneScroller } from "../../app/screen";
+import { uiZoom } from "../../app/uiZoom";
 import type { ContentNode, TypeDeclaration } from "../../types/lesson";
 import { openOverlay } from "../navigation/history";
-import { uiZoom } from "../settings/uiZoom";
 import { clearMember, showMember } from "./memberTargets";
 
 const OTHER_MEMBERS = "// … other members";

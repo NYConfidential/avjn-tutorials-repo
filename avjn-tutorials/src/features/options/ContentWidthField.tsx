@@ -1,4 +1,5 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { Description } from "../../components/Description";
 import { StepSlider } from "../../components/StepSlider";
 import { Tag } from "../../components/Tag";
 import {
@@ -9,7 +10,6 @@ import {
     effectiveWidth,
     fitScreenChanged,
 } from "../settings/fontSettingsSlice";
-import { Description } from "./Description";
 import { useId } from "react";
 
 /**
