@@ -1,10 +1,10 @@
 import "./refs.css";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { isStacked } from "../../app/screen";
 import { Tag } from "../../components/Tag";
 import type { CurriculumModule } from "../../types/curriculum";
 import { menuLeft, nodeSelected } from "../curriculum/curriculumSlice";
 import { levelLabel } from "../curriculum/levelLabels";
-import { STACKED_QUERY } from "../layout/useSidebarWidth";
 import { followReference } from "../navigation/history";
 import { badgePath, parseRefs, type Reference } from "./parseRefs";
 import type { MouseEvent } from "react";
@@ -72,7 +72,7 @@ function RefLink({ reference, to }: { reference: Reference; to: Destination }) {
             dispatch(nodeSelected(to.id));
 
             // On phones the menu may sit above the page; hide it, as a pick does.
-            if (window.matchMedia(STACKED_QUERY).matches) {
+            if (isStacked()) {
                 dispatch(menuLeft());
             }
         });

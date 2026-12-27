@@ -1,3 +1,4 @@
+import { readStored, store } from "../../app/storage";
 import { Tag } from "../../components/Tag";
 import { LevelLabel } from "../curriculum/LevelLabel";
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useId, useRef, useState } from "react";
@@ -69,11 +70,7 @@ const HEIGHT_MIN = 60;
 const KEY_STEP = 24;
 
 function readStoredHeight(): number | null {
-    try {
-        return Number(localStorage.getItem(HEIGHT_KEY)) || null;
-    } catch {
-        return null;
-    }
+    return Number(readStored(HEIGHT_KEY)) || null;
 }
 
 /**
@@ -87,11 +84,7 @@ function usePreviewHeight() {
         const clamped = Math.round(Math.max(HEIGHT_MIN, next));
         setHeight(clamped);
 
-        try {
-            localStorage.setItem(HEIGHT_KEY, String(clamped));
-        } catch {
-            // Storage can be unavailable (private mode); the height still applies for this visit.
-        }
+        store(HEIGHT_KEY, String(clamped));
     }
 
     return [height, resize] as const;

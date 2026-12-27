@@ -1,3 +1,4 @@
+import { paneScroller } from "../../app/screen";
 import { uiZoom } from "../settings/uiZoom";
 import { type RefObject, useEffect } from "react";
 
@@ -24,8 +25,7 @@ export function useKeepPlace(pageRef: RefObject<HTMLElement | null>) {
         let frame = 0;
 
         function scroller(): HTMLElement | null {
-            const main = pageRef.current?.closest<HTMLElement>(".app-main");
-            return main && getComputedStyle(main).overflowY !== "visible" ? main : null;
+            return paneScroller(pageRef.current?.closest<HTMLElement>(".app-main"));
         }
 
         function viewTop(): number {

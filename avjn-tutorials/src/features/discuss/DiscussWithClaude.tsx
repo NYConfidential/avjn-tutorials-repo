@@ -1,4 +1,5 @@
 import "./discuss.css";
+import { readStored, store } from "../../app/storage";
 import { Tag } from "../../components/Tag";
 import { uiZoom } from "../settings/uiZoom";
 import { type BuiltPrompt, type CodeDiscussMode, DISCUSS_MODES, type DiscussMode, type DiscussModeOption } from "./prompts";
@@ -10,19 +11,11 @@ const STATUS_MS = 6000;
 const MENU_EDGE_PX = 8;
 
 function noteSeen(): boolean {
-    try {
-        return localStorage.getItem(NOTE_KEY) === "1";
-    } catch {
-        return false;
-    }
+    return readStored(NOTE_KEY) === "1";
 }
 
 function markNoteSeen(): void {
-    try {
-        localStorage.setItem(NOTE_KEY, "1");
-    } catch {
-        // Storage can be disabled (private mode); the note then shows again next time.
-    }
+    store(NOTE_KEY, "1");
 }
 
 interface Props<M extends CodeDiscussMode> {

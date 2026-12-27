@@ -1,5 +1,6 @@
 import "./App.css";
 import { useAppDispatch, useAppSelector } from "./app/hooks";
+import { isStacked } from "./app/screen";
 import { tutorial, tutorialUrl } from "./app/tutorials";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { LoadFailed } from "./components/LoadFailed";
@@ -8,7 +9,7 @@ import { Tag } from "./components/Tag";
 import { UpdateBar } from "./components/UpdateBar";
 import { CurriculumTree } from "./features/curriculum/CurriculumTree";
 import { useCurriculum } from "./features/curriculum/useCurriculum";
-import { STACKED_QUERY, useSidebarOpen, useSidebarWidth } from "./features/layout/useSidebarWidth";
+import { useSidebarOpen, useSidebarWidth } from "./features/layout/useSidebarWidth";
 import { LessonPage } from "./features/lessons/LessonPage";
 import { menuClosed, menuOpening } from "./features/navigation/history";
 import { useNavigationHistory } from "./features/navigation/useNavigationHistory";
@@ -91,7 +92,7 @@ function App() {
         }
 
         // On phones the menu sits above the lesson, so bring it into view at the current item.
-        if (opening && window.matchMedia(STACKED_QUERY).matches) {
+        if (opening && isStacked()) {
             requestAnimationFrame(() => {
                 const row = document.querySelector(".app-sidebar .tree-row.selected");
                 if (row) {
@@ -127,7 +128,7 @@ function App() {
         // Scrolled by how far down the box still is: a box already pinned stays where the reader is.
         const top = input?.closest(".searchbox-top")?.getBoundingClientRect().top ?? 0;
 
-        if (window.matchMedia(STACKED_QUERY).matches && top > 0) {
+        if (isStacked() && top > 0) {
             window.scrollBy({ top: top / uiZoom() });
         }
 
@@ -149,7 +150,7 @@ function App() {
 
         // Where the menu is stacked above the lesson it is in front while it fills half the screen; wider screens show
         // the lesson beside it.
-        const menu = sidebarOpen && window.matchMedia(STACKED_QUERY).matches && document.getElementById("app-sidebar");
+        const menu = sidebarOpen && isStacked() && document.getElementById("app-sidebar");
         const inFront = menu && menu.getBoundingClientRect().bottom > window.innerHeight / 2;
         const onPage = (pageSelected || showingAssessment) && !inFront;
 
@@ -180,14 +181,14 @@ function App() {
         menuOpening();
         setSidebarOpen(true);
 
-        if (window.matchMedia(STACKED_QUERY).matches) {
+        if (isStacked()) {
             window.scrollTo({ top: 0 });
         }
     }
 
     // On phones a pick hides the menu, so the lesson starts right under the header.
     function onPick() {
-        if (window.matchMedia(STACKED_QUERY).matches) {
+        if (isStacked()) {
             if (document.activeElement?.closest(".app-sidebar")) {
                 document.querySelector<HTMLElement>(".sidebar-toggle")?.focus({ preventScroll: true });
             }

@@ -1,4 +1,5 @@
 import { useAppSelector } from "../../app/hooks";
+import { isStacked } from "../../app/screen";
 import { Tag } from "../../components/Tag";
 import { UpdateBar } from "../../components/UpdateBar";
 import { DiscussWithClaude } from "../discuss/DiscussWithClaude";
@@ -19,11 +20,9 @@ interface Props {
     children: ReactNode;
 }
 
-/** Whether "Wrap on narrow screens" wraps right now; the same width as in App.css. */
-const NARROW_QUERY = "(max-width: 800px)";
-
+/** Whether "Wrap on narrow screens" wraps right now. */
 function wrapsNow(codeLines: CodeLines): boolean {
-    return codeLines === "wrap" || (codeLines === "auto" && window.matchMedia(NARROW_QUERY).matches);
+    return codeLines === "wrap" || (codeLines === "auto" && isStacked());
 }
 
 /**

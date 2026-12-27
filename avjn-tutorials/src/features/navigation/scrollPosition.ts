@@ -1,4 +1,5 @@
-import { STACKED_QUERY } from "../layout/useSidebarWidth";
+import { paneScroller } from "../../app/screen";
+import { isStacked } from "../../app/screen";
 
 /** How far the reader had scrolled into the lesson or page, kept with each place in the browser's history. */
 export interface SavedScroll {
@@ -9,11 +10,6 @@ export interface SavedScroll {
 
 function mainElement(): HTMLElement | null {
     return document.querySelector<HTMLElement>(".app-main");
-}
-
-/** The lesson pane when it scrolls on its own (desktop), or null when the whole page does (phones). */
-function paneScroller(main: HTMLElement): HTMLElement | null {
-    return getComputedStyle(main).overflowY === "visible" ? null : main;
 }
 
 export function readScroll(): SavedScroll | null {
@@ -42,7 +38,7 @@ export function readScroll(): SavedScroll | null {
 export function restoreScroll(saved: SavedScroll): (() => void) | null {
     const main = mainElement();
 
-    if (!main || saved.stacked !== window.matchMedia(STACKED_QUERY).matches) {
+    if (!main || saved.stacked !== isStacked()) {
         return null;
     }
 

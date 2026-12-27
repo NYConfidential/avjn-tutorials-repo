@@ -1,4 +1,5 @@
 import { useAppSelector } from "../../app/hooks";
+import { isStacked } from "../../app/screen";
 import { uiZoom } from "../settings/uiZoom";
 import { type RefObject, useLayoutEffect } from "react";
 
@@ -46,7 +47,7 @@ export function useCommentsFit(box: RefObject<HTMLPreElement | null>, html: stri
 
             const columns = Math.floor(inner / charWidth + 0.01);
             // A narrow screen shows a wide indent at half the size (App.css), so that line takes fewer columns.
-            const halved = window.matchMedia("(max-width: 800px)").matches;
+            const halved = isStacked();
             for (const end of ends) {
                 const line = end.closest<HTMLElement>(".code-line.wide");
                 const saved = halved && line ? parseInt(line.style.getPropertyValue("--indent"), 10) / 2 : 0;

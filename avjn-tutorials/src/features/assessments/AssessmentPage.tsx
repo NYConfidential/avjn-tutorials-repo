@@ -1,5 +1,6 @@
 import "./assessments.css";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { scrollToTop } from "../../app/screen";
 import { StatusMessage } from "../../components/StatusMessage";
 import { Tag } from "../../components/Tag";
 import type { InterviewFile, QuizFile } from "../../types/assessment";
@@ -62,13 +63,7 @@ export function AssessmentPage() {
             return showDeepLinkTarget(target);
         }
 
-        const main = page.closest("main");
-        // On phones the whole page scrolls rather than the content pane.
-        if (main && getComputedStyle(main).overflowY === "visible") {
-            window.scrollTo({ top: 0 });
-        } else {
-            main?.scrollTo({ top: 0 });
-        }
+        scrollToTop(page.closest("main"));
     }, [navigationCount, selectedNodeId, loaded, restore]);
 
     if (!selected) {

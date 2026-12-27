@@ -18,6 +18,7 @@
  * the menu again. Where the menu sits beside the lesson, a menu step is a place like any other.
  */
 
+import { isPhone, isStacked } from "../../app/screen";
 import {
     anchorSelected,
     assessmentAnchorSelected,
@@ -32,7 +33,6 @@ import {
 } from "../curriculum/curriculumSlice";
 import { pageIdOf } from "../curriculum/pages";
 import { parseDeepLink } from "../discuss/deepLinks";
-import { PHONE_QUERY, STACKED_QUERY } from "../layout/useSidebarWidth";
 import { uiZoom } from "../settings/uiZoom";
 import { noteOnMenu, reloaded } from "./reload";
 import { readScroll, restoreScroll, type SavedScroll } from "./scrollPosition";
@@ -98,14 +98,6 @@ function writeCurrent(changes: Partial<Entry>) {
         shown = { ...entry, ...changes };
         steps().replaceState(shown, "");
     }
-}
-
-function isPhone(): boolean {
-    return window.matchMedia(PHONE_QUERY).matches;
-}
-
-function isStacked(): boolean {
-    return window.matchMedia(STACKED_QUERY).matches;
 }
 
 let saveTimer = 0;

@@ -1,3 +1,4 @@
+import { paneScroller } from "../../app/screen";
 import { uiZoom } from "../settings/uiZoom";
 
 /** A type's header sticks under the "Type definitions" header while the type is read. */
@@ -11,18 +12,18 @@ export function stickyLine(type: Element): number {
     }
 
     const main = type.closest("main");
-    const paneScrolls = main && getComputedStyle(main).overflowY !== "visible";
-    const top = paneScrolls ? main.getBoundingClientRect().top : (parseFloat(getComputedStyle(head).top) || 0) * uiZoom();
+    const pane = paneScroller(main);
+    const top = pane ? pane.getBoundingClientRect().top : (parseFloat(getComputedStyle(head).top) || 0) * uiZoom();
 
     return top + head.offsetHeight * uiZoom();
 }
 
 /** Scrolls whatever scrolls the page: the lesson pane beside the menu, or the window on a phone. */
 export function scrollPage(type: Element, top: number) {
-    const main = type.closest("main");
+    const pane = paneScroller(type.closest("main"));
 
-    if (main && getComputedStyle(main).overflowY !== "visible") {
-        main.scrollBy({ top: top / uiZoom() });
+    if (pane) {
+        pane.scrollBy({ top: top / uiZoom() });
     } else {
         window.scrollBy({ top });
     }

@@ -1,4 +1,5 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { scrollToTop } from "../../app/screen";
 import { breakable } from "../../components/breakable";
 import { StatusMessage } from "../../components/StatusMessage";
 import { Tag } from "../../components/Tag";
@@ -115,13 +116,7 @@ export function LessonPage({ onPick }: { onPick: () => void }) {
 
             target.scrollIntoView({ block: "start" });
         } else {
-            const main = page.closest("main");
-            // On phones the whole page scrolls rather than the lesson pane.
-            if (main && getComputedStyle(main).overflowY === "visible") {
-                window.scrollTo({ top: 0 });
-            } else {
-                main?.scrollTo({ top: 0 });
-            }
+            scrollToTop(page.closest("main"));
         }
     }, [ready, waiting, selected, selectedNodeId, navigationCount, restore, keptAt]);
 

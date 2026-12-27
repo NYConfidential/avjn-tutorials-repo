@@ -1,4 +1,5 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { pageScrolls } from "../../app/screen";
 import { anchorElementId } from "../discuss/deepLinks";
 import { uiZoom } from "../settings/uiZoom";
 import { buildMatcher } from "./matcher";
@@ -32,7 +33,7 @@ function show(range: Range) {
     const delta = (at.top - top - 30) / uiZoom();
 
     // On phones the whole page scrolls rather than the lesson pane.
-    if (getComputedStyle(main).overflowY === "visible") {
+    if (pageScrolls(main)) {
         window.scrollBy({ top: delta });
     } else {
         main.scrollBy({ top: delta });

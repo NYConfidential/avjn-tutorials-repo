@@ -1,5 +1,5 @@
 import "./searchBox.css";
-import { PHONE_QUERY } from "../../features/layout/useSidebarWidth";
+import { isPhone, PHONE_QUERY } from "../../app/screen";
 import { Tag } from "../Tag";
 import { type ReactNode, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -57,7 +57,7 @@ export function SearchBox(props: SearchBoxProps) {
     const top = useRef<HTMLDivElement>(null);
     const [open, setOpen] = useState(() => props.value === "");
     const optionsId = useId();
-    const phone = useSyncExternalStore(onPhoneChange, () => window.matchMedia(PHONE_QUERY).matches);
+    const phone = useSyncExternalStore(onPhoneChange, isPhone);
     const short = props.value.trim().length < props.minLength;
     const compact = phone && !short;
 

@@ -1,5 +1,5 @@
 import { useAppSelector } from "../../app/hooks";
-import { PHONE_QUERY } from "../layout/useSidebarWidth";
+import { PHONE_QUERY } from "../../app/screen";
 import { setSpeechRate, setSpeechVoice } from "../narration/speech";
 import { findFont, type FontOption, resolveWeight, strongWeight } from "./fonts";
 import {

@@ -3,6 +3,7 @@
  * them by name, and a link remembers where it was, so the reader can come straight back.
  */
 
+import { paneScroller } from "../../app/screen";
 import type { ContentNode, TypeDeclaration } from "../../types/lesson";
 import { openOverlay } from "../navigation/history";
 import { uiZoom } from "../settings/uiZoom";
@@ -188,8 +189,10 @@ function returnToLink({ link, offset }: TypeVisit) {
         const moved = link.getBoundingClientRect().top - offset;
         const main = link.closest("main");
 
-        if (main && getComputedStyle(main).overflowY !== "visible") {
-            main.scrollBy({ top: moved / uiZoom() });
+        const pane = paneScroller(main);
+
+        if (pane) {
+            pane.scrollBy({ top: moved / uiZoom() });
         } else {
             window.scrollBy({ top: moved });
         }

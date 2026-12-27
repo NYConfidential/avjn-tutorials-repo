@@ -1,3 +1,5 @@
+import { readStored, store } from "../../app/storage";
+
 /** The Language list above the Voice list in Options: it narrows the voices offered and changes nothing that is read. */
 
 export const ALL_LANGUAGES = "all";
@@ -38,17 +40,9 @@ export function shownLanguage(picked: string, voices: SpeechSynthesisVoice[]): s
 
 /** English until the reader picks another. */
 export function loadVoiceLanguage(): string {
-    try {
-        return localStorage.getItem(STORAGE_KEY) ?? "en";
-    } catch {
-        return "en";
-    }
+    return readStored(STORAGE_KEY) ?? "en";
 }
 
 export function saveVoiceLanguage(code: string) {
-    try {
-        localStorage.setItem(STORAGE_KEY, code);
-    } catch {
-        // Storage is blocked: the pick lasts until the window is closed.
-    }
+    store(STORAGE_KEY, code);
 }

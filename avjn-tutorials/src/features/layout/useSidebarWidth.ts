@@ -1,3 +1,5 @@
+import { isStacked } from "../../app/screen";
+import { readStored, store } from "../../app/storage";
 import { parseDeepLink } from "../discuss/deepLinks";
 import { reloadedOnMenu } from "../navigation/reload";
 import { uiZoom } from "../settings/uiZoom";
@@ -9,12 +11,6 @@ const SIDEBAR_DEFAULT = 340;
 const STORAGE_KEY = "csharp-tutorial:sidebar-width";
 const OPEN_KEY = "csharp-tutorial:sidebar-open";
 
-/** The phone layout, where the contents menu sits above the lesson and the whole page scrolls. Matches App.css. */
-export const STACKED_QUERY = "(max-width: 800px)";
-
-/** A phone held upright, where the open menu hides the lesson. Matches App.css. */
-export const PHONE_QUERY = "(max-width: 600px)";
-
 /** The widest the menu may be right now: never more than half the window, so the lesson keeps room. */
 export function sidebarMax(): number {
     return Math.max(SIDEBAR_MIN, Math.min(SIDEBAR_MAX, Math.floor(window.innerWidth / 2 / uiZoom())));
@@ -25,20 +21,8 @@ function clamp(width: number, max = SIDEBAR_MAX): number {
 }
 
 function readStoredWidth(): number {
-    try {
-        const stored = Number(localStorage.getItem(STORAGE_KEY));
-        return stored ? clamp(stored) : SIDEBAR_DEFAULT;
-    } catch {
-        return SIDEBAR_DEFAULT;
-    }
-}
-
-function store(key: string, value: string) {
-    try {
-        localStorage.setItem(key, value);
-    } catch {
-        // Storage can be unavailable (private mode); the value still applies for this visit.
-    }
+    const stored = Number(readStored(STORAGE_KEY));
+    return stored ? clamp(stored) : SIDEBAR_DEFAULT;
 }
 
 /** The contents menu's width in pixels, kept between visits. */
@@ -57,15 +41,11 @@ export function useSidebarWidth() {
 function readStoredOpen(): boolean {
     // Where the menu sits above the lesson, a pick hides it, so a visit starts with it open, unless the address
     // names a place: the reader gets that place, not the menu. A refresh made on the menu stays on it.
-    if (window.matchMedia(STACKED_QUERY).matches) {
+    if (isStacked()) {
         return reloadedOnMenu || !parseDeepLink(window.location.hash);
     }
 
-    try {
-        return localStorage.getItem(OPEN_KEY) !== "false";
-    } catch {
-        return true;
-    }
+    return readStored(OPEN_KEY) !== "false";
 }
 
 /** Whether the contents menu is shown, kept between visits on wider screens. */

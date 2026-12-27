@@ -1,4 +1,5 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { paneScroller } from "../../app/screen";
 import { nodeInView } from "../curriculum/curriculumSlice";
 import { uiZoom } from "../settings/uiZoom";
 import { type RefObject, useEffect } from "react";
@@ -71,7 +72,7 @@ export function useScrollSpy(
 
         function observe() {
             observers.forEach((o) => o.disconnect());
-            root = getComputedStyle(pane!).overflowY === "visible" ? null : pane!;
+            root = paneScroller(pane);
 
             const band = new IntersectionObserver(update, {
                 root,
@@ -121,7 +122,7 @@ export function useScrollSpy(
 
         // Re-pick the root when the layout switches between desktop and phone.
         function onResize() {
-            const wanted = getComputedStyle(pane!).overflowY === "visible" ? null : pane;
+            const wanted = paneScroller(pane);
 
             if (wanted !== root) {
                 observe();

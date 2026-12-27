@@ -1,8 +1,9 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { pageScrolls } from "../../app/screen";
+import { isStacked } from "../../app/screen";
 import { tutorial } from "../../app/tutorials";
 import { Tag } from "../../components/Tag";
 import type { CurriculumModule } from "../../types/curriculum";
-import { STACKED_QUERY } from "../layout/useSidebarWidth";
 import { fetchModuleContent } from "../lessons/lessonsSlice";
 import { leaveMenuStep } from "../navigation/history";
 import { reloaded } from "../navigation/reload";
@@ -70,7 +71,7 @@ const MENU_IDLE_MS = 1500;
  * focus and ring it briefly so the eye finds it. Where the menu scrolls on its own, the menu scrolls to it instead.
  */
 function showFromBadge(row: HTMLElement) {
-    if (window.matchMedia(STACKED_QUERY).matches) {
+    if (isStacked()) {
         const rowBottom = row.getBoundingClientRect().bottom + window.scrollY;
 
         if (rowBottom < window.innerHeight * 0.85) {
@@ -208,7 +209,7 @@ export function CurriculumTree({ modules, onPick }: Props) {
         }
 
         const remember = () => {
-            lessonTop.current = getComputedStyle(main).overflowY === "visible" ? main.getBoundingClientRect().top : null;
+            lessonTop.current = pageScrolls(main) ? main.getBoundingClientRect().top : null;
         };
 
         remember();

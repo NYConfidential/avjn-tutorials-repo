@@ -1,5 +1,5 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
-import { STACKED_QUERY } from "../layout/useSidebarWidth";
+import { isStacked } from "../../app/screen";
 import { searchOpened } from "./searchSlice";
 import { useEffect } from "react";
 
@@ -9,7 +9,7 @@ export function useResultsOnReturn(sidebarOpen: boolean) {
     const onResult = useAppSelector((state) => state.search.open && state.search.scope === "page" && state.search.fromMenu);
 
     useEffect(() => {
-        if (sidebarOpen && onResult && window.matchMedia(STACKED_QUERY).matches) {
+        if (sidebarOpen && onResult && isStacked()) {
             dispatch(searchOpened("all"));
         }
         // Only the menu coming back counts, not the tap on a result while it is still open.

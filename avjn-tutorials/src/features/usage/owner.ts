@@ -1,3 +1,4 @@
+import { readStored, store } from "../../app/storage";
 import { useEffect, useState } from "react";
 
 // Who sees the Options window's "Usage" tab. This only hides the tab: the numbers themselves are guarded by the API,
@@ -11,19 +12,12 @@ export const SIGN_IN_URL = `/.auth/login/github?post_login_redirect_uri=${encode
 export const SIGN_OUT_URL = "/.auth/logout";
 
 function readMark(): boolean {
-    try {
-        return localStorage.getItem(DEVICE_KEY) !== null;
-    } catch {
-        return false;
-    }
+    return readStored(DEVICE_KEY) !== null;
 }
 
 function markDevice() {
-    try {
-        localStorage.setItem(DEVICE_KEY, "1");
-    } catch {
-        // Storage is blocked: the tab shows while the address has ?usage or the owner is signed in.
-    }
+    // With storage blocked the tab shows while the address has ?usage or the owner is signed in.
+    store(DEVICE_KEY, "1");
 }
 
 // Read when the app starts, before moving around the app rewrites the address.
