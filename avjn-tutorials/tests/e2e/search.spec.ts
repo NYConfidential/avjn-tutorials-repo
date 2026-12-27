@@ -63,7 +63,7 @@ test("a menu result opens its page at the first match, and coming back keeps the
     await page.getByRole("searchbox").fill("runtime");
 
     const row = page.locator('[data-id="1.1.1.1.1"] > .tree-row');
-    await expect(row.locator(".hit-count")).toHaveText(/^\(\+?\d+ match(es)?\)$/);
+    await expect(row.locator(".hit-count")).toHaveText(/^\+?\d+ match(es)?$/);
     await row.locator(".tree-title").click();
 
     const box = page.getByRole("searchbox", { name: "Search this page" });

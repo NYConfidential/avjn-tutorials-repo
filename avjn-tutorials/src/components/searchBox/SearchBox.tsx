@@ -1,6 +1,13 @@
 import "./searchBox.css";
+import { PHONE_QUERY } from "../../features/layout/useSidebarWidth";
 import { Tag } from "../Tag";
-import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+
+function onPhoneChange(listener: () => void) {
+    const query = window.matchMedia(PHONE_QUERY);
+    query.addEventListener("change", listener);
+    return () => query.removeEventListener("change", listener);
+}
 
 interface SearchBoxProps {
     /** The header's word, such as "Search". */
@@ -33,11 +40,16 @@ interface SearchBoxProps {
  * A bordered search card: a header with Close, the box with Previous and Next, a status line, the options bar and any
  * footer. All but the footer stays pinned while what is below scrolls; the pinned height is left in --search-height
  * on the card's parent, so the parent can scroll matches clear of it.
+ *
+ * On a phone, once something is typed the card saves height: no header or footer, Close goes beside the box, and
+ * Previous and Next go beside the status.
  */
 export function SearchBox(props: SearchBoxProps) {
     const top = useRef<HTMLDivElement>(null);
     const [open, setOpen] = useState(() => props.value === "");
     const optionsId = useId();
+    const phone = useSyncExternalStore(onPhoneChange, () => window.matchMedia(PHONE_QUERY).matches);
+    const compact = phone && props.value !== "";
 
     useLayoutEffect(() => {
         const box = top.current;
@@ -56,18 +68,56 @@ export function SearchBox(props: SearchBoxProps) {
         };
     }, []);
 
+    const close = (
+        <Tag name="CloseButton">
+            <button type="button" className="searchbox-button" aria-label="Close search" onClick={props.onClose}>
+                ×
+            </button>
+        </Tag>
+    );
+
+    const arrows = (
+        <>
+            <Tag name="PreviousButton">
+                <button
+                    type="button"
+                    className="searchbox-button"
+                    aria-label="Previous match"
+                    disabled={!props.canStep}
+                    onClick={() => props.onStep(-1)}
+                >
+                    ‹
+                </button>
+            </Tag>
+            <Tag name="NextButton">
+                <button
+                    type="button"
+                    className="searchbox-button"
+                    aria-label="Next match"
+                    disabled={!props.canStep}
+                    onClick={() => props.onStep(1)}
+                >
+                    ›
+                </button>
+            </Tag>
+        </>
+    );
+
     return (
         <>
-            <div className="searchbox-top" ref={top} role="search" aria-label={props.label}>
+            <div
+                className={compact ? "searchbox-top searchbox-compact" : "searchbox-top"}
+                ref={top}
+                role="search"
+                aria-label={props.label}
+            >
                 <div className="searchbox-card">
-                    <div className="searchbox-head">
-                        <span className="searchbox-title">{props.title}</span>
-                        <Tag name="CloseButton">
-                            <button type="button" className="searchbox-button" aria-label="Close search" onClick={props.onClose}>
-                                ×
-                            </button>
-                        </Tag>
-                    </div>
+                    {!compact && (
+                        <div className="searchbox-head">
+                            <span className="searchbox-title">{props.title}</span>
+                            {close}
+                        </div>
+                    )}
                     <div className="searchbox-row">
                         <Tag name="SearchInput">
                             <input
@@ -100,28 +150,7 @@ export function SearchBox(props: SearchBoxProps) {
                                 }}
                             />
                         </Tag>
-                        <Tag name="PreviousButton">
-                            <button
-                                type="button"
-                                className="searchbox-button"
-                                aria-label="Previous match"
-                                disabled={!props.canStep}
-                                onClick={() => props.onStep(-1)}
-                            >
-                                ‹
-                            </button>
-                        </Tag>
-                        <Tag name="NextButton">
-                            <button
-                                type="button"
-                                className="searchbox-button"
-                                aria-label="Next match"
-                                disabled={!props.canStep}
-                                onClick={() => props.onStep(1)}
-                            >
-                                ›
-                            </button>
-                        </Tag>
+                        {compact ? close : arrows}
                     </div>
                     <div className="searchbox-info">
                         <Tag name="Status">
@@ -129,6 +158,7 @@ export function SearchBox(props: SearchBoxProps) {
                                 {props.status}
                             </p>
                         </Tag>
+                        {compact && arrows}
                     </div>
                     {props.notes}
                     {props.scopes}
@@ -151,7 +181,7 @@ export function SearchBox(props: SearchBoxProps) {
                     )}
                 </div>
             </div>
-            {props.footer && (
+            {props.footer && !compact && (
                 <div className="searchbox-rest">
                     <div className="searchbox-foot">{props.footer}</div>
                 </div>

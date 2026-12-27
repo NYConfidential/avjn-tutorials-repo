@@ -537,7 +537,17 @@ export function CurriculumTree({ modules, onPick }: Props) {
                                     <span className="tree-toggle leaf" aria-hidden="true" />
                                 </Tag>
                             )}
-                            <LevelLabel id={item.id} />
+                            {hit && hit.count > 0 ? (
+                                <span className="hit-stack">
+                                    <LevelLabel id={item.id} />
+                                    <span className="hit-count">
+                                        {hit.named > 0 ? "+" : ""}
+                                        {hit.count} <span>{hit.count === 1 ? "match" : "matches"}</span>
+                                    </span>
+                                </span>
+                            ) : (
+                                <LevelLabel id={item.id} />
+                            )}
                             <Tag name="Title">
                                 <span className="tree-title">
                                     {hit?.field === "title" && search.matcher ? (
@@ -546,12 +556,6 @@ export function CurriculumTree({ modules, onPick }: Props) {
                                         breakable(item.title, true)
                                     )}
                                     {item.soon && <span className="badge">soon</span>}
-                                    {hit && hit.count > 0 && (
-                                        <span className="hit-count">
-                                            ({hit.named > 0 ? "+" : ""}
-                                            {hit.count} {hit.count === 1 ? "match" : "matches"})
-                                        </span>
-                                    )}
                                 </span>
                             </Tag>
                         </div>
