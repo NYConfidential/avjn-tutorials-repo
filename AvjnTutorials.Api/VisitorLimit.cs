@@ -6,18 +6,23 @@ using Microsoft.AspNetCore.HttpOverrides;
 
 namespace AvjnTutorials.Api
 {
-    /// <summary>
-    /// Limits how many calls one visitor can make, so that one visitor's flood can't keep the free database busy.
-    /// The counts are kept in this app's memory, so they start again when the app restarts.
-    /// </summary>
+    /*
+    Limits how many calls one visitor can make, so that one visitor's flood can't keep the free database busy.
+    It is a token bucket: each visitor has a bucket of tokens, a call takes one, and they trickle back over time.
+    The counts are kept in this app's memory, so they start again when the app restarts.
+    */
     public static class VisitorLimit
     {
-        /// <summary>The most calls a visitor can make at once.</summary>
+        /*
+        The most calls a visitor can make at once. It has to stay well above what one page needs:
+        the app's "Expand all" and Search load every module of a tutorial together.
+        */
         private const int Burst = 100;
 
-        /// <summary>How many of those calls a visitor gets back each second.</summary>
+        // How many of those calls a visitor gets back each second.
         private const int RefilledPerSecond = 1;
 
+        // Registers the limiter. Program.cs switches it on with app.UseRateLimiter().
         public static void Add(WebApplicationBuilder builder)
         {
             if (BehindAzure(builder.Configuration))
@@ -27,9 +32,10 @@ namespace AvjnTutorials.Api
 
             builder.Services.AddRateLimiter(options =>
             {
+                // 429 says "slow down". Without this line ASP.NET would answer 503, as if the API were broken.
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-                // Every request is counted, unknown addresses too, with one count for each visitor.
+                // Every request is counted, unknown addresses too, with one bucket for each visitor.
                 options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
                     RateLimitPartition.GetTokenBucketLimiter(
                         VisitorKey(context.Connection.RemoteIpAddress),
@@ -38,6 +44,7 @@ namespace AvjnTutorials.Api
                             TokenLimit = Burst,
                             TokensPerPeriod = RefilledPerSecond,
                             ReplenishmentPeriod = TimeSpan.FromSeconds(1),
+                            // A call over the limit is refused at once instead of waiting in line.
                             QueueLimit = 0,
                         }));
 
@@ -55,7 +62,7 @@ namespace AvjnTutorials.Api
             });
         }
 
-        /// <summary>Puts the visitor's real address on each request, where Azure's front end stands in between.</summary>
+        // Puts the visitor's real address on each request, where Azure's front end stands in between.
         public static void UseVisitorAddress(WebApplication app)
         {
             if (BehindAzure(app.Configuration))
@@ -64,20 +71,20 @@ namespace AvjnTutorials.Api
             }
         }
 
-        /// <summary>
-        /// Whether this app has to read the visitor's address itself. App Service sets WEBSITE_SITE_NAME.
-        /// With ASPNETCORE_FORWARDEDHEADERS_ENABLED, ASP.NET already reads it, and reading it a second time
-        /// would take an address the caller made up.
-        /// </summary>
+        /*
+        Whether this app has to read the visitor's address itself. App Service sets WEBSITE_SITE_NAME.
+        With ASPNETCORE_FORWARDEDHEADERS_ENABLED, ASP.NET already reads it, and reading it a second time
+        would take an address the caller made up.
+        */
         private static bool BehindAzure(IConfiguration configuration) =>
             configuration["WEBSITE_SITE_NAME"] is not null &&
             !string.Equals(configuration["FORWARDEDHEADERS_ENABLED"], "true", StringComparison.OrdinalIgnoreCase);
 
-        /// <summary>
-        /// On Azure App Service the connection comes from Azure's front end, which adds the visitor's real address
-        /// to the end of the X-Forwarded-For header. Only that last entry is read, as a caller can write anything
-        /// before it. Elsewhere there is no front end, so the header is ignored.
-        /// </summary>
+        /*
+        On Azure App Service the connection comes from Azure's front end, which adds the visitor's real address
+        to the end of the X-Forwarded-For header. Only that last entry is read, as a caller can write anything
+        before it. Elsewhere there is no front end, so the header is ignored.
+        */
         private static void TrustAzureForVisitorAddress(IServiceCollection services)
         {
             services.Configure<ForwardedHeadersOptions>(options =>
@@ -85,16 +92,19 @@ namespace AvjnTutorials.Api
                 options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
                 options.ForwardLimit = 1;
 
-                // The front end's own address isn't fixed, so it can't be listed.
+                /*
+                ASP.NET normally takes the header only from proxies on these lists.
+                The front end's own address isn't fixed, so it can't be listed, and the lists are emptied instead.
+                */
                 options.KnownIPNetworks.Clear();
                 options.KnownProxies.Clear();
             });
         }
 
-        /// <summary>
-        /// What a visitor is counted by: the IPv4 address, or for IPv6 the first half of the address,
-        /// as one visitor usually has that whole block to pick addresses from.
-        /// </summary>
+        /*
+        What a visitor is counted by: the IPv4 address, or for IPv6 the first half of the address,
+        as one visitor usually has that whole block to pick addresses from.
+        */
         private static string VisitorKey(IPAddress? address)
         {
             if (address is null)
@@ -102,6 +112,7 @@ namespace AvjnTutorials.Api
                 return "unknown";
             }
 
+            // An IPv4 caller can show up written as IPv6; without this, all of them would share one bucket.
             if (address.IsIPv4MappedToIPv6)
             {
                 return address.MapToIPv4().ToString();

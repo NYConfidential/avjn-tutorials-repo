@@ -7,12 +7,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AvjnTutorials.Api.Controllers
 {
-    // The answer has the same shape as the site's curriculum.json, so the React app can use either.
-
+    /*
+    The answer has the same shape as the site's curriculum.json, so the React app can use either.
+    These records are that shape, from the smallest part up.
+    */
     public record TopicOutline(string Id, int Order, string Title);
 
     public record LessonOutline(string Id, int Order, string Title, List<TopicOutline> Topics);
 
+    // The JsonIgnore attributes leave a value out when it is empty or false, as the JSON files do.
     public record ModuleOutline(
         string Id,
         int Order,
@@ -27,11 +30,15 @@ namespace AvjnTutorials.Api.Controllers
 
     public record Curriculum(int Version, string Title, List<ModuleOutline> Modules);
 
+    // A tutorial's contents menu, without the teaching itself (that is LessonsController).
     [ApiController]
     [Route("api/tutorials/{tutorialKey}/curriculum")]
     public class CurriculumController(ContentDbContext database) : ControllerBase
     {
-        /// <summary>A tutorial's modules, with their lessons and topics.</summary>
+        /*
+        A tutorial's modules, with their lessons and topics.
+        The CancellationToken stops the queries if the caller gives up and closes the connection.
+        */
         [HttpGet]
         [OutputCache(PolicyName = ContentCaching.Policy)]
         public async Task<ActionResult<Curriculum>> Get(string tutorialKey, CancellationToken cancellation)
@@ -45,7 +52,11 @@ namespace AvjnTutorials.Api.Controllers
                 return NotFound();
             }
 
-            // Two queries for the whole outline, then the tree is put together here.
+            /*
+            The whole menu is in one table, Node, where each row points to its parent. Levels 1 to 3 are all the outline
+            needs. The nodes and the module details are each read in one query, and the tree is put together here,
+            which avoids a query for every module and lesson.
+            */
             var nodes = await database.Nodes
                 .AsNoTracking()
                 .Where(n => n.TutorialKey == tutorialKey && n.Level <= 3)
@@ -56,6 +67,10 @@ namespace AvjnTutorials.Api.Controllers
                 .Where(m => m.TutorialKey == tutorialKey)
                 .ToDictionaryAsync(m => m.NodeId, cancellation);
 
+            /*
+            A lookup groups the rows by parent and keeps their sort order. Modules have no parent, so they are under null.
+            A node with no children gets an empty list, not an error.
+            */
             var children = nodes.ToLookup(n => n.ParentNodeId);
             var modules = children[null].Select(module =>
             {

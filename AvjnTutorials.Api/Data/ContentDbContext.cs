@@ -2,9 +2,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AvjnTutorials.Api.Data
 {
-    /// <summary>The content tables. The database/ project creates them, so there are no EF migrations here.</summary>
+    /*
+    EF Core's map of the content tables. The database/ project creates them, so there are no EF migrations here:
+    when a table changes there, the matching row class and mapping are changed by hand.
+    A column the API doesn't use is simply not mapped.
+    */
     public class ContentDbContext(DbContextOptions<ContentDbContext> options) : DbContext(options)
     {
+        // One DbSet for each table the controllers query. Source has none: it is reached through SourceUse.
         public DbSet<Tutorial> Tutorials => Set<Tutorial>();
 
         public DbSet<Node> Nodes => Set<Node>();
@@ -41,6 +46,10 @@ namespace AvjnTutorials.Api.Data
 
         public DbSet<TypeDefinitionRow> TypeDefinitions => Set<TypeDefinitionRow>();
 
+        /*
+        The classes are named differently from the tables, so each one is told its table (in the content schema)
+        and its key. Most keys start with TutorialKey, as each tutorial numbers its own nodes and questions.
+        */
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             var tutorial = modelBuilder.Entity<Tutorial>();
@@ -96,7 +105,10 @@ namespace AvjnTutorials.Api.Data
             modelBuilder.Entity<TypeDefinitionRow>().ToTable("TypeDefinition", "content")
                 .HasKey(r => new { r.TutorialKey, r.TypeKey });
 
-            // The ID columns are all varchar. Saying so lets the database use its indexes when searching by them.
+            /*
+            The ID columns are all varchar, but EF assumes nvarchar for a string. SQL Server would then convert the column
+            to compare them, which stops it using its indexes. Saying they aren't Unicode avoids that.
+            */
             string[] idColumns =
                 ["TutorialKey", "NodeId", "SubsectionNodeId", "ModuleNodeId", "QuizId", "QuestionId", "UsedIn"];
 

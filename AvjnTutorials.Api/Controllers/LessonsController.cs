@@ -7,9 +7,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AvjnTutorials.Api.Controllers
 {
-    // The answer has the same shape as the site's lessons/module-NN.json, so the React app can use either.
-    // A module, lesson, topic or section is a BranchNode; a subsection is a SubsectionNode, which holds the teaching.
-
+    /*
+    The answer has the same shape as the site's lessons/module-NN.json, so the React app can use either.
+    A module, lesson, topic or section is a BranchNode; a subsection is a SubsectionNode, which holds the teaching.
+    */
     public record BranchNode(
         string Id,
         string Level,
@@ -56,18 +57,21 @@ namespace AvjnTutorials.Api.Controllers
 
     public record CitedSource(string Name, string Url, string License);
 
+    // Everything on one module's pages, as one tree. It is the biggest answer the API gives.
     [ApiController]
     [Route("api/tutorials/{tutorialKey}/lessons/{moduleId}")]
     public class LessonsController(ContentDbContext database) : ControllerBase
     {
+        // The table stores a level as 1 to 5; the JSON names it.
         private static readonly string[] LevelNames = ["module", "lesson", "topic", "section", "subsection"];
 
-        /// <summary>One module's lessons with everything on their pages, such as /api/tutorials/csharp/lessons/1.</summary>
+        // One module's lessons with everything on their pages, such as /api/tutorials/csharp/lessons/1.
         [HttpGet]
         [OutputCache(PolicyName = ContentCaching.Policy)]
         public async Task<ActionResult<BranchNode>> Get(
             string tutorialKey, string moduleId, CancellationToken cancellation)
         {
+            // A cheap check first: an unknown module, or one with nothing written yet, is a 404.
             var hasContent = await database.Modules.AnyAsync(
                 m => m.TutorialKey == tutorialKey && m.NodeId == moduleId && m.ContentFile != null,
                 cancellation);
@@ -77,10 +81,16 @@ namespace AvjnTutorials.Api.Controllers
                 return NotFound();
             }
 
-            // Everything inside module 1 has an ID that starts with "1.". Each table is read once, then the tree is
-            // put together here.
+            /*
+            An ID shows where a node sits: everything inside module 1 has an ID that starts with "1.".
+            The dot keeps module 10 out. So each table can be filtered without walking the tree in SQL.
+            */
             var inside = moduleId + ".";
 
+            /*
+            Each table is read once, then the tree is put together here. One big join would repeat every explanation
+            for each example, pitfall and hint it has. Position keeps a subsection's items in the file's order.
+            */
             var nodes = await database.Nodes.AsNoTracking()
                 .Where(n => n.TutorialKey == tutorialKey && (n.NodeId == moduleId || n.NodeId.StartsWith(inside)))
                 .OrderBy(n => n.SortOrder)
@@ -108,6 +118,8 @@ namespace AvjnTutorials.Api.Controllers
                 .Where(q => q.TutorialKey == tutorialKey && q.SubsectionNodeId!.StartsWith(inside))
                 .OrderBy(q => q.Position)
                 .ToListAsync(cancellation);
+
+            // Options don't say which subsection they are in, so they are picked through their questions.
             var options = await database.QuizOptions.AsNoTracking()
                 .Where(o => o.TutorialKey == tutorialKey
                     && database.QuizQuestions.Any(q => q.TutorialKey == tutorialKey
@@ -121,6 +133,7 @@ namespace AvjnTutorials.Api.Controllers
                 .OrderBy(u => u.Position)
                 .ToListAsync(cancellation);
 
+            // Group each table's rows by owner, so building a subsection needs no more queries.
             var children = nodes.Where(n => n.ParentNodeId != null).ToLookup(n => n.ParentNodeId!);
             var examplesOf = examples.ToLookup(r => r.NodeId);
             var pitfallsOf = pitfalls.ToLookup(r => r.NodeId, r => r.Text);
@@ -130,6 +143,10 @@ namespace AvjnTutorials.Api.Controllers
             var optionsOf = options.ToLookup(o => o.QuestionId);
             var sourcesOf = sources.ToLookup(u => u.NodeId);
 
+            /*
+            Two local functions build the tree. They can use the lookups above without having them passed in.
+            This one builds a page of teaching, the bottom of the tree.
+            */
             SubsectionNode Subsection(Node node)
             {
                 var id = node.NodeId;
@@ -138,6 +155,7 @@ namespace AvjnTutorials.Api.Controllers
                     .Select(t => new Declaration(t.TypeName, t.Namespace, t.Language, t.Code))
                     .ToList();
 
+                // Declarations is left out altogether when there are none, as in the JSON files.
                 return new SubsectionNode(
                     id,
                     "subsection",
@@ -160,6 +178,7 @@ namespace AvjnTutorials.Api.Controllers
                                 q.QuestionId,
                                 q.Prompt,
                                 choices.Select(o => o.Text).ToList(),
+                                // The answer is sent as the correct option's place in the list, counting from 0.
                                 choices.FindIndex(o => o.IsCorrect),
                                 q.Explanation);
                         })
@@ -169,6 +188,10 @@ namespace AvjnTutorials.Api.Controllers
                         .ToList());
             }
 
+            /*
+            This one builds every level above a subsection, calling itself for the children.
+            They are typed as object so that the JSON includes the fields of whichever record each child really is.
+            */
             BranchNode Branch(Node node) => new(
                 node.NodeId,
                 LevelNames[node.Level - 1],
