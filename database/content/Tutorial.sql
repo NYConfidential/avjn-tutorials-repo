@@ -16,5 +16,7 @@ CREATE TABLE [content].[Tutorial]
     -- Goes up by one when anything inside changes; ChangedAt says when (UTC).
     ContentVersion    int            NOT NULL CONSTRAINT DF_Tutorial_ContentVersion DEFAULT 1,
     ChangedAt         datetime2(0)   NOT NULL CONSTRAINT DF_Tutorial_ChangedAt DEFAULT SYSUTCDATETIME(),
+    -- A SHA-256 of the JSON files the tutorial was last synced from; NULL until then. database/sync/Sync.cs writes it.
+    ContentHash       char(64)       NULL,
     CONSTRAINT PK_Tutorial PRIMARY KEY (TutorialKey)
 );

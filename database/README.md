@@ -43,6 +43,7 @@ It connects to `localhost\SQLEXPRESS` with your Windows sign-in. For another ser
 
 - Only modules whose content differs are written, all or nothing. An empty database gets everything.
 - A written module gets the next `ContentVersion` and a new `ChangedAt` (UTC), and so does its tutorial.
+- Each tutorial gets a `ContentHash` of its JSON files, so that the site can warn when the database is behind. A file that changed without changing the data, such as one that was only re-spaced, lists just the hash.
 - The JSON files win: an edit made only in the database is put back.
 - The reader tables are never touched, and the JSON files are only read.
 

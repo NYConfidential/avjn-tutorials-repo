@@ -7,6 +7,7 @@
 //
 // It first lists what would change, and writes only when you type "yes". Only modules whose content differs are
 // written, all or nothing, and each gets the next ContentVersion. The reader tables are never touched.
+// Each tutorial also gets a ContentHash of its files, so that the site can tell when the database is behind.
 
 #:package Microsoft.Data.SqlClient@7.1.2
 #:package Azure.Identity@1.21.0
@@ -30,8 +31,13 @@ record Link(string[] Columns, string Table, string[] Targets);
 /// <summary>A content table, read from database/content, so the check needs no database.</summary>
 class Design
 {
-    /// <summary>Filled by the database itself, never from the files.</summary>
-    public static readonly string[] DatabaseOnly = ["ContentVersion", "ChangedAt"];
+    /// <summary>The columns that hold no field of the files: versions, dates and the hash of the files.</summary>
+    public static string[] DatabaseOnly(string table) => table switch
+    {
+        "Tutorial" => ["ContentVersion", "ChangedAt", "ContentHash"],
+        "Module" => ["ContentVersion", "ChangedAt"],
+        _ => [],
+    };
 
     public List<Column> Columns { get; } = [];
     public string[] Key { get; private set; } = [];
@@ -58,7 +64,7 @@ class Design
                 continue;
             }
 
-            Match column = Regex.Match(line, @"^(\w+)\s+(varchar|nvarchar|int|tinyint|bit|date|datetime2)\b(\((\w+)[^)]*\))?(.*)$");
+            Match column = Regex.Match(line, @"^(\w+)\s+(char|varchar|nvarchar|int|tinyint|bit|date|datetime2)\b(\((\w+)[^)]*\))?(.*)$");
 
             if (!column.Success)
             {
@@ -67,7 +73,7 @@ class Design
 
             string name = column.Groups[1].Value;
 
-            if (!DatabaseOnly.Contains(name))
+            if (!DatabaseOnly(table).Contains(name))
             {
                 design.Columns.Add(new Column(
                     name,
@@ -937,8 +943,8 @@ class Comparison
         }
     }
 
-    /// <summary>Writes the difference and raises the versions, all or nothing.</summary>
-    public void Write(SqlConnection connection)
+    /// <summary>Writes the difference, raises the versions and stores the hashes, all or nothing.</summary>
+    public void Write(SqlConnection connection, Dictionary<string, string> contentHashes)
     {
         using SqlTransaction transaction = connection.BeginTransaction();
 
@@ -973,7 +979,20 @@ class Comparison
         }
 
         RaiseVersions(connection, transaction);
+        WriteContentHashes(connection, transaction, contentHashes);
         transaction.Commit();
+    }
+
+    static void WriteContentHashes(SqlConnection connection, SqlTransaction transaction, Dictionary<string, string> contentHashes)
+    {
+        foreach (var (tutorial, hash) in contentHashes)
+        {
+            using var command = new SqlCommand(
+                "UPDATE content.Tutorial SET ContentHash = @hash WHERE TutorialKey = @tutorial", connection, transaction);
+            command.Parameters.AddWithValue("@hash", hash);
+            command.Parameters.AddWithValue("@tutorial", tutorial);
+            command.ExecuteNonQuery();
+        }
     }
 
     void Insert(SqlConnection connection, SqlTransaction transaction, string table)
@@ -1108,6 +1127,39 @@ class Program
         return rows;
     }
 
+    /// <summary>
+    /// The SHA-256 of the files one tutorial comes from. The site computes the same from its own files, so both must
+    /// follow these steps exactly. CR bytes are left out, so that Windows and Linux line endings give the same result.
+    /// </summary>
+    static string ContentHash(string app, string tutorial)
+    {
+        static string Sha256(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+        var lines = Directory
+            .GetFiles(Path.Combine(app, "public", "content", tutorial), "*", SearchOption.AllDirectories)
+            .Append(Path.Combine(app, "src", "app", "tutorials.json"))
+            .Select(file => (Path: Path.GetRelativePath(app, file).Replace('\\', '/'), File: file))
+            .OrderBy(f => f.Path, StringComparer.Ordinal)
+            .Select(f => $"{f.Path} {Sha256([.. File.ReadAllBytes(f.File).Where(b => b != '\r')])}\n");
+
+        return Sha256(Encoding.UTF8.GetBytes(string.Concat(lines)));
+    }
+
+    /// <summary>The hash each tutorial in the database was last synced with.</summary>
+    static Dictionary<string, string?> StoredContentHashes(SqlConnection connection)
+    {
+        using var command = new SqlCommand("SELECT TutorialKey, ContentHash FROM content.Tutorial", connection);
+        using SqlDataReader reader = command.ExecuteReader();
+        var hashes = new Dictionary<string, string?>();
+
+        while (reader.Read())
+        {
+            hashes[reader.GetString(0)] = reader.IsDBNull(1) ? null : reader.GetString(1);
+        }
+
+        return hashes;
+    }
+
     /// <summary>Reads the content tables, after making sure that they have the columns of the design.</summary>
     static Rows ReadDatabase(SqlConnection connection)
     {
@@ -1130,10 +1182,7 @@ class Program
 
             var wanted = Rows.Designs[table].Columns.Select(c => c.Name).ToList();
 
-            if (table is "Module" or "Tutorial")
-            {
-                wanted.AddRange(Design.DatabaseOnly);
-            }
+            wanted.AddRange(Design.DatabaseOnly(table));
 
             if (!found.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(wanted))
             {
@@ -1221,7 +1270,13 @@ class Program
 
         var comparison = new Comparison(files, ReadDatabase(connection));
 
-        if (comparison.Changes.Count == 0)
+        var contentHashes = files["Tutorial"].Rows.Cast<DataRow>()
+            .Select(r => (string)r["TutorialKey"])
+            .ToDictionary(key => key, key => ContentHash(app, key));
+        var stored = StoredContentHashes(connection);
+        var stale = contentHashes.Where(h => stored.GetValueOrDefault(h.Key) != h.Value).Select(h => h.Key).ToList();
+
+        if (comparison.Changes.Count == 0 && stale.Count == 0)
         {
             Console.WriteLine("Nothing to change. The database already matches the JSON files.");
             return 0;
@@ -1229,6 +1284,7 @@ class Program
 
         Console.WriteLine($"Dry run against {connection.DataSource}. This would change:");
         comparison.Print();
+        stale.ForEach(tutorial => Console.WriteLine($"HASH     {tutorial}: the content hash of its files"));
         Console.Write("Type yes to write these changes: ");
 
         if (Console.ReadLine()?.Trim() != "yes")
@@ -1237,7 +1293,7 @@ class Program
             return 0;
         }
 
-        comparison.Write(connection);
+        comparison.Write(connection, contentHashes);
         Console.WriteLine("Done. The database now matches the JSON files.");
         return 0;
     }
