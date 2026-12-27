@@ -70,6 +70,7 @@ test("The background has a color of its own, which leaves the headings alone", a
     await picker.getByRole("button", { name: "Mint" }).click();
     await expect.poll(painted).toEqual(["rgb(226, 246, 234)", "light", ""]);
     await picker.getByRole("button", { name: "Gradient" }).click();
+    await picker.getByRole("radio", { name: "Whole" }).check();
     await picker.getByRole("button", { name: "Sea" }).click();
     await picker.getByRole("button", { name: "Vertical" }).click();
     await expect(picker.locator("summary")).toContainText("Gradient \u00b7 Vertical");
@@ -167,4 +168,40 @@ test("A finger scrolls past the color controls, and moves them only after a pres
         expect(await state()).not.toEqual(before);
         expect(await body.evaluate((element) => element.scrollTop)).toBe(still);
     }
+});
+
+test("A swatch sets only the picked gradient color, under a Swatches title that stays in view", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Options" }).first().click();
+    await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme color" }).click();
+    const picker = page.getByRole("dialog", { name: "Theme color" });
+    await picker.getByRole("button", { name: "Gradient" }).click();
+    await picker.getByRole("button", { name: "Add a color" }).click();
+    await expect(picker.getByRole("radio", { name: "Selected" })).toBeChecked();
+
+    const hex = picker.getByRole("textbox", { name: "Hex" });
+    const swatches = picker.getByRole("group", { name: "Standard colors" }).getByRole("button");
+    const picked: string[] = [];
+    for (const [number, at] of [
+        [1, 9],
+        [2, 30],
+        [3, 60],
+    ]) {
+        await picker.getByRole("button", { name: `Color ${number}` }).click();
+        picked.push((await swatches.nth(at).getAttribute("aria-label"))!);
+        await swatches.nth(at).click();
+    }
+    // Each color keeps its own value.
+    for (const [i, color] of picked.entries()) {
+        await picker.getByRole("button", { name: `Color ${i + 1}` }).click();
+        await expect(hex).toHaveValue(color);
+    }
+
+    await picker.locator(".dialog-body").evaluate((body) => body.scrollTo({ top: body.scrollHeight }));
+    const title = picker.getByRole("heading", { name: "Swatches" });
+    await expect(title).toBeInViewport();
+    // Right under the sample, neither over it nor apart from it.
+    const sample = (await picker.getByRole("group", { name: "Preview" }).boundingBox())!;
+    const bar = (await picker.locator(".head-swatches-title").boundingBox())!;
+    expect(Math.abs(bar.y - (sample.y + sample.height))).toBeLessThan(2);
 });

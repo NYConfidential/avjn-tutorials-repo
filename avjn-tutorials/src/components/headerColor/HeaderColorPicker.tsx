@@ -178,7 +178,7 @@ function HeaderChoices({ value, back, scheme, box, onChange }: ChoicesProps) {
                     set(picked && soft ? { strength: 100, fade: 0, ...change } : change);
                 }}
                 look={(colors) => `linear-gradient(90deg,${colors})`}
-                swatches={(solid) =>
+                swatches={(solid, pick) =>
                     THEMES.filter((theme) => {
                         const own = splitParts(theme.value).kind === "solid";
                         return theme.value === "" || own === solid;
@@ -186,9 +186,9 @@ function HeaderChoices({ value, back, scheme, box, onChange }: ChoicesProps) {
                         <Swatch
                             key={theme.name}
                             name={theme.name}
-                            pressed={value === theme.value}
+                            pressed={pick ? pick.color === splitParts(theme.value).colors[0] : value === theme.value}
                             color={sampleGradient(theme.value)}
-                            onClick={() => onChange(theme.value)}
+                            onClick={() => (pick ? pick.set(splitParts(theme.value).colors[0]) : onChange(theme.value))}
                         />
                     ))
                 }
@@ -217,7 +217,8 @@ function HeaderChoices({ value, back, scheme, box, onChange }: ChoicesProps) {
 function BackgroundChoices({ value, back, scheme, box, onChange }: ChoicesProps) {
     const dark = scheme === "dark";
     // The usual dark page is near black, not the white a light one is.
-    const paint = splitBack(back || (dark ? "#16171d" : ""));
+    const plain = dark ? "#16171d" : "#ffffff";
+    const paint = splitBack(back || (dark ? plain : ""));
     // Ready-made backgrounds of this theme's own tone, and its default.
     const fits = ({ value }: { value: string }) => !value || contrast(pageColor(value), "#000000") < 6 === dark;
 
@@ -234,18 +235,16 @@ function BackgroundChoices({ value, back, scheme, box, onChange }: ChoicesProps)
                 )}
                 onChange={(change) => onChange(joinBack({ ...paint, ...change }))}
                 look={(colors) => backStyle(joinBack({ ...paint, kind: "linear", colors }), true).image || colors[0]}
-                swatches={(solid) =>
+                swatches={(solid, pick) =>
                     (solid ? BACKGROUNDS : BACK_GRADIENTS)
                         .filter(fits)
                         .map((theme) => (
                             <Swatch
                                 key={theme.name}
                                 name={dark && !theme.value ? "Black (default)" : theme.name}
-                                pressed={back === theme.value}
-                                color={
-                                    theme.value ? backStyle(theme.value, true).image || theme.value : dark ? "#16171d" : "#fff"
-                                }
-                                onClick={() => onChange(theme.value)}
+                                pressed={pick ? pick.color === (theme.value || plain) : back === theme.value}
+                                color={theme.value ? backStyle(theme.value, true).image || theme.value : plain}
+                                onClick={() => (pick ? pick.set(theme.value || plain) : onChange(theme.value))}
                             />
                         ))
                 }

@@ -164,15 +164,20 @@ const palette = (grays: number[], rows: number[]): readonly string[] => [
     ),
 ];
 
-/** The standard gradients, in the same columns: each runs from its family's color toward the next one along. */
+/**
+ * The standard gradients, in the same columns. Each runs from its family's color to a near one, and in the next row to
+ * a farther one; where that would run into purple it turns the other way.
+ */
 const gradients = (rows: number[]): readonly string[][] =>
     FAMILIES.flatMap((block) =>
         rows.flatMap((lightness) =>
-            block.map(([hue, saturation]) => {
-                // The blues turn back toward cyan, so that none runs into purple.
-                const next = hue >= 210 && hue <= 230 ? hue - 25 : hue + 25;
-                return [hslToHex(hue, saturation, lightness + 0.05), hslToHex(next, saturation, lightness - 0.04)];
-            }),
+            [25, 70].flatMap((step) =>
+                block.map(([hue, saturation]) => {
+                    const on = (hue + step) % 360;
+                    const next = on > 232 && on < 325 ? hue - step : on;
+                    return [hslToHex(hue, saturation, lightness + 0.05), hslToHex(next, saturation, lightness - 0.04)];
+                }),
+            ),
         ),
     );
 
@@ -182,8 +187,8 @@ export const PALETTE = {
 };
 
 export const GRADIENT_PALETTE = {
-    light: gradients([0.89, 0.77, 0.64, 0.52]),
-    dark: gradients([0.32, 0.23, 0.16, 0.09]),
+    light: gradients([0.91, 0.84, 0.76, 0.68, 0.6, 0.52]),
+    dark: gradients([0.34, 0.28, 0.23, 0.18, 0.13, 0.08]),
 };
 
 const LEVELS = [0.97, 0.91, 0.83, 0.72, 0.6, 0.48, 0.37, 0.27, 0.17, 0.08];
