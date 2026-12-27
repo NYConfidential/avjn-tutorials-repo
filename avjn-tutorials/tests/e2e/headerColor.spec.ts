@@ -221,6 +221,8 @@ test("A swatch sets only the picked gradient color, under a Swatches title that 
     const list = picker.locator(".head-gradients > summary", { hasText: "Gradients of" });
     const shown = picker.locator(".head-gradients .head-group button:visible");
     await expect(shown.first()).toBeVisible();
+    // None of them is the gradient in use, so the first group is the open one.
+    await expect(picker.getByRole("group", { name: "Reds gradients" })).toBeVisible();
     await list.click();
     await expect(shown).toHaveCount(0);
     await list.click();
@@ -277,4 +279,33 @@ test("A box opened near the bottom moves up to show what is inside", async ({ pa
     await title.click();
     await expect(picker.getByRole("group", { name: "Blues" })).toBeHidden();
     expect(Math.abs((await title.boundingBox())!.y - before)).toBeLessThan(2);
+});
+
+test("Open box titles are held under the color buttons", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Options" }).first().click();
+    await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme color" }).click();
+    const picker = page.getByRole("dialog", { name: "Theme color" });
+    await picker.getByRole("button", { name: "Gradient" }).click();
+    const list = picker.locator("summary", { hasText: "Gradients of 2 colors" });
+    // None of the gradients is the one in use, so the list's first group is open.
+    const group = picker.locator("summary", { hasText: "Reds" }).first();
+    const shown = picker.getByRole("group", { name: "Reds gradients" });
+    const held = picker.locator(".head-swatches-title");
+
+    const under = async (title: typeof list, above: typeof list) => {
+        const [a, b] = [(await above.boundingBox())!, (await title.boundingBox())!];
+        return Math.abs(b.y - (a.y + a.height));
+    };
+
+    // Scrolled into the open group, both titles stay, one under the other.
+    await shown.evaluate((swatches) => {
+        const view = swatches.closest(".dialog-body")!;
+        view.scrollBy({ top: swatches.getBoundingClientRect().top - view.getBoundingClientRect().top - 150 });
+    });
+    await expect.poll(() => under(list, held)).toBeLessThan(2);
+    await expect.poll(() => under(group, list)).toBeLessThan(2);
+    // Closed by its held title, the group stays in view.
+    await group.click();
+    await expect(group).toBeInViewport();
 });

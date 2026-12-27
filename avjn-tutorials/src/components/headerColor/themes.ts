@@ -211,12 +211,6 @@ const GROUP_ENDS = [
     ["Blues", 360],
 ] as const;
 
-/** The group a color's hue falls in. */
-export function groupOf(color: string): string {
-    const [hue] = hexToHsl(color);
-    return GROUP_ENDS.find(([, end]) => hue < end)?.[0] ?? "Blues";
-}
-
 /** The ready-made gradients under the names of the solid color groups. */
 export function gradientGroups(all: readonly string[][]) {
     return GROUP_ENDS.map(([name, end], i) => {

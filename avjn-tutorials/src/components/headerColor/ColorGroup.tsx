@@ -16,14 +16,26 @@ function reveal(title: HTMLElement) {
     const view = title.closest(".dialog-body");
     requestAnimationFrame(() => {
         if (view && title.getBoundingClientRect().bottom > view.getBoundingClientRect().top + view.clientHeight * 0.6) {
-            const held = [".head-previews", ".head-swatches-title"].reduce(
-                (sum, part) => sum + (view.querySelector<HTMLElement>(part)?.offsetHeight ?? 0),
-                0,
-            );
+            // And under the title of the list it is in, which is held there too.
+            const list = title.parentElement?.parentElement?.closest("details")?.querySelector("summary");
+
+            const held = [
+                view.querySelector<HTMLElement>(".head-previews"),
+                view.querySelector<HTMLElement>(".head-swatches-title"),
+                list,
+            ].reduce((sum, part) => sum + (part?.offsetHeight ?? 0), 0);
 
             view.scrollBy({ top: title.getBoundingClientRect().top - view.getBoundingClientRect().top - held - 4 });
         }
     });
+}
+
+/** Closing a box by its held title: goes back to where the box begins, so that its title stays under the finger. */
+function settle(title: HTMLElement) {
+    const by = title.parentElement!.getBoundingClientRect().top - title.getBoundingClientRect().top;
+    if (by < 0) {
+        title.closest(".dialog-body")?.scrollBy({ top: by });
+    }
 }
 
 /** A group of swatches in a box that closes. */
@@ -34,7 +46,7 @@ export function ColorGroup({ name, startOpen = false, className = "head-group", 
         <Tag name="ColorGroup">
             <details className={`description ${className}`} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
                 {/* Opened by hand near the bottom, it moves up so that what is inside is seen. */}
-                <summary onClick={(e) => !open && reveal(e.currentTarget)}>{name}</summary>
+                <summary onClick={(e) => (open ? settle : reveal)(e.currentTarget)}>{name}</summary>
                 {(open || !fresh) && children}
             </details>
         </Tag>

@@ -11,7 +11,7 @@ interface SwatchSectionProps {
 
 /**
  * The swatches, as a part of their own. Its color buttons stay right under the sample while the swatches
- * scroll, so that the sample and the color being picked remain at hand.
+ * scroll, and under them the titles of the open boxes, so that the sample and the color being picked remain at hand.
  */
 export function SwatchSection({ tools, buttons, children }: SwatchSectionProps) {
     const head = useRef<HTMLDivElement>(null);
@@ -22,8 +22,18 @@ export function SwatchSection({ tools, buttons, children }: SwatchSectionProps) 
         if (!title || !sample) {
             return;
         }
-        const observer = new ResizeObserver(() => (title.style.top = `${sample.offsetHeight}px`));
+
+        // Where the open boxes' titles are held: under the sample and the color buttons, and a box inside a list under
+        // that list's title too. Every box title is of one height.
+        const observer = new ResizeObserver(() => {
+            const section = title.parentElement!;
+            title.style.top = `${sample.offsetHeight}px`;
+            section.style.setProperty("--head-held", `${sample.offsetHeight + title.offsetHeight}px`);
+            section.style.setProperty("--head-title", `${section.querySelector("summary")?.offsetHeight ?? 0}px`);
+        });
+
         observer.observe(sample);
+        observer.observe(title);
         return () => observer.disconnect();
     }, []);
 

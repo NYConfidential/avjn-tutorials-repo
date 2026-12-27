@@ -7,7 +7,6 @@ import {
     fromNumbers,
     GRADIENT_PALETTE,
     gradientGroups,
-    groupOf,
     halfway,
     type Paint,
     PALETTE,
@@ -77,11 +76,11 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
     const mirrored = (each: readonly string[]) => (reversed ? [...each].reverse() : [...each]);
 
     // The ready-made gradients of as many colors, and the group that opens with them: the one holding the gradient in
-    // use, or else the one of its first color.
+    // use, or else the first, so that swatches show right under the list's title.
     const groups = gradientGroups(GRADIENT_PALETTE[scheme][stops.length === 3 ? 3 : 2]);
 
     const inUse =
-        groups.find((group) => group.colors.some((each) => mirrored(each).join() === stops.join()))?.name ?? groupOf(stops[0]);
+        groups.find((group) => group.colors.some((each) => mirrored(each).join() === stops.join()))?.name ?? groups[0].name;
 
     function reverse() {
         setReversed(!reversed);
