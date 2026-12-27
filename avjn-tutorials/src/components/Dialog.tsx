@@ -16,6 +16,8 @@ interface DialogProps {
     floating?: boolean;
     /** A further class on the window, for one that needs its own size. */
     className?: string;
+    /** Leaves out the × in the title bar, for a window whose footer has a Close button. */
+    noCloseX?: boolean;
 }
 
 /** Wider than the phone layout, where the window is a sheet from the bottom. */
@@ -30,7 +32,7 @@ interface Offset {
  * A window on the native <dialog> element. As a modal it traps focus, closes on Escape and on a click on the backdrop,
  * and gives focus back to the button that opened it. A floating one closes on Escape and the × button.
  */
-export function Dialog({ open, title, onClose, children, footer, floating = false, className }: DialogProps) {
+export function Dialog({ open, title, onClose, children, footer, floating = false, className, noCloseX = false }: DialogProps) {
     const ref = useRef<HTMLDialogElement>(null);
     const titleId = useId();
     const [offset, setOffset] = useState<Offset>({ x: 0, y: 0 });
@@ -146,11 +148,13 @@ export function Dialog({ open, title, onClose, children, footer, floating = fals
                             onPointerCancel={onDragEnd}
                         >
                             <h2 id={titleId}>{title}</h2>
-                            <Tag name="CloseButton">
-                                <button type="button" className="dialog-close" onClick={onClose} aria-label="Close">
-                                    ×
-                                </button>
-                            </Tag>
+                            {!noCloseX && (
+                                <Tag name="CloseButton">
+                                    <button type="button" className="dialog-close" onClick={onClose} aria-label="Close">
+                                        ×
+                                    </button>
+                                </Tag>
+                            )}
                         </header>
                     </Tag>
                     <Tag name="Body">
