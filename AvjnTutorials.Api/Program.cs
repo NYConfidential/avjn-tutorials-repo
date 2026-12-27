@@ -27,9 +27,15 @@ namespace AvjnTutorials.Api
                     .WithOrigins(builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [])
                     .WithMethods("GET")));
 
+            // No more than so many calls from one visitor: see VisitorLimit.cs.
+            VisitorLimit.Add(builder);
+
             var app = builder.Build();
 
             // Configure the HTTP request pipeline.
+            // First, so that everything after it sees the visitor's address and not Azure's front end.
+            VisitorLimit.UseVisitorAddress(app);
+
             if (app.Environment.IsDevelopment())
             {
                 app.MapOpenApi();
@@ -38,6 +44,9 @@ namespace AvjnTutorials.Api
             app.UseHttpsRedirection();
 
             app.UseCors();
+
+            // After CORS, so the site can read a refusal too, and before anything that asks the database.
+            app.UseRateLimiter();
 
             app.UseAuthorization();
 
