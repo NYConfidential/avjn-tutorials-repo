@@ -2,7 +2,8 @@ import { uiZoom } from "../settings/uiZoom";
 import { type RefObject, useEffect } from "react";
 
 /** The pieces of a lesson that can hold the reader's place, from headings down to paragraphs and code boxes. */
-const ANCHORS = ".node > h3, .node > h4, .subsection > :not(header, .subsection-end), .subsection section > *, .quiz fieldset";
+const ANCHORS =
+    ".node > h3, .node > h4, .subsection > :not(header, .subsection-end), .subsection section > :not(h5), .quiz fieldset";
 
 interface Place {
     element: HTMLElement;

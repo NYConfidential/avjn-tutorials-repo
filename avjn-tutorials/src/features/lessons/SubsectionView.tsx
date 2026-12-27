@@ -16,6 +16,7 @@ import { canSpeak } from "../narration/speech";
 import { Quiz } from "../quiz/Quiz";
 import { RefText } from "../refs/RefText";
 import { BackToTop } from "./BackToTop";
+import { BoxHeading } from "./BoxHeading";
 import { CodePanel } from "./CodePanel";
 import { richText } from "./RichText";
 import { SkipButton } from "./SkipButton";
@@ -176,7 +177,7 @@ export function SubsectionView({ node, topicTypes, onPick }: Props) {
                 {node.pitfalls.length > 0 && (
                     <Tag name="Pitfalls">
                         <section>
-                            <h5>Pitfalls</h5>
+                            <BoxHeading title="Pitfalls" />
                             <ul>{pitfalls}</ul>
                         </section>
                     </Tag>

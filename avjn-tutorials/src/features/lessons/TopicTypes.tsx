@@ -5,6 +5,7 @@ import type { ContentNode } from "../../types/lesson";
 import { levelLabel } from "../curriculum/levelLabels";
 import { buildDeclarationPrompt } from "../discuss/prompts";
 import { usePromptContext } from "../discuss/usePromptContext";
+import { bringUp } from "./bringUp";
 import { CodePanel } from "./CodePanel";
 import { headerStuck, scrollPage, scrollToPart, scrollToType, stickyLine, stuckHeight } from "./stickyType";
 import { comeBack, forgetVisit, onTypeVisit, topicTypes, typeAnchorId, typeLabel, type TypeVisit } from "./topicTypes";
@@ -159,12 +160,16 @@ export function TopicTypes({ topic }: { topic: ContentNode }) {
         }
     }
 
+    /** As an example's header: brings the area to the top, opening it if it is closed, or closes it when already there. */
     function toggleArea() {
-        if (areaOpen) {
-            keepInView();
-        }
+        const section = sectionRef.current!;
 
-        setAreaOpen(!areaOpen);
+        if (!areaOpen) {
+            setAreaOpen(true);
+            window.requestAnimationFrame(() => bringUp(section));
+        } else if (!bringUp(section)) {
+            setAreaOpen(false);
+        }
     }
 
     function toggleAll() {

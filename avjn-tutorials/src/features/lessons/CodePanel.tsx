@@ -4,12 +4,13 @@ import type { CodeExample } from "../../types/lesson";
 import { DiscussWithClaude } from "../discuss/DiscussWithClaude";
 import { type BuiltPrompt, CODE_MODES, type CodeDiscussMode, SUBSECTION_MODES } from "../discuss/prompts";
 import { RefText } from "../refs/RefText";
+import { bringUp } from "./bringUp";
 import { FullScreenButton } from "./FullScreenButton";
 import { useCommentsFit } from "./useCommentsFit";
 import { useFullScreen } from "./useFullScreen";
 import { type ShowBox, useShowBox } from "./useShowBox";
 import { useShownCode } from "./useShownCode";
-import { type CSSProperties, lazy, type ReactNode, Suspense, useId, useRef } from "react";
+import { type CSSProperties, lazy, type MouseEvent, type ReactNode, Suspense, useId, useRef } from "react";
 
 // Compact styles that load apart from the first screen's, which are at their limit.
 void import("./compact.css");
@@ -63,8 +64,27 @@ export function CodePanel({
 
     const figure = useRef<HTMLElement>(null);
     const bodyId = useId();
+    /**
+     * A tap on an example's or exercise's header brings the box to the top, opening it if it is closed. A tap on an
+     * open box that is already there closes it.
+     */
+    function tapHeader(event: MouseEvent<HTMLElement>) {
+        const box = event.currentTarget.closest("figure")!;
+
+        if (!shown) {
+            setShown(true);
+            window.requestAnimationFrame(() => bringUp(box));
+        } else if (!bringUp(box)) {
+            setShown(false);
+        }
+    }
+
     // A box with a Show choice opens from its label, as a type definition does from its header.
-    const toggle = collapse ?? (showBox && { open: shown, contentId: bodyId, onToggle: () => setShown(!shown) });
+    const toggle: { open: boolean; contentId: string; onToggle: (event: MouseEvent<HTMLElement>) => void } | undefined =
+        collapse ?? (showBox && { open: shown, contentId: bodyId, onToggle: tapHeader });
+
+    // Under a header that stays pinned, the title scrolls away with the code, so that the pinned bar is one row.
+    const title = !collapse && shown && example.title && <span className="code-title">{example.title}</span>;
 
     /** Hiding from below a long box would leave the reader far down the page, so its bar is brought back. */
     function hide() {
@@ -105,13 +125,14 @@ export function CodePanel({
                         ) : (
                             <span className="code-label">{label}</span>
                         )}
-                        {!collapse && shown && example.title && <span className="code-title">{example.title}</span>}
+                        {!showBox && title}
                         <span className="code-actions">
                             {discuss && <DiscussWithClaude build={discuss} kind={kind} subject={label} modes={modes} />}
                             {fullScreenButton && <FullScreenButton label={label} opener={opener} onClick={openFullScreen} />}
                         </span>
                     </figcaption>
                 </Tag>
+                {showBox && title}
                 {collapse ? (
                     <div id={collapse.contentId} hidden={!collapse.open}>
                         {collapse.open && (

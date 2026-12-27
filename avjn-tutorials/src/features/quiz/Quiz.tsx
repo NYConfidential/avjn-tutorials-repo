@@ -4,6 +4,7 @@ import type { QuizQuestion } from "../../types/lesson";
 import { deepLinkUrl, quizAnchorId } from "../discuss/deepLinks";
 import { DiscussWithClaude } from "../discuss/DiscussWithClaude";
 import { buildQuestionPrompt } from "../discuss/prompts";
+import { BoxHeading } from "../lessons/BoxHeading";
 import { RefText } from "../refs/RefText";
 import { answerCleared, answerSelected } from "./quizSlice";
 
@@ -20,7 +21,7 @@ export function Quiz({ questions, promptContext }: Props) {
     return (
         <Tag name="Quiz">
             <section className="quiz">
-                <h5>Quiz</h5>
+                <BoxHeading title="Quiz" />
                 {questions.map((q, number) => {
                     const chosen = answers[q.id];
                     const answered = chosen !== undefined;
