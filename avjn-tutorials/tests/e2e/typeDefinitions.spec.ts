@@ -8,32 +8,54 @@ test("the area's header holds its heading and Expand all on one row", async ({ p
     expect(Math.abs(heading!.y + heading!.height / 2 - (all!.y + all!.height / 2))).toBeLessThan(3);
 });
 
-test("a linked member stays highlighted under its type's sticky header", async ({ page }) => {
+test("a link opens its type at the top with the Description, and highlights the member below", async ({ page }) => {
+    // The description arrives late, as on a slow line: it must not close while the page moves to it.
+    await page.route("**/*escriptions*", async (route) => {
+        await new Promise((done) => setTimeout(done, 500));
+        await route.continue();
+    });
     await page.goto("/#/13.7.1");
-    await page
+
+    const link = page
         .locator("button.type-link")
         .filter({ hasText: /^Task\.\u200B?Run$/ })
-        .first()
-        .click();
+        .first();
 
     const type = page.locator(".topic-type.visited");
-    await expect(type).toHaveAttribute("data-stuck", "");
+    const bar = type.getByRole("button", { name: "Description", exact: true });
+
+    const atTheTop = async () => {
+        await expect(type).toHaveAttribute("data-stuck", "");
+        await expect(type.locator(".type-description-text")).toContainText(/\w{4}.*\w{4}/);
+        // Longer than the three seconds the highlight used to last.
+        await page.waitForTimeout(3500);
+        await expect(bar).toHaveAttribute("aria-expanded", "true");
+
+        const gap = await type.evaluate((element) => {
+            const head = element.closest(".topic-types")!.querySelector(".topic-types-head")!;
+            return element.getBoundingClientRect().top - head.getBoundingClientRect().bottom;
+        });
+
+        expect(Math.abs(gap)).toBeLessThan(10);
+    };
+
+    await link.click();
     await expect(type.locator("figcaption button.code-label")).toContainText("Tasks: \u200bTask");
-
-    // Longer than the three seconds the highlight used to last.
-    await page.waitForTimeout(3500);
-
-    const gap = await page.evaluate(() => {
-        const [range] = [...(CSS.highlights.get("member-target") ?? [])] as Range[];
-        const caption = document.querySelector(".topic-type.visited .type-description > button")!;
-        return range ? range.getBoundingClientRect().top - caption.getBoundingClientRect().bottom : null;
-    });
-
-    expect(gap).toBeGreaterThanOrEqual(0);
-    expect(gap).toBeLessThan(30);
+    await atTheTop();
+    expect(await page.evaluate(() => CSS.highlights.has("member-target"))).toBe(true);
 
     await page.locator(".topic-type-bar-row button").first().click();
     await expect.poll(() => page.evaluate(() => CSS.highlights.has("member-target"))).toBe(false);
+
+    // Again, with the type already open and its Description closed.
+    await page
+        .locator(".topic-type")
+        .filter({ has: page.locator("figcaption", { hasText: "Tasks: \u200bTask" }) })
+        .first()
+        .getByRole("button", { name: "Description", exact: true })
+        .evaluate((button: HTMLElement) => button.getAttribute("aria-expanded") === "true" && button.click());
+    await link.click();
+    await atTheTop();
 });
 
 test("the Description bar stays under the type's header and hides or shows the description", async ({ page }) => {

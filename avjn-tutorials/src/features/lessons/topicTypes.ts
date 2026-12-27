@@ -7,7 +7,8 @@ import { paneScroller } from "../../app/screen";
 import { uiZoom } from "../../app/uiZoom";
 import type { ContentNode, TypeDeclaration } from "../../types/lesson";
 import { openOverlay } from "../navigation/history";
-import { clearMember, showMember } from "./memberTargets";
+import { clearMember, highlightMember } from "./memberTargets";
+import { scrollToType } from "./stickyType";
 
 const OTHER_MEMBERS = "// … other members";
 const MORE_OVERLOADS = "// … more overloads";
@@ -202,8 +203,8 @@ function returnToLink({ link, offset }: TypeVisit) {
 }
 
 /**
- * Jumps to a type at the top of the page, or to one of its members there. The browser's Back returns to the link, as
- * comeBack does.
+ * Jumps to a type at the top of the page: its header at the top with its Description open under it, and the member
+ * the link names highlighted further down. The browser's Back returns to the link, as comeBack does.
  */
 export function visitType(declaration: TypeDeclaration, from: string, link: HTMLElement, member?: string) {
     const anchorId = typeAnchorId(topicIdOf(from), declaration);
@@ -229,12 +230,15 @@ export function visitType(declaration: TypeDeclaration, from: string, link: HTML
         }
     });
 
+    // Until the page is at the type, its Description is above the screen and must not count as scrolled past.
+    target.setAttribute("data-reopening", "");
     listener(visit);
     window.requestAnimationFrame(() => {
+        scrollToType(target, true);
+        target.removeAttribute("data-reopening");
+
         if (member) {
-            showMember(target, member);
-        } else {
-            target.scrollIntoView({ block: "start" });
+            highlightMember(target, member);
         }
     });
 }

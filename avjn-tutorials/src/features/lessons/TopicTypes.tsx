@@ -22,7 +22,7 @@ function without(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
 
 /**
  * The types a topic is about to use, listed at the top of its page. The area and each type in it start closed, and a
- * type's link in a subsection opens both. An open type shows its Description and its definition; the Description's own
+ * type's link in a subsection opens both and brings the type to the top. An open type shows its Description and its definition; the Description's own
  * bar stays under the type's header and closes or opens it, and it closes by itself once scrolled past.
  */
 export function TopicTypes({ topic }: { topic: ContentNode }) {

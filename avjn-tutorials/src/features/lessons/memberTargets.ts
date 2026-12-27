@@ -1,7 +1,5 @@
 /** Where a type definition declares a member, and how a link to the member shows it. */
 
-import { scrollPage, stickyLine, stuckHeight } from "./stickyType";
-
 const HIGHLIGHT = "member-target";
 
 function escape(text: string): string {
@@ -69,28 +67,23 @@ export function clearMember() {
     CSS.highlights?.delete(HIGHLIGHT);
 }
 
-/** Scrolls a member's line to just under the sticky headers and highlights it, once its code is on the page. */
-export function showMember(target: Element, name: string, tries = 30) {
+/** Highlights a member's line, once its code is on the page. The page stays where it is, at the top of the type. */
+export function highlightMember(target: Element, name: string, tries = 30) {
     const code = target.querySelector("pre.code-island code");
     const found = code && findMember(code.textContent ?? "", name);
 
     if (!found) {
         if (tries > 0) {
-            window.requestAnimationFrame(() => showMember(target, name, tries - 1));
-        } else {
-            target.scrollIntoView({ block: "start" });
+            window.requestAnimationFrame(() => highlightMember(target, name, tries - 1));
         }
 
         return;
     }
 
     clearMember();
-    const range = rangeOf(code, found.start, found.end);
-    const top = range.getBoundingClientRect().top - stickyLine(target) - stuckHeight(target) - 8;
-    scrollPage(target, top);
 
-    // A browser without custom highlights still scrolls to the line.
+    // A browser without custom highlights shows the type without the mark.
     if (CSS.highlights) {
-        CSS.highlights.set(HIGHLIGHT, new Highlight(range));
+        CSS.highlights.set(HIGHLIGHT, new Highlight(rangeOf(code, found.start, found.end)));
     }
 }
