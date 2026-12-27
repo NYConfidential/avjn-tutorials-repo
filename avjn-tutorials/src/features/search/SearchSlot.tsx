@@ -1,8 +1,32 @@
+import type { PageSearch } from "./PageSearch";
 import type { SearchPanel } from "./SearchPanel";
 import type { MenuSearch } from "./useMenuSearch";
 import { createElement, type ReactNode, useEffect, useState } from "react";
 
-let loaded: typeof SearchPanel | undefined;
+let loaded: { SearchPanel: typeof SearchPanel; PageSearch: typeof PageSearch } | undefined;
+
+/**
+ * The search cards are fetched just after the first screen, so they stay out of what a phone has to load first. They
+ * are already there by the time Search is tapped, and so render during the tap, which a phone's keyboard needs.
+ */
+function useSearchCards() {
+    const [cards, setCards] = useState(() => loaded);
+
+    useEffect(() => {
+        if (!cards) {
+            Promise.all([import("./SearchPanel"), import("./PageSearch")]).then(
+                ([panel, page]) => {
+                    loaded = { SearchPanel: panel.SearchPanel, PageSearch: page.PageSearch };
+                    setCards(loaded);
+                },
+                // Offline, or a new version replaced the files: the next visit tries again.
+                () => {},
+            );
+        }
+    }, [cards]);
+
+    return cards;
+}
 
 interface SearchSlotProps {
     open: boolean;
@@ -11,26 +35,14 @@ interface SearchSlotProps {
     actions: ReactNode;
 }
 
-/**
- * The search panel's place above the contents menu. The panel is fetched just after the first screen, so it stays out
- * of what a phone has to load first. It is already there by the time Search is tapped, and so renders during the tap,
- * which a phone's keyboard needs.
- */
+/** The whole tutorial's search, above the contents menu. */
 export function SearchSlot({ open, search, actions }: SearchSlotProps) {
-    const [panel, setPanel] = useState(() => loaded);
+    const cards = useSearchCards();
+    return open && cards ? createElement(cards.SearchPanel, { search, footer: actions }) : actions;
+}
 
-    useEffect(() => {
-        if (!panel) {
-            import("./SearchPanel").then(
-                (module) => {
-                    loaded = module.SearchPanel;
-                    setPanel(() => loaded);
-                },
-                // Offline, or a new version replaced the file: the next visit tries again.
-                () => {},
-            );
-        }
-    }, [panel]);
-
-    return open && panel ? createElement(panel, { search, footer: actions }) : actions;
+/** The open page's search, above the lesson. */
+export function PageSearchSlot({ open, onEverything }: { open: boolean; onEverything: () => void }) {
+    const cards = useSearchCards();
+    return open && cards ? createElement(cards.PageSearch, { onEverything }) : null;
 }

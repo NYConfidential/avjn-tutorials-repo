@@ -33,7 +33,7 @@ export interface MenuSearch {
 
 export function useMenuSearch(items: MenuItem[], modules: CurriculumModule[]): MenuSearch {
     const dispatch = useAppDispatch();
-    const open = useAppSelector((state) => state.search.open);
+    const open = useAppSelector((state) => state.search.open && state.search.scope === "all");
     const typed = useAppSelector((state) => state.search.query);
     const options = useAppSelector((state) => state.search.options);
     const content = useAppSelector((state) => state.lessons.byModuleId);

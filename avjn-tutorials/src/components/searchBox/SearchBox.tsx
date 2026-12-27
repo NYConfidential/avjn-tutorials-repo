@@ -1,6 +1,6 @@
 import "./searchBox.css";
 import { Tag } from "../Tag";
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 
 interface SearchBoxProps {
     /** The header's word, such as "Search". */
@@ -16,21 +16,28 @@ interface SearchBoxProps {
     canStep: boolean;
     /** The line under the box, such as "2 of 9". */
     status: ReactNode;
+    /** A button beside the status line. */
+    action?: ReactNode;
     /** Short notes under the status. */
     notes?: ReactNode;
-    /** The filters, such as FilterDropdown controls. */
-    children?: ReactNode;
+    /**
+     * A bar that opens and closes the search options, such as FilterDropdowns. It says what is chosen, starts open
+     * while the box is empty, and closes when typing starts.
+     */
+    options?: { summary: string; content: ReactNode };
     /** Buttons that belong to what is searched, at the foot of the card. */
     footer?: ReactNode;
 }
 
 /**
- * A bordered search card: a header with Close, the box with Previous and Next, a status line, then any filters and
- * footer. The header and box stay pinned while what is below them scrolls; their height is left in --search-height
- * on the card's parent, so the parent can scroll matches clear of them.
+ * A bordered search card: a header with Close, the box with Previous and Next, a status line, the options bar and any
+ * footer. All but the footer stays pinned while what is below scrolls; the pinned height is left in --search-height
+ * on the card's parent, so the parent can scroll matches clear of it.
  */
 export function SearchBox(props: SearchBoxProps) {
     const top = useRef<HTMLDivElement>(null);
+    const [open, setOpen] = useState(() => props.value === "");
+    const optionsId = useId();
 
     useLayoutEffect(() => {
         const box = top.current;
@@ -52,7 +59,7 @@ export function SearchBox(props: SearchBoxProps) {
     return (
         <>
             <div className="searchbox-top" ref={top} role="search" aria-label={props.label}>
-                <div className="searchbox-card">
+                <div className={`searchbox-card${props.footer ? " with-foot" : ""}`}>
                     <div className="searchbox-head">
                         <span className="searchbox-title">{props.title}</span>
                         <Tag name="CloseButton">
@@ -73,7 +80,10 @@ export function SearchBox(props: SearchBoxProps) {
                                 autoCapitalize="none"
                                 spellCheck={false}
                                 enterKeyHint="next"
-                                onChange={(e) => props.onChange(e.target.value)}
+                                onChange={(e) => {
+                                    setOpen(false);
+                                    props.onChange(e.target.value);
+                                }}
                                 onKeyDown={(e) => {
                                     if (e.key === "Enter") {
                                         e.preventDefault();
@@ -113,18 +123,39 @@ export function SearchBox(props: SearchBoxProps) {
                             </button>
                         </Tag>
                     </div>
-                    <Tag name="Status">
-                        <p className="searchbox-status" role="status">
-                            {props.status}
-                        </p>
-                    </Tag>
+                    <div className="searchbox-info">
+                        <Tag name="Status">
+                            <p className="searchbox-status" role="status">
+                                {props.status}
+                            </p>
+                        </Tag>
+                        {props.action}
+                    </div>
                     {props.notes}
+                    {props.options && (
+                        <>
+                            <Tag name="OptionsToggle">
+                                <button
+                                    type="button"
+                                    className="searchbox-toggle"
+                                    aria-expanded={open}
+                                    aria-controls={open ? optionsId : undefined}
+                                    onClick={() => setOpen(!open)}
+                                >
+                                    <span>Options</span>
+                                    <span className="searchbox-summary">{props.options.summary}</span>
+                                </button>
+                            </Tag>
+                            {open && <div id={optionsId}>{props.options.content}</div>}
+                        </>
+                    )}
                 </div>
             </div>
-            <div className="searchbox-rest">
-                {props.children}
-                {props.footer && <div className="searchbox-foot">{props.footer}</div>}
-            </div>
+            {props.footer && (
+                <div className="searchbox-rest">
+                    <div className="searchbox-foot">{props.footer}</div>
+                </div>
+            )}
         </>
     );
 }

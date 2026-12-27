@@ -11,6 +11,9 @@ export type WordPart = "contains" | "starts" | "word";
 /** The id of the search box, which the header's Search button gives the keyboard. */
 export const SEARCH_INPUT_ID = "menu-search";
 
+/** The open lesson page only, or the whole tutorial through its contents menu. */
+export type SearchScope = "page" | "all";
+
 export interface SearchOptions {
     matchCase: boolean;
     part: WordPart;
@@ -24,6 +27,7 @@ export interface SearchOptions {
 
 export interface SearchState {
     open: boolean;
+    scope: SearchScope;
     query: string;
     options: SearchOptions;
 }
@@ -69,10 +73,11 @@ export function saveSearchOptions(options: SearchOptions): void {
 
 const searchSlice = createSlice({
     name: "search",
-    initialState: (): SearchState => ({ open: false, query: "", options: loadOptions() }),
+    initialState: (): SearchState => ({ open: false, scope: "all", query: "", options: loadOptions() }),
     reducers: {
-        searchOpened(state) {
+        searchOpened(state, action: PayloadAction<SearchScope>) {
             state.open = true;
+            state.scope = action.payload;
         },
         /** Closing clears what was typed, which puts the menu back as it was. */
         searchClosed(state) {

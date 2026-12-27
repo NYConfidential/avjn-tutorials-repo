@@ -12,7 +12,9 @@ import { menuClosed, menuOpening } from "./features/navigation/history";
 import { useNavigationHistory } from "./features/navigation/useNavigationHistory";
 import { OptionsButton } from "./features/options/OptionsButton";
 import { RefBack } from "./features/refs/RefBack";
-import { SEARCH_INPUT_ID, searchClosed, searchOpened } from "./features/search/searchSlice";
+import { SEARCH_INPUT_ID, searchClosed, searchOpened, type SearchScope } from "./features/search/searchSlice";
+import { PageSearchSlot } from "./features/search/SearchSlot";
+import { uiZoom } from "./features/settings/uiZoom";
 import { useApplyFontSettings } from "./features/settings/useApplyFontSettings";
 import type { CSSProperties } from "react";
 import { lazy, Suspense, useState } from "react";
@@ -33,6 +35,8 @@ function App() {
     const [sidebarOpen, setSidebarOpen] = useSidebarOpen();
     const showingAssessment = useAppSelector((state) => state.curriculum.selectedAssessment !== null);
     const searchOpen = useAppSelector((state) => state.search.open);
+    const searchingPage = useAppSelector((state) => state.search.open && state.search.scope === "page");
+    const pageSelected = useAppSelector((state) => state.curriculum.selectedPageId !== null);
     const revealCount = useAppSelector((state) => state.curriculum.revealCount);
     const [seenReveal, setSeenReveal] = useState(revealCount);
 
@@ -83,34 +87,58 @@ function App() {
         }
     }
 
-    // Opens the search above the contents menu and gives its box the keyboard; a second press, with the box in view,
-    // closes it.
-    function toggleSearch() {
-        const box = document.getElementById(SEARCH_INPUT_ID);
-        const rect = box?.getBoundingClientRect();
-
-        if (searchOpen && sidebarOpen && rect && rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight) {
-            dispatch(searchClosed());
-            return;
-        }
-
-        if (!sidebarOpen) {
-            menuOpening();
-        }
-
+    // Renders the search and gives its box the keyboard, on a phone with the box at the very top of the screen.
+    function openSearch(scope: SearchScope) {
         // Rendered at once: phones show the keyboard only for a focus made during the tap.
         flushSync(() => {
-            setSidebarOpen(true);
-            dispatch(searchOpened());
+            if (scope === "all") {
+                setSidebarOpen(true);
+            }
+            dispatch(searchOpened(scope));
         });
 
         const input = document.getElementById(SEARCH_INPUT_ID);
 
-        if (window.matchMedia(STACKED_QUERY).matches) {
-            document.querySelector(".app-sidebar")?.scrollIntoView({ block: "start" });
+        // Scrolled by how far down the box still is: a box already pinned stays where the reader is.
+        const top = input?.closest(".searchbox-top")?.getBoundingClientRect().top ?? 0;
+
+        if (window.matchMedia(STACKED_QUERY).matches && top > 0) {
+            window.scrollBy({ top: top / uiZoom() });
         }
 
         input?.focus({ preventScroll: true });
+    }
+
+    // Over a lesson, Search looks in that page; over the contents menu, in everything. A second press, with the box in
+    // view, closes it.
+    function toggleSearch() {
+        const box = document.getElementById(SEARCH_INPUT_ID);
+        const rect = box?.getBoundingClientRect();
+
+        if (searchOpen && rect && rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight) {
+            dispatch(searchClosed());
+            return;
+        }
+
+        // Where the menu is stacked above the lesson it is in front while it fills half the screen; wider screens show
+        // the lesson beside it.
+        const menu = sidebarOpen && window.matchMedia(STACKED_QUERY).matches && document.getElementById("app-sidebar");
+        const inFront = menu && menu.getBoundingClientRect().bottom > window.innerHeight / 2;
+        const onPage = (pageSelected || showingAssessment) && !inFront;
+
+        if (!onPage && !sidebarOpen) {
+            menuOpening();
+        }
+
+        openSearch(onPage ? "page" : "all");
+    }
+
+    function searchEverything() {
+        if (!sidebarOpen) {
+            menuOpening();
+        }
+
+        openSearch("all");
     }
 
     // On phones the page title takes the reader back to the top of the page, with the contents menu open.
@@ -176,7 +204,7 @@ function App() {
                                 <button
                                     type="button"
                                     className="link-button"
-                                    aria-expanded={searchOpen && sidebarOpen}
+                                    aria-expanded={searchingPage || (searchOpen && sidebarOpen)}
                                     onClick={toggleSearch}
                                 >
                                     Search
@@ -208,7 +236,8 @@ function App() {
                         </Suspense>
                     )}
                     <Tag name="Main">
-                        <main className="app-main">
+                        <main className={`app-main${searchingPage ? " searching-page" : ""}`}>
+                            <PageSearchSlot open={searchingPage} onEverything={searchEverything} />
                             {showingAssessment ? (
                                 <Suspense>
                                     <AssessmentPage />

@@ -2,7 +2,7 @@
 import { expect, openMenu, openPlace, test } from "./fixtures.ts";
 
 test("searches everywhere by default and lists what is picked", async ({ page }) => {
-    await openPlace(page, "1.1.1");
+    await page.goto("/?tutorial=csharp");
     await openMenu(page);
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page.getByRole("searchbox", { name: "Search this tutorial" })).toBeFocused();
@@ -26,4 +26,32 @@ test("searches everywhere by default and lists what is picked", async ({ page })
 
     await page.getByRole("searchbox").fill("class");
     await expect(page.getByRole("status").filter({ hasText: /^1 of \d+/ })).toBeVisible();
+});
+
+test("over a lesson it searches that page first, then everything", async ({ page }) => {
+    await openPlace(page, "1.1.1");
+
+    // On a phone the pick has hidden the menu; wider screens show the lesson beside it. A tablet's stacked menu, open
+    // above the lesson, would be searched instead, so it is closed.
+    const toggle = page.getByRole("button", { name: "Contents menu", exact: true });
+    const width = page.viewportSize()?.width ?? 0;
+
+    if (width <= 800 && (await page.locator("#app-sidebar").isVisible())) {
+        await toggle.click();
+    }
+
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    const box = page.getByRole("searchbox", { name: "Search this page" });
+    await expect(box).toBeFocused();
+
+    const options = page.getByRole("button", { name: /^Options/ }).filter({ hasText: "This page" });
+    await expect(options).toHaveAttribute("aria-expanded", "true");
+    await box.fill("the");
+    await expect(options).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("status").filter({ hasText: /^1 of \d+/ })).toBeVisible();
+    await page.getByRole("button", { name: "Next match" }).click();
+    await expect(page.getByRole("status").filter({ hasText: /^2 of \d+/ })).toBeVisible();
+
+    await page.getByRole("button", { name: "Search everything" }).click();
+    await expect(page.getByRole("searchbox", { name: "Search this tutorial" })).toHaveValue("the");
 });

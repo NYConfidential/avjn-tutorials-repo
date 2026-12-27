@@ -135,7 +135,7 @@ export function CurriculumTree({ modules, onPick }: Props) {
         }
     }
 
-    const searchOpen = useAppSelector((state) => state.search.open);
+    const searchOpen = useAppSelector((state) => state.search.open && state.search.scope === "all");
     const search = useMenuSearch(items, modules);
     // While searching, the paths to all matches are open, and toggles by hand last until the search changes. They are
     // kept apart from the reader's own, so clearing the search puts the menu back as it was.
@@ -275,7 +275,9 @@ export function CurriculumTree({ modules, onPick }: Props) {
         const rowBox = row.getBoundingClientRect();
         const sidebarBox = sidebar.getBoundingClientRect();
         // Expand all and Collapse all stay pinned to the menu's edges, so the room for rows is what lies between them.
-        const pinnedTop = sidebar.querySelector(".tree-actions-top")?.getBoundingClientRect().bottom;
+        // The search box, while open, is pinned above them.
+        const pinned = sidebar.querySelector(".searchbox-top") ?? sidebar.querySelector(".tree-actions-top");
+        const pinnedTop = pinned?.getBoundingClientRect().bottom;
         const pinnedBottom = sidebar.querySelector(".tree-actions-bottom")?.getBoundingClientRect().top;
         const top = Math.max(sidebarBox.top, pinnedTop ?? sidebarBox.top);
         const bottom = Math.min(sidebarBox.bottom, pinnedBottom ?? sidebarBox.bottom);
