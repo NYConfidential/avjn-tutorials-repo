@@ -1,4 +1,5 @@
 import { parseDeepLink } from "../discuss/deepLinks";
+import { reloadedOnMenu } from "../navigation/reload";
 import { uiZoom } from "../settings/uiZoom";
 import { useCallback, useState } from "react";
 
@@ -54,10 +55,10 @@ export function useSidebarWidth() {
 }
 
 function readStoredOpen(): boolean {
-    // On phones the menu sits above the lesson, and a pick hides it, so every visit starts with it open. A narrow
-    // phone's menu hides the lesson, so there an address that names a place starts with it closed.
+    // Where the menu sits above the lesson, a pick hides it, so a visit starts with it open, unless the address
+    // names a place: the reader gets that place, not the menu. A refresh made on the menu stays on it.
     if (window.matchMedia(STACKED_QUERY).matches) {
-        return !(window.matchMedia(PHONE_QUERY).matches && parseDeepLink(window.location.hash));
+        return reloadedOnMenu || !parseDeepLink(window.location.hash);
     }
 
     try {

@@ -30,9 +30,11 @@ import {
     panelClosed,
     quizOpened,
 } from "../curriculum/curriculumSlice";
+import { pageIdOf } from "../curriculum/pages";
 import { parseDeepLink } from "../discuss/deepLinks";
 import { PHONE_QUERY, STACKED_QUERY } from "../layout/useSidebarWidth";
 import { uiZoom } from "../settings/uiZoom";
+import { noteOnMenu, reloaded } from "./reload";
 import { readScroll, restoreScroll, type SavedScroll } from "./scrollPosition";
 import { steps } from "./steps";
 import type { Middleware } from "@reduxjs/toolkit";
@@ -413,6 +415,28 @@ function pathInAddress(): string {
     return parseDeepLink(hash) ? decodeURIComponent(hash.slice(2)) : "";
 }
 
+/** A path without what a refresh closes: a topic's open panel, a section within the page, a quiz's question. */
+function pageOf(path: string): string {
+    const target = parseDeepLink(`#/${path}`);
+
+    if (!target) {
+        return path;
+    }
+
+    return target.page === "lesson" ? pageIdOf(target.nodeId) : path.replace(/-q\d+$|-iq-\d+$/, "");
+}
+
+/** A place as a refresh shows it: from the top, with nothing opened or answered. The way back stays. */
+function resetView(entry: Entry): Entry {
+    const { refBack } = entry.data;
+    const data = refBack === undefined ? {} : { refBack };
+
+    return { ...entry, path: pageOf(entry.path), activeNodeId: null, scroll: null, data, menu: false };
+}
+
+/** Whether the next place shown is still to be reset for a refresh. */
+let resetDue = reloaded;
+
 /**
  * Opens the place in the address when the app loads, and follows Back, Forward and hashes typed or opened while it
  * runs, such as a Discuss with Claude return link. Returns a cleanup.
@@ -422,6 +446,7 @@ export function startHistory(store: HistoryStore): () => void {
 
     let arrivedAt = "";
     let loaded = false;
+    let leavePanel = false;
     shown = null;
     atMenu = false;
 
@@ -453,8 +478,21 @@ export function startHistory(store: HistoryStore): () => void {
         window.clearTimeout(saveTimer);
         saveTimer = 0;
 
-        const entry = currentEntry();
-        const path = pathInAddress();
+        let entry = currentEntry();
+        let path = pathInAddress();
+
+        if (resetDue) {
+            resetDue = false;
+
+            if (entry && entry.path === path) {
+                // A topic's panel opened over its own page: closing it goes back there, as its Close button does.
+                leavePanel = PANEL_PATH.test(path) && !entry.fromMenu && entry.under === pageOf(path);
+                entry = resetView(entry);
+                path = entry.path;
+                replaceEntry(entry);
+            }
+        }
+
         const active = store.getState().curriculum.activeNodeId;
 
         if (loaded && entry?.menu && shown?.path && active && isStacked()) {
@@ -536,9 +574,17 @@ export function startHistory(store: HistoryStore): () => void {
 
     arrive();
     const stopListening = steps().listen(onPopState, onHashChange);
+
+    if (leavePanel) {
+        // The page under the panel starts from its top too.
+        resetDue = true;
+        steps().back();
+    }
+
     // Scroll events don't bubble, so listen in the capture phase to hear the lesson pane as well as the page.
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     window.addEventListener("pagehide", saveNow);
+    window.addEventListener("pagehide", noteOnMenu);
 
     return () => {
         returnToLesson = null;
@@ -547,5 +593,6 @@ export function startHistory(store: HistoryStore): () => void {
         stopListening();
         document.removeEventListener("scroll", onScroll, { capture: true });
         window.removeEventListener("pagehide", saveNow);
+        window.removeEventListener("pagehide", noteOnMenu);
     };
 }
