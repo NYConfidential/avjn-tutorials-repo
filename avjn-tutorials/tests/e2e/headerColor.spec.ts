@@ -71,6 +71,11 @@ test("The background has a color of its own, which leaves the headings alone", a
     await expect.poll(painted).toEqual(["rgb(226, 246, 234)", "light", ""]);
     await picker.getByRole("button", { name: "Gradient" }).click();
     await picker.getByRole("button", { name: "Sea" }).click();
+    await picker.getByRole("button", { name: "Vertical" }).click();
+    await expect(picker.locator("summary")).toContainText("Gradient \u00b7 Vertical");
+    await expect
+        .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).backgroundImage))
+        .toContain("linear-gradient(rgb");
     await expect
         .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).backgroundImage))
         .toContain("gradient");

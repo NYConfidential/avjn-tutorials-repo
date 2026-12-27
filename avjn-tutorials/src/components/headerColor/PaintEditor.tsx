@@ -35,6 +35,13 @@ const SHAPES = [
     { kind: "radial", label: "Radial" },
 ] as const;
 
+/** The usual ways a linear gradient runs; the Angle slider under them has every other. */
+const DIRECTIONS = [
+    { angle: 90, label: "Horizontal \u2192", name: "Horizontal" },
+    { angle: 180, label: "Vertical \u2193", name: "Vertical" },
+    { angle: 135, label: "Diagonal \u2198", name: "Diagonal" },
+];
+
 /** A color picker for a single color or a gradient of two or three. */
 export function PaintEditor({ paint, scheme, onChange, swatches, look, box, sample, children }: PaintEditorProps) {
     const { kind, angle, colors } = paint;
@@ -48,6 +55,9 @@ export function PaintEditor({ paint, scheme, onChange, swatches, look, box, samp
     const stops = gradient && solid ? [color, color] : colors;
     const stop = Math.min(at, stops.length - 1);
     const angleId = useId();
+
+    // How the gradient runs, for the box's title.
+    const way = kind === "radial" ? "Radial" : (DIRECTIONS.find((each) => each.angle === angle)?.name ?? `${angle}\u00b0`);
 
     function setColor(next: string) {
         const all = stops.map((each, i) => (i === stop ? next : each));
@@ -82,7 +92,9 @@ export function PaintEditor({ paint, scheme, onChange, swatches, look, box, samp
                     open={box.open}
                     onToggle={(e) => box.onToggle(e.currentTarget.open)}
                 >
-                    <summary>{[...box.chosen, gradient ? "Gradient" : "Solid"].join(" \u00b7 ")}</summary>
+                    <summary>
+                        {[...box.chosen, gradient ? "Gradient" : "Solid", ...(gradient ? [way] : [])].join(" \u00b7 ")}
+                    </summary>
                     {box.controls}
                     <div className="head-parts" role="group" aria-label="Kind">
                         <Choice label="Solid" pressed={!gradient} onClick={toSolid} />
@@ -97,6 +109,17 @@ export function PaintEditor({ paint, scheme, onChange, swatches, look, box, samp
                                         label={shape.label}
                                         pressed={(solid ? "linear" : kind) === shape.kind}
                                         onClick={() => onChange({ kind: shape.kind, colors: stops })}
+                                    />
+                                ))}
+                            </div>
+                            <div className="head-parts head-ways" role="group" aria-label="Direction">
+                                {DIRECTIONS.map((each) => (
+                                    <Choice
+                                        key={each.angle}
+                                        label={each.label}
+                                        name={each.name}
+                                        pressed={kind !== "radial" && angle === each.angle}
+                                        onClick={() => onChange({ kind: "linear", angle: each.angle, colors: stops })}
                                     />
                                 ))}
                             </div>
