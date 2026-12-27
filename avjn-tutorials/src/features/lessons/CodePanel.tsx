@@ -1,4 +1,6 @@
 import { useAppSelector } from "../../app/hooks";
+import { ErrorBoundary } from "../../components/ErrorBoundary";
+import { LoadFailed } from "../../components/LoadFailed";
 import { Tag } from "../../components/Tag";
 import type { CodeExample } from "../../types/lesson";
 import { DiscussWithClaude } from "../discuss/DiscussWithClaude";
@@ -155,18 +157,20 @@ export function CodePanel({
                     </div>
                 )}
                 {open && (
-                    <Suspense>
-                        <CodeFullScreen
-                            label={label}
-                            title={example.title}
-                            discuss={discuss}
-                            kind={kind}
-                            opener={opener}
-                            onDismiss={dismiss}
-                        >
-                            {body}
-                        </CodeFullScreen>
-                    </Suspense>
+                    <ErrorBoundary fallback={<LoadFailed floating />}>
+                        <Suspense>
+                            <CodeFullScreen
+                                label={label}
+                                title={example.title}
+                                discuss={discuss}
+                                kind={kind}
+                                opener={opener}
+                                onDismiss={dismiss}
+                            >
+                                {body}
+                            </CodeFullScreen>
+                        </Suspense>
+                    </ErrorBoundary>
                 )}
             </figure>
         </Tag>

@@ -1,4 +1,6 @@
 import { openedByRefresh } from "../../app/updateCheck";
+import { ErrorBoundary } from "../../components/ErrorBoundary";
+import { LoadFailed } from "../../components/LoadFailed";
 import { Tag } from "../../components/Tag";
 import { lazy, Suspense, useState } from "react";
 
@@ -29,14 +31,18 @@ export function OptionsButton() {
                     </button>
                 </Tag>
                 {used && (
-                    <Suspense>
-                        <OptionsDialog open={open} onClose={() => setOpen(false)} />
-                    </Suspense>
+                    <ErrorBoundary fallback={<LoadFailed floating />}>
+                        <Suspense>
+                            <OptionsDialog open={open} onClose={() => setOpen(false)} />
+                        </Suspense>
+                    </ErrorBoundary>
                 )}
                 {history && (
-                    <Suspense>
-                        <ViewerDialog viewer="history" onClose={() => setHistory(false)} />
-                    </Suspense>
+                    <ErrorBoundary fallback={<LoadFailed floating />}>
+                        <Suspense>
+                            <ViewerDialog viewer="history" onClose={() => setHistory(false)} />
+                        </Suspense>
+                    </ErrorBoundary>
                 )}
             </>
         </Tag>

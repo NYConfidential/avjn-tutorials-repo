@@ -1,6 +1,8 @@
 import "./App.css";
 import { useAppDispatch, useAppSelector } from "./app/hooks";
 import { tutorial, tutorialUrl } from "./app/tutorials";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { LoadFailed } from "./components/LoadFailed";
 import { StatusMessage } from "./components/StatusMessage";
 import { Tag } from "./components/Tag";
 import { UpdateBar } from "./components/UpdateBar";
@@ -49,6 +51,7 @@ function App() {
     const searchOpen = useAppSelector((state) => state.search.open);
     const searchingPage = useAppSelector((state) => state.search.open && state.search.scope === "page");
     const pageSelected = useAppSelector((state) => state.curriculum.selectedPageId !== null);
+    const navigationCount = useAppSelector((state) => state.curriculum.navigationCount);
     const revealCount = useAppSelector((state) => state.curriculum.revealCount);
     const [seenReveal, setSeenReveal] = useState(revealCount);
 
@@ -258,31 +261,41 @@ function App() {
                                     <StatusMessage tone={sourceNote.tone}>{sourceNote.text}</StatusMessage>
                                 </div>
                             )}
-                            {data && <CurriculumTree modules={data.modules} onPick={onPick} />}
+                            {data && (
+                                <ErrorBoundary fallback={<LoadFailed />}>
+                                    <CurriculumTree modules={data.modules} onPick={onPick} />
+                                </ErrorBoundary>
+                            )}
                         </aside>
                     </Tag>
                     {sidebarOpen && (
-                        <Suspense>
-                            <Splitter width={sidebarWidth} onResize={setSidebarWidth} controls="app-sidebar" />
-                        </Suspense>
+                        <ErrorBoundary>
+                            <Suspense>
+                                <Splitter width={sidebarWidth} onResize={setSidebarWidth} controls="app-sidebar" />
+                            </Suspense>
+                        </ErrorBoundary>
                     )}
                     <Tag name="Main">
                         <main className={`app-main${searchingPage ? " searching-page" : ""}`}>
                             <PageSearchSlot open={searchingPage} onElsewhere={searchElsewhere} />
-                            {showingAssessment ? (
-                                <Suspense>
-                                    <AssessmentPage />
-                                </Suspense>
-                            ) : (
-                                <LessonPage onPick={onPick} />
-                            )}
+                            <ErrorBoundary fallback={<LoadFailed />} resetKey={navigationCount}>
+                                {showingAssessment ? (
+                                    <Suspense>
+                                        <AssessmentPage />
+                                    </Suspense>
+                                ) : (
+                                    <LessonPage onPick={onPick} />
+                                )}
+                            </ErrorBoundary>
                         </main>
                     </Tag>
                 </div>
                 <RefBack />
-                <Suspense>
-                    <SelectionSearch onSearch={searchSelected} />
-                </Suspense>
+                <ErrorBoundary>
+                    <Suspense>
+                        <SelectionSearch onSearch={searchSelected} />
+                    </Suspense>
+                </ErrorBoundary>
             </div>
         </Tag>
     );

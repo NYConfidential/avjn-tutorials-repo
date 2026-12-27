@@ -4,6 +4,8 @@ import App from "./App.tsx";
 import { store } from "./app/store";
 import { onFrontPage, tutorial } from "./app/tutorials";
 import { watchForUpdate } from "./app/updateCheck";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { LoadFailed } from "./components/LoadFailed";
 import { HomePage } from "./features/home/HomePage";
 import { applyTheme } from "./features/settings/theme";
 import { StrictMode } from "react";
@@ -29,6 +31,8 @@ window.addEventListener("vite:preloadError", () => {
 
 createRoot(document.getElementById("root")!).render(
     <StrictMode>
-        <Provider store={store}>{onFrontPage ? <HomePage /> : <App />}</Provider>
+        <ErrorBoundary fallback={<LoadFailed />}>
+            <Provider store={store}>{onFrontPage ? <HomePage /> : <App />}</Provider>
+        </ErrorBoundary>
     </StrictMode>,
 );

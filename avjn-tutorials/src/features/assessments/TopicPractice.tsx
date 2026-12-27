@@ -1,5 +1,7 @@
 import "./assessments.css";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { ErrorBoundary } from "../../components/ErrorBoundary";
+import { LoadFailed } from "../../components/LoadFailed";
 import { StatusMessage } from "../../components/StatusMessage";
 import { Tag } from "../../components/Tag";
 import { type AssessmentKind, assessmentNodeId, type InterviewFile, type QuizFile } from "../../types/assessment";
@@ -170,7 +172,11 @@ export function TopicPractice({ module, topicId, topicTitle }: Props) {
                                             }
                                         }}
                                     >
-                                        <Suspense fallback={<StatusMessage>Loading…</StatusMessage>}>{panelBody(kind)}</Suspense>
+                                        <ErrorBoundary fallback={<LoadFailed />}>
+                                            <Suspense fallback={<StatusMessage>Loading…</StatusMessage>}>
+                                                {panelBody(kind)}
+                                            </Suspense>
+                                        </ErrorBoundary>
                                     </PracticePanel>
                                 )}
                             </section>
