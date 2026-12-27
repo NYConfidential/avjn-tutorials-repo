@@ -11,7 +11,7 @@ const RUNS_URL =
     "https://api.github.com/repos/nyconfidential/avjn-tutorials-repo/actions/workflows/deploy.yml/runs?branch=dev&event=push&status=completed&per_page=5";
 
 /** The project chat, where a fix is approved. */
-const CHAT_URL = "https://claude.ai/code/project/chan_01No5MTfDcG75UKdafX4e4Wn";
+const CHAT_URL = "https://claude.ai/code/project/chan_01NqvGmqZG7yR4GhkPauzEGf";
 export const APPROVE_TEXT = "Approve fix";
 
 /** The failed run the reader has answered, so its bar stays closed. A later failed run shows the bar again. */
