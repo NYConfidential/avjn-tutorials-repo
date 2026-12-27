@@ -62,9 +62,6 @@ export function usePageSearch() {
         }
     }, [query, options]);
 
-    // Whether the reader has gone to the matches, which turns the buttons into Next and Previous.
-    const [walking, setWalking] = useState(false);
-
     useEffect(() => {
         const main = document.querySelector(".app-main");
 
@@ -75,7 +72,6 @@ export function usePageSearch() {
         const look = () => (matcher ? findInPage(main, matcher, (element) => inLookIn(element, options)) : []);
 
         let timer = window.setTimeout(() => {
-            setWalking(false);
             setFound((at) => ({ ranges: look(), index: 0, moves: at.moves + 1 }));
         }, 0);
 
@@ -121,7 +117,6 @@ export function usePageSearch() {
                     target.compareDocumentPosition(range.startContainer) & Node.DOCUMENT_POSITION_FOLLOWING,
             );
 
-            setWalking(true);
             setFound((at) => ({ ...at, index: Math.max(0, inside), moves: at.moves + 1 }));
             dispatch(startReached());
         }, TYPING_MS);
@@ -162,10 +157,5 @@ export function usePageSearch() {
         );
     }
 
-    function first() {
-        setWalking(true);
-        setFound((at) => ({ ...at, index: 0, moves: at.moves + 1 }));
-    }
-
-    return { active: matcher !== null, count: found.ranges.length, index: found.index, walking, first, step, error };
+    return { active: matcher !== null, count: found.ranges.length, index: found.index, step, error };
 }

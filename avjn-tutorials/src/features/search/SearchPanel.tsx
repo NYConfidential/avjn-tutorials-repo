@@ -50,10 +50,7 @@ export function SearchPanel({ search, footer }: { search: MenuSearch; footer?: R
                 onChange={(value) => dispatch(queryChanged(value))}
                 onClose={() => dispatch(searchClosed())}
                 onStep={search.step}
-                actions={[
-                    { label: "‹ Previous", onClick: () => search.step(-1), disabled: !hits.length },
-                    { label: "Next ›", onClick: () => search.step(1), disabled: !hits.length },
-                ]}
+                canStep={hits.length > 0}
                 warning={nothing ? NOTHING_PICKED : undefined}
                 status={
                     <>

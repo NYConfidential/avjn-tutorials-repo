@@ -55,12 +55,13 @@ test("over a lesson it searches that page first, then elsewhere", async ({ page 
     await expect(hint).toBeHidden();
     await expect(options).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByRole("status").filter({ hasText: /^1 of \d+/ })).toBeVisible();
-    // "On this page" goes to the first match; then it is "Next", and the way out stands on the left, where "Previous" will be.
-    await page.getByRole("button", { name: /^On this page \(\d+\)/ }).click();
-    await expect(page.getByRole("button", { name: /^Elsewhere \(\d+\)/ })).toBeVisible();
-    await page.getByRole("button", { name: "Next ›" }).click();
+    // Elsewhere stands under ‹ › on the first match only.
+    const elsewhere = page.getByRole("button", { name: /^Elsewhere \(\d+\)/ });
+    await expect(elsewhere).toBeVisible();
+    await page.getByRole("button", { name: "Next match" }).click();
     await expect(page.getByRole("status").filter({ hasText: /^2 of \d+/ })).toBeVisible();
-    await page.getByRole("button", { name: "‹ Previous" }).click();
+    await expect(elsewhere).toBeHidden();
+    await page.getByRole("button", { name: "Previous match" }).click();
 
     await page.getByRole("button", { name: /^Elsewhere \(\d+\)/ }).click();
     await expect(page.getByRole("searchbox", { name: "Search this tutorial" })).toHaveValue("the");
