@@ -50,6 +50,48 @@ function updateHistory(): Plugin {
     return { name: "update-history", buildStart: () => writeUpdateHistory() };
 }
 
+/**
+ * The lessons' script loads apart from the front page's. A tutorial's address asks for it along with the first script,
+ * rather than after that one has run, so that a lesson doesn't wait twice. The test is that of app/tutorials.ts.
+ */
+function preloadLessons(): Plugin {
+    return {
+        name: "preload-lessons",
+        apply: "build",
+        transformIndexHtml: {
+            order: "post",
+            handler(_html, { bundle }) {
+                const chunks = Object.values(bundle ?? {}).filter((file) => file.type === "chunk");
+                const app = chunks.find((chunk) => chunk.facadeModuleId?.endsWith("/src/App.tsx"));
+
+                if (!app) {
+                    throw new Error("preload-lessons: the build has no chunk for App.tsx");
+                }
+
+                const entries = chunks.filter((chunk) => chunk.isEntry).map((chunk) => chunk.fileName);
+                const needed = [app.fileName, ...app.imports.filter((file) => !entries.includes(file))];
+
+                const styles = chunks
+                    .filter((chunk) => needed.includes(chunk.fileName))
+                    .flatMap((chunk) => [...(chunk.viteMetadata?.importedCss ?? [])]);
+
+                const links = [
+                    ...needed.map((file) => ({ rel: "modulepreload", crossOrigin: "", href: `/${file}` })),
+                    ...styles.map((file) => ({ rel: "preload", as: "style", crossOrigin: "", href: `/${file}` })),
+                ];
+
+                return [
+                    {
+                        tag: "script",
+                        injectTo: "head",
+                        children: `if (/[?&]tutorial=/.test(location.search) || location.hash.startsWith("#/")) for (const link of ${JSON.stringify(links)}) document.head.append(Object.assign(document.createElement("link"), link));`,
+                    },
+                ];
+            },
+        },
+    };
+}
+
 // https://vite.dev/config/
 export default defineConfig({
     devtools: {
@@ -60,7 +102,7 @@ export default defineConfig({
         __APP_VERSION__: JSON.stringify(appVersion),
         __BUILD_TIME__: JSON.stringify(buildTime),
     },
-    plugins: [react(), tailwindcss(), versionFile(), updateHistory()],
+    plugins: [react(), tailwindcss(), versionFile(), updateHistory(), preloadLessons()],
     // Keeps real function and component names in the built site, so React's developer tools can show them.
     build: { rolldownOptions: { output: { keepNames: true } } },
     server: {

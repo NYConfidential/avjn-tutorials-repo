@@ -18,8 +18,9 @@ function gzippedKb(file) {
 }
 
 const html = readFileSync(join(DIST, "index.html"), "utf8");
-// Only what index.html names is loaded up front; anything imported later is a chunk of its own.
-const linked = [...html.matchAll(/(?:src|href)="\/?(assets\/[^"]+\.(?:js|css))"/g)].map((match) => match[1]);
+// What a lesson's first screen loads is what index.html names; anything imported later is a chunk of its own.
+// A lesson also loads the files index.html asks for in its preload script, so they count too.
+const linked = [...new Set([...html.matchAll(/["']\/?(assets\/[^"']+\.(?:js|css))["']/g)].map((match) => match[1]))];
 
 const sizes = { js: 0, css: 0, html: gzippedKb("index.html") };
 

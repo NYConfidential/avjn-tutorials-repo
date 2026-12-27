@@ -1,4 +1,3 @@
-import "./App.css";
 import { useAppDispatch, useAppSelector } from "./app/hooks";
 import { isStacked } from "./app/screen";
 import { tutorial, tutorialUrl } from "./app/tutorials";

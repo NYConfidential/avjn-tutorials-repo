@@ -1,14 +1,14 @@
 import "./index.css";
 import "./forms.css";
-import App from "./App.tsx";
+import "./App.css";
+import { App, HomePage } from "./app/lazyScreens";
 import { store } from "./app/store";
 import { onFrontPage, tutorial } from "./app/tutorials";
 import { watchForUpdate } from "./app/updateCheck";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { LoadFailed } from "./components/LoadFailed";
-import { HomePage } from "./features/home/HomePage";
 import { applyTheme } from "./features/settings/theme";
-import { StrictMode } from "react";
+import { StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
 
@@ -32,7 +32,9 @@ window.addEventListener("vite:preloadError", () => {
 createRoot(document.getElementById("root")!).render(
     <StrictMode>
         <ErrorBoundary fallback={<LoadFailed />}>
-            <Provider store={store}>{onFrontPage ? <HomePage /> : <App />}</Provider>
+            <Provider store={store}>
+                <Suspense>{onFrontPage ? <HomePage /> : <App />}</Suspense>
+            </Provider>
         </ErrorBoundary>
     </StrictMode>,
 );
