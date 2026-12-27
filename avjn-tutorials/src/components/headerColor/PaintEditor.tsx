@@ -13,8 +13,21 @@ interface PaintEditorProps {
     swatches: (solid: boolean) => ReactNode;
     /** How a set of colors looks as a swatch. */
     look: (colors: string[]) => string;
+    /** The box of choices: what is picked in it above the kind, and whether it is open. */
+    box: ChoiceBox;
+    /** The sample, which stays in view, with the gradient's color buttons under it. */
+    sample: (colorButtons: ReactNode) => ReactNode;
     /** Controls of this part alone, above its swatches. */
     children?: ReactNode;
+}
+
+/** The collapsible box at the top, which holds every choice but the colors themselves. */
+export interface ChoiceBox {
+    open: boolean;
+    onToggle: (open: boolean) => void;
+    /** What is chosen in the controls, for the box's title. */
+    chosen: string[];
+    controls: ReactNode;
 }
 
 const SHAPES = [
@@ -23,7 +36,7 @@ const SHAPES = [
 ] as const;
 
 /** A color picker for a single color or a gradient of two or three. */
-export function PaintEditor({ paint, scheme, onChange, swatches, look, children }: PaintEditorProps) {
+export function PaintEditor({ paint, scheme, onChange, swatches, look, box, sample, children }: PaintEditorProps) {
     const { kind, angle, colors } = paint;
     const [at, setAt] = useState(0);
     const index = Math.min(at, colors.length - 1);
@@ -54,7 +67,9 @@ export function PaintEditor({ paint, scheme, onChange, swatches, look, children 
         if (solid) {
             // A second color a step away, so that the gradient shows at once.
             const [hue, saturation, lightness] = toNumbers(color, "hsl");
-            const next = fromNumbers([(hue + 40) % 360, saturation, lightness > 90 ? 90 : lightness], "hsl");
+            // From the blues it steps back toward cyan, away from purple.
+            const step = hue > 190 && hue < 320 ? -40 : 40;
+            const next = fromNumbers([(hue + step + 360) % 360, saturation, lightness > 90 ? 90 : lightness], "hsl");
             onChange({ kind: "linear", colors: [color, next] });
         }
     }
@@ -62,58 +77,84 @@ export function PaintEditor({ paint, scheme, onChange, swatches, look, children 
     return (
         <Tag name="PaintEditor">
             <>
-                <div className="head-parts" role="group" aria-label="Kind">
-                    <Choice label="Solid" pressed={!gradient} onClick={toSolid} />
-                    <Choice label="Gradient" pressed={gradient} onClick={toGradient} />
-                </div>
+                <details
+                    className="description head-choices"
+                    open={box.open}
+                    onToggle={(e) => box.onToggle(e.currentTarget.open)}
+                >
+                    <summary>{[...box.chosen, gradient ? "Gradient" : "Solid"].join(" \u00b7 ")}</summary>
+                    {box.controls}
+                    <div className="head-parts" role="group" aria-label="Kind">
+                        <Choice label="Solid" pressed={!gradient} onClick={toSolid} />
+                        <Choice label="Gradient" pressed={gradient} onClick={toGradient} />
+                    </div>
+                    {gradient && (
+                        <>
+                            <div className="head-parts" role="group" aria-label="Shape">
+                                {SHAPES.map((shape) => (
+                                    <Choice
+                                        key={shape.kind}
+                                        label={shape.label}
+                                        pressed={(solid ? "linear" : kind) === shape.kind}
+                                        onClick={() => onChange({ kind: shape.kind, colors: stops })}
+                                    />
+                                ))}
+                            </div>
+                            {kind !== "radial" && (
+                                <div className="head-field">
+                                    <div className="head-label">
+                                        <label htmlFor={angleId}>Angle</label>
+                                        <output htmlFor={angleId}>{angle}&deg;</output>
+                                    </div>
+                                    <HoldSlider
+                                        id={angleId}
+                                        min={0}
+                                        max={360}
+                                        step={5}
+                                        value={angle}
+                                        style={{ "--track": "var(--border)" } as CSSProperties}
+                                        onChange={(next) => onChange({ kind: "linear", angle: next, colors: stops })}
+                                    />
+                                </div>
+                            )}
+                        </>
+                    )}
+                </details>
 
-                {gradient && (
-                    <>
-                        <div className="head-parts head-stops" role="group" aria-label="Gradient colors">
+                {sample(
+                    gradient && (
+                        <div className="head-stops" role="group" aria-label="Gradient colors">
                             {stops.map((each, i) => (
-                                <Choice key={i} label={`Color ${i + 1}`} pressed={stop === i} onClick={() => setAt(i)}>
+                                <Choice
+                                    key={i}
+                                    label={`${i + 1}`}
+                                    name={`Color ${i + 1}`}
+                                    pressed={stop === i}
+                                    onClick={() => setAt(i)}
+                                >
                                     <span aria-hidden="true" style={{ background: each }} />
                                 </Choice>
                             ))}
                             <Choice
-                                label={stops.length > 2 ? "\u2212 Color" : "+ Color"}
+                                label="+"
+                                name="Add a color"
+                                disabled={stops.length > 2}
                                 onClick={() => {
-                                    const next =
-                                        stops.length > 2 ? stops.filter((_, i) => i !== stop) : [stops[0], color, stops[1]];
-
                                     setAt(1);
-                                    onChange({ kind: solid ? "linear" : kind, colors: next });
+                                    onChange({ kind: solid ? "linear" : kind, colors: [stops[0], color, stops[1]] });
+                                }}
+                            />
+                            <Choice
+                                label={"\u2212"}
+                                name="Remove this color"
+                                disabled={stops.length < 3}
+                                onClick={() => {
+                                    setAt(0);
+                                    onChange({ kind: solid ? "linear" : kind, colors: stops.filter((_, i) => i !== stop) });
                                 }}
                             />
                         </div>
-                        <div className="head-parts" role="group" aria-label="Shape">
-                            {SHAPES.map((shape) => (
-                                <Choice
-                                    key={shape.kind}
-                                    label={shape.label}
-                                    pressed={(solid ? "linear" : kind) === shape.kind}
-                                    onClick={() => onChange({ kind: shape.kind, colors: stops })}
-                                />
-                            ))}
-                        </div>
-                        {kind !== "radial" && (
-                            <div className="head-field">
-                                <div className="head-label">
-                                    <label htmlFor={angleId}>Angle</label>
-                                    <output htmlFor={angleId}>{angle}&deg;</output>
-                                </div>
-                                <HoldSlider
-                                    id={angleId}
-                                    min={0}
-                                    max={360}
-                                    step={5}
-                                    value={angle}
-                                    style={{ "--track": "var(--border)" } as CSSProperties}
-                                    onChange={(next) => onChange({ kind: "linear", angle: next, colors: stops })}
-                                />
-                            </div>
-                        )}
-                    </>
+                    ),
                 )}
 
                 <ShadeArea key={stop} value={stops[stop]} onChange={setColor} />
@@ -188,15 +229,25 @@ export function Swatch({ name, pressed, color, onClick }: SwatchProps) {
 
 interface ChoiceProps {
     label: string;
+    /** For a screen reader, where the label alone says too little. */
+    name?: string;
     pressed?: boolean;
+    disabled?: boolean;
     onClick: () => void;
     /** Shown before the label. */
     children?: ReactNode;
 }
 
-function Choice({ label, pressed, onClick, children }: ChoiceProps) {
+function Choice({ label, name, pressed, disabled, onClick, children }: ChoiceProps) {
     return (
-        <button type="button" className="reset-button" aria-pressed={pressed} onClick={onClick}>
+        <button
+            type="button"
+            className="reset-button"
+            aria-label={name}
+            aria-pressed={pressed}
+            disabled={disabled}
+            onClick={onClick}
+        >
             {children}
             {label}
         </button>

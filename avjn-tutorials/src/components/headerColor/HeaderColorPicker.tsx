@@ -4,7 +4,7 @@ import { backLook, backStyle, contrast, darkPartner, hardToRead, pageColor } fro
 import { Dialog } from "../Dialog";
 import { Tag } from "../Tag";
 import { HoldSlider } from "./HoldSlider";
-import { PaintEditor, Swatch } from "./PaintEditor";
+import { type ChoiceBox, PaintEditor, Swatch } from "./PaintEditor";
 import {
     BACK_GRADIENTS,
     BACKGROUNDS,
@@ -40,6 +40,7 @@ export function HeaderColorPicker({ open, colors, onChange, onClose }: HeaderCol
     const [part, setPart] = useState<"headers" | "background">("headers");
     // The theme being set up; it starts with the one in use.
     const [scheme, setScheme] = useState<Scheme>(appScheme);
+    const [boxOpen, setBoxOpen] = useState(true);
     const headers = part === "headers";
     const dark = scheme === "dark";
     const { headColor, backColor, headDark, backDark } = colors;
@@ -56,6 +57,43 @@ export function HeaderColorPicker({ open, colors, onChange, onClose }: HeaderCol
         }
         onChange(which === "head" ? (dark ? "headDark" : "headColor") : dark ? "backDark" : "backColor", next);
     }
+
+    const box = {
+        open: boxOpen,
+        onToggle: setBoxOpen,
+        chosen: [dark ? "Dark" : "Light", headers ? "Headers" : "Background"],
+        controls: (
+            <>
+                <div className="head-parts" role="group" aria-label="Theme to set up">
+                    {(["light", "dark"] as const).map((each) => (
+                        <button
+                            key={each}
+                            type="button"
+                            className="reset-button"
+                            aria-pressed={scheme === each}
+                            onClick={() => setScheme(each)}
+                        >
+                            {each === "light" ? "Light" : "Dark"}
+                        </button>
+                    ))}
+                </div>
+                <div className="head-parts" role="group" aria-label="What to paint">
+                    {(["headers", "background"] as const).map((each) => (
+                        <button
+                            key={each}
+                            type="button"
+                            className="reset-button"
+                            aria-pressed={part === each}
+                            onClick={() => setPart(each)}
+                        >
+                            {each === "headers" ? "Headers" : "Background"}
+                        </button>
+                    ))}
+                </div>
+                {scheme !== appScheme() && <p className="head-note">Shows when the app is in the {scheme} theme.</p>}
+            </>
+        ),
+    };
 
     return (
         <Tag name="HeaderColorPicker">
@@ -81,55 +119,27 @@ export function HeaderColorPicker({ open, colors, onChange, onClose }: HeaderCol
                 }
             >
                 {open && (
-                    <>
-                        <Sample value={value} back={back} scheme={scheme}>
-                            <div className="head-parts" role="group" aria-label="Theme to set up">
-                                {(["light", "dark"] as const).map((each) => (
-                                    <button
-                                        key={each}
-                                        type="button"
-                                        className="reset-button"
-                                        aria-pressed={scheme === each}
-                                        onClick={() => setScheme(each)}
-                                    >
-                                        {each === "light" ? "Light" : "Dark"}
-                                    </button>
-                                ))}
-                            </div>
-                            <div className="head-parts" role="group" aria-label="What to paint">
-                                {(["headers", "background"] as const).map((each) => (
-                                    <button
-                                        key={each}
-                                        type="button"
-                                        className="reset-button"
-                                        aria-pressed={part === each}
-                                        onClick={() => setPart(each)}
-                                    >
-                                        {each === "headers" ? "Headers" : "Background"}
-                                    </button>
-                                ))}
-                            </div>
-                        </Sample>
-
-                        {scheme !== appScheme() && <p className="head-note">Shows when the app is in the {scheme} theme.</p>}
-                        <div data-scheme={scheme}>
-                            {headers ? (
-                                <HeaderChoices
-                                    key={scheme}
-                                    value={value}
-                                    scheme={scheme}
-                                    onChange={(next) => set("head", next)}
-                                />
-                            ) : (
-                                <BackgroundChoices
-                                    key={scheme}
-                                    back={back}
-                                    scheme={scheme}
-                                    onChange={(next) => set("back", next)}
-                                />
-                            )}
-                        </div>
-                    </>
+                    <div data-scheme={scheme}>
+                        {headers ? (
+                            <HeaderChoices
+                                key={scheme}
+                                value={value}
+                                back={back}
+                                scheme={scheme}
+                                box={box}
+                                onChange={(next) => set("head", next)}
+                            />
+                        ) : (
+                            <BackgroundChoices
+                                key={scheme}
+                                value={value}
+                                back={back}
+                                scheme={scheme}
+                                box={box}
+                                onChange={(next) => set("back", next)}
+                            />
+                        )}
+                    </div>
                 )}
             </Dialog>
         </Tag>
@@ -137,11 +147,14 @@ export function HeaderColorPicker({ open, colors, onChange, onClose }: HeaderCol
 }
 
 interface ChoicesProps {
+    value: string;
+    back: string;
     scheme: Scheme;
+    box: ChoiceBox;
     onChange: (value: string) => void;
 }
 
-function HeaderChoices({ value, scheme, onChange }: ChoicesProps & { value: string }) {
+function HeaderChoices({ value, back, scheme, box, onChange }: ChoicesProps) {
     const parts = splitParts(value);
     const set = (change: Partial<typeof parts>) => onChange(joinParts({ ...parts, ...change }));
     const [first] = parts.colors;
@@ -152,6 +165,12 @@ function HeaderChoices({ value, scheme, onChange }: ChoicesProps & { value: stri
             <PaintEditor
                 paint={parts}
                 scheme={scheme}
+                box={box}
+                sample={(buttons) => (
+                    <Sample value={value} back={back} scheme={scheme}>
+                        {buttons}
+                    </Sample>
+                )}
                 onChange={(change) => {
                     // A color picked by hand shows as picked: a ready-made theme's soft, fading look is let go.
                     const picked = change.colors && change.colors.join() !== parts.colors.join();
@@ -195,7 +214,7 @@ function HeaderChoices({ value, scheme, onChange }: ChoicesProps & { value: stri
     );
 }
 
-function BackgroundChoices({ back, scheme, onChange }: ChoicesProps & { back: string }) {
+function BackgroundChoices({ value, back, scheme, box, onChange }: ChoicesProps) {
     const dark = scheme === "dark";
     // The usual dark page is near black, not the white a light one is.
     const paint = splitBack(back || (dark ? "#16171d" : ""));
@@ -207,6 +226,12 @@ function BackgroundChoices({ back, scheme, onChange }: ChoicesProps & { back: st
             <PaintEditor
                 paint={paint}
                 scheme={scheme}
+                box={box}
+                sample={(buttons) => (
+                    <Sample value={value} back={back} scheme={scheme}>
+                        {buttons}
+                    </Sample>
+                )}
                 onChange={(change) => onChange(joinBack({ ...paint, ...change }))}
                 look={(colors) => backStyle(joinBack({ ...paint, kind: "linear", colors }), true).image || colors[0]}
                 swatches={(solid) =>
@@ -256,9 +281,9 @@ function Sample({ value, back, scheme, children }: { value: string; back: string
                         <span style={sampleBadge(value)}>M3</span>
                         <b>Operators and Expressions</b>
                     </div>
-                    <p>Text</p>
+                    <p>Calculate and compare values.</p>
                 </div>
-                <div className="head-bar">{children}</div>
+                {children}
             </div>
         </Tag>
     );

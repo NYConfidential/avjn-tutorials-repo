@@ -46,8 +46,10 @@ test("Dragging on the shade square changes the color while the sample bars stay 
     const sample = picker.getByRole("group", { name: "Preview" });
     await picker.locator(".dialog-body").evaluate((body) => body.scrollTo({ top: body.scrollHeight }));
     await expect(sample).toBeInViewport();
-    await sample.getByRole("button", { name: "Dark" }).click();
-    await expect(sample.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
+    // The choices are in a box that closes, and its title says what is chosen.
+    await picker.locator("summary").click();
+    await expect(picker.getByRole("button", { name: "Gradient" })).toBeHidden();
+    await expect(picker.locator("summary")).toHaveText("Light \u00b7 Headers \u00b7 Solid");
 });
 
 test("The background has a color of its own, which leaves the headings alone", async ({ page }) => {
