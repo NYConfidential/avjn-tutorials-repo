@@ -42,7 +42,7 @@ export function SearchSlot({ open, search, actions }: SearchSlotProps) {
 }
 
 /** The open page's search, above the lesson. */
-export function PageSearchSlot({ open, onEverything }: { open: boolean; onEverything: () => void }) {
+export function PageSearchSlot({ open, onElsewhere }: { open: boolean; onElsewhere: () => void }) {
     const cards = useSearchCards();
-    return open && cards ? createElement(cards.PageSearch, { onEverything }) : null;
+    return open && cards ? createElement(cards.PageSearch, { onElsewhere }) : null;
 }

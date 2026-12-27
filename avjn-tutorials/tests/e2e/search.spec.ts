@@ -28,7 +28,7 @@ test("searches everywhere by default and lists what is picked", async ({ page })
     await expect(page.getByRole("status").filter({ hasText: /^1 of \d+/ })).toBeVisible();
 });
 
-test("over a lesson it searches that page first, then everything", async ({ page }) => {
+test("over a lesson it searches that page first, then elsewhere", async ({ page }) => {
     await openPlace(page, "1.1.1");
 
     // On a phone the pick has hidden the menu; wider screens show the lesson beside it. A tablet's stacked menu, open
@@ -44,7 +44,7 @@ test("over a lesson it searches that page first, then everything", async ({ page
     const box = page.getByRole("searchbox", { name: "Search this page" });
     await expect(box).toBeFocused();
 
-    const options = page.getByRole("button", { name: /^Options/ }).filter({ hasText: "This page" });
+    const options = page.locator(".searchbox-toggle");
     await expect(options).toHaveAttribute("aria-expanded", "true");
     await box.fill("the");
     await expect(options).toHaveAttribute("aria-expanded", "false");
@@ -52,6 +52,25 @@ test("over a lesson it searches that page first, then everything", async ({ page
     await page.getByRole("button", { name: "Next match" }).click();
     await expect(page.getByRole("status").filter({ hasText: /^2 of \d+/ })).toBeVisible();
 
-    await page.getByRole("button", { name: "Search everything" }).click();
+    await page.getByRole("button", { name: /^Elsewhere \(\d+\)/ }).click();
     await expect(page.getByRole("searchbox", { name: "Search this tutorial" })).toHaveValue("the");
+});
+
+test("a menu result opens its page at the first match, and coming back keeps the results", async ({ page }) => {
+    await page.goto("/?tutorial=csharp");
+    await openMenu(page);
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.getByRole("searchbox").fill("runtime");
+
+    const row = page.locator('[data-id="1.1.1.1.1"] > .tree-row');
+    await expect(row.locator(".hit-count")).toHaveText(/^\(\+?\d+ match(es)?\)$/);
+    await row.locator(".tree-title").click();
+
+    const box = page.getByRole("searchbox", { name: "Search this page" });
+    await expect(box).toHaveValue("runtime");
+    await expect(page.getByRole("status").filter({ hasText: /^\d+ of \d+$/ })).toBeVisible();
+
+    // A phone's menu is hidden by the pick; wider screens still show the results beside the page.
+    await openMenu(page);
+    await expect(row.locator(".hit-count")).toBeVisible();
 });

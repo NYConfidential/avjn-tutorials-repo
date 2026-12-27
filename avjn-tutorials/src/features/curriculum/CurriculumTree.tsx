@@ -7,7 +7,9 @@ import { STACKED_QUERY } from "../layout/useSidebarWidth";
 import { fetchModuleContent } from "../lessons/lessonsSlice";
 import { leaveMenuStep } from "../navigation/history";
 import { Highlighted } from "../search/Highlighted";
+import { resultOpened } from "../search/searchSlice";
 import { SearchSlot } from "../search/SearchSlot";
+import { useElsewhereCount } from "../search/useElsewhereCount";
 import { useMenuSearch } from "../search/useMenuSearch";
 import { uiZoom } from "../settings/uiZoom";
 import { anchorSelected, assessmentAnchorSelected, assessmentSelected, nodeSelected, practiceFromSet } from "./curriculumSlice";
@@ -59,8 +61,6 @@ interface Manual {
     all?: boolean;
     expanded: Record<string, boolean>;
 }
-
-const FIELD_TAGS = { text: "text", type: "type", code: "code", quizzes: "quiz", interview: "answer" } as const;
 
 /** How long after the reader last touched the menu it stays put while the lesson scrolls. */
 const MENU_IDLE_MS = 1500;
@@ -136,7 +136,16 @@ export function CurriculumTree({ modules, onPick }: Props) {
     }
 
     const searchOpen = useAppSelector((state) => state.search.open && state.search.scope === "all");
-    const search = useMenuSearch(items, modules);
+    // A page opened from the results leaves them showing in the menu.
+    const showResults = useAppSelector((state) => state.search.open && (state.search.scope === "all" || state.search.fromMenu));
+    const menuSearch = useMenuSearch(items, modules);
+    useElsewhereCount(menuSearch.hits);
+
+    const search = useMemo(
+        () => (showResults ? menuSearch : { ...menuSearch, active: false, key: "", matcher: null, hits: [], byId: new Map() }),
+        [showResults, menuSearch],
+    );
+
     // While searching, the paths to all matches are open, and toggles by hand last until the search changes. They are
     // kept apart from the reader's own, so clearing the search puts the menu back as it was.
     const [searchManual, setSearchManual] = useState<Manual | null>(null);
@@ -385,6 +394,12 @@ export function CurriculumTree({ modules, onPick }: Props) {
 
         // A match in a code example or a question goes to that exact place.
         const anchor = search.byId.get(item.id)?.anchor;
+        // A topic's quizzes and interview questions open in a panel of their own, which the page search can't reach.
+        const panel = (item.level === "quizzes" || item.level === "interview") && item.depth > 1;
+
+        if (search.byId.has(item.id) && !panel) {
+            dispatch(resultOpened(item.id));
+        }
 
         leaveMenuStep(anchor ?? item.id);
         dispatch(practiceFromSet(null));
@@ -530,13 +545,13 @@ export function CurriculumTree({ modules, onPick }: Props) {
                                     ) : (
                                         breakable(item.title, true)
                                     )}
-                                    {hit && hit.field !== "title" && item.level !== "quizzes" && item.level !== "interview" && (
-                                        <>
-                                            {" "}
-                                            <span className="hit-field">{FIELD_TAGS[hit.field]}</span>
-                                        </>
-                                    )}
                                     {item.soon && <span className="badge">soon</span>}
+                                    {hit && hit.count > 0 && (
+                                        <span className="hit-count">
+                                            ({hit.named > 0 ? "+" : ""}
+                                            {hit.count} {hit.count === 1 ? "match" : "matches"})
+                                        </span>
+                                    )}
                                 </span>
                             </Tag>
                         </div>

@@ -16,8 +16,8 @@ interface SearchBoxProps {
     canStep: boolean;
     /** The line under the box, such as "2 of 9". */
     status: ReactNode;
-    /** A button beside the status line. */
-    action?: ReactNode;
+    /** Buttons for what is searched, on a row of their own above the options. */
+    scopes?: ReactNode;
     /** Short notes under the status. */
     notes?: ReactNode;
     /**
@@ -129,9 +129,9 @@ export function SearchBox(props: SearchBoxProps) {
                                 {props.status}
                             </p>
                         </Tag>
-                        {props.action}
                     </div>
                     {props.notes}
+                    {props.scopes}
                     {props.options && (
                         <>
                             <Tag name="OptionsToggle">

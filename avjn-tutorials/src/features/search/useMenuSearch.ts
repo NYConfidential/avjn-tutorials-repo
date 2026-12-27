@@ -33,7 +33,8 @@ export interface MenuSearch {
 
 export function useMenuSearch(items: MenuItem[], modules: CurriculumModule[]): MenuSearch {
     const dispatch = useAppDispatch();
-    const open = useAppSelector((state) => state.search.open && state.search.scope === "all");
+    // Also run over a searched page, to count what is elsewhere.
+    const open = useAppSelector((state) => state.search.open);
     const typed = useAppSelector((state) => state.search.query);
     const options = useAppSelector((state) => state.search.options);
     const content = useAppSelector((state) => state.lessons.byModuleId);

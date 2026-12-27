@@ -10,6 +10,10 @@ export interface Hit {
     field: Field;
     /** The deep-link path to go to, when not the item itself. */
     anchor?: string;
+    /** Matches in what is under the name: its text, types, code and questions. */
+    count: number;
+    /** Matches in the name itself. */
+    named: number;
 }
 
 function looksAt(field: Field, options: SearchOptions): boolean {
@@ -29,22 +33,26 @@ function looksAt(field: Field, options: SearchOptions): boolean {
 
 /** The matching items, in the menu's order. */
 export function findHits(items: MenuItem[], passages: Map<string, Passage[]>[], matcher: Matcher, options: SearchOptions): Hit[] {
-    const found = new Map<string, Hit>();
+    const found = new Map<string, { field: Field; anchor?: string; count: number }>();
     const rank = (field: Field) => FIELDS.indexOf(field);
 
     for (const map of passages) {
         for (const [id, list] of map) {
             for (const passage of list) {
-                const best = found.get(id);
-
                 if (
-                    (!best || rank(passage.field) < rank(best.field)) &&
                     looksAt(passage.field, options) &&
                     // The code of a quiz or interview question counts only when those are searched.
                     (passage.field !== "code" || practiceAllowed(id, options)) &&
                     matcher.test(passage.text)
                 ) {
-                    found.set(id, { id, field: passage.field, anchor: passage.anchor });
+                    const before = found.get(id);
+                    const better = !before || rank(passage.field) < rank(before.field);
+
+                    found.set(id, {
+                        field: better ? passage.field : before.field,
+                        anchor: better ? passage.anchor : before.anchor,
+                        count: (before?.count ?? 0) + matcher.ranges(passage.text).length,
+                    });
                 }
             }
         }
@@ -53,14 +61,13 @@ export function findHits(items: MenuItem[], passages: Map<string, Passage[]>[], 
     const hits: Hit[] = [];
 
     function walk(item: MenuItem) {
-        if (matcher.test(item.title)) {
-            hits.push({ id: item.id, field: "title" });
-        } else {
-            const hit = found.get(item.id);
+        const under = found.get(item.id);
 
-            if (hit) {
-                hits.push(hit);
-            }
+        if (matcher.test(item.title)) {
+            const named = matcher.ranges(item.title).length;
+            hits.push({ id: item.id, field: "title", count: under?.count ?? 0, named });
+        } else if (under) {
+            hits.push({ id: item.id, ...under, named: 0 });
         }
 
         item.children.forEach(walk);

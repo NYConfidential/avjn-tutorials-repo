@@ -14,6 +14,7 @@ import { OptionsButton } from "./features/options/OptionsButton";
 import { RefBack } from "./features/refs/RefBack";
 import { SEARCH_INPUT_ID, searchClosed, searchOpened, type SearchScope } from "./features/search/searchSlice";
 import { PageSearchSlot } from "./features/search/SearchSlot";
+import { useResultsOnReturn } from "./features/search/useResultsOnReturn";
 import { uiZoom } from "./features/settings/uiZoom";
 import { useApplyFontSettings } from "./features/settings/useApplyFontSettings";
 import type { CSSProperties } from "react";
@@ -60,6 +61,7 @@ function App() {
 
     useApplyFontSettings();
     useNavigationHistory();
+    useResultsOnReturn(sidebarOpen);
 
     function toggleSidebar() {
         const opening = !sidebarOpen;
@@ -133,7 +135,7 @@ function App() {
         openSearch(onPage ? "page" : "all");
     }
 
-    function searchEverything() {
+    function searchElsewhere() {
         if (!sidebarOpen) {
             menuOpening();
         }
@@ -237,7 +239,7 @@ function App() {
                     )}
                     <Tag name="Main">
                         <main className={`app-main${searchingPage ? " searching-page" : ""}`}>
-                            <PageSearchSlot open={searchingPage} onEverything={searchEverything} />
+                            <PageSearchSlot open={searchingPage} onElsewhere={searchElsewhere} />
                             {showingAssessment ? (
                                 <Suspense>
                                     <AssessmentPage />

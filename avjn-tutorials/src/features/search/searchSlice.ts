@@ -28,6 +28,12 @@ export interface SearchOptions {
 export interface SearchState {
     open: boolean;
     scope: SearchScope;
+    /** The page search was opened by a tap on a result in the menu, which goes on showing the results. */
+    fromMenu: boolean;
+    /** The menu item whose first match the page search has still to go to. */
+    start: string | null;
+    /** How many matches there are outside the open page. */
+    elsewhere: number;
     query: string;
     options: SearchOptions;
 }
@@ -73,19 +79,44 @@ export function saveSearchOptions(options: SearchOptions): void {
 
 const searchSlice = createSlice({
     name: "search",
-    initialState: (): SearchState => ({ open: false, scope: "all", query: "", options: loadOptions() }),
+    initialState: (): SearchState => ({
+        open: false,
+        scope: "all",
+        fromMenu: false,
+        start: null,
+        elsewhere: 0,
+        query: "",
+        options: loadOptions(),
+    }),
     reducers: {
         searchOpened(state, action: PayloadAction<SearchScope>) {
             state.open = true;
             state.scope = action.payload;
+            state.fromMenu = false;
+            state.start = null;
+        },
+        /** A tap on a result in the menu: its page is searched, starting at the tapped item. */
+        resultOpened(state, action: PayloadAction<string>) {
+            state.scope = "page";
+            state.fromMenu = true;
+            state.start = action.payload;
+        },
+        startReached(state) {
+            state.start = null;
+        },
+        elsewhereCounted(state, action: PayloadAction<number>) {
+            state.elsewhere = action.payload;
         },
         /** Closing clears what was typed, which puts the menu back as it was. */
         searchClosed(state) {
             state.open = false;
             state.query = "";
+            state.fromMenu = false;
+            state.start = null;
         },
         queryChanged(state, action: PayloadAction<string>) {
             state.query = action.payload;
+            state.start = null;
         },
         optionsChanged(state, action: PayloadAction<SearchOptions>) {
             state.options = action.payload;
@@ -93,5 +124,6 @@ const searchSlice = createSlice({
     },
 });
 
-export const { searchOpened, searchClosed, queryChanged, optionsChanged } = searchSlice.actions;
+export const { searchOpened, searchClosed, queryChanged, optionsChanged, resultOpened, startReached, elsewhereCounted } =
+    searchSlice.actions;
 export default searchSlice.reducer;

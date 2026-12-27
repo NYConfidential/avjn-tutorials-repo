@@ -1,7 +1,9 @@
-import { useAppSelector } from "../../app/hooks";
+import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { anchorElementId } from "../discuss/deepLinks";
 import { uiZoom } from "../settings/uiZoom";
 import { buildMatcher } from "./matcher";
 import { findInPage } from "./pageMatches";
+import { startReached } from "./searchSlice";
 import { useEffect, useMemo, useState } from "react";
 
 /** How long typing has to pause before the page follows it. */
@@ -41,6 +43,9 @@ function show(range: Range) {
 export function usePageSearch() {
     const typed = useAppSelector((state) => state.search.query);
     const options = useAppSelector((state) => state.search.options);
+    const dispatch = useAppDispatch();
+    const start = useAppSelector((state) => state.search.start);
+    const page = useAppSelector((state) => state.curriculum.selectedPageId);
     const [query, setQuery] = useState(typed);
     const [found, setFound] = useState<{ ranges: Range[]; index: number; moves: number }>({ ranges: [], index: 0, moves: 0 });
 
@@ -87,6 +92,34 @@ export function usePageSearch() {
             observer.disconnect();
         };
     }, [matcher]);
+
+    // After a tap on a result in the menu, go to the first match in what was tapped, once its page is here.
+    useEffect(() => {
+        if (!start || !found.ranges[0]?.startContainer.isConnected) {
+            return;
+        }
+
+        // The page itself has no element of its own: its first match is the first of all.
+        const target = start === page ? null : document.getElementById(anchorElementId(start));
+
+        if (start !== page && !target) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => {
+            const inside = found.ranges.findIndex(
+                (range) =>
+                    !target ||
+                    target.contains(range.startContainer) ||
+                    target.compareDocumentPosition(range.startContainer) & Node.DOCUMENT_POSITION_FOLLOWING,
+            );
+
+            setFound((at) => ({ ...at, index: Math.max(0, inside), moves: at.moves + 1 }));
+            dispatch(startReached());
+        }, TYPING_MS);
+
+        return () => window.clearTimeout(timer);
+    }, [dispatch, start, page, found.ranges]);
 
     // A browser without custom highlights still counts the matches and scrolls to them.
     useEffect(() => {

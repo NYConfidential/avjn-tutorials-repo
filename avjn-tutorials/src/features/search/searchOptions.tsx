@@ -118,7 +118,7 @@ export function useSearchOptions(scope: SearchScope) {
     const summary = [
         options.regex ? "Regex" : options.match === "any" ? match : part,
         options.matchCase ? "Case sensitive" : "",
-        scope === "page" ? "This page" : all ? "Everywhere" : `${places.length + 1} of ${PLACES.length + 1} places`,
+        scope === "page" ? "" : all ? "All" : `${places.length + 1} of ${PLACES.length + 1} places`,
     ]
         .filter(Boolean)
         .join(", ");

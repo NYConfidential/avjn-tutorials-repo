@@ -55,7 +55,7 @@ export function CodePanel({
 }: Props) {
     const { example, html, guide } = useShownCode(given);
     const fullScreenButton = useAppSelector((state) => state.fontSettings.current.codeFullScreen);
-    const [shown, setShown] = useShowBox(showBox, anchorId);
+    const [shown, setShown] = useShowBox(showBox, anchorId, given.code);
     const { open, opener, show: openFullScreen, dismiss } = useFullScreen();
 
     const kind = discussKind ?? showBox?.kind ?? "example";

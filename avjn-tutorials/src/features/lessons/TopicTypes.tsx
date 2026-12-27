@@ -5,6 +5,8 @@ import type { ContentNode } from "../../types/lesson";
 import { levelLabel } from "../curriculum/levelLabels";
 import { buildDeclarationPrompt } from "../discuss/prompts";
 import { usePromptContext } from "../discuss/usePromptContext";
+import { buildMatcher } from "../search/matcher";
+import { useFoundOnPage } from "../search/useFoundOnPage";
 import { bringUp } from "./bringUp";
 import { CodePanel } from "./CodePanel";
 import { headerStuck, scrollPage, scrollToPart, scrollToType, stickyLine, stuckHeight } from "./stickyType";
@@ -33,6 +35,28 @@ export function TopicTypes({ topic }: { topic: ContentNode }) {
     const [closedAbouts, setClosedAbouts] = useState<ReadonlySet<string>>(new Set());
     const types = useMemo(() => topicTypes(topic), [topic]);
     const listId = `${topic.id}-types`;
+    // A page search opens the definitions that hold a match; the reader can still close them.
+    const found = useFoundOnPage(types.map((declaration) => declaration.code).join("\n"));
+    const [seenFound, setSeenFound] = useState("");
+    const searchOptions = useAppSelector((state) => state.search.options);
+
+    if (found !== seenFound) {
+        setSeenFound(found);
+
+        if (found) {
+            const test = buildMatcher(found, searchOptions);
+            setAreaOpen(true);
+            setOpenTypes((open) => {
+                const next = new Set(open);
+                types.forEach((declaration) => {
+                    if (test?.test(declaration.code)) {
+                        next.add(typeAnchorId(topic.id, declaration));
+                    }
+                });
+                return next;
+            });
+        }
+    }
     // The header stays at the top of the screen while its area is being read, so jumps inside it stop below it.
     const { ref: sectionRef, headerRef } = useHeaderHeight();
 
