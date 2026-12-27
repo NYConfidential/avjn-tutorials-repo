@@ -14,6 +14,7 @@ import { anchorElementId, showDeepLinkTarget } from "../discuss/deepLinks";
 import { restoreScroll } from "../navigation/scrollPosition";
 import { LessonOverview, ModuleOverview } from "./LessonOverview";
 import { fetchModuleContent, findNode, selectModuleEntry } from "./lessonsSlice";
+import { ModuleLoading } from "./ModuleLoading";
 import { PageCheck } from "./PageCheck";
 import { PageNav } from "./PageNav";
 import { SubsectionView } from "./SubsectionView";
@@ -222,7 +223,7 @@ export function LessonPage({ onPick }: { onPick: () => void }) {
     }
 
     if (!entry || entry.status === "loading" || entry.status === "idle") {
-        return <StatusMessage>Loading {module.title}…</StatusMessage>;
+        return <ModuleLoading key={module.id} title={module.title} />;
     }
 
     if (entry.status === "failed" || !entry.content) {
