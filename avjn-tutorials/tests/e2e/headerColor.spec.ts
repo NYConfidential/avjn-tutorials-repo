@@ -112,13 +112,22 @@ test("A finger scrolls past the color controls, and moves them only after a pres
         const box = (await control.boundingBox())!;
         const [x, y] = [box.x + box.width * 0.25, box.y + box.height / 2];
         const state = () => Promise.all([code.inputValue(), picker.getByLabel("Strength").inputValue()]);
-        const before = await state();
+        let before = await state();
 
         // A tap changes nothing.
         await finger("touchStart", x, y);
         await finger("touchEnd");
         await page.waitForTimeout(400);
         expect(await state()).toEqual(before);
+
+        // Two taps move the control there.
+        await page.waitForTimeout(400);
+        for (let tap = 0; tap < 2; tap++) {
+            await finger("touchStart", box.x + box.width * 0.6, y);
+            await finger("touchEnd");
+        }
+        await expect.poll(state).not.toEqual(before);
+        before = await state();
 
         // A swipe scrolls the window: up, or down where it is already at the end.
         const [top, end] = await body.evaluate((element) => [element.scrollTop, element.scrollHeight - element.clientHeight]);
