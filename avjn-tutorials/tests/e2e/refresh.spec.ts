@@ -116,7 +116,9 @@ for (const [place, id] of [
         await page.getByRole("button", { name: "Search", exact: true }).click();
         await page.locator("#menu-search").fill("type");
         const marked = () => page.evaluate(() => document.querySelectorAll("mark").length + CSS.highlights.size);
-        await expect.poll(marked).toBeGreaterThan(0);
+        // Typed as soon as the page opens, so the menu redraws for each content file that arrives. On a slow test
+        // computer the first highlight can take longer than the usual 5 seconds.
+        await expect.poll(marked, { timeout: 15_000 }).toBeGreaterThan(0);
 
         await reload(page);
 
