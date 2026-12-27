@@ -143,22 +143,31 @@ export const BACK_GRADIENTS: readonly { name: string; value: string }[] = [
     ["Night", "linear,160,#0f1b30,#15384a"],
 ].map(([name, value]) => ({ name, value }));
 
-/** The rainbow of the solid swatches, red to blue: twelve hues, four to a block, with no purple. */
+/** The rainbow of the solid swatches, red to blue: two hues to a named group, with no purple. */
 const RAINBOW = [
-    [0, 14, 28, 40],
-    [52, 70, 100, 135],
-    [165, 188, 205, 225],
-];
+    ["Reds", 0, 14],
+    ["Oranges", 28, 40],
+    ["Yellows", 52, 70],
+    ["Greens", 100, 135],
+    ["Teals", 165, 188],
+    ["Blues", 205, 225],
+] as const;
 
 const hexGrays = (values: number[]) => values.map((v) => `#${v.toString(16).padStart(2, "0").repeat(3)}`);
 
 /**
- * The solid colors of a theme, four to a row: two rows of grays, then each hue in a column of its own from its
- * palest to its deepest. The light theme's are pale and bright, the dark theme's deep.
+ * The solid colors of a theme by group, the grays first. In a group of four to a row, the left pair is one hue and the
+ * right pair the next, each running from its palest to its deepest. The light theme's are pale and bright, the dark
+ * theme's deep.
  */
-const palette = (grays: number[], rows: number[]): readonly string[] => [
-    ...hexGrays(grays),
-    ...RAINBOW.flatMap((block) => rows.flatMap((lightness) => block.map((hue) => hslToHex(hue, 0.8, lightness)))),
+const palette = (grays: number[], levels: number[]) => [
+    { name: "Grays", colors: hexGrays(grays) },
+    ...RAINBOW.map(([name, ...hues]) => ({
+        name: name as string,
+        colors: [0, 2, 4].flatMap((row) =>
+            hues.flatMap((hue) => levels.slice(row, row + 2).map((lightness) => hslToHex(hue, 0.8, lightness))),
+        ),
+    })),
 ];
 
 /**

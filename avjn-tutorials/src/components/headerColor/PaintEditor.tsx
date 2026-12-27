@@ -153,20 +153,9 @@ export function PaintEditor({ paint, scheme, onChange, swatches, look, box, samp
                 {children}
 
                 <SwatchSection
-                    buttons={
+                    tools={
                         gradient && (
-                            <div className="head-stops" role="group" aria-label="Gradient colors">
-                                {stops.map((each, i) => (
-                                    <Choice
-                                        key={i}
-                                        label={`${i + 1}`}
-                                        name={`Color ${i + 1}`}
-                                        pressed={stop === i}
-                                        onClick={() => setAt(i)}
-                                    >
-                                        <span aria-hidden="true" style={{ background: each }} />
-                                    </Choice>
-                                ))}
+                            <div className="head-tools">
                                 <Choice
                                     label="+"
                                     name="Add a color"
@@ -185,6 +174,23 @@ export function PaintEditor({ paint, scheme, onChange, swatches, look, box, samp
                                         onChange({ kind: solid ? "linear" : kind, colors: stops.filter((_, i) => i !== stop) });
                                     }}
                                 />
+                            </div>
+                        )
+                    }
+                    buttons={
+                        gradient && (
+                            <div className="head-stops" role="group" aria-label="Gradient colors">
+                                {stops.map((each, i) => (
+                                    <Choice
+                                        key={i}
+                                        label={`${i + 1}`}
+                                        name={`Color ${i + 1}`}
+                                        pressed={stop === i}
+                                        onClick={() => setAt(i)}
+                                    >
+                                        <span aria-hidden="true" style={{ background: each }} />
+                                    </Choice>
+                                ))}
                             </div>
                         )
                     }
@@ -211,18 +217,22 @@ export function PaintEditor({ paint, scheme, onChange, swatches, look, box, samp
                         <div className="head-themes" role="group" aria-label="Ready-made colors">
                             {swatches(true, gradient ? { color: current, set: setColor } : undefined)}
                         </div>
-                        <h4>Rainbow</h4>
-                        <div className="head-themes" role="group" aria-label="Standard colors">
-                            {PALETTE[scheme].map((each) => (
-                                <Swatch
-                                    key={each}
-                                    name={each}
-                                    pressed={current === each}
-                                    color={each}
-                                    onClick={() => setColor(each)}
-                                />
-                            ))}
-                        </div>
+                        {PALETTE[scheme].map((group) => (
+                            <details key={group.name} className="description head-group">
+                                <summary>{group.name}</summary>
+                                <div className="head-themes" role="group" aria-label={group.name}>
+                                    {group.colors.map((each) => (
+                                        <Swatch
+                                            key={each}
+                                            name={each}
+                                            pressed={current === each}
+                                            color={each}
+                                            onClick={() => setColor(each)}
+                                        />
+                                    ))}
+                                </div>
+                            </details>
+                        ))}
                     </details>
 
                     {gradient && (
