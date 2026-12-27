@@ -1,13 +1,26 @@
-import "../../components/dialog.css";
 import "./warnings.css";
-import { Dialog } from "../../components/Dialog";
+import { TUTORIALS } from "../../app/tutorials";
 import { Tag } from "../../components/Tag";
 import { useWarnings } from "./useWarnings";
+import { WarningsWindow } from "./WarningsWindow";
 import { useState } from "react";
+
+function WarningSign({ className, label, onClick }: { className: string; label: string; onClick: () => void }) {
+    return (
+        <Tag name="Button">
+            <button type="button" className={className} aria-haspopup="dialog" aria-label={label} onClick={onClick}>
+                <svg viewBox="0 0 24 22" aria-hidden="true">
+                    <path className="warnings-sign" d="M12 1.5 23 20.5H1Z" />
+                    <path className="warnings-mark" d="M12 8v6M12 17.4v.1" />
+                </svg>
+            </button>
+        </Tag>
+    );
+}
 
 /** The sign beside the front page's title, there only while something is wrong, and the window it opens. */
 export function Warnings() {
-    const warnings = useWarnings();
+    const { warnings, answer } = useWarnings();
     const [open, setOpen] = useState(false);
 
     if (warnings.length === 0) {
@@ -17,31 +30,32 @@ export function Warnings() {
     return (
         <Tag name="Warnings">
             <>
-                <Tag name="Button">
-                    <button
-                        type="button"
-                        className="warnings-button"
-                        aria-haspopup="dialog"
-                        aria-label={`Warnings (${warnings.length})`}
-                        onClick={() => setOpen(true)}
-                    >
-                        <svg viewBox="0 0 24 22" aria-hidden="true">
-                            <path className="warnings-sign" d="M12 1.5 23 20.5H1Z" />
-                            <path className="warnings-mark" d="M12 8v6M12 17.4v.1" />
-                        </svg>
-                    </button>
-                </Tag>
-                <Dialog open={open} title="Warnings" onClose={() => setOpen(false)}>
-                    <ul className="warnings-list">
-                        {warnings.map(({ id, title, text, command }) => (
-                            <li key={id}>
-                                <h3>{title}</h3>
-                                <p>{text}</p>
-                                {command && <code>{command}</code>}
-                            </li>
-                        ))}
-                    </ul>
-                </Dialog>
+                <WarningSign className="warnings-button" label={`Warnings (${warnings.length})`} onClick={() => setOpen(true)} />
+                <WarningsWindow open={open} onClose={() => setOpen(false)} warnings={warnings} answer={answer} />
+            </>
+        </Tag>
+    );
+}
+
+/** The sign on the card of a tutorial that something is wrong with. */
+export function CardWarning({ id }: { id: string }) {
+    const { warnings, answer } = useWarnings();
+    const [open, setOpen] = useState(false);
+    const own = warnings.filter((warning) => warning.tutorials.includes(id));
+
+    if (own.length === 0) {
+        return null;
+    }
+
+    return (
+        <Tag name="CardWarning">
+            <>
+                <WarningSign
+                    className="warnings-button card-warning"
+                    label={`Warnings for ${TUTORIALS.find((t) => t.id === id)?.title}`}
+                    onClick={() => setOpen(true)}
+                />
+                <WarningsWindow open={open} onClose={() => setOpen(false)} warnings={own} answer={answer} only={id} />
             </>
         </Tag>
     );

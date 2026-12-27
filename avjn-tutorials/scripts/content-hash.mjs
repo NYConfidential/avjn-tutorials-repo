@@ -15,8 +15,8 @@ const CR = 13;
 
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 
-/** @returns {Record<string, string>} each tutorial's id and fingerprint */
-export function contentHashes() {
+/** @returns {Record<string, Record<string, string>>} each tutorial's id, and each of its files' path and hash */
+export function contentFiles() {
     const tutorials = JSON.parse(readFileSync(join(APP, LIST), "utf8"));
 
     return Object.fromEntries(
@@ -28,11 +28,25 @@ export function contentHashes() {
                 .map((entry) => relative(APP, join(entry.parentPath, entry.name)).split(sep).join("/"));
 
             // The default sort compares code units, as C#'s StringComparer.Ordinal does.
-            const lines = [LIST, ...files]
+            const hashes = [LIST, ...files]
                 .sort()
-                .map((path) => `${path} ${sha256(readFileSync(join(APP, path)).filter((byte) => byte !== CR))}\n`);
+                .map((path) => [path, sha256(readFileSync(join(APP, path)).filter((byte) => byte !== CR))]);
 
-            return [id, sha256(lines.join(""))];
+            return [id, Object.fromEntries(hashes)];
         }),
+    );
+}
+
+/** @returns {Record<string, string>} each tutorial's id and fingerprint */
+export function contentHashes() {
+    return Object.fromEntries(
+        Object.entries(contentFiles()).map(([id, files]) => [
+            id,
+            sha256(
+                Object.entries(files)
+                    .map(([path, hash]) => `${path} ${hash}\n`)
+                    .join(""),
+            ),
+        ]),
     );
 }

@@ -86,7 +86,7 @@ nests itself, such as `TreeItem`, appears once.
 | `features/refs/RefText.tsx`                | RefLink                                                                                                                                                           |
 | `features/search/SearchPanel.tsx`          | SearchPanel, PageSearch, SearchFilters; from `components/searchBox`: SearchInput, CloseButton, Status, PreviousButton, NextButton, ElsewhereButton, OptionsToggle |
 | `features/search/SelectionSearch.tsx`      | SelectionSearch                                                                                                                                                   |
-| `features/warnings/Warnings.tsx`           | Warnings, Button                                                                                                                                                  |
+| `features/warnings/Warnings.tsx`           | Warnings, CardWarning, Button                                                                                                                                     |
 
 ## Adding one
 

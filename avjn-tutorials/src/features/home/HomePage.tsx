@@ -11,6 +11,7 @@ import { lazy, Suspense } from "react";
 
 // The check and its window load after the first screen.
 const Warnings = lazy(async () => ({ default: (await import("../warnings/Warnings")).Warnings }));
+const CardWarning = lazy(async () => ({ default: (await import("../warnings/Warnings")).CardWarning }));
 
 /** What the page says about the list; nothing in the usual case, the files. */
 const SOURCE_NOTES: Record<Exclude<ListSource, "files">, string> = {
@@ -55,6 +56,9 @@ export function HomePage() {
                                         <span className="tutorial-card-text">{description}</span>
                                     </a>
                                 </Tag>
+                                <Suspense>
+                                    <CardWarning id={id} />
+                                </Suspense>
                             </li>
                         ))}
                     </ul>

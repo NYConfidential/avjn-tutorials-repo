@@ -23,7 +23,8 @@ describe("Warnings", () => {
         apiAnswers({ csharp: "a", claude: "old", react: null });
         render(<Warnings />);
         await userEvent.click(await screen.findByRole("button", { name: "Warnings (1)" }));
-        expect(screen.getByText(/behind the files for: Claude Tutorial, React TypeScript Tutorial\./)).toBeInTheDocument();
+        const headings = screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent);
+        expect(headings).toEqual(["Claude Tutorial", "React TypeScript Tutorial"]);
     });
 
     test.each([
