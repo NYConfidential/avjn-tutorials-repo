@@ -59,7 +59,7 @@ export function SearchBox(props: SearchBoxProps) {
     return (
         <>
             <div className="searchbox-top" ref={top} role="search" aria-label={props.label}>
-                <div className={`searchbox-card${props.footer ? " with-foot" : ""}`}>
+                <div className="searchbox-card">
                     <div className="searchbox-head">
                         <span className="searchbox-title">{props.title}</span>
                         <Tag name="CloseButton">
