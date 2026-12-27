@@ -9,12 +9,20 @@ CREATE TABLE [content].[Node]
     Title        nvarchar(200)  NOT NULL,
     -- A lesson's goal, shown on its overview page.
     Goal         nvarchar(1000) NULL,
+    -- When the row first appeared, and when it last changed (UTC). Old versions move to the history table by themselves.
+    CreatedAt    datetime2(0)   NOT NULL CONSTRAINT DF_Node_CreatedAt DEFAULT SYSUTCDATETIME(),
+    UpdatedAt    datetime2(7)   GENERATED ALWAYS AS ROW START HIDDEN NOT NULL
+        CONSTRAINT DF_Node_UpdatedAt DEFAULT SYSUTCDATETIME(),
+    ValidTo      datetime2(7)   GENERATED ALWAYS AS ROW END HIDDEN NOT NULL
+        CONSTRAINT DF_Node_ValidTo DEFAULT CONVERT(datetime2(7), '9999-12-31 23:59:59.9999999'),
+    PERIOD FOR SYSTEM_TIME (UpdatedAt, ValidTo),
     CONSTRAINT PK_Node PRIMARY KEY (TutorialKey, NodeId),
     CONSTRAINT FK_Node_Tutorial FOREIGN KEY (TutorialKey) REFERENCES [content].[Tutorial] (TutorialKey),
     CONSTRAINT FK_Node_Parent FOREIGN KEY (TutorialKey, ParentNodeId) REFERENCES [content].[Node] (TutorialKey, NodeId),
     CONSTRAINT CK_Node_Level CHECK (Level BETWEEN 1 AND 5),
     -- Only a module has no parent.
     CONSTRAINT CK_Node_Parent CHECK ((Level = 1 AND ParentNodeId IS NULL) OR (Level > 1 AND ParentNodeId IS NOT NULL))
-);
+)
+WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = [content].[Node_HIST]));
 GO
 CREATE INDEX IX_Node_Parent ON [content].[Node] (TutorialKey, ParentNodeId, SortOrder);

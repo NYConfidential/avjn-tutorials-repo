@@ -6,8 +6,10 @@
 //     dotnet run database/sync/Sync.cs -- --check              (only tests the files; no database)
 //
 // It first lists what would change, and writes only when you type "yes". Only modules whose content differs are
-// written, all or nothing, and each gets the next ContentVersion. The reader tables are never touched.
-// Each tutorial also gets a ContentHash of its files, so that the site can tell when the database is behind.
+// written, all or nothing, and each gets the next ContentVersion. The reader tables are never touched. SQL Server keeps
+// every old version of a changed or removed row in the history tables.
+// Each tutorial also gets a ContentHash of its files, so that the site can tell when the database is behind, and the
+// hash of each file in ContentFiles, so that it can say which part is.
 
 #:package Microsoft.Data.SqlClient@7.1.2
 #:package Azure.Identity@1.21.0
@@ -34,9 +36,9 @@ class Design
     /// <summary>The columns that hold no field of the files: versions, dates and the hash of the files.</summary>
     public static string[] DatabaseOnly(string table) => table switch
     {
-        "Tutorial" => ["ContentVersion", "ChangedAt", "ContentHash"],
-        "Module" => ["ContentVersion", "ChangedAt"],
-        _ => [],
+        "Tutorial" => ["CreatedAt", "ContentVersion", "ChangedAt", "ContentHash", "ContentFiles"],
+        "Module" => ["CreatedAt", "ContentVersion", "ChangedAt"],
+        _ => ["CreatedAt"],
     };
 
     public List<Column> Columns { get; } = [];
@@ -48,12 +50,12 @@ class Design
     {
         string sql = File.ReadAllText(Path.Combine("database", "content", $"{table}.sql"));
         int open = sql.IndexOf('(', sql.IndexOf("CREATE TABLE", StringComparison.Ordinal));
-        string body = sql[(open + 1)..sql.IndexOf("\n);", open, StringComparison.Ordinal)];
+        string body = sql[(open + 1)..sql.IndexOf("\n)", open, StringComparison.Ordinal)];
         var design = new Design();
 
         foreach (string line in body.Split('\n').Select(l => l.Trim()))
         {
-            if (line.Length == 0 || line.StartsWith("--"))
+            if (line.Length == 0 || line.StartsWith("--") || line.StartsWith("PERIOD FOR") || line.Contains("GENERATED ALWAYS") || line.Contains("_UpdatedAt DEFAULT") || line.Contains("_ValidTo DEFAULT"))
             {
                 continue;
             }
@@ -741,6 +743,9 @@ class TutorialReader(Rows rows, string folder, string key, Dictionary<(string, s
         element.TryGetProperty(name, out JsonElement list) ? list.EnumerateArray() : [];
 }
 
+/// <summary>The hash of a tutorial's files together, and of each one as JSON; null until the first sync.</summary>
+record Fingerprint(string? Hash, string? Files);
+
 /// <summary>What differs in one module, or in a tutorial's own details (Module is null).</summary>
 record Change(string Tutorial, string? Module, string Kind, List<string> Details);
 
@@ -944,7 +949,7 @@ class Comparison
     }
 
     /// <summary>Writes the difference, raises the versions and stores the hashes, all or nothing.</summary>
-    public void Write(SqlConnection connection, Dictionary<string, string> contentHashes)
+    public void Write(SqlConnection connection, Dictionary<string, Fingerprint> fingerprints)
     {
         using SqlTransaction transaction = connection.BeginTransaction();
 
@@ -979,17 +984,24 @@ class Comparison
         }
 
         RaiseVersions(connection, transaction);
-        WriteContentHashes(connection, transaction, contentHashes);
+        WriteFingerprints(connection, transaction, fingerprints);
         transaction.Commit();
     }
 
-    static void WriteContentHashes(SqlConnection connection, SqlTransaction transaction, Dictionary<string, string> contentHashes)
+    static void WriteFingerprints(SqlConnection connection, SqlTransaction transaction, Dictionary<string, Fingerprint> fingerprints)
     {
-        foreach (var (tutorial, hash) in contentHashes)
+        // Only a changed one is written, so that the history holds no copies of the same row.
+        const string update = """
+            UPDATE content.Tutorial SET ContentHash = @hash, ContentFiles = @files
+            WHERE TutorialKey = @tutorial
+              AND (ContentHash IS NULL OR ContentHash <> @hash OR ContentFiles IS NULL OR ContentFiles <> @files)
+            """;
+
+        foreach (var (tutorial, fingerprint) in fingerprints)
         {
-            using var command = new SqlCommand(
-                "UPDATE content.Tutorial SET ContentHash = @hash WHERE TutorialKey = @tutorial", connection, transaction);
-            command.Parameters.AddWithValue("@hash", hash);
+            using var command = new SqlCommand(update, connection, transaction);
+            command.Parameters.AddWithValue("@hash", fingerprint.Hash);
+            command.Parameters.AddWithValue("@files", fingerprint.Files);
             command.Parameters.AddWithValue("@tutorial", tutorial);
             command.ExecuteNonQuery();
         }
@@ -1128,36 +1140,41 @@ class Program
     }
 
     /// <summary>
-    /// The SHA-256 of the files one tutorial comes from. The site computes the same from its own files, so both must
-    /// follow these steps exactly. CR bytes are left out, so that Windows and Linux line endings give the same result.
+    /// The SHA-256 of each file one tutorial comes from, and one over them all. The site computes the same from its own
+    /// files, so both must follow these steps exactly. CR bytes are left out, so that Windows and Linux line endings
+    /// give the same result.
     /// </summary>
-    static string ContentHash(string app, string tutorial)
+    static Fingerprint FingerprintOf(string app, string tutorial)
     {
         static string Sha256(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
-        var lines = Directory
+        var files = Directory
             .GetFiles(Path.Combine(app, "public", "content", tutorial), "*", SearchOption.AllDirectories)
             .Append(Path.Combine(app, "src", "app", "tutorials.json"))
             .Select(file => (Path: Path.GetRelativePath(app, file).Replace('\\', '/'), File: file))
             .OrderBy(f => f.Path, StringComparer.Ordinal)
-            .Select(f => $"{f.Path} {Sha256([.. File.ReadAllBytes(f.File).Where(b => b != '\r')])}\n");
+            .Select(f => (f.Path, Hash: Sha256([.. File.ReadAllBytes(f.File).Where(b => b != '\r')])))
+            .ToList();
 
-        return Sha256(Encoding.UTF8.GetBytes(string.Concat(lines)));
+        string whole = Sha256(Encoding.UTF8.GetBytes(string.Concat(files.Select(f => $"{f.Path} {f.Hash}\n"))));
+        return new Fingerprint(whole, JsonSerializer.Serialize(files.ToDictionary(f => f.Path, f => f.Hash)));
     }
 
-    /// <summary>The hash each tutorial in the database was last synced with.</summary>
-    static Dictionary<string, string?> StoredContentHashes(SqlConnection connection)
+    /// <summary>What each tutorial in the database was last synced with.</summary>
+    static Dictionary<string, Fingerprint> StoredFingerprints(SqlConnection connection)
     {
-        using var command = new SqlCommand("SELECT TutorialKey, ContentHash FROM content.Tutorial", connection);
+        using var command = new SqlCommand("SELECT TutorialKey, ContentHash, ContentFiles FROM content.Tutorial", connection);
         using SqlDataReader reader = command.ExecuteReader();
-        var hashes = new Dictionary<string, string?>();
+        var stored = new Dictionary<string, Fingerprint>();
 
         while (reader.Read())
         {
-            hashes[reader.GetString(0)] = reader.IsDBNull(1) ? null : reader.GetString(1);
+            stored[reader.GetString(0)] = new Fingerprint(
+                reader.IsDBNull(1) ? null : reader.GetString(1),
+                reader.IsDBNull(2) ? null : reader.GetString(2));
         }
 
-        return hashes;
+        return stored;
     }
 
     /// <summary>Reads the content tables, after making sure that they have the columns of the design.</summary>
@@ -1169,7 +1186,7 @@ class Program
         {
             var found = new List<string>();
 
-            using (var columns = new SqlCommand("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(@table)", connection))
+            using (var columns = new SqlCommand("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(@table) AND generated_always_type = 0", connection))
             {
                 columns.Parameters.AddWithValue("@table", $"content.{table}");
                 using SqlDataReader reader = columns.ExecuteReader();
@@ -1270,11 +1287,11 @@ class Program
 
         var comparison = new Comparison(files, ReadDatabase(connection));
 
-        var contentHashes = files["Tutorial"].Rows.Cast<DataRow>()
+        var fingerprints = files["Tutorial"].Rows.Cast<DataRow>()
             .Select(r => (string)r["TutorialKey"])
-            .ToDictionary(key => key, key => ContentHash(app, key));
-        var stored = StoredContentHashes(connection);
-        var stale = contentHashes.Where(h => stored.GetValueOrDefault(h.Key) != h.Value).Select(h => h.Key).ToList();
+            .ToDictionary(key => key, key => FingerprintOf(app, key));
+        var stored = StoredFingerprints(connection);
+        var stale = fingerprints.Where(f => stored.GetValueOrDefault(f.Key) != f.Value).Select(f => f.Key).ToList();
 
         if (comparison.Changes.Count == 0 && stale.Count == 0)
         {
@@ -1284,7 +1301,7 @@ class Program
 
         Console.WriteLine($"Dry run against {connection.DataSource}. This would change:");
         comparison.Print();
-        stale.ForEach(tutorial => Console.WriteLine($"HASH     {tutorial}: the content hash of its files"));
+        stale.ForEach(tutorial => Console.WriteLine($"HASH     {tutorial}: the fingerprints of its files"));
         Console.Write("Type yes to write these changes: ");
 
         if (Console.ReadLine()?.Trim() != "yes")
@@ -1293,7 +1310,7 @@ class Program
             return 0;
         }
 
-        comparison.Write(connection, contentHashes);
+        comparison.Write(connection, fingerprints);
         Console.WriteLine("Done. The database now matches the JSON files.");
         return 0;
     }

@@ -43,7 +43,7 @@ It connects to `localhost\SQLEXPRESS` with your Windows sign-in. For another ser
 
 - Only modules whose content differs are written, all or nothing. An empty database gets everything.
 - A written module gets the next `ContentVersion` and a new `ChangedAt` (UTC), and so does its tutorial.
-- Each tutorial gets a `ContentHash` of its JSON files, so that the site can warn when the database is behind. A file that changed without changing the data, such as one that was only re-spaced, lists just the hash.
+- Each tutorial gets a `ContentHash` of its JSON files, so that the site can warn when the database is behind, and the hash of each file in `ContentFiles`, so that it can say which part is. A file that changed without changing the data, such as one that was only re-spaced, lists just the hash.
 - The JSON files win: an edit made only in the database is put back.
 - The reader tables are never touched, and the JSON files are only read.
 
@@ -91,6 +91,27 @@ To sync or export there, add the server's name. The scripts use the same `az log
 ```
 dotnet run database/sync/Sync.cs -- "avjn-tutorials-sql.database.windows.net"
 dotnet run database/export/Export.cs -- "avjn-tutorials-sql.database.windows.net"
+```
+
+## History
+
+Every content table is a **temporal table**. When a row is changed or removed, SQL Server copies the old version to its history table, named with `_HIST` at the end, such as `content.Node_HIST`. Queries on `content.Node` see only today's rows.
+
+Each row has `CreatedAt`, `UpdatedAt` and `ValidTo`, all in UTC. The last two are hidden from `SELECT *`, so name them to see them. In the history, `ValidTo` is when the version was replaced or removed. Rows that existed before history was added have that day as `CreatedAt`.
+
+To see a table as it was at a moment:
+
+```sql
+SELECT * FROM content.Node FOR SYSTEM_TIME AS OF '2027-01-15T12:00:00';
+```
+
+To see every version of one row:
+
+```sql
+SELECT Title, CreatedAt, UpdatedAt, ValidTo
+FROM content.Node FOR SYSTEM_TIME ALL
+WHERE TutorialKey = 'csharp' AND NodeId = '1'
+ORDER BY UpdatedAt;
 ```
 
 ## GitHub Actions

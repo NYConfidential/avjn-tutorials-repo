@@ -18,5 +18,15 @@ CREATE TABLE [content].[Tutorial]
     ChangedAt         datetime2(0)   NOT NULL CONSTRAINT DF_Tutorial_ChangedAt DEFAULT SYSUTCDATETIME(),
     -- A SHA-256 of the JSON files the tutorial was last synced from; NULL until then. database/sync/Sync.cs writes it.
     ContentHash       char(64)       NULL,
+    -- The same files one by one, as JSON: each path with its SHA-256, to name what differs.
+    ContentFiles      nvarchar(max)  NULL,
+    -- When the row first appeared, and when it last changed (UTC). Old versions move to the history table by themselves.
+    CreatedAt         datetime2(0)   NOT NULL CONSTRAINT DF_Tutorial_CreatedAt DEFAULT SYSUTCDATETIME(),
+    UpdatedAt         datetime2(7)   GENERATED ALWAYS AS ROW START HIDDEN NOT NULL
+        CONSTRAINT DF_Tutorial_UpdatedAt DEFAULT SYSUTCDATETIME(),
+    ValidTo           datetime2(7)   GENERATED ALWAYS AS ROW END HIDDEN NOT NULL
+        CONSTRAINT DF_Tutorial_ValidTo DEFAULT CONVERT(datetime2(7), '9999-12-31 23:59:59.9999999'),
+    PERIOD FOR SYSTEM_TIME (UpdatedAt, ValidTo),
     CONSTRAINT PK_Tutorial PRIMARY KEY (TutorialKey)
-);
+)
+WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = [content].[Tutorial_HIST]));
