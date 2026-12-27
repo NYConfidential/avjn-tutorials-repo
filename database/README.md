@@ -93,6 +93,12 @@ dotnet run database/sync/Sync.cs -- "avjn-tutorials-sql.database.windows.net"
 dotnet run database/export/Export.cs -- "avjn-tutorials-sql.database.windows.net"
 ```
 
+After a sync writes to Azure, it restarts the API (`avjn-tutorials-api`), which otherwise keeps what it has read for up to 24 hours. A sync that writes nothing, or writes to another server, restarts nothing. The account needs **Website Contributor** or higher on the web app. If the restart fails, the sync still succeeds and prints the command to run by hand:
+
+```
+az webapp restart --resource-group avjn-tutorials_group --name avjn-tutorials-api
+```
+
 ## History
 
 Every content table is a **temporal table**. When a row is changed or removed, SQL Server copies the old version to its history table, named with `_HIST` at the end, such as `content.Node_HIST`. Queries on `content.Node` see only today's rows.
