@@ -1,6 +1,5 @@
 import "./home.css";
 import { tutorialUrl } from "../../app/tutorials";
-import { AppVersion } from "../../components/AppVersion";
 import { StatusMessage } from "../../components/StatusMessage";
 import { Tag } from "../../components/Tag";
 import { UpdateBar } from "../../components/UpdateBar";
@@ -27,10 +26,7 @@ export function HomePage() {
                 <UpdateBar />
                 <Tag name="Header">
                     <header className="app-header home-header">
-                        <div className="app-brand">
-                            <h1>Tutorials</h1>
-                            <AppVersion />
-                        </div>
+                        <h1>Tutorials</h1>
                         <nav className="app-header-links" aria-label="App">
                             <SourceSwitch useApi={useApi} onChange={setUseApi} />
                             <OptionsButton />
@@ -38,7 +34,6 @@ export function HomePage() {
                     </header>
                 </Tag>
                 <main className="home">
-                    <h2>Choose a tutorial</h2>
                     {source !== "files" && (
                         <StatusMessage tone={source === "api-failed" ? "error" : "info"}>{SOURCE_NOTES[source]}</StatusMessage>
                     )}

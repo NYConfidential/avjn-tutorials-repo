@@ -9,7 +9,6 @@ async function rows(page: import("@playwright/test").Page) {
         return {
             title: box(".home-header h1"),
             nav: box(".home-header nav"),
-            version: box(".home-header .app-version"),
             titleCutOff: title.scrollWidth > title.clientWidth + 1,
         };
     });
@@ -28,13 +27,12 @@ for (const textSize of [16, 21, 24]) {
             );
             await page.setViewportSize({ width, height: 800 });
             await page.goto("/");
-            const { title, nav, version, titleCutOff } = await rows(page);
+            const { title, nav, titleCutOff } = await rows(page);
 
             expect(titleCutOff).toBe(false);
             expect(nav.left).toBeGreaterThanOrEqual(title.right - 1);
             expect(nav.right).toBeLessThanOrEqual(width);
             expect(Math.abs(nav.top + nav.height / 2 - (title.top + title.height / 2))).toBeLessThan(8);
-            expect(version.top).toBeGreaterThanOrEqual(Math.max(title.bottom, nav.bottom) - 1);
         });
     }
 }
