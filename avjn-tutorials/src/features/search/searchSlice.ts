@@ -33,6 +33,8 @@ export interface SearchState {
     fromMenu: boolean;
     /** The menu item whose first match the page search has still to go to. */
     start: string | null;
+    /** "Elsewhere" was tapped, and the menu has still to show its first match. */
+    toFirst: boolean;
     /** How many matches there are outside the open page. */
     elsewhere: number;
     query: string;
@@ -100,6 +102,7 @@ const searchSlice = createSlice({
         scope: "all",
         fromMenu: false,
         start: null,
+        toFirst: false,
         elsewhere: 0,
         query: "",
         options: loadOptions(),
@@ -110,6 +113,17 @@ const searchSlice = createSlice({
             state.scope = action.payload;
             state.fromMenu = false;
             state.start = null;
+            state.toFirst = false;
+        },
+        elsewhereOpened(state) {
+            state.open = true;
+            state.scope = "all";
+            state.fromMenu = false;
+            state.start = null;
+            state.toFirst = true;
+        },
+        firstShown(state) {
+            state.toFirst = false;
         },
         /** A tap on a result in the menu: its page is searched, starting at the tapped item. */
         resultOpened(state, action: PayloadAction<string>) {
@@ -133,6 +147,7 @@ const searchSlice = createSlice({
         queryChanged(state, action: PayloadAction<string>) {
             state.query = action.payload;
             state.start = null;
+            state.toFirst = false;
         },
         optionsChanged(state, action: PayloadAction<SearchOptions>) {
             state.options = action.payload;
@@ -140,6 +155,15 @@ const searchSlice = createSlice({
     },
 });
 
-export const { searchOpened, searchClosed, queryChanged, optionsChanged, resultOpened, startReached, elsewhereCounted } =
-    searchSlice.actions;
+export const {
+    searchOpened,
+    searchClosed,
+    queryChanged,
+    optionsChanged,
+    resultOpened,
+    startReached,
+    elsewhereOpened,
+    firstShown,
+    elsewhereCounted,
+} = searchSlice.actions;
 export default searchSlice.reducer;

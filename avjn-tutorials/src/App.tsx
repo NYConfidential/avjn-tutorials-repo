@@ -12,7 +12,14 @@ import { menuClosed, menuOpening } from "./features/navigation/history";
 import { useNavigationHistory } from "./features/navigation/useNavigationHistory";
 import { OptionsButton } from "./features/options/OptionsButton";
 import { RefBack } from "./features/refs/RefBack";
-import { queryChanged, SEARCH_INPUT_ID, searchClosed, searchOpened, type SearchScope } from "./features/search/searchSlice";
+import {
+    elsewhereOpened,
+    queryChanged,
+    SEARCH_INPUT_ID,
+    searchClosed,
+    searchOpened,
+    type SearchScope,
+} from "./features/search/searchSlice";
 import { PageSearchSlot } from "./features/search/SearchSlot";
 import { useResultsOnReturn } from "./features/search/useResultsOnReturn";
 import { uiZoom } from "./features/settings/uiZoom";
@@ -96,12 +103,16 @@ function App() {
     // Renders the search and gives its box the keyboard, on a phone with the box at the very top of the screen. A search
     // for given text needs no keyboard, which would cover its matches.
     function openSearch(scope: SearchScope, text?: string) {
+        show(searchOpened(scope), scope, text);
+    }
+
+    function show(opened: ReturnType<typeof searchOpened | typeof elsewhereOpened>, scope: SearchScope, text?: string) {
         // Rendered at once: phones show the keyboard only for a focus made during the tap.
         flushSync(() => {
             if (scope === "all") {
                 setSidebarOpen(true);
             }
-            dispatch(searchOpened(scope));
+            dispatch(opened);
 
             if (text !== undefined) {
                 dispatch(queryChanged(text));
@@ -117,7 +128,7 @@ function App() {
             window.scrollBy({ top: top / uiZoom() });
         }
 
-        if (text === undefined) {
+        if (text === undefined && opened.type === searchOpened.type) {
             input?.focus({ preventScroll: true });
         }
     }
@@ -151,7 +162,9 @@ function App() {
             menuOpening();
         }
 
-        openSearch("all");
+        // No keyboard: the menu takes the focus and shows its first match.
+        (document.activeElement as HTMLElement | null)?.blur();
+        show(elsewhereOpened(), "all");
     }
 
     // "Search in app" on selected text: over a lesson in that page, from the contents menu in everything.

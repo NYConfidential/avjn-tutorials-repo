@@ -6,7 +6,7 @@ import { STACKED_QUERY } from "../layout/useSidebarWidth";
 import { fetchModuleContent } from "../lessons/lessonsSlice";
 import { leaveMenuStep } from "../navigation/history";
 import { reloaded } from "../navigation/reload";
-import { resultOpened } from "../search/searchSlice";
+import { firstShown,resultOpened } from "../search/searchSlice";
 import { SearchSlot } from "../search/SearchSlot";
 import { useElsewhereCount } from "../search/useElsewhereCount";
 import { useMenuSearch } from "../search/useMenuSearch";
@@ -325,6 +325,32 @@ export function CurriculumTree({ modules, onPick }: Props) {
     // own: on a phone that would move the page while the reader types.
     const currentHit = search.hits[search.index]?.id;
     const shownHit = useRef("");
+    const toFirst = useAppSelector((state) => state.search.toFirst);
+
+    // "Elsewhere" lands on the first match: right under the search card, with the focus, so no keyboard opens.
+    useEffect(() => {
+        if (!toFirst || !currentHit) {
+            return;
+        }
+
+        if (search.index !== 0) {
+            search.restart();
+            return;
+        }
+
+        // A moment for the card to measure itself and the paths to the match to open.
+        const timer = window.setTimeout(() => {
+            const item = treeRef.current?.querySelector<HTMLElement>(`[data-id="${currentHit}"]`);
+
+            if (item) {
+                item.focus({ preventScroll: true });
+                item.querySelector(":scope > .tree-row")?.scrollIntoView({ block: "start" });
+                dispatch(firstShown());
+            }
+        }, 100);
+
+        return () => window.clearTimeout(timer);
+    });
 
     useEffect(() => {
         const row = currentHit ? treeRef.current?.querySelector<HTMLElement>(`[data-id="${currentHit}"] > .tree-row`) : null;

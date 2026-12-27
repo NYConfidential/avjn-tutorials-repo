@@ -25,6 +25,8 @@ export interface MenuSearch {
     /** Goes up on every Next and Previous, so the menu brings the hit into view again. */
     moves: number;
     step: (by: 1 | -1) => void;
+    /** Back to the first match. */
+    restart: () => void;
     /** Files still on their way, and how many there are in all. */
     loading: number;
     total: number;
@@ -102,6 +104,10 @@ export function useMenuSearch(items: MenuItem[], modules: CurriculumModule[]): M
         }
     }
 
+    function restart() {
+        setPosition((at) => ({ key, index: 0, moves: at.moves + 1 }));
+    }
+
     return {
         active: matcher !== null,
         key,
@@ -111,6 +117,7 @@ export function useMenuSearch(items: MenuItem[], modules: CurriculumModule[]): M
         index: Math.min(position.index, Math.max(0, hits.length - 1)),
         moves: position.moves,
         step,
+        restart,
         loading,
         total,
         failed,

@@ -64,6 +64,12 @@ test("over a lesson it searches that page first, then elsewhere", async ({ page 
     await page.getByRole("button", { name: "Previous match" }).click();
 
     await page.getByRole("button", { name: /^Elsewhere \(\d+\)/ }).click();
+
+    // The menu shows its first match and takes the focus, so no keyboard opens.
+    await expect(page.getByRole("searchbox", { name: "Search this tutorial" })).not.toBeFocused();
+    const first = page.locator(".app-sidebar [role=treeitem]:focus");
+    await expect(first).toBeVisible();
+    await expect(first.locator("> .tree-row")).toBeInViewport();
     await expect(page.getByRole("searchbox", { name: "Search this tutorial" })).toHaveValue("the");
 });
 
