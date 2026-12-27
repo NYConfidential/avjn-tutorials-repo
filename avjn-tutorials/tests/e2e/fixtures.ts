@@ -33,6 +33,8 @@ export async function openPlace(page: Page, id: string, tutorial = "csharp") {
 /** Opens the contents menu if a pick or the screen's size has hidden it. */
 export async function openMenu(page: Page) {
     const sidebar = page.locator("#app-sidebar");
+    // The app arrives in its own file, so it may not be there the moment the page has loaded.
+    await sidebar.waitFor({ state: "attached" });
 
     if (!(await sidebar.isVisible())) {
         await page.getByRole("button", { name: "Contents menu", exact: true }).click();

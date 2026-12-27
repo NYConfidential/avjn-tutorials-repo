@@ -2,6 +2,9 @@
 import { expect, test } from "./fixtures.ts";
 
 async function rows(page: import("@playwright/test").Page) {
+    // The front page arrives in its own file, just after the page has loaded.
+    await page.locator(".home-header h1").waitFor();
+
     return page.evaluate(() => {
         const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
         const title = document.querySelector<HTMLElement>(".home-header h1")!;
