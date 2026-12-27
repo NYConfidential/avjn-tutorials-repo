@@ -1,7 +1,7 @@
 /** The row of up badges at the end of a subsection, on every screen size. */
 import { expect, openPlace, test } from "./fixtures.ts";
 
-test("the up badges run the full width, one for each level", async ({ page, viewport }) => {
+test("the up badges stand together in the middle, one for each level", async ({ page, viewport }) => {
     await openPlace(page, "1.1.1");
     const end = page.locator(".app-main .subsection-end").first();
     const row = end.locator(".back-row");
@@ -13,13 +13,16 @@ test("the up badges run the full width, one for each level", async ({ page, view
     const box = (await row.boundingBox())!;
     const boxes = await Promise.all((await badges.all()).map(async (badge) => (await badge.boundingBox())!));
 
-    // Nothing sticks out, and the first starts at the left edge.
+    // Nothing sticks out.
     expect(boxes.filter((b) => b.x < box.x - 1 || b.x + b.width > box.x + box.width + 1)).toEqual([]);
-    expect(Math.abs(boxes[0].x - box.x)).toBeLessThanOrEqual(1);
 
     // "The row wraps only on very narrow phones."
     if (viewport!.width >= 360) {
-        expect(Math.abs(boxes.at(-1)!.x + boxes.at(-1)!.width - (box.x + box.width))).toBeLessThanOrEqual(1);
         expect(new Set(boxes.map((b) => Math.round(b.y))).size).toBe(1);
+
+        // Centred, and 16px apart however wide the screen.
+        const last = boxes.at(-1)!;
+        expect(Math.abs(boxes[0].x - box.x - (box.x + box.width - last.x - last.width))).toBeLessThanOrEqual(1);
+        expect(boxes.slice(1).map((b, i) => Math.round(b.x - boxes[i].x - boxes[i].width))).toEqual([16, 16, 16, 16]);
     }
 });
