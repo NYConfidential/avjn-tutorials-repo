@@ -8,6 +8,7 @@ import {
     GRADIENT_PALETTE,
     gradientGroups,
     groupOf,
+    halfway,
     type Paint,
     PALETTE,
     parseCode,
@@ -15,7 +16,7 @@ import {
     toNumbers,
     variationsOf,
 } from "./themes";
-import { type CSSProperties, type ReactNode, useId, useState } from "react";
+import { type CSSProperties, Fragment, type ReactNode, useId, useState } from "react";
 
 interface PaintEditorProps {
     paint: Paint;
@@ -30,7 +31,9 @@ interface PaintEditorProps {
     box: ChoiceBox;
     /** The sample, which stays in view. */
     sample: ReactNode;
-    /** Controls of this part alone, above its swatches. */
+    /** A warning about this part, under the sample. */
+    notice?: ReactNode;
+    /** Controls of this part alone, in the fine tuning at the end. */
     children?: ReactNode;
 }
 
@@ -56,7 +59,7 @@ const DIRECTIONS = [
 ];
 
 /** A color picker for a single color or a gradient of two or three. */
-export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample, children }: PaintEditorProps) {
+export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample, notice, children }: PaintEditorProps) {
     const { kind, angle, colors } = paint;
     const [at, setAt] = useState(0);
     const index = Math.min(at, colors.length - 1);
@@ -174,9 +177,7 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
 
                 {sample}
 
-                <ShadeArea key={stop} value={stops[stop]} onChange={setColor} />
-                <Numbers value={stops[stop]} onChange={setColor} />
-                {children}
+                {notice}
 
                 <SwatchSection
                     tools={
@@ -222,55 +223,44 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
                         )
                     }
                 >
+                    <ColorGroup name="Fine tune" className="head-tune">
+                        <ShadeArea key={stop} value={stops[stop]} onChange={setColor} />
+                        <Numbers value={stops[stop]} onChange={setColor} />
+                        {children}
+                    </ColorGroup>
                     {([3, 2] as const).map((count) => (
-                        <ColorGroup
-                            key={count}
-                            name={`Themes of ${count} colors`}
-                            className="head-themed"
-                            startOpen={gradient && stops.length === count}
-                            fresh
-                        >
-                            <div
-                                className="head-themes head-wide head-titled"
-                                role="group"
-                                aria-label={`Themes of ${count} colors`}
+                        <Fragment key={count}>
+                            <ColorGroup
+                                name={`Themes of ${count} colors`}
+                                className="head-themed"
+                                startOpen={gradient && stops.length === count}
+                                fresh
                             >
-                                {themes(count, reversed)}
-                            </div>
-                        </ColorGroup>
-                    ))}
-
-                    <ColorGroup name="Solid colors" className="head-solids" startOpen>
-                        <ColorGroup name={gradient ? `Shades of color ${stop + 1}` : "Shades of your color"} startOpen>
-                            <div className="head-themes head-mine" role="group" aria-label="Your shades">
-                                {shadesOf(current).map((each, i) => (
-                                    <Swatch
-                                        key={i}
-                                        name={`Shade ${i + 1}`}
-                                        pressed={each === current}
-                                        color={each}
-                                        onClick={() => setColor(each)}
-                                    />
-                                ))}
-                            </div>
-                        </ColorGroup>
-                        {PALETTE[scheme].map((group) => (
-                            <ColorGroup key={group.name} name={group.name} startOpen={group.colors.includes(current)}>
-                                <div className="head-themes" role="group" aria-label={group.name}>
-                                    {group.colors.map((each) => (
-                                        <Swatch
-                                            key={each}
-                                            name={each}
-                                            pressed={current === each}
-                                            color={each}
-                                            onClick={() => setColor(each)}
-                                        />
-                                    ))}
+                                <div
+                                    className="head-themes head-wide head-titled"
+                                    role="group"
+                                    aria-label={`Themes of ${count} colors`}
+                                >
+                                    {themes(count, reversed)}
                                 </div>
                             </ColorGroup>
-                        ))}
-                    </ColorGroup>
-
+                            {gradient && (
+                                <ColorGroup name={`Shades of ${count} colors`} className="head-gradients">
+                                    <div className="head-themes head-mine" role="group" aria-label={`Shades of ${count} colors`}>
+                                        {variationsOf(ofCount(stops, count)).map((each, i) => (
+                                            <Swatch
+                                                key={i}
+                                                name={`Shade ${i + 1} of ${count} colors`}
+                                                pressed={each.join() === stops.join()}
+                                                color={look(each)}
+                                                onClick={() => onChange({ kind: solid ? "linear" : kind, colors: each })}
+                                            />
+                                        ))}
+                                    </div>
+                                </ColorGroup>
+                            )}
+                        </Fragment>
+                    ))}
                     {gradient && (
                         <>
                             <ColorGroup
@@ -300,21 +290,38 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
                                     </ColorGroup>
                                 ))}
                             </ColorGroup>
-                            <ColorGroup name="Shades of your gradient" className="head-gradients" startOpen>
-                                <div className="head-themes head-mine" role="group" aria-label="Your gradient shades">
-                                    {variationsOf(stops).map((each, i) => (
+                        </>
+                    )}
+                    <div className="head-solids">
+                        <ColorGroup name={gradient ? `Shades of color ${stop + 1}` : "Shades of your color"} startOpen>
+                            <div className="head-themes head-mine" role="group" aria-label="Your shades">
+                                {shadesOf(current).map((each, i) => (
+                                    <Swatch
+                                        key={i}
+                                        name={`Shade ${i + 1}`}
+                                        pressed={each === current}
+                                        color={each}
+                                        onClick={() => setColor(each)}
+                                    />
+                                ))}
+                            </div>
+                        </ColorGroup>
+                        {PALETTE[scheme].map((group) => (
+                            <ColorGroup key={group.name} name={group.name} startOpen={group.colors.includes(current)}>
+                                <div className="head-themes" role="group" aria-label={group.name}>
+                                    {group.colors.map((each) => (
                                         <Swatch
-                                            key={i}
-                                            name={`Gradient shade ${i + 1}`}
-                                            pressed={each === stops}
-                                            color={look(each)}
-                                            onClick={() => onChange({ kind: solid ? "linear" : kind, colors: each })}
+                                            key={each}
+                                            name={each}
+                                            pressed={current === each}
+                                            color={each}
+                                            onClick={() => setColor(each)}
                                         />
                                     ))}
                                 </div>
                             </ColorGroup>
-                        </>
-                    )}
+                        ))}
+                    </div>
                 </SwatchSection>
             </>
         </Tag>
@@ -364,6 +371,18 @@ function Choice({ label, name, pressed, disabled, onClick, children }: ChoicePro
             {label}
         </button>
     );
+}
+
+/** The gradient in use as one of so many colors: the middle one left out, or put in halfway between the two. */
+function ofCount(colors: string[], count: 2 | 3): string[] {
+    const [first] = colors;
+    const last = colors[colors.length - 1];
+
+    if (colors.length === count) {
+        return colors;
+    }
+
+    return count === 2 ? [first, last] : [first, halfway(first, last), last];
 }
 
 /** The color as numbers: its hex code, and the three parts of RGB or HSL. */

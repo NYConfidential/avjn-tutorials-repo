@@ -244,6 +244,15 @@ export function shadesOf(color: string): string[] {
     return shades;
 }
 
+/** The color midway between two. */
+export function halfway(first: string, second: string): string {
+    const mix = [1, 3, 5].map((at) =>
+        Math.round((parseInt(first.slice(at, at + 2), 16) + parseInt(second.slice(at, at + 2), 16)) / 2),
+    );
+
+    return `#${mix.map((part) => part.toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** The gradient at hand among lighter and darker ones, each with all its colors moved by the same step. */
 export function variationsOf(colors: string[]): string[][] {
     const parts = colors.map(hexToHsl);

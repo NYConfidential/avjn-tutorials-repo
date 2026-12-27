@@ -257,6 +257,13 @@ function BackgroundChoices({ value, back, scheme, box, onChange }: ChoicesProps)
                 scheme={scheme}
                 box={box}
                 sample={<Sample value={value} back={back} scheme={scheme} />}
+                notice={
+                    hardToRead(back, dark) && (
+                        <p className="head-warning" role="status">
+                            Text may be hard to read on part of this background.
+                        </p>
+                    )
+                }
                 onChange={(change) => onChange(joinBack({ ...paint, ...change }))}
                 look={(colors) => backStyle(joinBack({ ...paint, kind: "linear", colors }), true).image || colors[0]}
                 themes={(count, reversed) => (
@@ -296,13 +303,7 @@ function BackgroundChoices({ value, back, scheme, box, onChange }: ChoicesProps)
                         })}
                     </>
                 )}
-            >
-                {hardToRead(back, dark) && (
-                    <p className="head-warning" role="status">
-                        Text may be hard to read on part of this background.
-                    </p>
-                )}
-            </PaintEditor>
+            />
         </Tag>
     );
 }
