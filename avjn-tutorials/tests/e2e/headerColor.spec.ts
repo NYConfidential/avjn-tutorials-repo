@@ -10,6 +10,8 @@ test("A theme color shows at once, can be applied and is kept", async ({ page })
     await picker.getByRole("button", { name: "Teal" }).click();
     const headBg = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--head-bg"));
     await expect.poll(headBg).toContain("#0f8a83");
+    // The button that opened the window is painted like the headings.
+    await expect(options.locator(".head-color-button")).toHaveCSS("background-image", /linear-gradient/);
     // The accent follows too, not only the headings: links and badges are no longer the blue.
     const accent = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--level-badge-text"));
     expect(await accent()).toMatch(/^#/);
@@ -47,9 +49,9 @@ test("Dragging on the shade square changes the color while the sample bars stay 
     await picker.locator(".dialog-body").evaluate((body) => body.scrollTo({ top: body.scrollHeight }));
     await expect(sample).toBeInViewport();
     // The choices are in a box that closes, and its title says what is chosen.
-    await picker.locator("summary").click();
+    await picker.locator(".head-choices > summary").click();
     await expect(picker.getByRole("button", { name: "Gradient" })).toBeHidden();
-    await expect(picker.locator("summary")).toHaveText("Light \u00b7 Headers \u00b7 Solid");
+    await expect(picker.locator(".head-choices > summary")).toHaveText("Light \u00b7 Headers \u00b7 Solid");
 });
 
 test("The background has a color of its own, which leaves the headings alone", async ({ page }) => {
@@ -70,10 +72,9 @@ test("The background has a color of its own, which leaves the headings alone", a
     await picker.getByRole("button", { name: "Mint" }).click();
     await expect.poll(painted).toEqual(["rgb(226, 246, 234)", "light", ""]);
     await picker.getByRole("button", { name: "Gradient" }).click();
-    await picker.getByRole("radio", { name: "Whole" }).check();
     await picker.getByRole("button", { name: "Sea" }).click();
     await picker.getByRole("button", { name: "Vertical" }).click();
-    await expect(picker.locator("summary")).toContainText("Gradient \u00b7 Vertical");
+    await expect(picker.locator(".head-choices > summary")).toContainText("Gradient \u00b7 Vertical");
     await expect
         .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).backgroundImage))
         .toContain("linear-gradient(rgb");
@@ -177,7 +178,10 @@ test("A swatch sets only the picked gradient color, under a Swatches title that 
     const picker = page.getByRole("dialog", { name: "Theme color" });
     await picker.getByRole("button", { name: "Gradient" }).click();
     await picker.getByRole("button", { name: "Add a color" }).click();
-    await expect(picker.getByRole("radio", { name: "Selected" })).toBeChecked();
+    const gradients = picker.getByRole("group", { name: "Standard gradients" }).getByRole("button");
+    await expect(gradients).toHaveCount(40);
+    await expect(gradients.first()).toHaveAttribute("aria-label", /^#\w+ to #\w+ to #\w+$/);
+    await expect(picker.getByRole("group", { name: "Standard colors" }).getByRole("button")).toHaveCount(80);
 
     const hex = picker.getByRole("textbox", { name: "Hex" });
     const swatches = picker.getByRole("group", { name: "Standard colors" }).getByRole("button");
@@ -200,6 +204,7 @@ test("A swatch sets only the picked gradient color, under a Swatches title that 
     await picker.locator(".dialog-body").evaluate((body) => body.scrollTo({ top: body.scrollHeight }));
     const title = picker.getByRole("heading", { name: "Swatches" });
     await expect(title).toBeInViewport();
+    await expect(picker.getByRole("button", { name: "Color 1" })).toBeInViewport();
     // Right under the sample, neither over it nor apart from it.
     const sample = (await picker.getByRole("group", { name: "Preview" }).boundingBox())!;
     const bar = (await picker.locator(".head-swatches-title").boundingBox())!;

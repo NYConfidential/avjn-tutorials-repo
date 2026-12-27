@@ -143,52 +143,53 @@ export const BACK_GRADIENTS: readonly { name: string; value: string }[] = [
     ["Night", "linear,160,#0f1b30,#15384a"],
 ].map(([name, value]) => ({ name, value }));
 
-/** The color families of the standard swatches, around the color wheel, eight to a block: hue and saturation. */
-const FAMILIES: readonly (readonly (readonly [number, number])[])[] = [
-    // Rose, red, orange, amber, yellow, lime, green and emerald.
-    [340, 0, 24, 40, 52, 85, 125, 155].map((hue) => [hue, 0.8] as const),
-    // Teal, cyan, sky, blue and cobalt, then brown, olive and slate.
-    [...[175, 190, 202, 215, 228].map((hue) => [hue, 0.8] as const), [24, 0.45], [70, 0.45], [215, 0.18]],
+/** The rainbow of the solid swatches, red to blue: twelve hues, four to a block, with no purple. */
+const RAINBOW = [
+    [0, 14, 28, 40],
+    [52, 70, 100, 135],
+    [165, 188, 205, 225],
 ];
 
 const hexGrays = (values: number[]) => values.map((v) => `#${v.toString(16).padStart(2, "0").repeat(3)}`);
 
 /**
- * The standard colors of a theme, eight to a row: grays, then each family from its palest to its deepest. The light
- * theme's are pale and bright, the dark theme's deep.
+ * The solid colors of a theme, four to a row: two rows of grays, then each hue in a column of its own from its
+ * palest to its deepest. The light theme's are pale and bright, the dark theme's deep.
  */
 const palette = (grays: number[], rows: number[]): readonly string[] => [
     ...hexGrays(grays),
-    ...FAMILIES.flatMap((block) =>
-        rows.flatMap((lightness) => block.map(([hue, saturation]) => hslToHex(hue, saturation, lightness))),
-    ),
+    ...RAINBOW.flatMap((block) => rows.flatMap((lightness) => block.map((hue) => hslToHex(hue, 0.8, lightness)))),
 ];
 
 /**
- * The standard gradients, in the same columns. Each runs from its family's color to a near one, and in the next row to
- * a farther one; where that would run into purple it turns the other way.
+ * The ready-made gradients of a theme, two to a row: from each hue toward others a step apart, light to dark. Where
+ * that would run into purple, the steps go the other way.
  */
-const gradients = (rows: number[]): readonly string[][] =>
-    FAMILIES.flatMap((block) =>
-        rows.flatMap((lightness) =>
-            [25, 70].flatMap((step) =>
-                block.map(([hue, saturation]) => {
-                    const on = (hue + step) % 360;
-                    const next = on > 232 && on < 325 ? hue - step : on;
-                    return [hslToHex(hue, saturation, lightness + 0.05), hslToHex(next, saturation, lightness - 0.04)];
-                }),
-            ),
-        ),
-    );
+function gradients(count: 2 | 3, hues: number[], step: number, rows: number[]): readonly string[][] {
+    return hues.flatMap((hue) => {
+        const purple = [1, 2].slice(0, count - 1).some((k) => hue + step * k > 232 && hue + step * k < 325);
+        const way = purple ? -step : step;
+        return rows.map((lightness) =>
+            Array.from({ length: count }, (_, k) => hslToHex((hue + way * k + 360) % 360, 0.8, lightness - 0.05 * k)),
+        );
+    });
+}
 
 export const PALETTE = {
-    light: palette([255, 245, 232, 217, 199, 179, 158, 133], [0.95, 0.89, 0.81, 0.72, 0.62, 0.52]),
-    dark: palette([82, 68, 56, 46, 36, 26, 14, 0], [0.36, 0.29, 0.23, 0.17, 0.12, 0.07]),
+    light: palette([255, 245, 232, 217, 199, 179, 158, 133], [0.93, 0.85, 0.76, 0.67, 0.58, 0.49]),
+    dark: palette([82, 68, 56, 46, 36, 26, 14, 0], [0.38, 0.31, 0.25, 0.19, 0.13, 0.08]),
 };
 
+// The two themes start from different hues and take different steps, so that neither repeats the other.
+const LIGHT_HUES = [0, 16, 30, 45, 65, 95, 140, 175, 195, 220];
+const DARK_HUES = [8, 24, 38, 55, 80, 120, 158, 185, 208, 228];
+const LIGHT_ROWS = [0.92, 0.82, 0.71, 0.6];
+const DARK_ROWS = [0.38, 0.3, 0.22, 0.15];
+
+/** Forty gradients of two colors and forty of three, for each theme. */
 export const GRADIENT_PALETTE = {
-    light: gradients([0.91, 0.84, 0.76, 0.68, 0.6, 0.52]),
-    dark: gradients([0.34, 0.28, 0.23, 0.18, 0.13, 0.08]),
+    light: { 2: gradients(2, LIGHT_HUES, 35, LIGHT_ROWS), 3: gradients(3, LIGHT_HUES, 30, LIGHT_ROWS) },
+    dark: { 2: gradients(2, DARK_HUES, 60, DARK_ROWS), 3: gradients(3, DARK_HUES, 45, DARK_ROWS) },
 };
 
 const LEVELS = [0.97, 0.91, 0.83, 0.72, 0.6, 0.48, 0.37, 0.27, 0.17, 0.08];

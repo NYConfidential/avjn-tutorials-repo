@@ -17,7 +17,7 @@ import {
     STANDARD,
     THEMES,
 } from "./themes";
-import { type CSSProperties, type ReactNode, useId, useState } from "react";
+import { type CSSProperties, useId, useState } from "react";
 
 type Scheme = "light" | "dark";
 
@@ -166,11 +166,7 @@ function HeaderChoices({ value, back, scheme, box, onChange }: ChoicesProps) {
                 paint={parts}
                 scheme={scheme}
                 box={box}
-                sample={(buttons) => (
-                    <Sample value={value} back={back} scheme={scheme}>
-                        {buttons}
-                    </Sample>
-                )}
+                sample={<Sample value={value} back={back} scheme={scheme} />}
                 onChange={(change) => {
                     // A color picked by hand shows as picked: a ready-made theme's soft, fading look is let go.
                     const picked = change.colors && change.colors.join() !== parts.colors.join();
@@ -228,11 +224,7 @@ function BackgroundChoices({ value, back, scheme, box, onChange }: ChoicesProps)
                 paint={paint}
                 scheme={scheme}
                 box={box}
-                sample={(buttons) => (
-                    <Sample value={value} back={back} scheme={scheme}>
-                        {buttons}
-                    </Sample>
-                )}
+                sample={<Sample value={value} back={back} scheme={scheme} />}
                 onChange={(change) => onChange(joinBack({ ...paint, ...change }))}
                 look={(colors) => backStyle(joinBack({ ...paint, kind: "linear", colors }), true).image || colors[0]}
                 swatches={(solid, pick) =>
@@ -261,9 +253,9 @@ function BackgroundChoices({ value, back, scheme, box, onChange }: ChoicesProps)
 
 /**
  * A lesson heading on the page background, in the theme being set up. It stays in view while the choices scroll under
- * it, with whatever is passed to it below the sample.
+ * it.
  */
-function Sample({ value, back, scheme, children }: { value: string; back: string; scheme: Scheme; children: ReactNode }) {
+function Sample({ value, back, scheme }: { value: string; back: string; scheme: Scheme }) {
     const asPicked = scheme === "dark";
     // A background may be read in the other look: pale under dark text, deep under light.
     const look = backLook(back, asPicked) || scheme;
@@ -282,7 +274,6 @@ function Sample({ value, back, scheme, children }: { value: string; back: string
                     </div>
                     <p>Calculate and compare values.</p>
                 </div>
-                {children}
             </div>
         </Tag>
     );
