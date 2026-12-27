@@ -6,6 +6,7 @@ import type { CurriculumModule } from "../../types/curriculum";
 import { STACKED_QUERY } from "../layout/useSidebarWidth";
 import { fetchModuleContent } from "../lessons/lessonsSlice";
 import { leaveMenuStep } from "../navigation/history";
+import { reloaded } from "../navigation/reload";
 import { Highlighted } from "../search/Highlighted";
 import { resultOpened } from "../search/searchSlice";
 import { SearchSlot } from "../search/SearchSlot";
@@ -101,7 +102,12 @@ export function CurriculumTree({ modules, onPick }: Props) {
     const navigationCount = useAppSelector((state) => state.curriculum.navigationCount);
     const revealCount = useAppSelector((state) => state.curriculum.revealCount);
     const [seenReveal, setSeenReveal] = useState(revealCount);
-    const [manual, setManual] = useState<Manual | null>(null);
+
+    // After a refresh the menu starts with everything collapsed, as by Collapse all.
+    const [manual, setManual] = useState<Manual | null>(() =>
+        reloaded ? { key: `all|${navigationCount}`, all: false, expanded: {} } : null,
+    );
+
     const [focusedId, setFocusedId] = useState<string | null>(null);
     const treeRef = useRef<HTMLUListElement>(null);
     const lastMenuInput = useRef(0);
@@ -109,6 +115,8 @@ export function CurriculumTree({ modules, onPick }: Props) {
     const lastNavigation = useRef(navigationCount);
     const lastReveal = useRef(revealCount);
     const lessonTop = useRef<number | null>(null);
+    // A refresh leaves the menu at its top rather than scrolled to the current item.
+    const skipReveal = useRef(reloaded);
     const bulkFrom = useRef<HTMLElement | null>(null);
 
     const items = useMemo(() => buildMenuTree(modules, byModuleId, tutorial.topicPractice), [modules, byModuleId]);
@@ -178,6 +186,11 @@ export function CurriculumTree({ modules, onPick }: Props) {
 
     useEffect(() => {
         if (!currentId) {
+            return;
+        }
+
+        if (skipReveal.current) {
+            skipReveal.current = false;
             return;
         }
 
