@@ -101,3 +101,28 @@ for (const installed of [false, true]) {
         await expect(page).toHaveURL(/#\/2\.1\.1$/);
     });
 }
+
+for (const [place, id] of [
+    ["menu", ""],
+    ["page", "2.1.1"],
+]) {
+    test(`a refresh closes a search on the ${place} and removes its highlights`, async ({ page }) => {
+        if (id) {
+            await openPlace(page, id);
+        } else {
+            await page.goto("/?tutorial=csharp");
+        }
+
+        await page.getByRole("button", { name: "Search", exact: true }).click();
+        await page.locator("#menu-search").fill("type");
+        const marked = () => page.evaluate(() => document.querySelectorAll("mark").length + CSS.highlights.size);
+        await expect.poll(marked).toBeGreaterThan(0);
+
+        await reload(page);
+
+        await expect(page.locator(".searchbox-card")).toHaveCount(0);
+        expect(await marked()).toBe(0);
+        await page.getByRole("button", { name: "Search", exact: true }).click();
+        await expect(page.locator("#menu-search")).toHaveValue("");
+    });
+}
