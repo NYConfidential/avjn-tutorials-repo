@@ -8,6 +8,7 @@ export default defineConfig({
     define: {
         __APP_VERSION__: JSON.stringify("test"),
         __BUILD_TIME__: JSON.stringify("2026-01-01T00:00:00Z"),
+        __CONTENT_HASHES__: JSON.stringify({ csharp: "a", claude: "b", react: "c" }),
     },
     test: {
         environment: "jsdom",

@@ -6,6 +6,9 @@ export const test = base.extend<{ pageErrors: string[] }>({
     // bar to every page under test.
     context: async ({ context }, provide) => {
         await context.route("https://api.github.com/**", (route) => route.fulfill({ json: { workflow_runs: [] } }));
+        // The front page asks the API whether the database matches the files. An empty list raises no warning, and no
+        // test wakes the database.
+        await context.route("https://*.azurewebsites.net/api/**", (route) => route.fulfill({ json: [] }));
         await provide(context);
     },
     pageErrors: [
