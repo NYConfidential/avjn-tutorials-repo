@@ -208,6 +208,15 @@ test("A swatch sets only the picked gradient color, under a Swatches title that 
         picked.push((await swatches.nth(at).getAttribute("aria-label"))!);
         await swatches.nth(at).click();
     }
+    // The list opens with swatches showing, and closes and opens again at a tap on its title.
+    const list = picker.locator(".head-gradients > summary").first();
+    const shown = picker.locator(".head-gradients .head-group button:visible");
+    await expect(shown.first()).toBeVisible();
+    await list.click();
+    await expect(shown).toHaveCount(0);
+    await list.click();
+    await expect(shown.first()).toBeVisible();
+
     // Reverse mirrors the gradient in use and the ready-made ones.
     const first = await gradients.first().getAttribute("aria-label");
     await picker.getByRole("button", { name: "Reverse" }).click();

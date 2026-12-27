@@ -7,6 +7,7 @@ import {
     fromNumbers,
     GRADIENT_PALETTE,
     gradientGroups,
+    groupOf,
     type Paint,
     PALETTE,
     parseCode,
@@ -71,6 +72,13 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
     // Every ready-made gradient runs the other way while this is on, as does the one in use.
     const [reversed, setReversed] = useState(false);
     const mirrored = (each: readonly string[]) => (reversed ? [...each].reverse() : [...each]);
+
+    // The ready-made gradients of as many colors, and the group that opens with them: the one holding the gradient in
+    // use, or else the one of its first color.
+    const groups = gradientGroups(GRADIENT_PALETTE[scheme][stops.length === 3 ? 3 : 2]);
+
+    const inUse =
+        groups.find((group) => group.colors.some((each) => mirrored(each).join() === stops.join()))?.name ?? groupOf(stops[0]);
 
     function reverse() {
         setReversed(!reversed);
@@ -252,13 +260,10 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
                                 name={`Gradients of ${stops.length} colors`}
                                 className="head-gradients"
                                 startOpen
+                                fresh
                             >
-                                {gradientGroups(GRADIENT_PALETTE[scheme][stops.length === 3 ? 3 : 2]).map((group) => (
-                                    <ColorGroup
-                                        key={group.name}
-                                        name={group.name}
-                                        startOpen={group.colors.some((each) => mirrored(each).join() === stops.join())}
-                                    >
+                                {groups.map((group) => (
+                                    <ColorGroup key={group.name} name={group.name} startOpen={group.name === inUse}>
                                         <div
                                             className="head-themes head-wide"
                                             role="group"
