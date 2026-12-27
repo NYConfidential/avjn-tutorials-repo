@@ -1,3 +1,4 @@
+import { contentHashes } from "./scripts/content-hash.mjs";
 import { writeUpdateHistory } from "./scripts/update-history.mjs";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -59,6 +60,7 @@ export default defineConfig({
     define: {
         __APP_VERSION__: JSON.stringify(appVersion),
         __BUILD_TIME__: JSON.stringify(buildTime),
+        __CONTENT_HASHES__: JSON.stringify(contentHashes()),
     },
     plugins: [react(), tailwindcss(), versionFile(), updateHistory()],
     // Keeps real function and component names in the built site, so React's developer tools can show them.

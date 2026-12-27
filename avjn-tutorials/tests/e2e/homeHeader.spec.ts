@@ -50,3 +50,28 @@ for (const width of [290, 360, 412, 820]) {
         expect(nav.right).toBeLessThanOrEqual(width);
     });
 }
+
+// The warning sign joins the title when the database is behind the files; an empty fingerprint counts as behind.
+for (const width of [290, 360, 820, 1280]) {
+    test(`the warning sign stands beside the title at ${width}px`, async ({ page }) => {
+        await page
+            .context()
+            .route("https://*.azurewebsites.net/api/**", (route) =>
+                route.fulfill({ json: [{ id: "csharp", contentHash: null }] }),
+            );
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto("/");
+        const sign = page.getByRole("button", { name: "Warnings (1)" });
+        await expect(sign).toBeVisible();
+        const { nav, titleCutOff } = await rows(page);
+        const text = (await page.locator(".home-header h1 span").boundingBox())!;
+        const box = (await sign.boundingBox())!;
+
+        expect(titleCutOff).toBe(false);
+        expect(box.x).toBeGreaterThanOrEqual(text.x + text.width);
+        expect(box.x + box.width).toBeLessThanOrEqual(nav.left);
+        expect(Math.abs(box.y + box.height / 2 - (text.y + text.height / 2))).toBeLessThan(3);
+        await sign.click();
+        await expect(page.getByRole("dialog", { name: "Warnings" })).toContainText("JSON files are out of sync");
+    });
+}

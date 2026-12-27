@@ -7,6 +7,10 @@ import { OptionsButton } from "../options/OptionsButton";
 import { useApplyFontSettings } from "../settings/useApplyFontSettings";
 import { SourceSwitch } from "./SourceSwitch";
 import { type ListSource, useTutorialList } from "./useTutorialList";
+import { lazy, Suspense } from "react";
+
+// The check and its window load after the first screen.
+const Warnings = lazy(async () => ({ default: (await import("../warnings/Warnings")).Warnings }));
 
 /** What the page says about the list; nothing in the usual case, the files. */
 const SOURCE_NOTES: Record<Exclude<ListSource, "files">, string> = {
@@ -28,6 +32,9 @@ export function HomePage() {
                     <header className="app-header home-header">
                         <h1>
                             <span>Tutorials</span>
+                            <Suspense>
+                                <Warnings />
+                            </Suspense>
                         </h1>
                         <nav className="app-header-links" aria-label="App">
                             <SourceSwitch useApi={useApi} onChange={setUseApi} />
