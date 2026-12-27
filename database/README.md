@@ -114,6 +114,10 @@ WHERE TutorialKey = 'csharp' AND NodeId = '1'
 ORDER BY UpdatedAt;
 ```
 
+## Renaming a table
+
+A publish can't tell a rename from a new table, so list it in `AvjnTutorials.refactorlog`: the table, its constraints, its history table and the history table's index. The publish then renames them in place and keeps every row. Visual Studio's **Refactor, Rename** adds entries to this file; the history table and its index need their own.
+
 ## GitHub Actions
 
 `.github/workflows/database.yml` publishes the tables to Azure SQL when `database/` changes on `dev`. It changes tables only; it doesn't write any content. SqlPackage stops a publish that could lose data.

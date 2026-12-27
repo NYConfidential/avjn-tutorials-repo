@@ -135,7 +135,7 @@ class Rows
     [
         "Tutorial", "Node", "Module", "Subsection", "CodeExample", "Pitfall", "ExerciseHint",
         "TypeDefinition", "SubsectionType", "Source", "SourceUse", "Quiz", "QuizQuestion", "QuizOption",
-        "InterviewQuestion", "KeyPoint", "FollowUp", "QuizQuestionLink", "InterviewQuestionLink",
+        "InterviewQuestion", "KeyPoint", "FollowUp", "QuizQuestion_Link", "InterviewQuestion_Link",
     ];
 
     public static readonly Dictionary<string, Design> Designs = [];
@@ -590,7 +590,7 @@ class TutorialReader(Rows rows, string folder, string key, Dictionary<(string, s
                     ("Explanation", Text(question, "explanation")));
 
                 AddOptions(questionId, question, [.. Items(question, "correct").Select(c => c.GetInt32())]);
-                AddLinks("QuizQuestionLink", questionId, question);
+                AddLinks("QuizQuestion_Link", questionId, question);
             }
         }
     }
@@ -635,7 +635,7 @@ class TutorialReader(Rows rows, string folder, string key, Dictionary<(string, s
                 ("IsRunnable", code is { } e ? Flag(e, "runnable") : null));
 
             AddTexts("KeyPoint", "QuestionId", questionId, Items(question, "keyPoints"));
-            AddLinks("InterviewQuestionLink", questionId, question);
+            AddLinks("InterviewQuestion_Link", questionId, question);
 
             int followUp = 0;
 
@@ -860,8 +860,8 @@ class Comparison
                 {
                     "Tutorial" or "TypeDefinition" => null,
                     "Quiz" or "InterviewQuestion" => (string)row["ModuleNodeId"],
-                    "QuizQuestion" or "QuizOption" or "QuizQuestionLink" => quizQuestions[Id(row, "QuestionId")],
-                    "KeyPoint" or "FollowUp" or "InterviewQuestionLink" => interviews[Id(row, "QuestionId")],
+                    "QuizQuestion" or "QuizOption" or "QuizQuestion_Link" => quizQuestions[Id(row, "QuestionId")],
+                    "KeyPoint" or "FollowUp" or "InterviewQuestion_Link" => interviews[Id(row, "QuestionId")],
                     _ => ModuleOf(tutorial, (string)row["NodeId"]),
                 };
 
