@@ -12,7 +12,6 @@ import {
     type FontOverrides,
     type FontSettingsState,
     HEADER_LEVELS,
-    HEADER_MIN_WEIGHT,
     normaliseAppSettings,
     normaliseCodeComments,
     normaliseCodeFullScreen,
@@ -130,9 +129,11 @@ function parseLayers(raw: StoredLayers | undefined): FontLayers {
     return foldMenuText({ ...choices, base });
 }
 
-/** The one old header weight, given to every level. The factory one was bold, which a header that follows still is. */
+/** The one old header weight, given to every level. The old factory one, bold, was nobody's choice, so it follows. */
+const OLD_FACTORY_HEADER_WEIGHT = 700;
+
 function oldHeaderWeights(weight: unknown) {
-    return weight === undefined || Number(weight) === HEADER_MIN_WEIGHT
+    return weight === undefined || Number(weight) === OLD_FACTORY_HEADER_WEIGHT
         ? {}
         : Object.fromEntries(HEADER_LEVELS.map((level) => [level, weight]));
 }

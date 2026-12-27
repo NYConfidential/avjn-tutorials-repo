@@ -1,5 +1,5 @@
 import type { ContentLevel } from "../../types/lesson";
-import { CODE_FONTS, type FontOption, nearestWeight, strongWeight, TEXT_FONTS } from "./fonts";
+import { CODE_FONTS, type FontOption, nearestWeight, TEXT_FONTS } from "./fonts";
 import { normaliseBackColor, normaliseHeadColor } from "./headColor";
 import { FACTORY_THEME, type Theme } from "./theme";
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
@@ -24,10 +24,6 @@ export const FACTORY_HEADING_SCALE = 100;
 export const ROW_SPACING_MIN = 50;
 export const ROW_SPACING_MAX = 150;
 export const ROW_SPACING_STEP = 5;
-/** The lesson headers are bold until chosen otherwise. */
-/** The lightest a heading that follows the Application is drawn: bold, as the headers always were. */
-export const HEADER_MIN_WEIGHT = 700;
-
 /**
  * What a code line too long for its box does. "auto" wraps it on narrow screens (phones, small tablets and a phone held
  * sideways), where scrolling sideways with a thumb is fiddly, and lets it scroll sideways on wider ones.
@@ -424,14 +420,14 @@ export function effectiveItemSize(layers: FontLayers, level: HeaderLevel): numbe
     return scaled(layers.base.itemSizes[level], layers.itemSizes[level]);
 }
 
-/** What a level's headers are drawn with: its own weight, or one that follows the Application and stays bold. */
+/** What a level's headers are drawn with: its own weight, or the Application's. */
 export function effectiveHeaderWeight(layers: FontLayers, level: HeaderLevel): number {
-    return layers.headerWeights[level] ?? Math.max(HEADER_MIN_WEIGHT, strongWeight(layers.app.weight));
+    return layers.headerWeights[level] ?? layers.app.weight;
 }
 
-/** As above for the rows of the contents menu, where module titles stand out as strong text does. */
+/** As above for the rows of the contents menu. */
 export function effectiveItemWeight(layers: FontLayers, level: HeaderLevel): number {
-    return layers.itemWeights[level] ?? (level === "module" ? strongWeight(layers.app.weight) : layers.app.weight);
+    return layers.itemWeights[level] ?? layers.app.weight;
 }
 
 /** What one "Same as default" box covers: fields of a tab's text, or one level's size and weight. */
