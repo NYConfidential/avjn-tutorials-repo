@@ -83,7 +83,7 @@ namespace AvjnTutorials.Api.Data
                 .HasKey(r => new { r.TutorialKey, r.NodeId, r.UsedIn, r.Position });
             modelBuilder.Entity<QuizRow>().ToTable("Quiz", "content")
                 .HasKey(r => new { r.TutorialKey, r.QuizId });
-            modelBuilder.Entity<QuizQuestionLinkRow>().ToTable("QuizQuestionLink", "content")
+            modelBuilder.Entity<QuizQuestionLinkRow>().ToTable("QuizQuestion_Link", "content")
                 .HasKey(r => new { r.TutorialKey, r.QuestionId, r.Position });
             modelBuilder.Entity<InterviewQuestionRow>().ToTable("InterviewQuestion", "content")
                 .HasKey(r => new { r.TutorialKey, r.QuestionId });
@@ -91,7 +91,7 @@ namespace AvjnTutorials.Api.Data
                 .HasKey(r => new { r.TutorialKey, r.QuestionId, r.Position });
             modelBuilder.Entity<FollowUpRow>().ToTable("FollowUp", "content")
                 .HasKey(r => new { r.TutorialKey, r.QuestionId, r.Position });
-            modelBuilder.Entity<InterviewQuestionLinkRow>().ToTable("InterviewQuestionLink", "content")
+            modelBuilder.Entity<InterviewQuestionLinkRow>().ToTable("InterviewQuestion_Link", "content")
                 .HasKey(r => new { r.TutorialKey, r.QuestionId, r.Position });
             modelBuilder.Entity<TypeDefinitionRow>().ToTable("TypeDefinition", "content")
                 .HasKey(r => new { r.TutorialKey, r.TypeKey });
