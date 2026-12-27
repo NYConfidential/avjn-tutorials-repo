@@ -7,7 +7,6 @@ import { HoldSlider } from "./HoldSlider";
 import { type ChoiceBox, PaintEditor, Swatch } from "./PaintEditor";
 import {
     BACK_GRADIENTS,
-    BACKGROUNDS,
     joinBack,
     joinParts,
     sampleBadge,
@@ -169,24 +168,32 @@ function HeaderChoices({ value, back, scheme, box, onChange }: ChoicesProps) {
                 sample={<Sample value={value} back={back} scheme={scheme} />}
                 onChange={(change) => {
                     // A color picked by hand shows as picked: a ready-made theme's soft, fading look is let go.
-                    const picked = change.colors && change.colors.join() !== parts.colors.join();
+                    // The same colors the other way round (Reverse) are no new pick.
+                    const picked = change.colors && change.colors.toSorted().join() !== parts.colors.toSorted().join();
                     const soft = parts.strength === STANDARD.strength && parts.fade === STANDARD.fade;
                     set(picked && soft ? { strength: 100, fade: 0, ...change } : change);
                 }}
                 look={(colors) => `linear-gradient(90deg,${colors})`}
-                swatches={(solid, pick) =>
-                    THEMES.filter((theme) => {
-                        const own = splitParts(theme.value).kind === "solid";
-                        return theme.value === "" || own === solid;
-                    }).map((theme) => (
-                        <Swatch
-                            key={theme.name}
-                            name={theme.name}
-                            pressed={pick ? pick.color === splitParts(theme.value).colors[0] : value === theme.value}
-                            color={sampleGradient(theme.value)}
-                            onClick={() => (pick ? pick.set(splitParts(theme.value).colors[0]) : onChange(theme.value))}
-                        />
-                    ))
+                themes={(reversed) =>
+                    THEMES.filter((theme) => theme.value === "" || splitParts(theme.value).kind !== "solid").map((theme) => {
+                        const own = splitParts(theme.value);
+
+                        const next =
+                            reversed && own.kind !== "solid"
+                                ? joinParts({ ...own, colors: own.colors.toReversed() })
+                                : theme.value;
+
+                        return (
+                            <Swatch
+                                key={theme.name}
+                                name={theme.name}
+                                titled
+                                pressed={value === next}
+                                color={sampleGradient(next)}
+                                onClick={() => onChange(next)}
+                            />
+                        );
+                    })
                 }
             >
                 <AmountField
@@ -227,18 +234,22 @@ function BackgroundChoices({ value, back, scheme, box, onChange }: ChoicesProps)
                 sample={<Sample value={value} back={back} scheme={scheme} />}
                 onChange={(change) => onChange(joinBack({ ...paint, ...change }))}
                 look={(colors) => backStyle(joinBack({ ...paint, kind: "linear", colors }), true).image || colors[0]}
-                swatches={(solid, pick) =>
-                    (solid ? BACKGROUNDS : BACK_GRADIENTS)
-                        .filter(fits)
-                        .map((theme) => (
+                themes={(reversed) =>
+                    BACK_GRADIENTS.filter(fits).map((theme) => {
+                        const own = splitBack(theme.value);
+                        const next = reversed ? joinBack({ ...own, colors: own.colors.toReversed() }) : theme.value;
+
+                        return (
                             <Swatch
                                 key={theme.name}
-                                name={dark && !theme.value ? "Black (default)" : theme.name}
-                                pressed={pick ? pick.color === (theme.value || plain) : back === theme.value}
-                                color={theme.value ? backStyle(theme.value, true).image || theme.value : plain}
-                                onClick={() => (pick ? pick.set(theme.value || plain) : onChange(theme.value))}
+                                name={theme.name}
+                                titled
+                                pressed={back === next}
+                                color={backStyle(next, true).image || next}
+                                onClick={() => onChange(next)}
                             />
-                        ))
+                        );
+                    })
                 }
             >
                 {hardToRead(back, dark) && (

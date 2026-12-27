@@ -143,22 +143,31 @@ export const BACK_GRADIENTS: readonly { name: string; value: string }[] = [
     ["Night", "linear,160,#0f1b30,#15384a"],
 ].map(([name, value]) => ({ name, value }));
 
-/** The rainbow of the solid swatches, red to blue: twelve hues, four to a block, with no purple. */
+/** The rainbow of the solid swatches, red to blue: two hues to a named group, with no purple. */
 const RAINBOW = [
-    [0, 14, 28, 40],
-    [52, 70, 100, 135],
-    [165, 188, 205, 225],
-];
+    ["Reds", 0, 14],
+    ["Oranges", 28, 40],
+    ["Yellows", 52, 70],
+    ["Greens", 100, 135],
+    ["Teals", 165, 188],
+    ["Blues", 205, 225],
+] as const;
 
 const hexGrays = (values: number[]) => values.map((v) => `#${v.toString(16).padStart(2, "0").repeat(3)}`);
 
 /**
- * The solid colors of a theme, four to a row: two rows of grays, then each hue in a column of its own from its
- * palest to its deepest. The light theme's are pale and bright, the dark theme's deep.
+ * The solid colors of a theme by group, the grays first. In a group of four to a row, the left pair is one hue and the
+ * right pair the next, each running from its palest to its deepest. The light theme's are pale and bright, the dark
+ * theme's deep.
  */
-const palette = (grays: number[], rows: number[]): readonly string[] => [
-    ...hexGrays(grays),
-    ...RAINBOW.flatMap((block) => rows.flatMap((lightness) => block.map((hue) => hslToHex(hue, 0.8, lightness)))),
+const palette = (grays: number[], levels: number[]) => [
+    { name: "Grays", colors: hexGrays(grays) },
+    ...RAINBOW.map(([name, ...hues]) => ({
+        name: name as string,
+        colors: [0, 2, 4].flatMap((row) =>
+            hues.flatMap((hue) => levels.slice(row, row + 2).map((lightness) => hslToHex(hue, 0.8, lightness))),
+        ),
+    })),
 ];
 
 /**
@@ -191,6 +200,30 @@ export const GRADIENT_PALETTE = {
     light: { 2: gradients(2, LIGHT_HUES, 35, LIGHT_ROWS), 3: gradients(3, LIGHT_HUES, 30, LIGHT_ROWS) },
     dark: { 2: gradients(2, DARK_HUES, 60, DARK_ROWS), 3: gradients(3, DARK_HUES, 45, DARK_ROWS) },
 };
+
+/** The hue up to which a ready-made gradient belongs to each group, by the color it starts from. */
+const GROUP_ENDS = [
+    ["Reds", 20],
+    ["Oranges", 48],
+    ["Yellows", 75],
+    ["Greens", 155],
+    ["Teals", 192],
+    ["Blues", 360],
+] as const;
+
+/** The ready-made gradients under the names of the solid color groups. */
+export function gradientGroups(all: readonly string[][]) {
+    return GROUP_ENDS.map(([name, end], i) => {
+        const from = i === 0 ? 0 : GROUP_ENDS[i - 1][1];
+
+        const colors = all.filter((each) => {
+            const [hue] = hexToHsl(each[0]);
+            return hue >= from && hue < end;
+        });
+
+        return { name, colors };
+    });
+}
 
 const LEVELS = [0.97, 0.91, 0.83, 0.72, 0.6, 0.48, 0.37, 0.27, 0.17, 0.08];
 

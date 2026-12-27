@@ -134,9 +134,10 @@ describe("header color", () => {
     });
 
     it("offers shades from white to dark of the color at hand", () => {
-        expect(PALETTE.light).toContain("#ffffff");
-        expect(PALETTE.dark).toContain("#000000");
-        expect(PALETTE.dark).not.toContain("#ffffff");
+        const all = (scheme: "light" | "dark") => PALETTE[scheme].flatMap((group) => group.colors);
+        expect(all("light")).toContain("#ffffff");
+        expect(all("dark")).toContain("#000000");
+        expect(all("dark")).not.toContain("#ffffff");
         const shades = shadesOf("#0f8a83");
         expect(contrast(shades[0], "#ffffff")).toBeLessThan(1.2);
         expect(contrast(shades[shades.length - 1], "#000000")).toBeLessThan(1.5);

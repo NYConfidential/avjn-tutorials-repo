@@ -2,6 +2,8 @@ import { Tag } from "../Tag";
 import { type ReactNode, useEffect, useRef } from "react";
 
 interface SwatchSectionProps {
+    /** Adds and removes a gradient color, beside the title. */
+    tools: ReactNode;
     /** The gradient's color buttons; none for a single color. */
     buttons: ReactNode;
     children: ReactNode;
@@ -11,7 +13,7 @@ interface SwatchSectionProps {
  * The swatches, as a part of their own. Its title and the color buttons stay right under the sample while the swatches
  * scroll, so that the sample and the color being picked remain at hand.
  */
-export function SwatchSection({ buttons, children }: SwatchSectionProps) {
+export function SwatchSection({ tools, buttons, children }: SwatchSectionProps) {
     const head = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -30,6 +32,7 @@ export function SwatchSection({ buttons, children }: SwatchSectionProps) {
             <section className="head-swatches" aria-label="Swatches">
                 <div ref={head} className="head-swatches-title">
                     <h3>Swatches</h3>
+                    {tools}
                     {buttons}
                 </div>
                 {children}

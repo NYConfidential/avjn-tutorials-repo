@@ -1,8 +1,19 @@
 import { Tag } from "../Tag";
+import { ColorGroup } from "./ColorGroup";
 import { HoldSlider } from "./HoldSlider";
 import { ShadeArea } from "./ShadeArea";
 import { SwatchSection } from "./SwatchSection";
-import { fromNumbers, GRADIENT_PALETTE, type Paint, PALETTE, parseCode, shadesOf, toNumbers, variationsOf } from "./themes";
+import {
+    fromNumbers,
+    GRADIENT_PALETTE,
+    gradientGroups,
+    type Paint,
+    PALETTE,
+    parseCode,
+    shadesOf,
+    toNumbers,
+    variationsOf,
+} from "./themes";
 import { type CSSProperties, type ReactNode, useId, useState } from "react";
 
 interface PaintEditorProps {
@@ -10,8 +21,8 @@ interface PaintEditorProps {
     /** The theme being set up, whose standard swatches are offered. */
     scheme: "light" | "dark";
     onChange: (change: Partial<Paint>) => void;
-    /** The named ready-made choices: single colors, or gradients. With pick, a tap gives it the single color. */
-    swatches: (solid: boolean, pick?: { color: string; set: (color: string) => void }) => ReactNode;
+    /** The ready-made gradients that have names, mirrored when asked. */
+    themes: (reversed: boolean) => ReactNode;
     /** How a set of colors looks as a swatch. */
     look: (colors: string[]) => string;
     /** The box of choices: what is picked in it above the kind, and whether it is open. */
@@ -44,7 +55,7 @@ const DIRECTIONS = [
 ];
 
 /** A color picker for a single color or a gradient of two or three. */
-export function PaintEditor({ paint, scheme, onChange, swatches, look, box, sample, children }: PaintEditorProps) {
+export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample, children }: PaintEditorProps) {
     const { kind, angle, colors } = paint;
     const [at, setAt] = useState(0);
     const index = Math.min(at, colors.length - 1);
@@ -57,7 +68,14 @@ export function PaintEditor({ paint, scheme, onChange, swatches, look, box, samp
     const stop = Math.min(at, stops.length - 1);
     const angleId = useId();
     const current = stops[stop];
-    const [solidsOpen, setSolidsOpen] = useState(true);
+    // Every ready-made gradient runs the other way while this is on, as does the one in use.
+    const [reversed, setReversed] = useState(false);
+    const mirrored = (each: readonly string[]) => (reversed ? [...each].reverse() : [...each]);
+
+    function reverse() {
+        setReversed(!reversed);
+        onChange({ kind: solid ? "linear" : kind, colors: [...stops].reverse() });
+    }
     // How the gradient runs, for the box's title.
     const way = kind === "radial" ? "Radial" : (DIRECTIONS.find((each) => each.angle === angle)?.name ?? `${angle}\u00b0`);
 
@@ -153,20 +171,10 @@ export function PaintEditor({ paint, scheme, onChange, swatches, look, box, samp
                 {children}
 
                 <SwatchSection
-                    buttons={
+                    tools={
                         gradient && (
-                            <div className="head-stops" role="group" aria-label="Gradient colors">
-                                {stops.map((each, i) => (
-                                    <Choice
-                                        key={i}
-                                        label={`${i + 1}`}
-                                        name={`Color ${i + 1}`}
-                                        pressed={stop === i}
-                                        onClick={() => setAt(i)}
-                                    >
-                                        <span aria-hidden="true" style={{ background: each }} />
-                                    </Choice>
-                                ))}
+                            <div className="head-tools">
+                                <Choice label={"\u21c4 Reverse"} name="Reverse" pressed={reversed} onClick={reverse} />
                                 <Choice
                                     label="+"
                                     name="Add a color"
@@ -188,73 +196,105 @@ export function PaintEditor({ paint, scheme, onChange, swatches, look, box, samp
                             </div>
                         )
                     }
+                    buttons={
+                        gradient && (
+                            <div className="head-stops" role="group" aria-label="Gradient colors">
+                                {stops.map((each, i) => (
+                                    <Choice
+                                        key={i}
+                                        label={`${i + 1}`}
+                                        name={`Color ${i + 1}`}
+                                        pressed={stop === i}
+                                        onClick={() => setAt(i)}
+                                    >
+                                        <span aria-hidden="true" style={{ background: each }} />
+                                    </Choice>
+                                ))}
+                            </div>
+                        )
+                    }
                 >
-                    <details
-                        className="description head-solids"
-                        open={solidsOpen}
-                        onToggle={(e) => setSolidsOpen(e.currentTarget.open)}
-                    >
-                        <summary>Solid colors</summary>
-                        <h4>{gradient ? `Shades of color ${stop + 1}` : "Shades of your color"}</h4>
-                        <div className="head-themes head-mine" role="group" aria-label="Your shades">
-                            {shadesOf(current).map((each, i) => (
-                                <Swatch
-                                    key={i}
-                                    name={`Shade ${i + 1}`}
-                                    pressed={each === current}
-                                    color={each}
-                                    onClick={() => setColor(each)}
-                                />
-                            ))}
-                        </div>
-                        <h4>Named</h4>
-                        <div className="head-themes" role="group" aria-label="Ready-made colors">
-                            {swatches(true, gradient ? { color: current, set: setColor } : undefined)}
-                        </div>
-                        <h4>Rainbow</h4>
-                        <div className="head-themes" role="group" aria-label="Standard colors">
-                            {PALETTE[scheme].map((each) => (
-                                <Swatch
-                                    key={each}
-                                    name={each}
-                                    pressed={current === each}
-                                    color={each}
-                                    onClick={() => setColor(each)}
-                                />
-                            ))}
-                        </div>
-                    </details>
+                    <ColorGroup name="Solid colors" className="head-solids" startOpen>
+                        <ColorGroup name={gradient ? `Shades of color ${stop + 1}` : "Shades of your color"} startOpen>
+                            <div className="head-themes head-mine" role="group" aria-label="Your shades">
+                                {shadesOf(current).map((each, i) => (
+                                    <Swatch
+                                        key={i}
+                                        name={`Shade ${i + 1}`}
+                                        pressed={each === current}
+                                        color={each}
+                                        onClick={() => setColor(each)}
+                                    />
+                                ))}
+                            </div>
+                        </ColorGroup>
+                        {PALETTE[scheme].map((group) => (
+                            <ColorGroup key={group.name} name={group.name} startOpen={group.colors.includes(current)}>
+                                <div className="head-themes" role="group" aria-label={group.name}>
+                                    {group.colors.map((each) => (
+                                        <Swatch
+                                            key={each}
+                                            name={each}
+                                            pressed={current === each}
+                                            color={each}
+                                            onClick={() => setColor(each)}
+                                        />
+                                    ))}
+                                </div>
+                            </ColorGroup>
+                        ))}
+                    </ColorGroup>
 
                     {gradient && (
                         <>
-                            <h4>Gradients of {stops.length} colors</h4>
-                            <div className="head-themes head-wide" role="group" aria-label="Standard gradients">
-                                {GRADIENT_PALETTE[scheme][stops.length === 3 ? 3 : 2].map((each) => (
-                                    <Swatch
-                                        key={each.join()}
-                                        name={each.join(" to ")}
-                                        pressed={each.join() === stops.join()}
-                                        color={look(each)}
-                                        onClick={() => onChange({ kind: solid ? "linear" : kind, colors: each })}
-                                    />
+                            <ColorGroup
+                                key={stops.length}
+                                name={`Gradients of ${stops.length} colors`}
+                                className="head-gradients"
+                                startOpen
+                            >
+                                {gradientGroups(GRADIENT_PALETTE[scheme][stops.length === 3 ? 3 : 2]).map((group) => (
+                                    <ColorGroup
+                                        key={group.name}
+                                        name={group.name}
+                                        startOpen={group.colors.some((each) => mirrored(each).join() === stops.join())}
+                                    >
+                                        <div
+                                            className="head-themes head-wide"
+                                            role="group"
+                                            aria-label={`${group.name} gradients`}
+                                        >
+                                            {group.colors.map(mirrored).map((each) => (
+                                                <Swatch
+                                                    key={each.join()}
+                                                    name={each.join(" to ")}
+                                                    pressed={each.join() === stops.join()}
+                                                    color={look(each)}
+                                                    onClick={() => onChange({ kind: solid ? "linear" : kind, colors: each })}
+                                                />
+                                            ))}
+                                        </div>
+                                    </ColorGroup>
                                 ))}
-                            </div>
-                            <h4>Named gradients</h4>
-                            <div className="head-themes head-wide" role="group" aria-label="Ready-made gradients">
-                                {swatches(false)}
-                            </div>
-                            <h4>Shades of your gradient</h4>
-                            <div className="head-themes head-mine" role="group" aria-label="Your gradient shades">
-                                {variationsOf(stops).map((each, i) => (
-                                    <Swatch
-                                        key={i}
-                                        name={`Gradient shade ${i + 1}`}
-                                        pressed={each === stops}
-                                        color={look(each)}
-                                        onClick={() => onChange({ kind: solid ? "linear" : kind, colors: each })}
-                                    />
-                                ))}
-                            </div>
+                            </ColorGroup>
+                            <ColorGroup name="Themes" className="head-gradients">
+                                <div className="head-themes head-wide head-titled" role="group" aria-label="Themes">
+                                    {themes(reversed)}
+                                </div>
+                            </ColorGroup>
+                            <ColorGroup name="Shades of your gradient" className="head-gradients" startOpen>
+                                <div className="head-themes head-mine" role="group" aria-label="Your gradient shades">
+                                    {variationsOf(stops).map((each, i) => (
+                                        <Swatch
+                                            key={i}
+                                            name={`Gradient shade ${i + 1}`}
+                                            pressed={each === stops}
+                                            color={look(each)}
+                                            onClick={() => onChange({ kind: solid ? "linear" : kind, colors: each })}
+                                        />
+                                    ))}
+                                </div>
+                            </ColorGroup>
                         </>
                     )}
                 </SwatchSection>
@@ -265,15 +305,18 @@ export function PaintEditor({ paint, scheme, onChange, swatches, look, box, samp
 
 interface SwatchProps {
     name: string;
+    /** Whether the name is written under the color, not only read out and shown on hover. */
+    titled?: boolean;
     pressed?: boolean;
     color: string;
     onClick: () => void;
 }
 
-export function Swatch({ name, pressed, color, onClick }: SwatchProps) {
+export function Swatch({ name, titled, pressed, color, onClick }: SwatchProps) {
     return (
         <button type="button" className="reset-button" aria-label={name} title={name} aria-pressed={pressed} onClick={onClick}>
             <span aria-hidden="true" style={{ background: color }} />
+            {titled && name}
         </button>
     );
 }
