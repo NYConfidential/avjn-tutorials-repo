@@ -283,6 +283,11 @@ function App() {
                                     <Suspense>
                                         <AssessmentPage />
                                     </Suspense>
+                                ) : !data && (!sidebarOpen || isStacked()) ? (
+                                    // Where the menu is hidden, or fills the screen, the page has to say it too.
+                                    <StatusMessage tone={status === "failed" ? "error" : "info"}>
+                                        {status === "failed" ? error : loadingText}
+                                    </StatusMessage>
                                 ) : (
                                     <LessonPage onPick={onPick} />
                                 )}

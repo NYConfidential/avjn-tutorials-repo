@@ -1,4 +1,4 @@
-import { loadTutorialListFromApi } from "../../app/data/api";
+import { loadTutorialListPatiently } from "../../app/data/api";
 
 /** The last answer, kept so the API isn't asked on every visit: asking wakes the free database. */
 const STORAGE_KEY = "tutorial:sync-check:2";
@@ -44,7 +44,7 @@ export function askApi(): Promise<SyncAnswer> {
 
 async function ask(): Promise<SyncAnswer> {
     // The page's own request: it is left to finish, as its answer is kept.
-    const listed = await loadTutorialListFromApi(new AbortController().signal);
+    const listed = await loadTutorialListPatiently();
 
     // An API that sends no fingerprints at all can't tell, which is not the same as being behind.
     const behind = listed.some((t) => t.contentHash !== undefined)

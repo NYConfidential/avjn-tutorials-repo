@@ -1,4 +1,5 @@
-import { fetchJson, type LoadStatus } from "../../app/content";
+import type { LoadStatus } from "../../app/content";
+import { fetchChosen } from "../../app/data/chosen";
 import type { RootState } from "../../app/store";
 import type { InterviewFile, QuizFile } from "../../types/assessment";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
@@ -20,7 +21,7 @@ const initialState: AssessmentsState = {
     byFile: {},
 };
 
-export const fetchAssessmentFile = createAsyncThunk("assessments/fetch", (file: string) => fetchJson<AssessmentData>(file), {
+export const fetchAssessmentFile = createAsyncThunk("assessments/fetch", (file: string) => fetchChosen<AssessmentData>(file), {
     condition: (file, { getState }) => {
         const entry = (getState() as RootState).assessments.byFile[file];
 

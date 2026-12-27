@@ -48,7 +48,10 @@ describe("a module's lessons with the switch on API", () => {
         await loading;
 
         expect(entry().content?.title).toBe("From the API");
-        expect(apiCalls()).toEqual([expect.stringMatching(/\/tutorials\/[^/]+\/lessons\/1$/)]);
+        expect(apiCalls()).toEqual([
+            expect.stringMatching(/\/tutorials\/[^/]+\/lessons\/1$/),
+            expect.stringMatching(/\/tutorials\/[^/]+\/types$/),
+        ]);
     });
 
     it("come from the file when the API has none (404)", async () => {
@@ -75,7 +78,7 @@ describe("a module's lessons with the switch on API", () => {
         await loading;
 
         expect(entry().content?.title).toBe("From the file");
-        expect(AbortSignal.timeout).toHaveBeenCalledWith(120_000);
+        expect(AbortSignal.timeout).toHaveBeenCalledWith(10_000);
     });
 
     it("say the server is waking up when the wait is long", () => {

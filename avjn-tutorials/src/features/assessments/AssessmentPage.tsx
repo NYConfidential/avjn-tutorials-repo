@@ -12,6 +12,7 @@ import { showDeepLinkTarget } from "../outline/deepLinks";
 import { LevelLabel } from "../outline/LevelLabel";
 import { ASSESSMENT_NAMES } from "../outline/levelLabels";
 import { fetchAssessmentFile } from "./assessmentsSlice";
+import { FromFilesNote } from "./FromFilesNote";
 import { InterviewPage } from "./InterviewPage";
 import { QuizzesPage } from "./QuizzesPage";
 import { useEffect, useRef } from "react";
@@ -101,6 +102,7 @@ export function AssessmentPage() {
                         <LevelLabel id={id} reveal /> <span>{ASSESSMENT_NAMES[kind]}</span>
                     </h2>
                 </Tag>
+                {entry?.data?.fromFiles && <FromFilesNote />}
                 {body}
             </div>
         </Tag>

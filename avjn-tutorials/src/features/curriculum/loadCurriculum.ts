@@ -1,5 +1,4 @@
 /** Picks where the open tutorial's modules come from. */
-import { loadCurriculumFromApi } from "../../app/data/api";
 import { loadCurriculumFromJson } from "../../app/data/json";
 import { apiChosen } from "../../app/data/source";
 import type { Curriculum } from "../../types/curriculum";
@@ -18,6 +17,7 @@ export async function loadCurriculum(): Promise<LoadedCurriculum> {
     }
 
     try {
+        const { loadCurriculumFromApi } = await import("../../app/data/api");
         return { curriculum: await loadCurriculumFromApi(), source: "api" };
     } catch (error) {
         console.warn("Could not load the modules from the API", error);
