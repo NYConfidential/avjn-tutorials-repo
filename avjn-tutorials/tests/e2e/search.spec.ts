@@ -26,6 +26,16 @@ test("searches everywhere by default and lists what is picked", async ({ page })
 
     await page.getByRole("searchbox").fill("class");
     await expect(page.getByRole("status").filter({ hasText: /^1 of \d+/ })).toBeVisible();
+
+    // The first match comes right under the search card, and the box keeps the cursor.
+    await expect
+        .poll(async () => {
+            const card = await page.locator(".app-sidebar .searchbox-top").boundingBox();
+            const row = await page.locator(".app-sidebar .hit-current").first().boundingBox();
+            return Math.abs(row!.y - (card!.y + card!.height));
+        })
+        .toBeLessThan(3);
+    await expect(page.getByRole("searchbox")).toBeFocused();
 });
 
 test("over a lesson it searches that page first, then elsewhere", async ({ page }) => {

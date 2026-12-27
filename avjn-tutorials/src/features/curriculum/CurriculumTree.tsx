@@ -321,57 +321,65 @@ export function CurriculumTree({ modules, onPick }: Props) {
         }
     });
 
-    // Previous and Next bring their match into view. A new search does too, but only where the menu scrolls on its
-    // own: on a phone that would move the page while the reader types.
+    // A new search brings its first match to the very top, right under the search card, and ‹ and › bring theirs into
+    // view. "Elsewhere" lands on the first match too, with the focus, so that no keyboard opens.
     const currentHit = search.hits[search.index]?.id;
     const shownHit = useRef("");
     const toFirst = useAppSelector((state) => state.search.toFirst);
 
-    // "Elsewhere" lands on the first match: right under the search card, with the focus, so no keyboard opens.
     useEffect(() => {
-        if (!toFirst || !currentHit) {
+        if (!currentHit) {
             return;
         }
 
-        if (search.index !== 0) {
+        if (toFirst && search.index !== 0) {
             search.restart();
             return;
         }
 
-        // A moment for the card to measure itself and the paths to the match to open.
-        const timer = window.setTimeout(() => {
-            const item = treeRef.current?.querySelector<HTMLElement>(`[data-id="${currentHit}"]`);
+        const fresh = search.moves === 0 || toFirst;
+        // Files still arriving put rows above a new search's first match, so it is brought up again.
+        const at = `${search.key}|${search.moves}|${fresh ? `${currentHit}|${search.loading}` : ""}`;
 
-            if (item) {
+        if (!toFirst && shownHit.current === at) {
+            return;
+        }
+
+        const show = () => {
+            const item = treeRef.current?.querySelector<HTMLElement>(`[data-id="${currentHit}"]`);
+            const row = item?.querySelector<HTMLElement>(":scope > .tree-row");
+            const sidebar = treeRef.current?.closest<HTMLElement>(".app-sidebar");
+
+            if (!item || !row || !sidebar) {
+                return;
+            }
+
+            shownHit.current = at;
+
+            if (toFirst) {
                 item.focus({ preventScroll: true });
-                const first = item.querySelector<HTMLElement>(":scope > .tree-row")!;
-                // Flush under the card, without the room other steps leave above a match.
-                first.style.scrollMarginTop = "var(--search-height, 0px)";
-                first.scrollIntoView({ block: "start" });
-                first.style.scrollMarginTop = "";
                 dispatch(firstShown());
             }
-        }, 100);
 
+            // Behind a page's search, the menu moves only where it scrolls on its own: not the page being read.
+            if (fresh && (searchOpen || toFirst)) {
+                // Flush under the card, without the room other steps leave above a match.
+                row.style.scrollMarginTop = "var(--search-height, 0px)";
+                row.scrollIntoView({ block: "start" });
+                row.style.scrollMarginTop = "";
+            } else if (!fresh || sidebar.scrollHeight > sidebar.clientHeight) {
+                row.scrollIntoView({ block: "nearest" });
+            }
+        };
+
+        if (!fresh) {
+            show();
+            return;
+        }
+
+        // A moment for the card to measure itself and the paths to the match to open.
+        const timer = window.setTimeout(show, 100);
         return () => window.clearTimeout(timer);
-    });
-
-    useEffect(() => {
-        const row = currentHit ? treeRef.current?.querySelector<HTMLElement>(`[data-id="${currentHit}"] > .tree-row`) : null;
-        const sidebar = treeRef.current?.closest<HTMLElement>(".app-sidebar");
-        const at = `${search.key}|${search.moves}`;
-
-        if (!row || !sidebar || shownHit.current === at) {
-            return;
-        }
-
-        shownHit.current = at;
-
-        if (search.moves === 0 && sidebar.scrollHeight <= sidebar.clientHeight) {
-            return;
-        }
-
-        row.scrollIntoView({ block: "nearest" });
     });
 
     function loadContent(item: MenuItem) {
