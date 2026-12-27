@@ -8,8 +8,8 @@ test("A theme color shows at once, can be applied and is kept", async ({ page })
 
     const picker = page.getByRole("dialog", { name: "Theme color" });
     await picker.getByRole("button", { name: "Gradient" }).click();
-    await picker.locator("summary", { hasText: "Themes" }).click();
-    await picker.getByRole("button", { name: "Lagoon" }).click();
+    await picker.locator("summary", { hasText: "Themes of 2 colors" }).click();
+    await picker.getByRole("button", { name: "Lagoon", exact: true }).click();
     const headBg = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--head-bg"));
     await expect.poll(headBg).toContain("#0f8a83");
     // The button that opened the window is painted like the headings.
@@ -80,8 +80,8 @@ test("The background has a color of its own, which leaves the headings alone", a
     await solid("#e2f6ea");
     await expect.poll(painted).toEqual(["rgb(226, 246, 234)", "light", ""]);
     await picker.getByRole("button", { name: "Gradient" }).click();
-    await picker.locator("summary", { hasText: "Themes" }).click();
-    await picker.getByRole("button", { name: "Sea" }).click();
+    await picker.locator("summary", { hasText: "Themes of 2 colors" }).click();
+    await picker.getByRole("button", { name: "Sea", exact: true }).click();
     await picker.getByRole("button", { name: "Vertical" }).click();
     await expect(picker.locator(".head-choices > summary")).toContainText("Gradient \u00b7 Vertical");
     await expect
@@ -237,4 +237,19 @@ test("A swatch sets only the picked gradient color, under a Swatches title that 
     const sample = (await picker.getByRole("group", { name: "Preview" }).boundingBox())!;
     const bar = (await picker.locator(".head-swatches-title").boundingBox())!;
     expect(Math.abs(bar.y - (sample.y + sample.height))).toBeLessThan(2);
+});
+
+test("A theme of three colors keeps all three color buttons", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Options" }).first().click();
+    await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme color" }).click();
+    const picker = page.getByRole("dialog", { name: "Theme color" });
+    await picker.locator("summary", { hasText: "Themes of 3 colors" }).click();
+    await picker.getByRole("button", { name: "Rainbow" }).click();
+    await expect(picker.getByRole("button", { name: "Color 3" })).toBeVisible();
+    await expect(picker.getByRole("button", { name: "Rainbow" })).toHaveAttribute("aria-pressed", "true");
+    // One of two colors sets two.
+    await picker.locator("summary", { hasText: "Themes of 2 colors" }).click();
+    await picker.getByRole("button", { name: "Coral", exact: true }).click();
+    await expect(picker.getByRole("button", { name: "Color 3" })).toBeHidden();
 });

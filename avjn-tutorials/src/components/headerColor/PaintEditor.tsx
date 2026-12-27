@@ -22,8 +22,8 @@ interface PaintEditorProps {
     /** The theme being set up, whose standard swatches are offered. */
     scheme: "light" | "dark";
     onChange: (change: Partial<Paint>) => void;
-    /** The ready-made gradients that have names, mirrored when asked. */
-    themes: (reversed: boolean) => ReactNode;
+    /** The ready-made gradients that have names, of as many colors as asked, mirrored when asked. */
+    themes: (count: 2 | 3, reversed: boolean) => ReactNode;
     /** How a set of colors looks as a swatch. */
     look: (colors: string[]) => string;
     /** The box of choices: what is picked in it above the kind, and whether it is open. */
@@ -222,6 +222,24 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
                         )
                     }
                 >
+                    {([3, 2] as const).map((count) => (
+                        <ColorGroup
+                            key={count}
+                            name={`Themes of ${count} colors`}
+                            className="head-themed"
+                            startOpen={gradient && stops.length === count}
+                            fresh
+                        >
+                            <div
+                                className="head-themes head-wide head-titled"
+                                role="group"
+                                aria-label={`Themes of ${count} colors`}
+                            >
+                                {themes(count, reversed)}
+                            </div>
+                        </ColorGroup>
+                    ))}
+
                     <ColorGroup name="Solid colors" className="head-solids" startOpen>
                         <ColorGroup name={gradient ? `Shades of color ${stop + 1}` : "Shades of your color"} startOpen>
                             <div className="head-themes head-mine" role="group" aria-label="Your shades">
@@ -281,11 +299,6 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
                                         </div>
                                     </ColorGroup>
                                 ))}
-                            </ColorGroup>
-                            <ColorGroup name="Themes" className="head-gradients">
-                                <div className="head-themes head-wide head-titled" role="group" aria-label="Themes">
-                                    {themes(reversed)}
-                                </div>
                             </ColorGroup>
                             <ColorGroup name="Shades of your gradient" className="head-gradients" startOpen>
                                 <div className="head-themes head-mine" role="group" aria-label="Your gradient shades">

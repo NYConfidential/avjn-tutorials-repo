@@ -1,3 +1,4 @@
+import { PRESETS } from "../../src/components/headerColor/presets";
 import {
     BACK_GRADIENTS,
     headColorName,
@@ -163,5 +164,26 @@ describe("header color", () => {
         expect(parseCode("0F8A83")).toBe("#0f8a83");
         expect(parseCode("#ffffff")).toBe("#ffffff");
         expect(parseCode("#12")).toBeNull();
+    });
+});
+
+describe("Ready-made themes", () => {
+    it("are many, each with its own name, as many colors as its list says, and no purple", () => {
+        for (const scheme of ["light", "dark"] as const) {
+            const names = [...PRESETS[scheme][2], ...PRESETS[scheme][3]].map((preset) => preset.name);
+            expect(new Set(names).size).toBe(names.length);
+            for (const count of [2, 3] as const) {
+                expect(PRESETS[scheme][count].length).toBeGreaterThanOrEqual(32);
+                for (const { name, colors } of PRESETS[scheme][count]) {
+                    expect(colors, name).toHaveLength(count);
+                    for (const color of colors) {
+                        expect(color, name).toMatch(/^#[0-9a-f]{6}$/);
+                        const [red, green, blue] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
+                        // Purple: red and blue both well above green.
+                        expect(Math.min(red, blue) - green > 40 && blue > red * 0.8, `${name} ${color}`).toBe(false);
+                    }
+                }
+            }
+        }
     });
 });
