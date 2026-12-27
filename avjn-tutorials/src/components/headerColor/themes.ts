@@ -201,6 +201,30 @@ export const GRADIENT_PALETTE = {
     dark: { 2: gradients(2, DARK_HUES, 60, DARK_ROWS), 3: gradients(3, DARK_HUES, 45, DARK_ROWS) },
 };
 
+/** The hue up to which a ready-made gradient belongs to each group, by the color it starts from. */
+const GROUP_ENDS = [
+    ["Reds", 20],
+    ["Oranges", 48],
+    ["Yellows", 75],
+    ["Greens", 155],
+    ["Teals", 192],
+    ["Blues", 360],
+] as const;
+
+/** The ready-made gradients under the names of the solid color groups. */
+export function gradientGroups(all: readonly string[][]) {
+    return GROUP_ENDS.map(([name, end], i) => {
+        const from = i === 0 ? 0 : GROUP_ENDS[i - 1][1];
+
+        const colors = all.filter((each) => {
+            const [hue] = hexToHsl(each[0]);
+            return hue >= from && hue < end;
+        });
+
+        return { name, colors };
+    });
+}
+
 const LEVELS = [0.97, 0.91, 0.83, 0.72, 0.6, 0.48, 0.37, 0.27, 0.17, 0.08];
 
 const nearest = (lightness: number) =>

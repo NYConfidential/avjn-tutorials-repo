@@ -8,6 +8,7 @@ test("A theme color shows at once, can be applied and is kept", async ({ page })
 
     const picker = page.getByRole("dialog", { name: "Theme color" });
     await picker.getByRole("button", { name: "Gradient" }).click();
+    await picker.locator("summary", { hasText: "Themes" }).click();
     await picker.getByRole("button", { name: "Lagoon" }).click();
     const headBg = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--head-bg"));
     await expect.poll(headBg).toContain("#0f8a83");
@@ -79,6 +80,7 @@ test("The background has a color of its own, which leaves the headings alone", a
     await solid("#e2f6ea");
     await expect.poll(painted).toEqual(["rgb(226, 246, 234)", "light", ""]);
     await picker.getByRole("button", { name: "Gradient" }).click();
+    await picker.locator("summary", { hasText: "Themes" }).click();
     await picker.getByRole("button", { name: "Sea" }).click();
     await picker.getByRole("button", { name: "Vertical" }).click();
     await expect(picker.locator(".head-choices > summary")).toContainText("Gradient \u00b7 Vertical");
@@ -185,17 +187,17 @@ test("A swatch sets only the picked gradient color, under a Swatches title that 
     const picker = page.getByRole("dialog", { name: "Theme color" });
     await picker.getByRole("button", { name: "Gradient" }).click();
     await picker.getByRole("button", { name: "Add a color" }).click();
-    const gradients = picker.getByRole("group", { name: "Standard gradients" }).getByRole("button");
+    const gradients = picker.locator(".head-gradients .head-group button");
     await expect(gradients).toHaveCount(40);
     await expect(gradients.first()).toHaveAttribute("aria-label", /^#\w+ to #\w+ to #\w+$/);
-    await expect(picker.locator(".head-group button")).toHaveCount(80);
+    await expect(picker.locator(".head-solids .head-group:not(:first-of-type) button")).toHaveCount(80);
 
     const hex = picker.getByRole("textbox", { name: "Hex" });
     // Each group of solid colors has a box of its own.
     for (const name of ["Grays", "Reds", "Greens", "Blues"]) {
-        await picker.locator(".head-group > summary", { hasText: name }).click();
+        await picker.locator(".head-solids .head-group > summary", { hasText: name }).click();
     }
-    const swatches = picker.locator(".head-group").getByRole("button");
+    const swatches = picker.locator(".head-solids .head-group:not(:first-of-type)").getByRole("button");
     const picked: string[] = [];
     for (const [number, at] of [
         [1, 9],
