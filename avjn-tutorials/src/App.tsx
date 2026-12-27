@@ -1,7 +1,6 @@
 import "./App.css";
 import { useAppDispatch, useAppSelector } from "./app/hooks";
 import { tutorial, tutorialUrl } from "./app/tutorials";
-import { AppVersion } from "./components/AppVersion";
 import { StatusMessage } from "./components/StatusMessage";
 import { Tag } from "./components/Tag";
 import { UpdateBar } from "./components/UpdateBar";
@@ -166,7 +165,6 @@ function App() {
                                     </button>
                                 </Tag>
                             </h1>
-                            <AppVersion />
                         </div>
                         <nav className="app-header-links" aria-label="App">
                             <Tag name="HomeLink">
