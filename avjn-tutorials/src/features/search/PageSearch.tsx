@@ -14,8 +14,7 @@ export function PageSearch({ onElsewhere }: { onElsewhere: () => void }) {
     const options = useSearchOptions("page");
     const elsewhere = useAppSelector((state) => state.search.elsewhere);
     const nothing = useAppSelector((state) => nothingPicked(state.search.options));
-    const { active, count, index, walking, first, step, error } = usePageSearch();
-    const away = { label: `Elsewhere${active ? ` (${elsewhere})` : ""}`, onClick: onElsewhere };
+    const { active, count, index, step, error } = usePageSearch();
 
     function status(): string {
         if (error) {
@@ -44,25 +43,16 @@ export function PageSearch({ onElsewhere }: { onElsewhere: () => void }) {
                     minLength={MIN_LENGTH}
                     onChange={(value) => dispatch(queryChanged(value))}
                     onClose={() => dispatch(searchClosed())}
-                    onStep={walking ? step : first}
+                    onStep={step}
+                    canStep={count > 0}
+                    // The way out stands on the first match, and when the page has none.
+                    extra={
+                        index === 0 || !count
+                            ? { label: `Elsewhere${active ? ` (${elsewhere})` : ""}`, onClick: onElsewhere }
+                            : undefined
+                    }
                     status={status()}
                     warning={nothing ? NOTHING_PICKED : undefined}
-                    actions={
-                        walking && count
-                            ? [
-                                  // On the first match there is nothing before it, so the way out stands there.
-                                  index === 0 ? away : { label: "‹ Previous", onClick: () => step(-1) },
-                                  { label: "Next ›", onClick: () => step(1) },
-                              ]
-                            : [
-                                  away,
-                                  {
-                                      label: `On this page${active ? ` (${count})` : ""}`,
-                                      onClick: first,
-                                      disabled: !count,
-                                  },
-                              ]
-                    }
                     options={options}
                 />
             </div>

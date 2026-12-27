@@ -12,7 +12,6 @@ function onPhoneChange(listener: () => void) {
 interface SearchAction {
     label: string;
     onClick: () => void;
-    disabled?: boolean;
 }
 
 interface SearchBoxProps {
@@ -26,13 +25,14 @@ interface SearchBoxProps {
     minLength: number;
     onChange: (value: string) => void;
     onClose: () => void;
-    /** Enter in the box goes to the next match, Shift+Enter to the one before. */
+    /** The ‹ and › buttons and Enter step through the matches. Using a button closes the options. */
     onStep: (by: 1 | -1) => void;
-    /** The two buttons under the status, left and right, such as Previous and Next. Using one closes the options. */
-    actions: [SearchAction, SearchAction];
+    canStep: boolean;
+    /** A button under the steps, such as "Elsewhere (8)", shown only when given. */
+    extra?: SearchAction;
     /** What stops the search from running, shown in a red box. */
     warning?: string;
-    /** The line under the box, such as "2 of 9". */
+    /** What stands between ‹ and ›, such as "2 of 9". */
     status: ReactNode;
     /** Short notes under the status. */
     notes?: ReactNode;
@@ -46,7 +46,7 @@ interface SearchBoxProps {
 }
 
 /**
- * A bordered search card: a header with Close, the box, a status line, two buttons, the options bar and any
+ * A bordered search card: a header with Close, the box, ‹ and › with the status between them, the options bar and any
  * footer. All but the footer stays pinned while what is below scrolls; the pinned height is left in --search-height on
  * the card's parent, so the parent can scroll matches clear of it. A tap on the header brings the card to the top.
  *
@@ -86,12 +86,21 @@ export function SearchBox(props: SearchBoxProps) {
         </Tag>
     );
 
-    const [left, right] = props.actions;
+    function use(act: () => void) {
+        setOpen(false);
+        act();
+    }
 
-    const action = (tag: string, { label, onClick, disabled }: SearchAction) => (
+    const arrow = (tag: string, label: string, by: 1 | -1, glyph: string) => (
         <Tag name={tag}>
-            <button type="button" className="searchbox-action" disabled={disabled} onClick={onClick}>
-                {label}
+            <button
+                type="button"
+                className="searchbox-button searchbox-step"
+                aria-label={label}
+                disabled={!props.canStep}
+                onClick={() => use(() => props.onStep(by))}
+            >
+                {glyph}
             </button>
         </Tag>
     );
@@ -154,17 +163,24 @@ export function SearchBox(props: SearchBoxProps) {
                         {compact && close}
                     </div>
                     <div className="searchbox-info">
+                        {arrow("PreviousButton", "Previous match", -1, "‹")}
                         <Tag name="Status">
                             <p className="searchbox-status" role="status">
                                 {props.status}
                             </p>
                         </Tag>
+                        {arrow("NextButton", "Next match", 1, "›")}
                     </div>
                     {props.notes}
-                    <div className="searchbox-actions" onClickCapture={() => setOpen(false)}>
-                        {action("PreviousButton", left)}
-                        {action("NextButton", right)}
-                    </div>
+                    {props.extra && (
+                        <div className="searchbox-extra">
+                            <Tag name="ElsewhereButton">
+                                <button type="button" className="searchbox-action" onClick={() => use(props.extra!.onClick)}>
+                                    {props.extra.label}
+                                </button>
+                            </Tag>
+                        </div>
+                    )}
                     {props.warning && (
                         <p className="searchbox-warning" role="alert">
                             {props.warning}
