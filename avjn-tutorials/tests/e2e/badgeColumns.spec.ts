@@ -35,7 +35,7 @@ for (const place of places) {
         }
 
         for (const title of await page.locator(".app-main .topic-open").all()) {
-            await expect(title).toHaveCSS("font-weight", "700");
+            await expect(title).toHaveCSS("font-weight", "400");
         }
     });
 }

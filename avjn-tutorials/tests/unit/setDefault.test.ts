@@ -68,8 +68,8 @@ describe("Set as default", () => {
         expect(effectiveHeaderSize(state.defaults, "lesson")).toBe(100);
     });
 
-    it("keeps the header weight, which starts at bold", () => {
-        expect(effectiveHeaderWeight(initialFontSettings.current, "topic")).toBe(700);
+    it("keeps the header weight, which starts at Regular", () => {
+        expect(effectiveHeaderWeight(initialFontSettings.current, "topic")).toBe(400);
         const picked = (value: number) => headerWeightChanged({ level: "topic", value });
 
         const state = run(picked(500), baseSaved("content"), picked(800), baseRestored());

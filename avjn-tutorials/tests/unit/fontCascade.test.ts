@@ -34,18 +34,19 @@ describe("levels cascade from the Application settings", () => {
     });
 
     it("stores nothing when the weight picked is the one it would have anyway", () => {
-        const state = run(itemWeightChanged({ level: "module", value: 500 }), itemWeightChanged({ level: "module", value: 600 }));
+        const state = run(itemWeightChanged({ level: "module", value: 500 }), itemWeightChanged({ level: "module", value: 400 }));
 
         expect(state.current.itemWeights).toEqual({});
     });
 
-    it("moves followers with the Application weight, headers staying bold", () => {
+    it("moves followers with the Application weight, Regular until then", () => {
         const state = run(weightChanged({ scope: "app", value: 600 }));
 
         expect(effectiveItemWeight(state.current, "lesson")).toBe(600);
-        expect(effectiveItemWeight(state.current, "module")).toBe(800);
-        expect(effectiveHeaderWeight(state.current, "topic")).toBe(800);
-        expect(effectiveHeaderWeight(initialFontSettings.current, "topic")).toBe(700);
+        expect(effectiveItemWeight(state.current, "module")).toBe(600);
+        expect(effectiveHeaderWeight(state.current, "topic")).toBe(600);
+        expect(effectiveHeaderWeight(initialFontSettings.current, "topic")).toBe(400);
+        expect(effectiveItemWeight(initialFontSettings.current, "module")).toBe(400);
     });
 
     it("makes every level follow again on Set as default on the Application tab", () => {
