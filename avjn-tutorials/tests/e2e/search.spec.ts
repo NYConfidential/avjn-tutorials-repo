@@ -128,3 +128,37 @@ test("the search over a short page goes to the top of a phone's screen", async (
     const card = page.locator(".page-search .searchbox-card");
     await expect.poll(async () => (await card.boundingBox())?.y ?? 99).toBeLessThan(12);
 });
+
+test("selected text offers Search in app, which searches for it", async ({ page }) => {
+    await openPlace(page, "1.1.1");
+
+    // Selects the first "runtime" in the lesson's text, as a long press or a double click would.
+    await expect(page.locator(".app-main p").first()).toBeVisible();
+    await page.evaluate(() => {
+        const walker = document.createTreeWalker(document.querySelector(".app-main")!, NodeFilter.SHOW_TEXT);
+
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const at = node.textContent!.indexOf("runtime");
+
+            if (at >= 0 && node.parentElement!.closest("p, li")) {
+                node.parentElement!.scrollIntoView({ block: "center" });
+                const range = document.createRange();
+                range.setStart(node, at);
+                range.setEnd(node, at + "runtime".length);
+                window.getSelection()!.removeAllRanges();
+                window.getSelection()!.addRange(range);
+                return;
+            }
+        }
+    });
+
+    const chip = page.getByRole("button", { name: "Search in app" });
+    await expect(chip).toBeInViewport();
+    await chip.click();
+
+    const box = page.getByRole("searchbox", { name: "Search this page" });
+    await expect(box).toHaveValue("runtime");
+    await expect(box).not.toBeFocused();
+    await expect(page.getByRole("status").filter({ hasText: /^1 of \d+/ })).toBeVisible();
+    await expect(chip).toBeHidden();
+});

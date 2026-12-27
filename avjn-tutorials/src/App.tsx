@@ -12,7 +12,7 @@ import { menuClosed, menuOpening } from "./features/navigation/history";
 import { useNavigationHistory } from "./features/navigation/useNavigationHistory";
 import { OptionsButton } from "./features/options/OptionsButton";
 import { RefBack } from "./features/refs/RefBack";
-import { SEARCH_INPUT_ID, searchClosed, searchOpened, type SearchScope } from "./features/search/searchSlice";
+import { queryChanged, SEARCH_INPUT_ID, searchClosed, searchOpened, type SearchScope } from "./features/search/searchSlice";
 import { PageSearchSlot } from "./features/search/SearchSlot";
 import { useResultsOnReturn } from "./features/search/useResultsOnReturn";
 import { uiZoom } from "./features/settings/uiZoom";
@@ -25,6 +25,10 @@ import { flushSync } from "react-dom";
 // The Quizzes and Interview Questions pages load when first opened, to keep the first screen small.
 const AssessmentPage = lazy(async () => ({
     default: (await import("./features/assessments/AssessmentPage")).AssessmentPage,
+}));
+
+const SelectionSearch = lazy(async () => ({
+    default: (await import("./features/search/SelectionSearch")).SelectionSearch,
 }));
 
 const Splitter = lazy(async () => ({ default: (await import("./features/layout/Splitter")).Splitter }));
@@ -89,14 +93,19 @@ function App() {
         }
     }
 
-    // Renders the search and gives its box the keyboard, on a phone with the box at the very top of the screen.
-    function openSearch(scope: SearchScope) {
+    // Renders the search and gives its box the keyboard, on a phone with the box at the very top of the screen. A search
+    // for given text needs no keyboard, which would cover its matches.
+    function openSearch(scope: SearchScope, text?: string) {
         // Rendered at once: phones show the keyboard only for a focus made during the tap.
         flushSync(() => {
             if (scope === "all") {
                 setSidebarOpen(true);
             }
             dispatch(searchOpened(scope));
+
+            if (text !== undefined) {
+                dispatch(queryChanged(text));
+            }
         });
 
         const input = document.getElementById(SEARCH_INPUT_ID);
@@ -108,7 +117,9 @@ function App() {
             window.scrollBy({ top: top / uiZoom() });
         }
 
-        input?.focus({ preventScroll: true });
+        if (text === undefined) {
+            input?.focus({ preventScroll: true });
+        }
     }
 
     // Over a lesson, Search looks in that page; over the contents menu, in everything. A second press, with the box in
@@ -141,6 +152,11 @@ function App() {
         }
 
         openSearch("all");
+    }
+
+    // "Search in app" on selected text: over a lesson in that page, from the contents menu in everything.
+    function searchSelected(text: string, fromMenu: boolean) {
+        openSearch(!fromMenu && (pageSelected || showingAssessment) ? "page" : "all", text);
     }
 
     // On phones the page title takes the reader back to the top of the page, with the contents menu open.
@@ -251,6 +267,9 @@ function App() {
                     </Tag>
                 </div>
                 <RefBack />
+                <Suspense>
+                    <SelectionSearch onSearch={searchSelected} />
+                </Suspense>
             </div>
         </Tag>
     );
