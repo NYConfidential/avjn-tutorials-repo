@@ -15,5 +15,8 @@ namespace AvjnTutorials.Api.Data
         public int SortOrder { get; set; }
 
         public required string Title { get; set; }
+
+        /// <summary>Only a lesson has one.</summary>
+        public string? Goal { get; set; }
     }
 }
