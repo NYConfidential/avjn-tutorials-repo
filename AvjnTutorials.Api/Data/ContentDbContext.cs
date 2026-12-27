@@ -34,6 +34,7 @@ namespace AvjnTutorials.Api.Data
             tutorial.HasKey(t => t.TutorialKey);
             // The column is varchar, not nvarchar.
             tutorial.Property(t => t.TutorialKey).IsUnicode(false).HasMaxLength(20);
+            tutorial.Property(t => t.ContentHash).IsUnicode(false).IsFixedLength().HasMaxLength(64);
 
             var node = modelBuilder.Entity<Node>();
             node.ToTable("Node", "content");

@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AvjnTutorials.Api.Controllers
 {
     /// <summary>What the API sends for one tutorial.</summary>
-    public record TutorialSummary(string Id, string Title, string Description);
+    public record TutorialSummary(string Id, string Title, string Description, string? ContentHash);
 
     [ApiController]
     [Route("api/tutorials")]
@@ -16,7 +16,7 @@ namespace AvjnTutorials.Api.Controllers
             await database.Tutorials
                 .AsNoTracking()
                 .OrderBy(t => t.SortOrder)
-                .Select(t => new TutorialSummary(t.TutorialKey, t.Title, t.Description))
+                .Select(t => new TutorialSummary(t.TutorialKey, t.Title, t.Description, t.ContentHash))
                 .ToListAsync(cancellation);
     }
 }

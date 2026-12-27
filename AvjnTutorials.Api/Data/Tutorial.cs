@@ -14,5 +14,8 @@ namespace AvjnTutorials.Api.Data
         public int CurriculumVersion { get; set; }
 
         public required string CurriculumTitle { get; set; }
+
+        /// <summary>A hash of the JSON files the tutorial was last synced from; null until then.</summary>
+        public string? ContentHash { get; set; }
     }
 }
