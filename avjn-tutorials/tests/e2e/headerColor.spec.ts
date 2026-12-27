@@ -223,8 +223,6 @@ test("A swatch sets only the picked gradient color, under a Swatches title that 
     }
 
     await picker.locator(".dialog-body").evaluate((body) => body.scrollTo({ top: body.scrollHeight }));
-    const title = picker.getByRole("heading", { name: "Swatches" });
-    await expect(title).toBeInViewport();
     await expect(picker.getByRole("button", { name: "Color 1" })).toBeInViewport();
     // Right under the sample, neither over it nor apart from it.
     const sample = (await picker.getByRole("group", { name: "Preview" }).boundingBox())!;

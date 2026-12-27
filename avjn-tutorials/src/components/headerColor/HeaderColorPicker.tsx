@@ -280,10 +280,9 @@ function Sample({ value, back, scheme }: { value: string; back: string; scheme: 
                     style={{ colorScheme: look, background: [painted.image, painted.color].filter(Boolean).join(" ") }}
                 >
                     <div style={{ background: sampleGradient(value) }}>
-                        <span style={sampleBadge(value)}>M3</span>
-                        <b>Operators and Expressions</b>
+                        <span style={sampleBadge(value)}>M1</span>
+                        <b>Tutorials</b>
                     </div>
-                    <p>Calculate and compare values.</p>
                 </div>
             </div>
         </Tag>
