@@ -40,9 +40,11 @@ namespace AvjnTutorials.Api
             // First, so that everything after it sees the visitor's address and not Azure's front end.
             VisitorLimit.UseVisitorAddress(app);
 
+            // On a PC only, not on the public site: the API's description, and a page at /swagger to try each call.
             if (app.Environment.IsDevelopment())
             {
                 app.MapOpenApi();
+                app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "AVJN Tutorials API"));
             }
 
             app.UseHttpsRedirection();
