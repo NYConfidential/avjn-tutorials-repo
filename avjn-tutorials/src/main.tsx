@@ -15,6 +15,9 @@ watchForUpdate();
 // Before the first render, so a chosen theme doesn't show the other one first.
 applyTheme(store.getState().fontSettings.current.theme)();
 
+// The frames around buttons are decoration, so they load after the first screen's own styles.
+void import("./components/buttonFrames.css");
+
 // After a new deploy, a part of the app that was not loaded yet is gone from the server: load the new version instead.
 // Once only, so that a device that is offline isn't reloaded over and over.
 window.addEventListener("vite:preloadError", () => {
