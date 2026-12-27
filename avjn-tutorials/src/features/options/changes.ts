@@ -21,6 +21,7 @@ import {
     fontsFor,
     HEADER_LEVELS,
     type HeaderLevel,
+    resolveGroup,
 } from "../settings/fontSettingsSlice";
 import { CODE_COMMENTS_LABELS, CODE_LINES_LABELS, THEME_LABELS } from "./labels";
 
@@ -45,7 +46,10 @@ function fieldValue(layers: FontLayers, scope: FontScopeId, field: FontField): s
     if (field === "font") {
         return findFont(fontsFor(scope), String(value)).label;
     }
-    return field === "scale" ? `${effectiveScale(layers, scope)}%` : WEIGHT_NAMES[Number(value)];
+    if (field === "scale") {
+        return `${effectiveScale(layers, scope)}%`;
+    }
+    return WEIGHT_NAMES[scope === "app" ? layers.app.weight : resolveGroup(layers, scope).weight];
 }
 
 /** The settings that differ between the two, in the order of the Options tabs. */

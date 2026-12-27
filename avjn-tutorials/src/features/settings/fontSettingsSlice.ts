@@ -94,7 +94,7 @@ export function normaliseHeaderSizes(raw: unknown): HeaderSizes {
     return Object.fromEntries(entries) as HeaderSizes;
 }
 
-/** A level's own weight; one that is missing follows the Application. */
+/** How much heavier or lighter a level is than the Application; one that is missing has its weight. */
 export type LevelWeights = Partial<Record<HeaderLevel, number>>;
 
 export function normaliseLevelWeights(raw: unknown): LevelWeights {
@@ -130,7 +130,11 @@ export type FontField = keyof FontGroupSettings;
 
 export const FONT_FIELDS: readonly FontField[] = ["font", "scale", "weight"];
 
-/** A part's own choices. A field that is missing follows the Application setting. */
+/**
+ * A part's own choices. A field that is missing follows the Application setting. The size and the weight are kept as
+ * differences from the Application's, so that a change there moves every part with it: +20 is 120% while the
+ * Application is at 100% and 130% while it is at 110%.
+ */
 export type FontOverrides = Partial<FontGroupSettings>;
 
 export type FontGroups = Record<FontGroupId, FontGroupSettings>;
@@ -382,8 +386,8 @@ export function resolveGroup(layers: FontLayers, group: FontGroupId): FontGroupS
     const app = layers.app;
     return {
         font: own.font ?? (group === "code" ? codeFontFromApp(app.font) : app.font),
-        scale: own.scale ?? app.scale,
-        weight: own.weight ?? app.weight,
+        scale: effectiveScale(layers, group),
+        weight: nearestWeight(app.weight + (own.weight ?? 0)),
     };
 }
 
@@ -400,10 +404,13 @@ const scaled = (unit: number, value: number) => Math.round((unit * value) / 100)
 
 /** The font size a part really has, as a percentage of the standard size. */
 export function effectiveScale(layers: FontLayers, scope: FontScopeId): number {
+    const app = scaled(layers.base.app.scale ?? 100, layers.app.scale);
     const own = scope === "app" ? undefined : layers[scope].scale;
-    return scope !== "app" && own !== undefined
-        ? scaled(layers.base[scope].scale ?? 100, own)
-        : scaled(layers.base.app.scale ?? 100, layers.app.scale);
+    if (own === undefined) {
+        return app;
+    }
+    // A difference never takes a part past the slider, unless the Application is itself past it.
+    return Math.min(Math.max(FONT_SCALE_MAX, app), Math.max(Math.min(FONT_SCALE_MIN, app), app + own));
 }
 
 /** The width the lesson column really has. Fit to screen always fills the screen. */
@@ -422,12 +429,12 @@ export function effectiveItemSize(layers: FontLayers, level: HeaderLevel): numbe
 
 /** What a level's headers are drawn with: its own weight, or the Application's. */
 export function effectiveHeaderWeight(layers: FontLayers, level: HeaderLevel): number {
-    return layers.headerWeights[level] ?? layers.app.weight;
+    return nearestWeight(layers.app.weight + (layers.headerWeights[level] ?? 0));
 }
 
 /** As above for the rows of the contents menu. */
 export function effectiveItemWeight(layers: FontLayers, level: HeaderLevel): number {
-    return layers.itemWeights[level] ?? layers.app.weight;
+    return nearestWeight(layers.app.weight + (layers.itemWeights[level] ?? 0));
 }
 
 /** What one "Same as default" box covers: fields of a tab's text, or one level's size and weight. */
@@ -454,9 +461,8 @@ function toDefault(layers: FontLayers, target: DefaultTarget) {
     const { scope, fields } = target;
     for (const field of fields) {
         const own = layers[scope] as Record<FontField, unknown>;
-        // A saved size reads 100% of itself; the Application tab's always does.
-        const saved = field === "scale" && (scope === "app" || layers.base[scope].scale !== undefined);
-        const value = saved ? 100 : layers.base[scope][field];
+        // The Application's saved size reads 100% of itself; a part's saved difference is put back as it is.
+        const value = scope === "app" && field === "scale" ? 100 : layers.base[scope][field];
         delete own[field];
         if (value !== undefined) {
             own[field] = value;
@@ -564,11 +570,6 @@ function copyLayers(layers: FontLayers): FontLayers {
 function fromBase(base: FontChoices): FontChoices {
     const choices = copyChoices(base);
     choices.app.scale = 100;
-    for (const group of FONT_GROUP_IDS) {
-        if (choices[group].scale !== undefined) {
-            choices[group].scale = 100;
-        }
-    }
     choices.contentWidth = FACTORY_CONTENT_WIDTH;
     choices.headerSizes = normaliseHeaderSizes(undefined);
     choices.itemSizes = normaliseHeaderSizes(undefined);
@@ -624,9 +625,19 @@ interface ScopePayload<T> {
 
 function setField<F extends FontField>(state: FontSettingsState, scope: FontScopeId, field: F, raw: unknown) {
     const value = normaliseField(scope, field, raw);
-    if (value !== undefined) {
-        // Choosing a value in a part makes that field the part's own, even if it matches the Application.
-        (state.current[scope] as FontOverrides)[field] = value;
+    if (value === undefined) {
+        return;
+    }
+    const own = state.current[scope] as Record<FontField, unknown>;
+    if (scope === "app" || field === "font") {
+        // Choosing a font in a part makes it the part's own, even if it matches the Application.
+        own[field] = value;
+        return;
+    }
+    const app = field === "scale" ? effectiveScale(state.current, "app") : state.current.app.weight;
+    delete own[field];
+    if (value !== app) {
+        own[field] = (value as number) - app;
     }
 }
 
@@ -714,15 +725,17 @@ const fontSettingsSlice = createSlice({
         headerWeightChanged(state, action: PayloadAction<{ level: HeaderLevel; value: number }>) {
             const { level, value } = action.payload;
             delete state.current.headerWeights[level];
-            if (nearestWeight(value) !== effectiveHeaderWeight(state.current, level)) {
-                state.current.headerWeights[level] = nearestWeight(value);
+            const difference = nearestWeight(value) - state.current.app.weight;
+            if (difference) {
+                state.current.headerWeights[level] = difference;
             }
         },
         itemWeightChanged(state, action: PayloadAction<{ level: ContentLevel; value: number }>) {
             const { level, value } = action.payload;
             delete state.current.itemWeights[level];
-            if (nearestWeight(value) !== effectiveItemWeight(state.current, level)) {
-                state.current.itemWeights[level] = nearestWeight(value);
+            const difference = nearestWeight(value) - state.current.app.weight;
+            if (difference) {
+                state.current.itemWeights[level] = difference;
             }
         },
         codeLinesChanged(state, action: PayloadAction<CodeLines>) {
@@ -765,8 +778,8 @@ const fontSettingsSlice = createSlice({
             copyKeys(state.applied.base, state.current.base, keys);
         },
         /**
-         * "Set as default": what the tab shows becomes its default, and its sliders read 100% from now on. It is saved at
-         * once. A part's tab saves only itself; the Application tab also makes every part follow it again.
+         * "Set as default": what the tab shows becomes its default, and its sliders for sizes of its own read 100% from
+         * now on. It is saved at once, for that tab alone: the parts keep their differences from the Application.
          */
         baseSaved(state, action: PayloadAction<FontScopeId>) {
             const tab = action.payload;
@@ -780,8 +793,6 @@ const fontSettingsSlice = createSlice({
                     next.followSystemSize = false;
                     current.followSystemSize = false;
                 }
-            } else if (next[tab].scale !== undefined) {
-                next[tab].scale = effectiveScale(current, tab);
             }
             if (tab === "menu") {
                 next.rowSpacing = effectiveRowSpacing(current);
@@ -801,21 +812,6 @@ const fontSettingsSlice = createSlice({
             for (const saved of [state.applied, state.defaults]) {
                 copyKeys(current, saved, TAB_KEYS[tab]);
                 copyKeys(current.base, saved.base, TAB_KEYS[tab]);
-            }
-            // The other tabs follow the new Application defaults, without the adjustments made on top of the old ones.
-            if (tab === "app") {
-                for (const layers of [current, state.applied, state.defaults]) {
-                    for (const group of FONT_GROUP_IDS) {
-                        layers[group] = {};
-                        layers.base[group] = {};
-                    }
-                    for (const choices of [layers, layers.base]) {
-                        choices.headerSizes = normaliseHeaderSizes(undefined);
-                        choices.itemSizes = normaliseHeaderSizes(undefined);
-                        choices.headerWeights = {};
-                        choices.itemWeights = {};
-                    }
-                }
             }
         },
         /** "Reset to defaults" on a part's tab: back to what the tab's own "Set as default" saved, else Application. */

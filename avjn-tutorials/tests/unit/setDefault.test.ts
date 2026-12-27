@@ -35,8 +35,8 @@ describe("Set as default", () => {
     it("moves font sizes in steps of 5", () => {
         const state = run(scaleChanged({ scope: "content", value: 85 }), scaleChanged({ scope: "menu", value: 87 }));
 
-        expect(state.current.content.scale).toBe(85);
-        expect(state.current.menu.scale).toBe(85);
+        expect(effectiveScale(state.current, "content")).toBe(85);
+        expect(effectiveScale(state.current, "menu")).toBe(85);
     });
 
     it("shows the menu's row spacing as 100% once saved", () => {
@@ -74,7 +74,7 @@ describe("Set as default", () => {
 
         const state = run(picked(500), baseSaved("content"), picked(800), baseRestored());
 
-        expect(state.current.headerWeights.topic).toBe(500);
+        expect(effectiveHeaderWeight(state.current, "topic")).toBe(500);
     });
 
     it("shows the saved size as 100% and keeps the look", () => {
@@ -99,17 +99,17 @@ describe("Set as default", () => {
         expect(effectiveWidth(state.current)).toBe(80);
     });
 
-    it("makes every tab follow Application again, when used there", () => {
+    it("keeps the other tabs' differences, when used on Application", () => {
         const state = run(
-            scaleChanged({ scope: "menu", value: 130 }),
+            scaleChanged({ scope: "menu", value: 120 }),
             baseSaved("menu"),
-            scaleChanged({ scope: "app", value: 90 }),
+            scaleChanged({ scope: "app", value: 110 }),
             baseSaved("app"),
         );
 
         for (const layers of [state.current, state.applied, state.defaults]) {
-            expect(layers.menu).toEqual({});
-            expect(effectiveScale(layers, "menu")).toBe(90);
+            expect(effectiveScale(layers, "app")).toBe(110);
+            expect(effectiveScale(layers, "menu")).toBe(130);
         }
     });
 
@@ -132,7 +132,7 @@ describe("Set as default", () => {
         const state = run(contentWidthChanged(80), scaleChanged({ scope: "menu", value: 130 }), baseSaved("menu"));
 
         expect(effectiveScale(state.defaults, "menu")).toBe(130);
-        expect(state.current.menu.scale).toBe(100);
+        expect(effectiveScale(state.current, "menu")).toBe(130);
         expect(state.defaults.contentWidth).toBe(factoryFontLayers.contentWidth);
     });
 
@@ -158,7 +158,7 @@ describe("Reset to app default", () => {
         expect(state.current.menu).toEqual({});
         expect(state.current.base.menu).toEqual({});
         expect(effectiveRowSpacing(state.current)).toBe(100);
-        expect(state.current.content.scale).toBe(80);
+        expect(effectiveScale(state.current, "content")).toBe(80);
         expect(sameLayers(state.current, state.applied)).toBe(false);
     });
 });
@@ -174,7 +174,7 @@ describe("Reset to defaults on a part's tab", () => {
         );
 
         expect(effectiveRowSpacing(state.current)).toBe(150);
-        expect(state.current.content.scale).toBe(80);
+        expect(effectiveScale(state.current, "content")).toBe(80);
     });
 });
 
@@ -190,6 +190,6 @@ describe("Cancel", () => {
 
         expect(effectiveRowSpacing(state.current)).toBe(150);
         expect(state.current.rowSpacing).toBe(100);
-        expect(state.current.content.scale).toBe(80);
+        expect(effectiveScale(state.current, "content")).toBe(80);
     });
 });
