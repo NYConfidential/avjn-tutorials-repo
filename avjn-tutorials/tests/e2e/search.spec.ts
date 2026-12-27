@@ -47,7 +47,7 @@ test("over a lesson it searches that page first, then elsewhere", async ({ page 
     const options = page.locator(".searchbox-toggle");
     await expect(options).toHaveAttribute("aria-expanded", "true");
 
-    // The header asks for two characters until it has them.
+    // The row between ‹ and › asks for two characters until it has them.
     const hint = page.getByText("Type 2 or more characters.");
     await box.fill("t");
     await expect(hint).toBeVisible();

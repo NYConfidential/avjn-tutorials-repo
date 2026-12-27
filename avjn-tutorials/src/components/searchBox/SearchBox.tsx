@@ -123,7 +123,6 @@ export function SearchBox(props: SearchBoxProps) {
                                 onClick={() => top.current?.scrollIntoView({ block: "start" })}
                             >
                                 {props.title}
-                                {short && <span className="searchbox-hint">Type {props.minLength} or more characters.</span>}
                             </button>
                             {close}
                         </div>
@@ -166,7 +165,11 @@ export function SearchBox(props: SearchBoxProps) {
                         {arrow("PreviousButton", "Previous match", -1, "‹")}
                         <Tag name="Status">
                             <p className="searchbox-status" role="status">
-                                {props.status}
+                                {short ? (
+                                    <span className="searchbox-hint">Type {props.minLength} or more characters.</span>
+                                ) : (
+                                    props.status
+                                )}
                             </p>
                         </Tag>
                         {arrow("NextButton", "Next match", 1, "›")}
