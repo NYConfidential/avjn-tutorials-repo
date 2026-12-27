@@ -10,8 +10,8 @@ interface PaintEditorProps {
     /** The theme being set up, whose standard swatches are offered. */
     scheme: "light" | "dark";
     onChange: (change: Partial<Paint>) => void;
-    /** The named ready-made choices: single colors, or gradients. With pick, a tap gives it the single color. */
-    swatches: (solid: boolean, pick?: { color: string; set: (color: string) => void }) => ReactNode;
+    /** The ready-made gradients that have names, mirrored when asked. */
+    themes: (reversed: boolean) => ReactNode;
     /** How a set of colors looks as a swatch. */
     look: (colors: string[]) => string;
     /** The box of choices: what is picked in it above the kind, and whether it is open. */
@@ -44,7 +44,7 @@ const DIRECTIONS = [
 ];
 
 /** A color picker for a single color or a gradient of two or three. */
-export function PaintEditor({ paint, scheme, onChange, swatches, look, box, sample, children }: PaintEditorProps) {
+export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample, children }: PaintEditorProps) {
     const { kind, angle, colors } = paint;
     const [at, setAt] = useState(0);
     const index = Math.min(at, colors.length - 1);
@@ -58,6 +58,14 @@ export function PaintEditor({ paint, scheme, onChange, swatches, look, box, samp
     const angleId = useId();
     const current = stops[stop];
     const [solidsOpen, setSolidsOpen] = useState(true);
+    // Every ready-made gradient runs the other way while this is on, as does the one in use.
+    const [reversed, setReversed] = useState(false);
+    const mirrored = (each: readonly string[]) => (reversed ? [...each].reverse() : [...each]);
+
+    function reverse() {
+        setReversed(!reversed);
+        onChange({ kind: solid ? "linear" : kind, colors: [...stops].reverse() });
+    }
     // How the gradient runs, for the box's title.
     const way = kind === "radial" ? "Radial" : (DIRECTIONS.find((each) => each.angle === angle)?.name ?? `${angle}\u00b0`);
 
@@ -156,6 +164,7 @@ export function PaintEditor({ paint, scheme, onChange, swatches, look, box, samp
                     tools={
                         gradient && (
                             <div className="head-tools">
+                                <Choice label={"\u21c4 Reverse"} name="Reverse" pressed={reversed} onClick={reverse} />
                                 <Choice
                                     label="+"
                                     name="Add a color"
@@ -213,10 +222,6 @@ export function PaintEditor({ paint, scheme, onChange, swatches, look, box, samp
                                 />
                             ))}
                         </div>
-                        <h4>Named</h4>
-                        <div className="head-themes" role="group" aria-label="Ready-made colors">
-                            {swatches(true, gradient ? { color: current, set: setColor } : undefined)}
-                        </div>
                         {PALETTE[scheme].map((group) => (
                             <details key={group.name} className="description head-group">
                                 <summary>{group.name}</summary>
@@ -239,7 +244,7 @@ export function PaintEditor({ paint, scheme, onChange, swatches, look, box, samp
                         <>
                             <h4>Gradients of {stops.length} colors</h4>
                             <div className="head-themes head-wide" role="group" aria-label="Standard gradients">
-                                {GRADIENT_PALETTE[scheme][stops.length === 3 ? 3 : 2].map((each) => (
+                                {GRADIENT_PALETTE[scheme][stops.length === 3 ? 3 : 2].map(mirrored).map((each) => (
                                     <Swatch
                                         key={each.join()}
                                         name={each.join(" to ")}
@@ -249,9 +254,9 @@ export function PaintEditor({ paint, scheme, onChange, swatches, look, box, samp
                                     />
                                 ))}
                             </div>
-                            <h4>Named gradients</h4>
-                            <div className="head-themes head-wide" role="group" aria-label="Ready-made gradients">
-                                {swatches(false)}
+                            <h4>Themes</h4>
+                            <div className="head-themes head-wide head-titled" role="group" aria-label="Themes">
+                                {themes(reversed)}
                             </div>
                             <h4>Shades of your gradient</h4>
                             <div className="head-themes head-mine" role="group" aria-label="Your gradient shades">
@@ -275,15 +280,18 @@ export function PaintEditor({ paint, scheme, onChange, swatches, look, box, samp
 
 interface SwatchProps {
     name: string;
+    /** Whether the name is written under the color, not only read out and shown on hover. */
+    titled?: boolean;
     pressed?: boolean;
     color: string;
     onClick: () => void;
 }
 
-export function Swatch({ name, pressed, color, onClick }: SwatchProps) {
+export function Swatch({ name, titled, pressed, color, onClick }: SwatchProps) {
     return (
         <button type="button" className="reset-button" aria-label={name} title={name} aria-pressed={pressed} onClick={onClick}>
             <span aria-hidden="true" style={{ background: color }} />
+            {titled && name}
         </button>
     );
 }

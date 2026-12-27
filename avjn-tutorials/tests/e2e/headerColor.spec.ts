@@ -7,7 +7,8 @@ test("A theme color shows at once, can be applied and is kept", async ({ page })
     await options.getByRole("button", { name: "Theme color" }).click();
 
     const picker = page.getByRole("dialog", { name: "Theme color" });
-    await picker.getByRole("button", { name: "Teal" }).click();
+    await picker.getByRole("button", { name: "Gradient" }).click();
+    await picker.getByRole("button", { name: "Lagoon" }).click();
     const headBg = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--head-bg"));
     await expect.poll(headBg).toContain("#0f8a83");
     // The button that opened the window is painted like the headings.
@@ -68,8 +69,14 @@ test("The background has a color of its own, which leaves the headings alone", a
 
     const [white] = await painted();
 
+    const solid = async (color: string) => {
+        const hex = picker.getByRole("textbox", { name: "Hex" });
+        await hex.fill(color);
+        await hex.press("Enter");
+    };
+
     await picker.getByRole("button", { name: "Background", exact: true }).click();
-    await picker.getByRole("button", { name: "Mint" }).click();
+    await solid("#e2f6ea");
     await expect.poll(painted).toEqual(["rgb(226, 246, 234)", "light", ""]);
     await picker.getByRole("button", { name: "Gradient" }).click();
     await picker.getByRole("button", { name: "Sea" }).click();
@@ -82,10 +89,10 @@ test("The background has a color of its own, which leaves the headings alone", a
         .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).backgroundImage))
         .toContain("gradient");
     await picker.getByRole("button", { name: "Solid" }).click();
-    await picker.getByRole("button", { name: "Mint" }).click();
+    await solid("#e2f6ea");
     // The dark theme is set up on its own, and leaves the light page as it is.
     await picker.getByRole("button", { name: "Dark", exact: true }).click();
-    await picker.getByRole("button", { name: "Navy" }).click();
+    await solid("#0f1b30");
     await expect.poll(painted).toEqual(["rgb(226, 246, 234)", "light", ""]);
     await page.emulateMedia({ colorScheme: "dark" });
     await expect.poll(painted).toEqual(["rgb(15, 27, 48)", "dark", ""]);
@@ -199,6 +206,14 @@ test("A swatch sets only the picked gradient color, under a Swatches title that 
         picked.push((await swatches.nth(at).getAttribute("aria-label"))!);
         await swatches.nth(at).click();
     }
+    // Reverse mirrors the gradient in use and the ready-made ones.
+    const first = await gradients.first().getAttribute("aria-label");
+    await picker.getByRole("button", { name: "Reverse" }).click();
+    await expect(gradients.first()).toHaveAttribute("aria-label", first!.split(" to ").reverse().join(" to "));
+    await picker.getByRole("button", { name: "Color 1" }).click();
+    await expect(hex).toHaveValue(picked[2]);
+    await picker.getByRole("button", { name: "Reverse" }).click();
+
     // Each color keeps its own value.
     for (const [i, color] of picked.entries()) {
         await picker.getByRole("button", { name: `Color ${i + 1}` }).click();
