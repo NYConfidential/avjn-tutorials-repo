@@ -10,6 +10,8 @@ test("A theme color shows at once, can be applied and is kept", async ({ page })
     await picker.getByRole("button", { name: "Teal" }).click();
     const headBg = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--head-bg"));
     await expect.poll(headBg).toContain("#0f8a83");
+    // The button that opened the window is painted like the headings.
+    await expect(options.locator(".head-color-button")).toHaveCSS("background-image", /linear-gradient/);
     // The accent follows too, not only the headings: links and badges are no longer the blue.
     const accent = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--level-badge-text"));
     expect(await accent()).toMatch(/^#/);
