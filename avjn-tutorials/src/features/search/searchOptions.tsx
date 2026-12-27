@@ -30,7 +30,7 @@ const MATCHES: [SearchOptions["match"], string][] = [
 /** Places a lesson page doesn't have, so only the menu search and "Elsewhere" look there. */
 const ELSEWHERE_ONLY: Place[] = ["quizzes", "interview"];
 
-/** The reader's search options, as the card's two drop-downs. */
+/** The reader's search options as the card's options bar. */
 export function useSearchOptions(scope: SearchScope) {
     const dispatch = useAppDispatch();
     const options = useAppSelector((state) => state.search.options);
@@ -124,9 +124,20 @@ export function useSearchOptions(scope: SearchScope) {
         },
     ];
 
-    return (
-        <Tag name="SearchFilters">
-            <FilterDropdowns filters={filters} />
-        </Tag>
-    );
+    const summary = [
+        options.regex ? "Regex" : options.match === "any" ? match : part,
+        options.matchCase ? "Case sensitive" : "",
+        scope === "all" && all ? "All" : "",
+    ]
+        .filter(Boolean)
+        .join(", ");
+
+    return {
+        summary,
+        content: (
+            <Tag name="SearchFilters">
+                <FilterDropdowns filters={filters} />
+            </Tag>
+        ),
+    };
 }

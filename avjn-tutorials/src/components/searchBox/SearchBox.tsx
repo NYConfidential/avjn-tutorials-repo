@@ -37,16 +37,16 @@ interface SearchBoxProps {
     /** Short notes under the status. */
     notes?: ReactNode;
     /**
-     * Search options, such as FilterDropdowns, behind an "Options" button on the status line. They start open while the
-     * box is empty, and close when typing starts.
+     * A bar that opens and closes the search options, such as FilterDropdowns. It says what is chosen, starts open
+     * while the box is empty, and closes when typing starts.
      */
-    options?: ReactNode;
+    options?: { summary: string; content: ReactNode };
     /** Buttons that belong to what is searched, at the foot of the card. */
     footer?: ReactNode;
 }
 
 /**
- * A bordered search card: a header with Close, the box, a status line with the Options button, two buttons and any
+ * A bordered search card: a header with Close, the box, a status line, two buttons, the options bar and any
  * footer. All but the footer stays pinned while what is below scrolls; the pinned height is left in --search-height on
  * the card's parent, so the parent can scroll matches clear of it. A tap on the header brings the card to the top.
  *
@@ -159,19 +159,6 @@ export function SearchBox(props: SearchBoxProps) {
                                 {props.status}
                             </p>
                         </Tag>
-                        {props.options && (
-                            <Tag name="OptionsToggle">
-                                <button
-                                    type="button"
-                                    className="searchbox-toggle"
-                                    aria-expanded={open}
-                                    aria-controls={open ? optionsId : undefined}
-                                    onClick={() => setOpen(!open)}
-                                >
-                                    Options
-                                </button>
-                            </Tag>
-                        )}
                     </div>
                     {props.notes}
                     <div className="searchbox-actions" onClickCapture={() => setOpen(false)}>
@@ -183,7 +170,23 @@ export function SearchBox(props: SearchBoxProps) {
                             {props.warning}
                         </p>
                     )}
-                    {props.options && open && <div id={optionsId}>{props.options}</div>}
+                    {props.options && (
+                        <>
+                            <Tag name="OptionsToggle">
+                                <button
+                                    type="button"
+                                    className="searchbox-toggle"
+                                    aria-expanded={open}
+                                    aria-controls={open ? optionsId : undefined}
+                                    onClick={() => setOpen(!open)}
+                                >
+                                    <span>Options</span>
+                                    <span className="searchbox-summary">{props.options.summary}</span>
+                                </button>
+                            </Tag>
+                            {open && <div id={optionsId}>{props.options.content}</div>}
+                        </>
+                    )}
                 </div>
             </div>
             {props.footer && !compact && (
