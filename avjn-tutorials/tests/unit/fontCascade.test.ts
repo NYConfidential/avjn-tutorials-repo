@@ -1,6 +1,7 @@
 import {
     baseSaved,
     defaultTicked,
+    effectiveHeaderSize,
     effectiveHeaderWeight,
     effectiveItemSize,
     effectiveItemWeight,
@@ -16,7 +17,7 @@ import {
 } from "../../src/features/settings/fontSettingsSlice";
 import reducer from "../../src/features/settings/fontSettingsSlice";
 import { headerFollows, isDefault, itemFollows } from "../../src/features/settings/isDefault";
-import { loadFontSettings, migrateV2FontSettings } from "../../src/features/settings/persistence";
+import { loadFontSettings, migrateV2FontSettings, saveFontSettings } from "../../src/features/settings/persistence";
 import { beforeEach, describe, expect, it } from "vitest";
 
 type Action = Parameters<typeof reducer>[1];
@@ -49,18 +50,29 @@ describe("levels cascade from the Application settings", () => {
         expect(effectiveItemWeight(initialFontSettings.current, "module")).toBe(400);
     });
 
-    it("makes every level follow again on Set as default on the Application tab", () => {
-        const state = run(
+    it("moves every part with the Application, keeping its difference", () => {
+        const changed = run(
+            scaleChanged({ scope: "code", value: 120 }),
+            headerWeightChanged({ level: "lesson", value: 600 }),
             headerScaleChanged({ level: "module", value: 120 }),
-            itemWeightChanged({ level: "lesson", value: 700 }),
-            baseSaved("menu"),
-            weightChanged({ scope: "app", value: 500 }),
-            baseSaved("app"),
         );
 
-        expect(headerFollows(state.current, "module")).toBe(true);
-        expect(itemFollows(state.current, "lesson")).toBe(true);
-        expect(effectiveItemWeight(state.current, "lesson")).toBe(500);
+        const moved = [scaleChanged({ scope: "app", value: 110 }), weightChanged({ scope: "app", value: 500 }), baseSaved("app")];
+        const { current } = moved.reduce(reducer, changed);
+
+        expect(effectiveScale(current, "code")).toBe(130);
+        expect(effectiveScale(current, "content")).toBe(110);
+        expect(effectiveHeaderWeight(current, "lesson")).toBe(700);
+        expect(effectiveHeaderSize(current, "module")).toBe(120);
+        expect(headerFollows(current, "module")).toBe(false);
+    });
+
+    it("keeps a difference the offered weights can't show, for when the Application comes back", () => {
+        const state = run(headerWeightChanged({ level: "topic", value: 700 }), weightChanged({ scope: "app", value: 800 }));
+        expect(effectiveHeaderWeight(state.current, "topic")).toBe(800);
+
+        const back = reducer(state, weightChanged({ scope: "app", value: 400 }));
+        expect(effectiveHeaderWeight(back.current, "topic")).toBe(700);
     });
 
     it("makes every level follow again on Reset to system default", () => {
@@ -114,5 +126,41 @@ describe("Same as default", () => {
         const ticked = reducer(changed, defaultTicked(target));
         expect(isDefault(ticked.current, target)).toBe(true);
         expect(effectiveScale(ticked.current, "content")).toBe(effectiveScale(saved.current, "content"));
+    });
+});
+
+describe("settings saved as sizes and weights of their own", () => {
+    beforeEach(() => localStorage.clear());
+
+    const old = {
+        app: { scale: 120, weight: 500 },
+        code: { scale: 90, weight: 700 },
+        content: { scale: 100 },
+        headerWeights: { module: 700, lesson: 500 },
+        itemWeights: { topic: 400 },
+        base: { app: { scale: 110 }, content: { scale: 150 } },
+    };
+
+    it("turns them into differences that look the same", () => {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(old));
+        const { current } = loadFontSettings();
+
+        expect(effectiveScale(current, "app")).toBe(132);
+        expect(effectiveScale(current, "code")).toBe(90);
+        expect(effectiveScale(current, "content")).toBe(150);
+        expect(current.code).toEqual({ scale: -42, weight: 200 });
+        expect(current.headerWeights).toEqual({ module: 200 });
+        expect(current.itemWeights).toEqual({ topic: -100 });
+        expect(effectiveHeaderWeight(current, "module")).toBe(700);
+        expect(effectiveHeaderWeight(current, "lesson")).toBe(500);
+        expect(effectiveItemWeight(current, "topic")).toBe(400);
+    });
+
+    it("loads what it saves without converting it again", () => {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(old));
+        const first = loadFontSettings();
+        saveFontSettings(first);
+
+        expect(loadFontSettings().current).toEqual(first.current);
     });
 });

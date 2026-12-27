@@ -7,13 +7,11 @@ import type { CurriculumModule } from "../../types/curriculum";
 import { nodeSelected, practiceFromSet } from "../curriculum/curriculumSlice";
 import { levelLabel } from "../curriculum/levelLabels";
 import { closePanel } from "../navigation/history";
-import { TopicInterview } from "./InterviewPage";
 import { PracticePanel } from "./PracticePanel";
-import { QuizRunner } from "./QuizRunner";
 import { formatScore } from "./scoring";
 import { Sources } from "./Sources";
 import { useTopicPractice } from "./useTopicPractice";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 
 interface Props {
     module: CurriculumModule;
@@ -27,6 +25,10 @@ const NAMES: Record<AssessmentKind, string> = { quizzes: "Quiz", interview: "Int
 function count(n: number, word: string): string {
     return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
+
+// The questions load when a panel is first opened, to keep the first screen small.
+const QuizRunner = lazy(async () => ({ default: (await import("./QuizRunner")).QuizRunner }));
+const TopicInterview = lazy(async () => ({ default: (await import("./InterviewPage")).TopicInterview }));
 
 /**
  * A topic's own quiz and interview questions: at the end of its page, a badge for each that opens it in a panel,
@@ -168,7 +170,7 @@ export function TopicPractice({ module, topicId, topicTitle }: Props) {
                                             }
                                         }}
                                     >
-                                        {panelBody(kind)}
+                                        <Suspense fallback={<StatusMessage>Loading…</StatusMessage>}>{panelBody(kind)}</Suspense>
                                     </PracticePanel>
                                 )}
                             </section>

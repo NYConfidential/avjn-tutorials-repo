@@ -100,7 +100,7 @@ const SCOPE_LABELS: Record<FontScopeId, { tab: string; heading: string; hint: st
     app: {
         tab: "Application",
         heading: "Application",
-        hint: "The base font, font size and weight for the whole app. Menu, Code and Contents follow these unless you give them their own. The header and this Options window use them too.",
+        hint: "The base font, font size and weight for the whole app. Menu, Code and Contents build on these: a size or weight you change there is kept as a difference, so it moves with these. The header and this Options window use them too.",
     },
     menu: {
         tab: "Menu",
@@ -998,7 +998,7 @@ export function FontDefaultsButtons({ tab, onSetDefault, onApply, onClose }: Fon
                             disabled={!differsFromBase(current, scope)}
                             title={
                                 scope === "app"
-                                    ? "Saves these as the default for the whole app; the other tabs follow them"
+                                    ? "Saves these as the default for the whole app; the other tabs keep their differences"
                                     : "Saves this tab’s settings as your default, shown as 100%"
                             }
                             onClick={() => onSetDefault(scope)}

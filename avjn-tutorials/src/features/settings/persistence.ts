@@ -69,6 +69,8 @@ type StoredLayers = Partial<Record<"app" | FontGroupId, Partial<FontGroupSetting
     speechRate?: unknown;
     speechVoice?: unknown;
     base?: StoredLayers;
+    /** Set once the parts' sizes and weights are saved as differences from the Application's. */
+    differences?: boolean;
 };
 
 interface V3FontSettings {
@@ -126,7 +128,61 @@ function parseLayers(raw: StoredLayers | undefined): FontLayers {
             choices.app.scale = 100;
         }
     }
-    return foldMenuText({ ...choices, base });
+    const layers = { ...choices, base };
+    if (!raw?.differences) {
+        return toDifferences(foldMenuText(layers));
+    }
+    readDifferences(layers, raw);
+    readDifferences(layers.base, raw.base);
+    return layers;
+}
+
+/** Saved differences as they are: they may be below zero, and aren't sizes or weights to be snapped to a slider. */
+function readDifferences(choices: FontChoices, raw: StoredLayers | undefined) {
+    for (const group of FONT_GROUP_IDS) {
+        Object.assign(choices[group], raw?.[group]);
+    }
+    choices.headerWeights = { ...(raw?.headerWeights as object) };
+    choices.itemWeights = { ...(raw?.itemWeights as object) };
+}
+
+/** Takes `app` off each value there is, and drops a difference of nothing. */
+function subtract<K extends string>(values: Partial<Record<K, number | string>>, key: K, app: number) {
+    const value = values[key];
+    if (typeof value === "number") {
+        values[key] = Math.round(value - app);
+        if (!values[key]) {
+            delete values[key];
+        }
+    }
+}
+
+/**
+ * Settings saved as sizes and weights of their own become differences from the Application's, so that everything looks
+ * as it did. A part's size was a percentage of its own saved size, where it had one.
+ */
+function toDifferences(layers: FontLayers): FontLayers {
+    const size = effectiveScale(layers, "app");
+    for (const group of FONT_GROUP_IDS) {
+        const own = layers[group];
+        const saved = layers.base[group];
+        if (own.scale !== undefined) {
+            own.scale *= (saved.scale ?? 100) / 100;
+            subtract(own, "scale", size);
+        }
+        subtract(saved, "scale", layers.base.app.scale);
+    }
+    for (const choices of [layers, layers.base]) {
+        const { weight } = choices.app;
+        for (const group of FONT_GROUP_IDS) {
+            subtract(choices[group], "weight", weight);
+        }
+        for (const level of HEADER_LEVELS) {
+            subtract(choices.headerWeights, level, weight);
+            subtract(choices.itemWeights, level, weight);
+        }
+    }
+    return layers;
 }
 
 /** The one old header weight, given to every level. The old factory one, bold, was nobody's choice, so it follows. */
@@ -149,7 +205,11 @@ function withBlock(raw: unknown) {
  * that the menu looks as it did.
  */
 function foldMenuText(layers: FontLayers): FontLayers {
-    const factor = effectiveScale(layers, "menu") / effectiveScale(layers, "app");
+    const own = layers.menu.scale;
+
+    const factor =
+        own === undefined ? 1 : Math.round(((layers.base.menu.scale ?? 100) * own) / 100) / effectiveScale(layers, "app");
+
     for (const choices of [layers, layers.base]) {
         const weight = choices.menu.weight;
         if (weight !== undefined) {
@@ -282,7 +342,7 @@ export function loadFontSettings(): FontSettingsState {
 /** Writes the saved settings. Unapplied changes are not kept. */
 export function saveFontSettings(settings: FontSettingsState): void {
     try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(settings.defaults));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...settings.defaults, differences: true }));
         localStorage.removeItem(V3_STORAGE_KEY);
         localStorage.removeItem(V2_STORAGE_KEY);
         localStorage.removeItem(V1_STORAGE_KEY);

@@ -110,12 +110,10 @@ export function SetDefaultConfirmDialog({ tab, onClose }: { tab: FontScopeId | n
                 }
             >
                 <p>
-                    The {name} tab&rsquo;s settings become your starting point, shown as 100%. This is saved right away and
-                    replaces the earlier default.
+                    The {name} tab&rsquo;s settings become your starting point. This is saved right away and replaces the earlier
+                    default.
                 </p>
-                {tab === "app" && (
-                    <p>Menu, Code and Contents follow Application again: their own font, font size and weight are dropped.</p>
-                )}
+                {tab === "app" && <p>Menu, Code and Contents keep their own font, and their differences in size and weight.</p>}
             </Dialog>
         </Tag>
     );
