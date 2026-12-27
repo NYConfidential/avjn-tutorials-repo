@@ -20,6 +20,7 @@ import {
     resolveGroup,
 } from "../settings/fontSettingsSlice";
 import { headerFollows, itemFollows } from "../settings/isDefault";
+import { CustomMark } from "./CustomMark";
 import { Description } from "./Description";
 import type { ReactNode } from "react";
 
@@ -133,7 +134,7 @@ function LevelGroup({ label, about, custom, children }: LevelGroupProps) {
         <div className="field level-size-group" role="group" aria-label={label}>
             <div className="field-label-row">
                 <strong>{label}</strong>
-                {custom && <span className="field-source custom">Custom</span>}
+                {custom && <CustomMark />}
             </div>
             {about}
             {children}

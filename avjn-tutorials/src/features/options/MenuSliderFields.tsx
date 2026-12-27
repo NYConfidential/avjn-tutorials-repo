@@ -1,4 +1,5 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { StepSlider } from "../../components/StepSlider";
 import { Tag } from "../../components/Tag";
 import {
     badgeSizeChanged,
@@ -7,6 +8,7 @@ import {
     ROW_SPACING_STEP,
     rowSpacingChanged,
 } from "../settings/fontSettingsSlice";
+import { CustomMark } from "./CustomMark";
 import { useId } from "react";
 
 interface PercentFieldProps {
@@ -25,37 +27,19 @@ function PercentField({ label, lessLabel, moreLabel, value, onChange }: PercentF
         <div className="field">
             <div className="field-label-row">
                 <label htmlFor={id}>{label}</label>
-                {value !== 100 && <span className="field-source custom">Custom</span>}
+                {value !== 100 && <CustomMark />}
             </div>
-            <div className="size-control">
-                <button
-                    type="button"
-                    aria-label={lessLabel}
-                    disabled={value <= ROW_SPACING_MIN}
-                    onClick={() => onChange(value - ROW_SPACING_STEP)}
-                >
-                    <span aria-hidden="true">{"\u2212"}</span>
-                </button>
-                <input
-                    id={id}
-                    type="range"
-                    min={ROW_SPACING_MIN}
-                    max={ROW_SPACING_MAX}
-                    step={ROW_SPACING_STEP}
-                    value={value}
-                    aria-valuetext={`${value}%`}
-                    onChange={(e) => onChange(Number(e.target.value))}
-                />
-                <button
-                    type="button"
-                    aria-label={moreLabel}
-                    disabled={value >= ROW_SPACING_MAX}
-                    onClick={() => onChange(value + ROW_SPACING_STEP)}
-                >
-                    <span aria-hidden="true">+</span>
-                </button>
-                <output htmlFor={id}>{value}%</output>
-            </div>
+            <StepSlider
+                id={id}
+                min={ROW_SPACING_MIN}
+                max={ROW_SPACING_MAX}
+                step={ROW_SPACING_STEP}
+                value={value}
+                onChange={onChange}
+                lessLabel={lessLabel}
+                moreLabel={moreLabel}
+                shown={`${value}%`}
+            />
         </div>
     );
 }

@@ -1,5 +1,6 @@
 import "./fontControl.css";
 import { type FontOption, resolveWeight, WEIGHT_NAMES, WEIGHT_STEPS } from "../features/settings/fonts";
+import { StepSlider } from "./StepSlider";
 import { Tag } from "./Tag";
 import { type ReactNode, useId } from "react";
 
@@ -72,36 +73,20 @@ export function FontControl(props: FontControlProps) {
                         ))}
                     </select>
                 </div>
-                <div className="size-control">
-                    <button
-                        type="button"
-                        aria-label={`Smaller ${title.toLowerCase()} size`}
-                        disabled={size <= min}
-                        onClick={() => onSize(size - step)}
-                    >
-                        <span aria-hidden="true">A{"\u2212"}</span>
-                    </button>
-                    <input
-                        id={`${id}-size`}
-                        type="range"
-                        aria-label={`${title} font size`}
-                        min={min}
-                        max={max}
-                        step={step}
-                        value={size}
-                        aria-valuetext={`${size}%`}
-                        onChange={(e) => onSize(Number(e.target.value))}
-                    />
-                    <button
-                        type="button"
-                        aria-label={`Larger ${title.toLowerCase()} size`}
-                        disabled={size >= max}
-                        onClick={() => onSize(size + step)}
-                    >
-                        <span aria-hidden="true">A+</span>
-                    </button>
-                    <output htmlFor={`${id}-size`}>{size}%</output>
-                </div>
+                <StepSlider
+                    id={`${id}-size`}
+                    label={`${title} font size`}
+                    min={min}
+                    max={max}
+                    step={step}
+                    value={size}
+                    onChange={onSize}
+                    lessLabel={`Smaller ${title.toLowerCase()} size`}
+                    moreLabel={`Larger ${title.toLowerCase()} size`}
+                    less={"A\u2212"}
+                    more="A+"
+                    shown={`${size}%`}
+                />
             </div>
         </Tag>
     );
