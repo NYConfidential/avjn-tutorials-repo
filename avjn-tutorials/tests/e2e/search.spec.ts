@@ -70,6 +70,14 @@ test("over a lesson it searches that page first, then elsewhere", async ({ page 
     const first = page.locator(".app-sidebar [role=treeitem]:focus");
     await expect(first).toBeVisible();
     await expect(first.locator("> .tree-row")).toBeInViewport();
+    // It sits right under the search card.
+    await expect
+        .poll(async () => {
+            const card = await page.locator(".app-sidebar .searchbox-top").boundingBox();
+            const row = await first.locator("> .tree-row").boundingBox();
+            return Math.abs(row!.y - (card!.y + card!.height));
+        })
+        .toBeLessThan(3);
     await expect(page.getByRole("searchbox", { name: "Search this tutorial" })).toHaveValue("the");
 });
 

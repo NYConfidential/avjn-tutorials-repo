@@ -6,7 +6,7 @@ import { STACKED_QUERY } from "../layout/useSidebarWidth";
 import { fetchModuleContent } from "../lessons/lessonsSlice";
 import { leaveMenuStep } from "../navigation/history";
 import { reloaded } from "../navigation/reload";
-import { firstShown,resultOpened } from "../search/searchSlice";
+import { firstShown, resultOpened } from "../search/searchSlice";
 import { SearchSlot } from "../search/SearchSlot";
 import { useElsewhereCount } from "../search/useElsewhereCount";
 import { useMenuSearch } from "../search/useMenuSearch";
@@ -344,7 +344,11 @@ export function CurriculumTree({ modules, onPick }: Props) {
 
             if (item) {
                 item.focus({ preventScroll: true });
-                item.querySelector(":scope > .tree-row")?.scrollIntoView({ block: "start" });
+                const first = item.querySelector<HTMLElement>(":scope > .tree-row")!;
+                // Flush under the card, without the room other steps leave above a match.
+                first.style.scrollMarginTop = "var(--search-height, 0px)";
+                first.scrollIntoView({ block: "start" });
+                first.style.scrollMarginTop = "";
                 dispatch(firstShown());
             }
         }, 100);
