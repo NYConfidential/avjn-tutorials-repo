@@ -151,28 +151,40 @@ const FAMILIES: readonly (readonly (readonly [number, number])[])[] = [
     [...[175, 190, 202, 215, 228].map((hue) => [hue, 0.8] as const), [24, 0.45], [70, 0.45], [215, 0.18]],
 ];
 
-const grays = [255, 230, 204, 166, 128, 89, 45, 0].map((v) => `#${v.toString(16).padStart(2, "0").repeat(3)}`);
+const hexGrays = (values: number[]) => values.map((v) => `#${v.toString(16).padStart(2, "0").repeat(3)}`);
 
-/** The standard colors, eight to a row: grays from white to black, then each family from its palest to its darkest. */
-export const PALETTE: readonly string[] = [
-    ...grays,
+/**
+ * The standard colors of a theme, eight to a row: grays, then each family from its palest to its deepest. The light
+ * theme's are pale and bright, the dark theme's deep.
+ */
+const palette = (grays: number[], rows: number[]): readonly string[] => [
+    ...hexGrays(grays),
     ...FAMILIES.flatMap((block) =>
-        [0.92, 0.8, 0.66, 0.52, 0.38, 0.22].flatMap((lightness) =>
-            block.map(([hue, saturation]) => hslToHex(hue, saturation, lightness)),
-        ),
+        rows.flatMap((lightness) => block.map(([hue, saturation]) => hslToHex(hue, saturation, lightness))),
     ),
 ];
 
 /** The standard gradients, in the same columns: each runs from its family's color toward the next one along. */
-export const GRADIENT_PALETTE: readonly string[][] = FAMILIES.flatMap((block) =>
-    [0.86, 0.68, 0.46, 0.2].flatMap((lightness) =>
-        block.map(([hue, saturation]) => {
-            // The blues turn back toward cyan, so that none runs into purple.
-            const next = hue >= 210 && hue <= 230 ? hue - 25 : hue + 25;
-            return [hslToHex(hue, saturation, lightness + 0.07), hslToHex(next, saturation, lightness - 0.05)];
-        }),
-    ),
-);
+const gradients = (rows: number[]): readonly string[][] =>
+    FAMILIES.flatMap((block) =>
+        rows.flatMap((lightness) =>
+            block.map(([hue, saturation]) => {
+                // The blues turn back toward cyan, so that none runs into purple.
+                const next = hue >= 210 && hue <= 230 ? hue - 25 : hue + 25;
+                return [hslToHex(hue, saturation, lightness + 0.05), hslToHex(next, saturation, lightness - 0.04)];
+            }),
+        ),
+    );
+
+export const PALETTE = {
+    light: palette([255, 245, 232, 217, 199, 179, 158, 133], [0.95, 0.89, 0.81, 0.72, 0.62, 0.52]),
+    dark: palette([82, 68, 56, 46, 36, 26, 14, 0], [0.36, 0.29, 0.23, 0.17, 0.12, 0.07]),
+};
+
+export const GRADIENT_PALETTE = {
+    light: gradients([0.89, 0.77, 0.64, 0.52]),
+    dark: gradients([0.32, 0.23, 0.16, 0.09]),
+};
 
 const LEVELS = [0.97, 0.91, 0.83, 0.72, 0.6, 0.48, 0.37, 0.27, 0.17, 0.08];
 

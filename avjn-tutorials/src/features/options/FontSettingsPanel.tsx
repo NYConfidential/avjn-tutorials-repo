@@ -662,15 +662,14 @@ function ThemeField() {
 
 /** The theme color, with a sample of it. Only the Application tab has it: it is for the whole app. */
 function HeadColorField({ onPick }: { onPick: () => void }) {
-    const color = useAppSelector((state) => state.fontSettings.current.headColor);
-    const baseColor = useAppSelector((state) => state.fontSettings.current.base.headColor);
-    const back = useAppSelector((state) => state.fontSettings.current.backColor);
-    const baseBack = useAppSelector((state) => state.fontSettings.current.base.backColor);
+    const custom = useAppSelector(({ fontSettings: { current } }) =>
+        (["headColor", "backColor", "headDark", "backDark"] as const).some((key) => current[key] !== current.base[key]),
+    );
 
     return (
         <Tag name="HeadColorField">
             <div className="field">
-                {(color !== baseColor || back !== baseBack) && (
+                {custom && (
                     <div className="choice-source">
                         <span className="field-source custom">Custom</span>
                     </div>

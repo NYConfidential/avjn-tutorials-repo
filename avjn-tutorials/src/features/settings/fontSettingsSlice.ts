@@ -140,6 +140,8 @@ export type FontOverrides = Partial<FontGroupSettings>;
 export type FontGroups = Record<FontGroupId, FontGroupSettings>;
 
 /** Everything Options can choose. */
+export type ColorKey = "headColor" | "backColor" | "headDark" | "backDark";
+
 export interface FontChoices {
     /** Light or dark, on the Application tab alone. */
     theme: Theme;
@@ -147,6 +149,9 @@ export interface FontChoices {
     headColor: string;
     /** The page and window background, on the Application tab alone; "" for the usual. */
     backColor: string;
+    /** The same two for the dark theme; "auto" while they still follow the light ones, as before either was edited. */
+    headDark: string;
+    backDark: string;
     app: FontGroupSettings;
     /** Whether the Application font size is the one set in the browser or on the device. */
     followSystemSize: boolean;
@@ -238,6 +243,8 @@ const factoryChoices: FontChoices = {
     theme: FACTORY_THEME,
     headColor: "",
     backColor: "",
+    headDark: "auto",
+    backDark: "auto",
     app: factoryAppSettings,
     followSystemSize: false,
     menu: {},
@@ -494,6 +501,8 @@ function sameChoices(a: FontChoices, b: FontChoices): boolean {
         a.theme === b.theme &&
         a.headColor === b.headColor &&
         a.backColor === b.backColor &&
+        a.headDark === b.headDark &&
+        a.backDark === b.backDark &&
         a.followSystemSize === b.followSystemSize &&
         a.contentWidth === b.contentWidth &&
         a.fitScreen === b.fitScreen &&
@@ -523,6 +532,8 @@ function copyChoices(layers: FontChoices): FontChoices {
         theme: layers.theme,
         headColor: layers.headColor,
         backColor: layers.backColor,
+        headDark: layers.headDark,
+        backDark: layers.backDark,
         app: { ...layers.app },
         followSystemSize: layers.followSystemSize,
         menu: { ...layers.menu },
@@ -577,6 +588,8 @@ const TAB_KEYS: Record<FontScopeId, readonly (keyof FontChoices)[]> = {
         "theme",
         "headColor",
         "backColor",
+        "headDark",
+        "backDark",
         "app",
         "followSystemSize",
         "showExamples",
@@ -651,11 +664,8 @@ const fontSettingsSlice = createSlice({
         themeChanged(state, action: PayloadAction<Theme>) {
             state.current.theme = action.payload;
         },
-        headColorChanged(state, action: PayloadAction<string>) {
-            state.current.headColor = normaliseHeadColor(action.payload);
-        },
-        backColorChanged(state, action: PayloadAction<string>) {
-            state.current.backColor = normaliseBackColor(action.payload, "");
+        colorChanged(state, { payload: [key, value] }: PayloadAction<[ColorKey, string]>) {
+            state.current[key] = key.startsWith("head") ? normaliseHeadColor(value) : normaliseBackColor(value, "");
         },
         // The new font simulates the chosen weight if it lacks it, so the weight is kept.
         fontChanged(state, action: PayloadAction<ScopePayload<string>>) {
@@ -834,8 +844,7 @@ const fontSettingsSlice = createSlice({
 
 export const {
     themeChanged,
-    headColorChanged,
-    backColorChanged,
+    colorChanged,
     fontChanged,
     scaleChanged,
     systemRestored,

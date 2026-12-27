@@ -53,21 +53,20 @@ export function useApplyFontSettings() {
 
     useEffect(() => applyTheme(theme), [theme]);
 
-    const backColor = layers.backColor;
-
-    const headColor = layers.headColor;
+    const { headColor, backColor, headDark, backDark } = layers;
 
     useEffect(() => {
         // Out of the box there is nothing to draw, so the palette isn't even loaded.
-        if (!headColor && !backColor && !document.documentElement.hasAttribute("data-theme-color")) {
+        const untouched = !headColor && !backColor && headDark === "auto" && backDark === "auto";
+        if (untouched && !document.documentElement.hasAttribute("data-theme-color")) {
             return;
         }
         let stale = false;
-        void import("./themePalette").then(({ paintTheme }) => !stale && paintTheme(headColor, backColor));
+        void import("./themePalette").then(({ paintTheme }) => !stale && paintTheme(headColor, backColor, headDark, backDark));
         return () => {
             stale = true;
         };
-    }, [headColor, backColor, theme]);
+    }, [headColor, backColor, headDark, backDark]);
 
     useEffect(() => setSpeechRate(speechRate), [speechRate]);
 

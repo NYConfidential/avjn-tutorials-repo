@@ -14,7 +14,15 @@ import {
     variationsOf,
 } from "../../src/components/headerColor/themes";
 import { normaliseBackColor, normaliseHeadColor } from "../../src/features/settings/headColor";
-import { backLook, contrast, hardToRead, headGradient, paintTheme, readable } from "../../src/features/settings/themePalette";
+import {
+    backLook,
+    contrast,
+    darkPartner,
+    hardToRead,
+    headGradient,
+    paintTheme,
+    readable,
+} from "../../src/features/settings/themePalette";
 import { describe, expect, it } from "vitest";
 
 describe("header color", () => {
@@ -110,9 +118,25 @@ describe("header color", () => {
         expect(document.documentElement.hasAttribute("data-page-gradient")).toBe(false);
     });
 
+    it("paints each theme its own colors, the dark one following until it has some", () => {
+        const root = document.documentElement;
+        root.dataset.scheme = "dark";
+        paintTheme("", "#fff6dc", "auto", "#e2f6ea");
+        expect(root.style.getPropertyValue("--bg")).toBe("#e2f6ea");
+        paintTheme("", "#fff6dc", "auto", "auto");
+        expect(root.style.getPropertyValue("--bg")).toContain("light-dark(#fff6dc,");
+        root.dataset.scheme = "light";
+        paintTheme("", "#fff6dc", "", "#0f1b30");
+        expect(root.style.getPropertyValue("--bg")).toContain("light-dark(#fff6dc,");
+        expect(darkPartner("#0f1b30")).toBe("#0f1b30");
+        expect(backLook(darkPartner("linear,160,#cdeffd,#d7f7e4"))).toBe("dark");
+        paintTheme("", "");
+    });
+
     it("offers shades from white to dark of the color at hand", () => {
-        expect(PALETTE).toContain("#ffffff");
-        expect(PALETTE).toContain("#000000");
+        expect(PALETTE.light).toContain("#ffffff");
+        expect(PALETTE.dark).toContain("#000000");
+        expect(PALETTE.dark).not.toContain("#ffffff");
         const shades = shadesOf("#0f8a83");
         expect(contrast(shades[0], "#ffffff")).toBeLessThan(1.2);
         expect(contrast(shades[shades.length - 1], "#000000")).toBeLessThan(1.5);

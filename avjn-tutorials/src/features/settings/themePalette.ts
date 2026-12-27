@@ -4,7 +4,7 @@
  */
 
 import "./themeBack.css";
-import { paintStatusBar, refreshLook } from "./theme";
+import { paintStatusBar, paintWith } from "./theme";
 
 const DARK_PAGE = "#16171d";
 
@@ -141,8 +141,8 @@ const PURE = { light: "#000000", dark: "#ffffff" };
  * The look a background calls for. A pale one has none of its own ("") and follows the theme, with a dark partner.
  * Any other is shown as picked in both themes, under dark or light text, whichever reads better.
  */
-export function backLook(back: string): "" | "light" | "dark" {
-    if (!back || stopsOf(back).every((stop) => contrast(stop, SOFT.light) >= 7)) {
+export function backLook(back: string, asPicked = false): "" | "light" | "dark" {
+    if (!back || (!asPicked && stopsOf(back).every((stop) => contrast(stop, SOFT.light) >= 7))) {
         return "";
     }
     const page = pageColor(back);
@@ -150,8 +150,8 @@ export function backLook(back: string): "" | "light" | "dark" {
 }
 
 /** Whether some part of the background is too close to the text's color for comfortable reading. */
-export function hardToRead(back: string): boolean {
-    const look = backLook(back);
+export function hardToRead(back: string, asPicked = false): boolean {
+    const look = backLook(back, asPicked);
     return look !== "" && stopsOf(back).some((stop) => contrast(stop, PURE[look]) < 7);
 }
 
@@ -160,16 +160,24 @@ function inBothThemes(color: string, look: string): string {
     if (look) {
         return color;
     }
+    return both(color, partnerOf(color));
+}
+
+/** The deep shade a pale color takes in the dark theme. */
+function partnerOf(color: string): string {
     let partner = blend(color, 18, DARK_PAGE);
     for (let share = 4; share <= 100 && contrast(partner, SOFT.dark) < 7; share += 4) {
         partner = blend("#000000", share, partner);
     }
-    return both(color, partner);
+    return partner;
 }
 
+/** A background as the dark theme shows it while it follows the light one. */
+export const darkPartner = (back: string) => (backLook(back) ? back : back.replace(/#[0-9a-f]{6}/g, partnerOf));
+
 /** What the page shows behind everything: one color, and over it the gradient if the background is one. */
-export function backStyle(back: string): { color: string; image: string } {
-    const look = backLook(back);
+export function backStyle(back: string, asPicked = false): { color: string; image: string } {
+    const look = backLook(back, asPicked);
     const [kind, angle] = back.split(",");
     const stops = stopsOf(back).map((stop) => inBothThemes(stop, look));
     return {
@@ -178,12 +186,24 @@ export function backStyle(back: string): { color: string; image: string } {
     };
 }
 
-/** Writes the theme color and the background to <html>, over index.css; "" takes one away again. */
-export function paintTheme(head: string, back: string) {
+/**
+ * Writes the colors of the theme in use to <html>, over index.css, now and whenever it turns light or dark; "" takes
+ * one away again. A dark color of "auto" follows the light one.
+ */
+export function paintTheme(head: string, back: string, headDark = "auto", backDark = "auto") {
+    paintWith(() => {
+        const dark = document.documentElement.dataset.scheme === "dark";
+        // A color picked for the dark theme is shown as picked, however pale.
+        const own = dark && backDark !== "auto";
+        write(dark && headDark !== "auto" ? headDark : head, own ? backDark : back, own);
+    });
+}
+
+function write(head: string, back: string, asPicked: boolean) {
     const root = document.documentElement;
-    const look = backLook(back);
+    const look = backLook(back, asPicked);
     const page = back ? pageColor(back) : "";
-    const { color, image } = back ? backStyle(back) : { color: "", image: "" };
+    const { color, image } = back ? backStyle(back, asPicked) : { color: "", image: "" };
     // On a background of a middling shade, text goes pure black or white and links keep clear of it.
     const strong = look !== "" && contrast(page, SOFT[look]) < 7;
     const text = strong ? PURE[look] : "";
@@ -222,6 +242,6 @@ export function paintTheme(head: string, back: string) {
     } else {
         delete root.dataset.force;
     }
-    refreshLook();
+    root.dataset.theme = look || root.dataset.scheme || root.dataset.theme;
     paintStatusBar();
 }

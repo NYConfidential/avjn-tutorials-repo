@@ -1,5 +1,6 @@
 import "./headerColor.css";
-import { backLook, backStyle, hardToRead } from "../../features/settings/themePalette";
+import type { ColorKey, FontChoices } from "../../features/settings/fontSettingsSlice";
+import { backLook, backStyle, contrast, darkPartner, hardToRead, pageColor } from "../../features/settings/themePalette";
 import { Dialog } from "../Dialog";
 import { Tag } from "../Tag";
 import { HoldSlider } from "./HoldSlider";
@@ -18,25 +19,43 @@ import {
 } from "./themes";
 import { type CSSProperties, type ReactNode, useId, useState } from "react";
 
+type Scheme = "light" | "dark";
+
 interface HeaderColorPickerProps {
     open: boolean;
-    /** The color in use; "" for the app's own blue. */
-    value: string;
-    /** The page background in use; "" for the usual white, or near black. */
-    back: string;
+    /** The colors in use; "" for the app's own. */
+    colors: Pick<FontChoices, ColorKey>;
     /** Called at every change, so the page shows it at once. */
-    onChange: (value: string) => void;
-    onBackChange: (value: string) => void;
+    onChange: (key: ColorKey, value: string) => void;
     onClose: () => void;
 }
 
+const appScheme = (): Scheme => (document.documentElement.dataset.scheme === "dark" ? "dark" : "light");
+
 /**
- * A window for the app's colors, in two parts that don't touch each other: the headings, with the accents that follow
- * them, and the page background behind everything.
+ * A window for the app's colors, set up separately for the light and the dark theme, each in two parts that don't touch
+ * each other: the headings, with the accents that follow them, and the page background behind everything.
  */
-export function HeaderColorPicker({ open, value, back, onChange, onBackChange, onClose }: HeaderColorPickerProps) {
+export function HeaderColorPicker({ open, colors, onChange, onClose }: HeaderColorPickerProps) {
     const [part, setPart] = useState<"headers" | "background">("headers");
+    // The theme being set up; it starts with the one in use.
+    const [scheme, setScheme] = useState<Scheme>(appScheme);
     const headers = part === "headers";
+    const dark = scheme === "dark";
+    const { headColor, backColor, headDark, backDark } = colors;
+    const value = dark && headDark !== "auto" ? headDark : headColor;
+    const back = !dark ? backColor : backDark !== "auto" ? backDark : darkPartner(backColor);
+
+    function set(which: "head" | "back", next: string) {
+        // The first change parts the two themes: the dark one keeps what it showed until now.
+        if (headDark === "auto") {
+            onChange("headDark", headColor);
+        }
+        if (backDark === "auto") {
+            onChange("backDark", darkPartner(backColor));
+        }
+        onChange(which === "head" ? (dark ? "headDark" : "headColor") : dark ? "backDark" : "backColor", next);
+    }
 
     return (
         <Tag name="HeaderColorPicker">
@@ -51,9 +70,9 @@ export function HeaderColorPicker({ open, value, back, onChange, onBackChange, o
                             type="button"
                             className="reset-button"
                             disabled={(headers ? value : back) === ""}
-                            onClick={() => (headers ? onChange("") : onBackChange(""))}
+                            onClick={() => set(headers ? "head" : "back", "")}
                         >
-                            {headers ? "Reset to Blue" : "Reset to White"}
+                            {headers ? "Reset to Blue" : dark ? "Reset to Black" : "Reset to White"}
                         </button>
                         <button type="button" className="reset-button" onClick={onClose}>
                             Close
@@ -63,7 +82,20 @@ export function HeaderColorPicker({ open, value, back, onChange, onBackChange, o
             >
                 {open && (
                     <>
-                        <Sample value={value} back={back}>
+                        <Sample value={value} back={back} scheme={scheme}>
+                            <div className="head-parts" role="group" aria-label="Theme to set up">
+                                {(["light", "dark"] as const).map((each) => (
+                                    <button
+                                        key={each}
+                                        type="button"
+                                        className="reset-button"
+                                        aria-pressed={scheme === each}
+                                        onClick={() => setScheme(each)}
+                                    >
+                                        {each === "light" ? "Light" : "Dark"}
+                                    </button>
+                                ))}
+                            </div>
                             <div className="head-parts" role="group" aria-label="What to paint">
                                 {(["headers", "background"] as const).map((each) => (
                                     <button
@@ -79,11 +111,24 @@ export function HeaderColorPicker({ open, value, back, onChange, onBackChange, o
                             </div>
                         </Sample>
 
-                        {headers ? (
-                            <HeaderChoices value={value} onChange={onChange} />
-                        ) : (
-                            <BackgroundChoices back={back} onChange={onBackChange} />
-                        )}
+                        {scheme !== appScheme() && <p className="head-note">Shows when the app is in the {scheme} theme.</p>}
+                        <div data-scheme={scheme}>
+                            {headers ? (
+                                <HeaderChoices
+                                    key={scheme}
+                                    value={value}
+                                    scheme={scheme}
+                                    onChange={(next) => set("head", next)}
+                                />
+                            ) : (
+                                <BackgroundChoices
+                                    key={scheme}
+                                    back={back}
+                                    scheme={scheme}
+                                    onChange={(next) => set("back", next)}
+                                />
+                            )}
+                        </div>
                     </>
                 )}
             </Dialog>
@@ -91,7 +136,12 @@ export function HeaderColorPicker({ open, value, back, onChange, onBackChange, o
     );
 }
 
-function HeaderChoices({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+interface ChoicesProps {
+    scheme: Scheme;
+    onChange: (value: string) => void;
+}
+
+function HeaderChoices({ value, scheme, onChange }: ChoicesProps & { value: string }) {
     const parts = splitParts(value);
     const set = (change: Partial<typeof parts>) => onChange(joinParts({ ...parts, ...change }));
     const [first] = parts.colors;
@@ -101,6 +151,7 @@ function HeaderChoices({ value, onChange }: { value: string; onChange: (value: s
         <Tag name="HeaderChoices">
             <PaintEditor
                 paint={parts}
+                scheme={scheme}
                 onChange={(change) => {
                     // A color picked by hand shows as picked: a ready-made theme's soft, fading look is let go.
                     const picked = change.colors && change.colors.join() !== parts.colors.join();
@@ -144,28 +195,37 @@ function HeaderChoices({ value, onChange }: { value: string; onChange: (value: s
     );
 }
 
-function BackgroundChoices({ back, onChange }: { back: string; onChange: (value: string) => void }) {
-    const paint = splitBack(back);
+function BackgroundChoices({ back, scheme, onChange }: ChoicesProps & { back: string }) {
+    const dark = scheme === "dark";
+    // The usual dark page is near black, not the white a light one is.
+    const paint = splitBack(back || (dark ? "#16171d" : ""));
+    // Ready-made backgrounds of this theme's own tone, and its default.
+    const fits = ({ value }: { value: string }) => !value || contrast(pageColor(value), "#000000") < 6 === dark;
 
     return (
         <Tag name="BackgroundChoices">
             <PaintEditor
                 paint={paint}
+                scheme={scheme}
                 onChange={(change) => onChange(joinBack({ ...paint, ...change }))}
-                look={(colors) => backStyle(joinBack({ ...paint, kind: "linear", colors })).image || colors[0]}
+                look={(colors) => backStyle(joinBack({ ...paint, kind: "linear", colors }), true).image || colors[0]}
                 swatches={(solid) =>
-                    (solid ? BACKGROUNDS : BACK_GRADIENTS).map((theme) => (
-                        <Swatch
-                            key={theme.name}
-                            name={theme.name}
-                            pressed={back === theme.value}
-                            color={theme.value ? backStyle(theme.value).image || theme.value : "#fff"}
-                            onClick={() => onChange(theme.value)}
-                        />
-                    ))
+                    (solid ? BACKGROUNDS : BACK_GRADIENTS)
+                        .filter(fits)
+                        .map((theme) => (
+                            <Swatch
+                                key={theme.name}
+                                name={dark && !theme.value ? "Black (default)" : theme.name}
+                                pressed={back === theme.value}
+                                color={
+                                    theme.value ? backStyle(theme.value, true).image || theme.value : dark ? "#16171d" : "#fff"
+                                }
+                                onClick={() => onChange(theme.value)}
+                            />
+                        ))
                 }
             >
-                {hardToRead(back) && (
+                {hardToRead(back, dark) && (
                     <p className="head-warning" role="status">
                         Text may be hard to read on part of this background.
                     </p>
@@ -176,23 +236,21 @@ function BackgroundChoices({ back, onChange }: { back: string; onChange: (value:
 }
 
 /**
- * A lesson heading on the page background, as they will look in either theme. It stays in view while the choices scroll
- * under it, with whatever is passed to it below the sample.
+ * A lesson heading on the page background, in the theme being set up. It stays in view while the choices scroll under
+ * it, with whatever is passed to it below the sample.
  */
-function Sample({ value, back, children }: { value: string; back: string; children: ReactNode }) {
-    // Starts in the look the page has now.
-    const [picked, setPicked] = useState(() => (document.documentElement.dataset.theme === "dark" ? "dark" : "light"));
-    // Some backgrounds read in one look only.
-    const forced = backLook(back);
-    const scheme = forced || picked;
-    const painted = back ? backStyle(back) : { color: "light-dark(#fff,#16171d)", image: "" };
+function Sample({ value, back, scheme, children }: { value: string; back: string; scheme: Scheme; children: ReactNode }) {
+    const asPicked = scheme === "dark";
+    // A background may be read in the other look: pale under dark text, deep under light.
+    const look = backLook(back, asPicked) || scheme;
+    const painted = back ? backStyle(back, asPicked) : { color: "light-dark(#fff,#16171d)", image: "" };
 
     return (
         <Tag name="Sample">
             <div className="head-previews" role="group" aria-label="Preview">
                 <div
-                    className={`head-sample ${scheme}`}
-                    style={{ colorScheme: scheme, background: [painted.image, painted.color].filter(Boolean).join(" ") }}
+                    className={`head-sample ${look}`}
+                    style={{ colorScheme: look, background: [painted.image, painted.color].filter(Boolean).join(" ") }}
                 >
                     <div style={{ background: sampleGradient(value) }}>
                         <span style={sampleBadge(value)}>M3</span>
@@ -200,24 +258,7 @@ function Sample({ value, back, children }: { value: string; back: string; childr
                     </div>
                     <p>Text</p>
                 </div>
-                <div className="head-bar">
-                    <div className="head-schemes">
-                        {["light", "dark"].map((each) => (
-                            <button
-                                key={each}
-                                type="button"
-                                className="reset-button"
-                                aria-pressed={scheme === each}
-                                disabled={forced !== "" && forced !== each}
-                                title={forced && forced !== each ? `This background uses the ${forced} look` : undefined}
-                                onClick={() => setPicked(each)}
-                            >
-                                {each === "light" ? "Light" : "Dark"}
-                            </button>
-                        ))}
-                    </div>
-                    {children}
-                </div>
+                <div className="head-bar">{children}</div>
             </div>
         </Tag>
     );

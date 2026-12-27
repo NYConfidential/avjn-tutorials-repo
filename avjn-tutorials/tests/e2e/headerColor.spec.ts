@@ -73,9 +73,16 @@ test("The background has a color of its own, which leaves the headings alone", a
         .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).backgroundImage))
         .toContain("gradient");
     await picker.getByRole("button", { name: "Solid" }).click();
-    // A dark background takes the dark look, so that the text is light.
+    await picker.getByRole("button", { name: "Mint" }).click();
+    // The dark theme is set up on its own, and leaves the light page as it is.
+    await picker.getByRole("button", { name: "Dark", exact: true }).click();
     await picker.getByRole("button", { name: "Navy" }).click();
+    await expect.poll(painted).toEqual(["rgb(226, 246, 234)", "light", ""]);
+    await page.emulateMedia({ colorScheme: "dark" });
     await expect.poll(painted).toEqual(["rgb(15, 27, 48)", "dark", ""]);
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect.poll(painted).toEqual(["rgb(226, 246, 234)", "light", ""]);
+    await picker.getByRole("button", { name: "Light", exact: true }).click();
     await picker.getByRole("button", { name: "Reset to White" }).click();
     await expect.poll(painted).toEqual([white, "light", ""]);
 });

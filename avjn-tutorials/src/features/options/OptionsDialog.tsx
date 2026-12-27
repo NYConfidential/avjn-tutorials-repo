@@ -4,7 +4,7 @@ import { Dialog } from "../../components/Dialog";
 import { HeaderColorPicker } from "../../components/headerColor/HeaderColorPicker";
 import { Tag } from "../../components/Tag";
 import { SAMPLE_ID, stopIfSpeaking } from "../narration/speech";
-import { backColorChanged, FONT_SCOPE_IDS, type FontScopeId, headColorChanged } from "../settings/fontSettingsSlice";
+import { colorChanged, FONT_SCOPE_IDS, type FontScopeId } from "../settings/fontSettingsSlice";
 import { ApplyConfirmDialog, SetDefaultConfirmDialog } from "./ApplyConfirmDialog";
 import { FontDefaultsButtons, FontSettingsPanel, type OptionsTab } from "./FontSettingsPanel";
 import { ViewerDialog } from "./ViewerDialog";
@@ -22,8 +22,7 @@ export function OptionsDialog({ open, onClose }: OptionsDialogProps) {
     const [defaulting, setDefaulting] = useState<FontScopeId | null>(null);
     const [viewer, setViewer] = useState<Viewer | null>(null);
     const [picking, setPicking] = useState(false);
-    const headColor = useAppSelector((state) => state.fontSettings.current.headColor);
-    const backColor = useAppSelector((state) => state.fontSettings.current.backColor);
+    const colors = useAppSelector((state) => state.fontSettings.current);
     const dispatch = useAppDispatch();
 
     // A voice sample doesn't outlast the window.
@@ -62,10 +61,8 @@ export function OptionsDialog({ open, onClose }: OptionsDialogProps) {
                 <ViewerDialog viewer={open ? viewer : null} onClose={() => setViewer(null)} />
                 <HeaderColorPicker
                     open={open && picking}
-                    value={headColor}
-                    back={backColor}
-                    onBackChange={(value) => dispatch(backColorChanged(value))}
-                    onChange={(value) => dispatch(headColorChanged(value))}
+                    colors={colors}
+                    onChange={(key, value) => dispatch(colorChanged([key, value]))}
                     onClose={() => setPicking(false)}
                 />
                 <ApplyConfirmDialog

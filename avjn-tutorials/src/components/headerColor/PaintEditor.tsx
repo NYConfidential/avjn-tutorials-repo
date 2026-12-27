@@ -6,6 +6,8 @@ import { type CSSProperties, type ReactNode, useId, useState } from "react";
 
 interface PaintEditorProps {
     paint: Paint;
+    /** The theme being set up, whose standard swatches are offered. */
+    scheme: "light" | "dark";
     onChange: (change: Partial<Paint>) => void;
     /** The named ready-made choices: single colors, or gradients. */
     swatches: (solid: boolean) => ReactNode;
@@ -21,7 +23,7 @@ const SHAPES = [
 ] as const;
 
 /** A color picker for a single color or a gradient of two or three. */
-export function PaintEditor({ paint, onChange, swatches, look, children }: PaintEditorProps) {
+export function PaintEditor({ paint, scheme, onChange, swatches, look, children }: PaintEditorProps) {
     const { kind, angle, colors } = paint;
     const [at, setAt] = useState(0);
     const index = Math.min(at, colors.length - 1);
@@ -147,7 +149,7 @@ export function PaintEditor({ paint, onChange, swatches, look, children }: Paint
                 </div>
                 {gradient ? (
                     <div className="head-themes head-palette" role="group" aria-label="Standard gradients">
-                        {GRADIENT_PALETTE.map((each) => (
+                        {GRADIENT_PALETTE[scheme].map((each) => (
                             <Swatch
                                 key={each.join()}
                                 name={each.join(" to ")}
@@ -159,7 +161,7 @@ export function PaintEditor({ paint, onChange, swatches, look, children }: Paint
                     </div>
                 ) : (
                     <div className="head-themes head-palette" role="group" aria-label="Standard colors">
-                        {PALETTE.map((each) => (
+                        {PALETTE[scheme].map((each) => (
                             <Swatch key={each} name={each} pressed={color === each} color={each} onClick={() => setColor(each)} />
                         ))}
                     </div>

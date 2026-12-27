@@ -20,8 +20,15 @@ export function paintStatusBar() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", tint || BAR_COLORS[look]);
 }
 
-/** Sets the look again, after themePalette.ts has tied it to a background; see applyTheme. */
-export let refreshLook = () => {};
+let repaint = () => {};
+/** Sets the look again; see applyTheme. */
+let refreshLook = () => repaint();
+
+/** themePalette.ts hands over how it paints, to be run again whenever the theme turns light or dark. */
+export function paintWith(paint: () => void) {
+    repaint = paint;
+    refreshLook();
+}
 
 /**
  * Sets data-theme on <html> to "light" or "dark", which every dark style in the app reads. With "system" it changes
@@ -33,7 +40,10 @@ export function applyTheme(theme: Theme): () => void {
 
     const set = () => {
         const root = document.documentElement.dataset;
-        root.theme = root.force || (theme === "system" ? (dark.matches ? "dark" : "light") : theme);
+        // data-scheme is the theme chosen, which picks the colors; data-theme the look they are read in.
+        root.scheme = theme === "system" ? (dark.matches ? "dark" : "light") : theme;
+        repaint();
+        root.theme = root.force || root.scheme;
         paintStatusBar();
     };
 

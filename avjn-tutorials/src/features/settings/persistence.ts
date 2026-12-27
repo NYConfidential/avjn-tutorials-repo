@@ -46,6 +46,8 @@ type StoredLayers = Partial<Record<"app" | FontGroupId, Partial<FontGroupSetting
     theme?: unknown;
     headColor?: unknown;
     backColor?: unknown;
+    headDark?: unknown;
+    backDark?: unknown;
     followSystemSize?: unknown;
     contentWidth?: unknown;
     fitScreen?: unknown;
@@ -165,11 +167,17 @@ function foldMenuText(layers: FontLayers): FontLayers {
     return layers;
 }
 
+/** A dark theme's color; one never stored still follows the light theme's. */
+const darkColor = (raw: unknown, normalise: (value: unknown) => string) =>
+    typeof raw === "string" && raw !== "auto" ? normalise(raw) : "auto";
+
 function parseChoices(raw: StoredLayers | undefined): FontChoices {
     return {
         theme: normaliseTheme(raw?.theme),
         headColor: normaliseHeadColor(raw?.headColor),
         backColor: normaliseBackColor(raw?.backColor, raw?.headColor),
+        headDark: darkColor(raw?.headDark, normaliseHeadColor),
+        backDark: darkColor(raw?.backDark, (value) => normaliseBackColor(value, "")),
         app: normaliseAppSettings(raw?.app),
         followSystemSize: raw?.followSystemSize === true,
         menu: normaliseOverrides("menu", raw?.menu),
