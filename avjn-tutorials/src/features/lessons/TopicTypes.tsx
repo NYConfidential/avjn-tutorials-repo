@@ -36,7 +36,7 @@ export function TopicTypes({ topic }: { topic: ContentNode }) {
     const types = useMemo(() => topicTypes(topic), [topic]);
     const listId = `${topic.id}-types`;
     // A page search opens the definitions that hold a match; the reader can still close them.
-    const found = useFoundOnPage(types.map((declaration) => declaration.code).join("\n"));
+    const found = useFoundOnPage(types.map((declaration) => declaration.code).join("\n"), "types");
     const [seenFound, setSeenFound] = useState("");
     const searchOptions = useAppSelector((state) => state.search.options);
 

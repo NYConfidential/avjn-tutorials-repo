@@ -6,7 +6,7 @@ import { LevelLabel } from "../curriculum/LevelLabel";
 import { levelPath } from "../curriculum/levelLabels";
 import { MIN_LENGTH } from "./matcher";
 import { useSearchOptions } from "./searchOptions";
-import { queryChanged, SEARCH_INPUT_ID, searchClosed } from "./searchSlice";
+import { NOTHING_PICKED, nothingPicked, queryChanged, SEARCH_INPUT_ID, searchClosed } from "./searchSlice";
 import type { MenuSearch } from "./useMenuSearch";
 import type { ReactNode } from "react";
 
@@ -17,10 +17,15 @@ export function SearchPanel({ search, footer }: { search: MenuSearch; footer?: R
     const options = useSearchOptions("all");
     const { hits, index, error } = search;
     const current = hits[index];
+    const nothing = useAppSelector((state) => nothingPicked(state.search.options));
 
     function status(): string {
         if (error) {
             return error;
+        }
+
+        if (nothing) {
+            return "";
         }
 
         if (!search.active) {
@@ -44,7 +49,11 @@ export function SearchPanel({ search, footer }: { search: MenuSearch; footer?: R
                 onChange={(value) => dispatch(queryChanged(value))}
                 onClose={() => dispatch(searchClosed())}
                 onStep={search.step}
-                canStep={hits.length > 0}
+                actions={[
+                    { label: "Next", onClick: () => search.step(1), disabled: !hits.length },
+                    { label: "Previous", onClick: () => search.step(-1), disabled: !hits.length },
+                ]}
+                warning={nothing ? NOTHING_PICKED : undefined}
                 status={
                     <>
                         {status()}

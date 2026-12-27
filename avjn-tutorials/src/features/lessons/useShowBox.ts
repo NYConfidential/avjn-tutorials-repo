@@ -21,7 +21,7 @@ export function useShowBox(box: ShowBox | undefined, anchorId: string | undefine
     const [linked, setLinked] = useState(() => anchorId !== undefined && window.location.hash === `#/${anchorId}`);
 
     // A page search opens the boxes that hold a match; the reader can still hide them.
-    const found = useFoundOnPage(box ? text : "");
+    const found = useFoundOnPage(box ? text : "", "code");
     const [seenFound, setSeenFound] = useState("");
 
     if (found !== seenFound) {

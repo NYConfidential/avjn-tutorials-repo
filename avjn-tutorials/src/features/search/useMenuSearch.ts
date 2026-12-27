@@ -6,6 +6,7 @@ import { fetchModuleContent } from "../lessons/lessonsSlice";
 import { findHits, type Hit } from "./findHits";
 import { buildMatcher, type Matcher } from "./matcher";
 import { indexPassages } from "./searchIndex";
+import { nothingPicked } from "./searchSlice";
 import { useEffect, useMemo, useState } from "react";
 
 /** How long typing has to pause before the menu follows it. */
@@ -75,7 +76,7 @@ export function useMenuSearch(items: MenuItem[], modules: CurriculumModule[]): M
 
     const { matcher, error } = useMemo(() => {
         try {
-            return { matcher: open ? buildMatcher(query, options) : null, error: null };
+            return { matcher: open && !nothingPicked(options) ? buildMatcher(query, options) : null, error: null };
         } catch {
             return { matcher: null, error: "That isn't a valid regular expression yet." };
         }

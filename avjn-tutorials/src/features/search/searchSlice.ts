@@ -19,6 +19,7 @@ export interface SearchOptions {
     part: WordPart;
     /** The words as typed, or each word wherever it is. */
     match: "phrase" | "any";
+    titles: boolean;
     areas: Record<SearchArea, boolean>;
     /** Code examples, exercise code and the code in questions. */
     code: boolean;
@@ -42,6 +43,7 @@ export const DEFAULT_OPTIONS: SearchOptions = {
     matchCase: false,
     part: "contains",
     match: "phrase",
+    titles: true,
     areas: { text: true, types: true, quizzes: true, interview: true },
     code: true,
     regex: false,
@@ -50,32 +52,46 @@ export const DEFAULT_OPTIONS: SearchOptions = {
 const STORAGE_KEY = "csharp-tutorial:search-options:v2";
 const V1_STORAGE_KEY = "csharp-tutorial:search-options";
 
+/** The choices kept for the next visit. Look in isn't one: every visit starts with all of it ticked. */
+const KEPT = ["matchCase", "part", "match", "regex"] as const;
+
 type SavedOptions = Partial<SearchOptions> & { wholeWord?: boolean };
 
-/** The first version's choices carry over, except where to look, which now starts as everywhere. */
+function keptOf(saved: SavedOptions): Partial<SearchOptions> {
+    return Object.fromEntries(KEPT.filter((key) => saved[key] !== undefined).map((key) => [key, saved[key]]));
+}
+
+/** The first version's choices carry over. */
 function fromV1(): SavedOptions {
     const { matchCase, match, regex, wholeWord } = JSON.parse(localStorage.getItem(V1_STORAGE_KEY) ?? "{}") as SavedOptions;
-    return JSON.parse(JSON.stringify({ matchCase, match, regex, part: wholeWord ? "word" : undefined })) as SavedOptions;
+    return { matchCase, match, regex, part: wholeWord ? "word" : undefined };
 }
 
 function loadOptions(): SearchOptions {
     try {
         const stored = localStorage.getItem(STORAGE_KEY);
         const saved = stored ? (JSON.parse(stored) as SavedOptions) : fromV1();
-        return { ...DEFAULT_OPTIONS, ...saved, areas: { ...DEFAULT_OPTIONS.areas, ...saved.areas } };
+        return { ...DEFAULT_OPTIONS, ...keptOf(saved) };
     } catch {
         return DEFAULT_OPTIONS;
     }
 }
 
-/** Keeps the options for the next visit; the typed text isn't kept. */
+/** Keeps the matching choices for the next visit; the typed text and Look in aren't kept. */
 export function saveSearchOptions(options: SearchOptions): void {
     try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(options));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(keptOf(options)));
     } catch {
         // Storage can be unavailable (private mode); the options then last only for this visit.
     }
 }
+
+/** With every Look in box unticked there is nowhere to search. */
+export function nothingPicked({ titles, code, areas }: SearchOptions): boolean {
+    return !titles && !code && !Object.values(areas).some(Boolean);
+}
+
+export const NOTHING_PICKED = "Search is not complete: tick at least one place under Look in.";
 
 const searchSlice = createSlice({
     name: "search",

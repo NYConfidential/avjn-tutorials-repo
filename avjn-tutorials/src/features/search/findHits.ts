@@ -19,7 +19,7 @@ export interface Hit {
 function looksAt(field: Field, options: SearchOptions): boolean {
     switch (field) {
         case "title":
-            return true;
+            return options.titles;
         case "text":
             return options.areas.text;
         case "type":
@@ -63,7 +63,7 @@ export function findHits(items: MenuItem[], passages: Map<string, Passage[]>[], 
     function walk(item: MenuItem) {
         const under = found.get(item.id);
 
-        if (matcher.test(item.title)) {
+        if (options.titles && matcher.test(item.title)) {
             const named = matcher.ranges(item.title).length;
             hits.push({ id: item.id, field: "title", count: under?.count ?? 0, named });
         } else if (under) {

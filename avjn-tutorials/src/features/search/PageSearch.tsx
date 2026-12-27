@@ -4,7 +4,7 @@ import { SearchBox } from "../../components/searchBox/SearchBox";
 import { Tag } from "../../components/Tag";
 import { MIN_LENGTH } from "./matcher";
 import { useSearchOptions } from "./searchOptions";
-import { queryChanged, SEARCH_INPUT_ID, searchClosed } from "./searchSlice";
+import { NOTHING_PICKED, nothingPicked, queryChanged, SEARCH_INPUT_ID, searchClosed } from "./searchSlice";
 import { usePageSearch } from "./usePageSearch";
 
 /** The search above a lesson, which looks in the open page until "Elsewhere" takes it to the contents menu. */
@@ -13,11 +13,17 @@ export function PageSearch({ onElsewhere }: { onElsewhere: () => void }) {
     const query = useAppSelector((state) => state.search.query);
     const options = useSearchOptions("page");
     const elsewhere = useAppSelector((state) => state.search.elsewhere);
-    const { active, count, index, step, error } = usePageSearch();
+    const nothing = useAppSelector((state) => nothingPicked(state.search.options));
+    const { active, count, index, walking, first, step, error } = usePageSearch();
+    const away = { label: `Elsewhere${active ? ` (${elsewhere})` : ""}`, onClick: onElsewhere };
 
     function status(): string {
         if (error) {
             return error;
+        }
+
+        if (nothing) {
+            return "";
         }
 
         if (!active) {
@@ -37,20 +43,24 @@ export function PageSearch({ onElsewhere }: { onElsewhere: () => void }) {
                     value={query}
                     onChange={(value) => dispatch(queryChanged(value))}
                     onClose={() => dispatch(searchClosed())}
-                    onStep={step}
-                    canStep={count > 0}
+                    onStep={walking ? step : first}
                     status={status()}
-                    scopes={
-                        <Tag name="Scopes">
-                            <div className="searchbox-scopes" role="group" aria-label="Where to search">
-                                <button type="button" className="searchbox-action" aria-pressed="true">
-                                    On this page
-                                </button>
-                                <button type="button" className="searchbox-action" aria-pressed="false" onClick={onElsewhere}>
-                                    Elsewhere{active ? ` (${elsewhere})` : ""}
-                                </button>
-                            </div>
-                        </Tag>
+                    warning={nothing ? NOTHING_PICKED : undefined}
+                    actions={
+                        walking && count
+                            ? [
+                                  { label: "Next", onClick: () => step(1) },
+                                  // On the first match there is nothing before it, so the way out stands there.
+                                  index === 0 ? away : { label: "Previous", onClick: () => step(-1) },
+                              ]
+                            : [
+                                  {
+                                      label: `On this page${active ? ` (${count})` : ""}`,
+                                      onClick: first,
+                                      disabled: !count,
+                                  },
+                                  away,
+                              ]
                     }
                     options={options}
                 />

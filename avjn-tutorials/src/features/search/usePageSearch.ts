@@ -2,8 +2,8 @@ import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { anchorElementId } from "../discuss/deepLinks";
 import { uiZoom } from "../settings/uiZoom";
 import { buildMatcher } from "./matcher";
-import { findInPage } from "./pageMatches";
-import { startReached } from "./searchSlice";
+import { findInPage, inLookIn } from "./pageMatches";
+import { nothingPicked, startReached } from "./searchSlice";
 import { useEffect, useMemo, useState } from "react";
 
 /** How long typing has to pause before the page follows it. */
@@ -56,11 +56,14 @@ export function usePageSearch() {
 
     const { matcher, error } = useMemo(() => {
         try {
-            return { matcher: buildMatcher(query, options), error: null };
+            return { matcher: nothingPicked(options) ? null : buildMatcher(query, options), error: null };
         } catch {
             return { matcher: null, error: "That isn't a valid regular expression yet." };
         }
     }, [query, options]);
+
+    // Whether the reader has gone to the matches, which turns the buttons into Next and Previous.
+    const [walking, setWalking] = useState(false);
 
     useEffect(() => {
         const main = document.querySelector(".app-main");
@@ -69,8 +72,12 @@ export function usePageSearch() {
             return;
         }
 
-        const look = () => (matcher ? findInPage(main, matcher) : []);
-        let timer = window.setTimeout(() => setFound((at) => ({ ranges: look(), index: 0, moves: at.moves + 1 })), 0);
+        const look = () => (matcher ? findInPage(main, matcher, (element) => inLookIn(element, options)) : []);
+
+        let timer = window.setTimeout(() => {
+            setWalking(false);
+            setFound((at) => ({ ranges: look(), index: 0, moves: at.moves + 1 }));
+        }, 0);
 
         // Another page, or a box that opens or closes, is searched again without moving the reader.
         const observer = new MutationObserver((records) => {
@@ -91,7 +98,7 @@ export function usePageSearch() {
             window.clearTimeout(timer);
             observer.disconnect();
         };
-    }, [matcher]);
+    }, [matcher, options]);
 
     // After a tap on a result in the menu, go to the first match in what was tapped, once its page is here.
     useEffect(() => {
@@ -114,6 +121,7 @@ export function usePageSearch() {
                     target.compareDocumentPosition(range.startContainer) & Node.DOCUMENT_POSITION_FOLLOWING,
             );
 
+            setWalking(true);
             setFound((at) => ({ ...at, index: Math.max(0, inside), moves: at.moves + 1 }));
             dispatch(startReached());
         }, TYPING_MS);
@@ -154,5 +162,10 @@ export function usePageSearch() {
         );
     }
 
-    return { active: matcher !== null, count: found.ranges.length, index: found.index, step, error };
+    function first() {
+        setWalking(true);
+        setFound((at) => ({ ...at, index: 0, moves: at.moves + 1 }));
+    }
+
+    return { active: matcher !== null, count: found.ranges.length, index: found.index, walking, first, step, error };
 }

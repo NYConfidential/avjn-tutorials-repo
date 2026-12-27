@@ -9,6 +9,12 @@ function onPhoneChange(listener: () => void) {
     return () => query.removeEventListener("change", listener);
 }
 
+interface SearchAction {
+    label: string;
+    onClick: () => void;
+    disabled?: boolean;
+}
+
 interface SearchBoxProps {
     /** The header's word, such as "Search". */
     title: string;
@@ -18,13 +24,14 @@ interface SearchBoxProps {
     value: string;
     onChange: (value: string) => void;
     onClose: () => void;
-    /** Enter and the arrow buttons step through the matches. */
+    /** Enter in the box goes to the next match, Shift+Enter to the one before. */
     onStep: (by: 1 | -1) => void;
-    canStep: boolean;
+    /** The two buttons under the status, such as Next and Previous. Using one closes the options. */
+    actions: [SearchAction, SearchAction];
+    /** What stops the search from running, shown in a red box. */
+    warning?: string;
     /** The line under the box, such as "2 of 9". */
     status: ReactNode;
-    /** Buttons for what is searched, on a row of their own above the options. */
-    scopes?: ReactNode;
     /** Short notes under the status. */
     notes?: ReactNode;
     /**
@@ -37,12 +44,10 @@ interface SearchBoxProps {
 }
 
 /**
- * A bordered search card: a header with Close, the box with Previous and Next, a status line, the options bar and any
- * footer. All but the footer stays pinned while what is below scrolls; the pinned height is left in --search-height
+ * A bordered search card: a header with Close, the box, a status line, two buttons, the options bar and any footer. All but the footer stays pinned while what is below scrolls; the pinned height is left in --search-height
  * on the card's parent, so the parent can scroll matches clear of it.
  *
- * On a phone, once something is typed the card saves height: no header or footer, Close goes beside the box, and
- * Previous and Next go beside the status.
+ * On a phone, once something is typed the card saves height: no header or footer, and Close goes beside the box.
  */
 export function SearchBox(props: SearchBoxProps) {
     const top = useRef<HTMLDivElement>(null);
@@ -76,31 +81,14 @@ export function SearchBox(props: SearchBoxProps) {
         </Tag>
     );
 
-    const arrows = (
-        <>
-            <Tag name="PreviousButton">
-                <button
-                    type="button"
-                    className="searchbox-button"
-                    aria-label="Previous match"
-                    disabled={!props.canStep}
-                    onClick={() => props.onStep(-1)}
-                >
-                    ‹
-                </button>
-            </Tag>
-            <Tag name="NextButton">
-                <button
-                    type="button"
-                    className="searchbox-button"
-                    aria-label="Next match"
-                    disabled={!props.canStep}
-                    onClick={() => props.onStep(1)}
-                >
-                    ›
-                </button>
-            </Tag>
-        </>
+    const [main, other] = props.actions;
+
+    const action = (tag: string, { label, onClick, disabled }: SearchAction) => (
+        <Tag name={tag}>
+            <button type="button" className="searchbox-action" disabled={disabled} onClick={onClick}>
+                {label}
+            </button>
+        </Tag>
     );
 
     return (
@@ -150,7 +138,7 @@ export function SearchBox(props: SearchBoxProps) {
                                 }}
                             />
                         </Tag>
-                        {compact ? close : arrows}
+                        {compact && close}
                     </div>
                     <div className="searchbox-info">
                         <Tag name="Status">
@@ -158,10 +146,17 @@ export function SearchBox(props: SearchBoxProps) {
                                 {props.status}
                             </p>
                         </Tag>
-                        {compact && arrows}
                     </div>
                     {props.notes}
-                    {props.scopes}
+                    <div className="searchbox-actions" onClickCapture={() => setOpen(false)}>
+                        {action("NextButton", main)}
+                        {action("PreviousButton", other)}
+                    </div>
+                    {props.warning && (
+                        <p className="searchbox-warning" role="alert">
+                            {props.warning}
+                        </p>
+                    )}
                     {props.options && (
                         <>
                             <Tag name="OptionsToggle">

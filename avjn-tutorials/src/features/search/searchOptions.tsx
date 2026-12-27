@@ -4,8 +4,9 @@ import { type Filter, FilterDropdowns } from "../../components/searchBox/FilterD
 import { Tag } from "../../components/Tag";
 import { optionsChanged, saveSearchOptions, type SearchOptions, type SearchScope, type WordPart } from "./searchSlice";
 
-/** Where besides the titles a search can look, in the order they are listed. */
+/** Where a search can look, in the order they are listed. */
 const PLACES = [
+    ["titles", "Titles"],
     ["text", "Lesson text"],
     ["types", "Type definitions"],
     ["quizzes", "Quizzes"],
@@ -26,11 +27,14 @@ const MATCHES: [SearchOptions["match"], string][] = [
     ["any", "Any word"],
 ];
 
-/** The reader's search options as the card's options bar. A page search has nowhere else to look. */
+/** Places a lesson page doesn't have, so only the menu search and "Elsewhere" look there. */
+const ELSEWHERE_ONLY: Place[] = ["quizzes", "interview"];
+
+/** The reader's search options as the card's options bar. */
 export function useSearchOptions(scope: SearchScope) {
     const dispatch = useAppDispatch();
     const options = useAppSelector((state) => state.search.options);
-    const looks = (place: Place) => (place === "code" ? options.code : options.areas[place]);
+    const looks = (place: Place) => (place === "code" || place === "titles" ? options[place] : options.areas[place]);
     const places = PLACES.filter(([place]) => looks(place));
     const all = places.length === PLACES.length;
     const part = PARTS.find(([value]) => value === options.part)?.[1] ?? "";
@@ -43,8 +47,16 @@ export function useSearchOptions(scope: SearchScope) {
     }
 
     function lookIn(place: Place, on: boolean) {
-        change(place === "code" ? { code: on } : { areas: { ...options.areas, [place]: on } });
+        change(place === "code" || place === "titles" ? { [place]: on } : { areas: { ...options.areas, [place]: on } });
     }
+
+    const apart = scope === "page" ? ELSEWHERE_ONLY : [];
+
+    const choice = ([place, name]: (typeof PLACES)[number]) => (
+        <FilterChoice key={place} checked={looks(place)} disabled={apart.includes(place)} onChange={(on) => lookIn(place, on)}>
+            {name}
+        </FilterChoice>
+    );
 
     const filters: Filter[] = [
         {
@@ -92,24 +104,21 @@ export function useSearchOptions(scope: SearchScope) {
         },
         {
             name: "Look in",
-            summary: all ? "All" : `${places.length + 1} of ${PLACES.length + 1}`,
-            picked: ["Titles", ...places.map(([, name]) => name)],
+            summary: all ? "All" : places.length ? `${places.length} of ${PLACES.length}` : "Nothing",
+            picked: places.filter(([place]) => !apart.includes(place)).map(([, name]) => name),
             children: (
                 <>
                     <FilterChoice
                         checked={all}
-                        onChange={(on) => change({ areas: { text: on, types: on, quizzes: on, interview: on }, code: on })}
+                        onChange={(on) =>
+                            change({ titles: on, areas: { text: on, types: on, quizzes: on, interview: on }, code: on })
+                        }
                     >
                         All
                     </FilterChoice>
-                    <FilterChoice checked disabled onChange={() => {}}>
-                        Titles
-                    </FilterChoice>
-                    {PLACES.map(([place, name]) => (
-                        <FilterChoice key={place} checked={looks(place)} onChange={(on) => lookIn(place, on)}>
-                            {name}
-                        </FilterChoice>
-                    ))}
+                    {PLACES.filter(([place]) => !apart.includes(place)).map(choice)}
+                    {apart.length > 0 && <FilterGroup>Elsewhere only</FilterGroup>}
+                    {PLACES.filter(([place]) => apart.includes(place)).map(choice)}
                 </>
             ),
         },
@@ -118,7 +127,7 @@ export function useSearchOptions(scope: SearchScope) {
     const summary = [
         options.regex ? "Regex" : options.match === "any" ? match : part,
         options.matchCase ? "Case sensitive" : "",
-        scope === "page" ? "" : all ? "All" : `${places.length + 1} of ${PLACES.length + 1} places`,
+        scope === "all" && all ? "All" : "",
     ]
         .filter(Boolean)
         .join(", ");
@@ -127,7 +136,7 @@ export function useSearchOptions(scope: SearchScope) {
         summary,
         content: (
             <Tag name="SearchFilters">
-                <FilterDropdowns filters={scope === "page" ? filters.slice(0, 1) : filters} />
+                <FilterDropdowns filters={filters} />
             </Tag>
         ),
     };

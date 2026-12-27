@@ -49,8 +49,12 @@ test("over a lesson it searches that page first, then elsewhere", async ({ page 
     await box.fill("the");
     await expect(options).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByRole("status").filter({ hasText: /^1 of \d+/ })).toBeVisible();
-    await page.getByRole("button", { name: "Next match" }).click();
+    // "On this page" goes to the first match; then it is "Next", and the way out stands where "Previous" will be.
+    await page.getByRole("button", { name: /^On this page \(\d+\)/ }).click();
+    await expect(page.getByRole("button", { name: /^Elsewhere \(\d+\)/ })).toBeVisible();
+    await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: /^2 of \d+/ })).toBeVisible();
+    await page.getByRole("button", { name: "Previous", exact: true }).click();
 
     await page.getByRole("button", { name: /^Elsewhere \(\d+\)/ }).click();
     await expect(page.getByRole("searchbox", { name: "Search this tutorial" })).toHaveValue("the");
@@ -73,4 +77,38 @@ test("a menu result opens its page at the first match, and coming back keeps the
     // A phone's menu is hidden by the pick; wider screens still show the results beside the page.
     await openMenu(page);
     await expect(row.locator(".hit-count")).toBeVisible();
+});
+
+test("unticking All leaves nothing to search, and says so until a place is ticked", async ({ page }) => {
+    await page.goto("/?tutorial=csharp");
+    await openMenu(page);
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.getByRole("button", { name: "Look in: All" }).click();
+    await page.getByRole("checkbox", { name: "All" }).uncheck();
+    await expect(page.getByRole("checkbox", { name: "Titles" })).not.toBeChecked();
+    await expect(page.getByRole("alert")).toContainText("not complete");
+
+    await page.getByRole("checkbox", { name: "Titles" }).check();
+    await expect(page.getByRole("alert")).toBeHidden();
+
+    // Look in isn't kept: a fresh visit has everything ticked again.
+    await page.reload();
+    await openMenu(page);
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Look in: All" })).toBeVisible();
+});
+
+test("the search over a short page goes to the top of a phone's screen", async ({ page }) => {
+    test.skip((page.viewportSize()?.width ?? 0) > 800, "wider screens scroll the lesson pane, not the page");
+    await openPlace(page, "1");
+
+    const toggle = page.getByRole("button", { name: "Contents menu", exact: true });
+
+    if (await page.locator("#app-sidebar").isVisible()) {
+        await toggle.click();
+    }
+
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    const card = page.locator(".page-search .searchbox-card");
+    await expect.poll(async () => (await card.boundingBox())?.y ?? 99).toBeLessThan(12);
 });
