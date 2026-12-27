@@ -1,4 +1,4 @@
-import { levelLabel, levelPath, levelPathTitle } from "../../src/features/curriculum/levelLabels";
+import { levelLabel, levelPath, levelPathTitle } from "./levelLabels";
 import { describe, expect, it } from "vitest";
 
 describe("level labels", () => {

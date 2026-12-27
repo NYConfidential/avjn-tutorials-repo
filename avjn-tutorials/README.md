@@ -78,7 +78,8 @@ export default defineConfig([
 
 ## Tests
 
-- `npm test`: unit tests (Vitest, React Testing Library, jsdom) in `tests/unit/`. `npm run test:watch` reruns on save.
+- `npm test`: unit tests (Vitest, React Testing Library, jsdom), each next to the file it tests in `src/`, with shared helpers in
+  `src/test/`. `npm run test:watch` reruns on save.
 - `npm run test:e2e`: end-to-end tests (Playwright) in `tests/e2e/`, on phones 290 and 360 px wide, a tablet and a desktop. It builds the app and serves it on port 4179.
 - `npm run test:e2e:install`: once on each computer, downloads the browser for the end-to-end tests.
 - `npm run typecheck:tests`: type check of the tests.

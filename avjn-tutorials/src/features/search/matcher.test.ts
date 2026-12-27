@@ -1,5 +1,5 @@
-import { buildMatcher } from "../../src/features/search/matcher";
-import { DEFAULT_OPTIONS, type WordPart } from "../../src/features/search/searchSlice";
+import { buildMatcher } from "./matcher";
+import { DEFAULT_OPTIONS, type WordPart } from "./searchSlice";
 import { describe, expect, it } from "vitest";
 
 const finds = (part: WordPart, text: string) => buildMatcher("sync", { ...DEFAULT_OPTIONS, part })?.test(text);

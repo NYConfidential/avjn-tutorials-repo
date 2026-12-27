@@ -124,7 +124,8 @@ for (const [hash, entry] of Object.entries(json(path.join(appRoot, "scripts", "u
 }
 
 for (const name of fs.readdirSync(path.join(appRoot, "src"), { recursive: true })) {
-    if (!/\.tsx?$/.test(name)) continue;
+    // Test files hold made-up text that no reader sees.
+    if (!/\.tsx?$/.test(name) || /(^test[/\\]|\.test\.tsx?$)/.test(name)) continue;
 
     const source = fs.readFileSync(path.join(appRoot, "src", name), "utf8");
     checkWriting(source.replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, ""), `src/${name}`, new Set());

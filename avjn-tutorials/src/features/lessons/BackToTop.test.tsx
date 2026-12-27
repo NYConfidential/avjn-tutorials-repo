@@ -1,6 +1,6 @@
 /** The row of up badges at the end of a subsection. */
-import { BackToTop } from "../../src/features/lessons/BackToTop";
-import { OUTLINE, renderWithOutline } from "./render";
+import { OUTLINE, renderWithOutline } from "../../test/render";
+import { BackToTop } from "./BackToTop";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";

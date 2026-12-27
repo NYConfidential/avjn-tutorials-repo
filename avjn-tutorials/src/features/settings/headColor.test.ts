@@ -1,4 +1,4 @@
-import { PRESETS } from "../../src/components/headerColor/presets";
+import { PRESETS } from "../../components/headerColor/presets";
 import {
     BACK_GRADIENTS,
     headColorName,
@@ -13,18 +13,9 @@ import {
     splitParts,
     THEMES,
     variationsOf,
-} from "../../src/components/headerColor/themes";
-import { normaliseBackColor, normaliseHeadColor } from "../../src/features/settings/headColor";
-import {
-    backLook,
-    contrast,
-    darkPartner,
-    hardToRead,
-    headGradient,
-    paintTheme,
-    readable,
-    saturate,
-} from "../../src/features/settings/themePalette";
+} from "../../components/headerColor/themes";
+import { normaliseBackColor, normaliseHeadColor } from "./headColor";
+import { backLook, contrast, darkPartner, hardToRead, headGradient, paintTheme, readable, saturate } from "./themePalette";
 import { describe, expect, it } from "vitest";
 
 describe("header color", () => {

@@ -1,7 +1,7 @@
 /** A module's lessons from the API, with a fake one in place of fetch: nothing here calls the live API. */
-import lessonsReducer, { fetchModuleContent } from "../../src/features/lessons/lessonsSlice";
-import { ModuleLoading, WAKING_AFTER_MS } from "../../src/features/lessons/ModuleLoading";
-import type { ModuleContent } from "../../src/types/lesson";
+import type { ModuleContent } from "../../types/lesson";
+import lessonsReducer, { fetchModuleContent } from "./lessonsSlice";
+import { ModuleLoading, WAKING_AFTER_MS } from "./ModuleLoading";
 import { configureStore } from "@reduxjs/toolkit";
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

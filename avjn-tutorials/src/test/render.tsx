@@ -1,6 +1,6 @@
 /** Renders one part of the app with its own store, holding the outline given. */
-import curriculumReducer, { fetchCurriculum } from "../../src/features/curriculum/curriculumSlice";
-import type { Curriculum } from "../../src/types/curriculum";
+import curriculumReducer, { fetchCurriculum } from "../features/curriculum/curriculumSlice";
+import type { Curriculum } from "../types/curriculum";
 import { configureStore } from "@reduxjs/toolkit";
 import { render } from "@testing-library/react";
 import type { ReactElement } from "react";

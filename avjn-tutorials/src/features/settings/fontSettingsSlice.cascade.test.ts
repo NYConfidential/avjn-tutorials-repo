@@ -14,10 +14,10 @@ import {
     scaleChanged,
     systemRestored,
     weightChanged,
-} from "../../src/features/settings/fontSettingsSlice";
-import reducer from "../../src/features/settings/fontSettingsSlice";
-import { headerFollows, isDefault, itemFollows } from "../../src/features/settings/isDefault";
-import { loadFontSettings, migrateV2FontSettings, saveFontSettings } from "../../src/features/settings/persistence";
+} from "./fontSettingsSlice";
+import reducer from "./fontSettingsSlice";
+import { headerFollows, isDefault, itemFollows } from "./isDefault";
+import { loadFontSettings, migrateV2FontSettings, saveFontSettings } from "./persistence";
 import { beforeEach, describe, expect, it } from "vitest";
 
 type Action = Parameters<typeof reducer>[1];

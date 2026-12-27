@@ -1,7 +1,7 @@
 /** The Next block at the end of a topic's page: it names only the page it goes to. */
-import { listPages } from "../../src/features/curriculum/pages";
-import { PageNav } from "../../src/features/lessons/PageNav";
-import { OUTLINE, renderWithOutline } from "./render";
+import { OUTLINE, renderWithOutline } from "../../test/render";
+import { listPages } from "../curriculum/pages";
+import { PageNav } from "./PageNav";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";

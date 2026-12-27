@@ -24,8 +24,8 @@ import {
     scaleChanged,
     systemRestored,
     tabBaseRestored,
-} from "../../src/features/settings/fontSettingsSlice";
-import fontSettingsReducer from "../../src/features/settings/fontSettingsSlice";
+} from "./fontSettingsSlice";
+import fontSettingsReducer from "./fontSettingsSlice";
 import type { UnknownAction } from "@reduxjs/toolkit";
 import { describe, expect, it } from "vitest";
 

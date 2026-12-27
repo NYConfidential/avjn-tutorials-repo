@@ -1,6 +1,6 @@
 /** A module's page lists its lessons, a lesson's page its topics. */
-import { LessonOverview, ModuleOverview } from "../../src/features/lessons/LessonOverview";
-import { OUTLINE, renderWithOutline } from "./render";
+import { OUTLINE, renderWithOutline } from "../../test/render";
+import { LessonOverview, ModuleOverview } from "./LessonOverview";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
