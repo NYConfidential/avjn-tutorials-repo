@@ -1,6 +1,20 @@
-import { BACKGROUNDS, headColorName, hexToShade, parseHex, shadeToHex, THEMES } from "../../src/components/headerColor/themes";
-import { isDarkBack, normaliseBackColor, normaliseHeadColor } from "../../src/features/settings/headColor";
-import { contrast, headGradient, paintable, paintTheme, readable } from "../../src/features/settings/themePalette";
+import {
+    BACK_GRADIENTS,
+    headColorName,
+    hexToShade,
+    joinBack,
+    joinParts,
+    PALETTE,
+    parseCode,
+    shadesOf,
+    shadeToHex,
+    splitBack,
+    splitParts,
+    THEMES,
+    variationsOf,
+} from "../../src/components/headerColor/themes";
+import { normaliseBackColor, normaliseHeadColor } from "../../src/features/settings/headColor";
+import { backLook, contrast, hardToRead, headGradient, paintTheme, readable } from "../../src/features/settings/themePalette";
 import { describe, expect, it } from "vitest";
 
 describe("header color", () => {
@@ -54,14 +68,55 @@ describe("header color", () => {
         paintTheme("", "");
     });
 
-    it("keeps text readable on every background", () => {
-        for (const { value } of BACKGROUNDS.slice(1)) {
-            expect(paintable(value)).toBe(value);
+    it("keeps the background picked, under the text that reads best on it", () => {
+        expect(backLook("#fff6dc")).toBe("");
+        expect(backLook("#0f1b30")).toBe("dark");
+        expect(backLook("#ff0000")).toBe("light");
+        expect(backLook("#1d5fd6")).toBe("dark");
+        for (const value of ["#808080", "#ff0000", "#1d5fd6", "#00ff00", "#000000"]) {
+            expect(normaliseBackColor(value, "")).toBe(value);
+            expect(contrast(value, backLook(value) === "light" ? "#000000" : "#ffffff")).toBeGreaterThanOrEqual(4.5);
         }
-        for (const hard of ["#ff0000", "#1d5fd6", "#808080", "#00ff00"]) {
-            const text = isDarkBack(hard) ? "#b4bcc9" : "#454c5a";
-            expect(contrast(paintable(hard), text)).toBeGreaterThanOrEqual(7);
+        expect(hardToRead("linear,160,#ffffff,#000000")).toBe(true);
+        expect(hardToRead("#000000")).toBe(false);
+    });
+
+    it("keeps gradients through storage, for the page and the headings", () => {
+        for (const { value } of BACK_GRADIENTS) {
+            expect(normaliseBackColor(value, "")).toBe(value);
+            expect(joinBack(splitBack(value))).toBe(value);
         }
+
+        const three = joinParts({
+            kind: "radial",
+            angle: 0,
+            colors: ["#111111", "#222222", "#333333"],
+            strength: 55,
+            fade: 70,
+        });
+
+        expect(normaliseHeadColor(three)).toBe(three);
+        expect(joinParts(splitParts(three))).toBe(three);
+        expect(headGradient(three)).toContain("radial-gradient");
+    });
+
+    it("paints a gradient behind the page", () => {
+        const { style } = document.documentElement;
+        paintTheme("", "linear,160,#cdeffd,#d7f7e4");
+        expect(style.getPropertyValue("--page-image")).toContain("linear-gradient(160deg,light-dark(#cdeffd,");
+        expect(document.documentElement.hasAttribute("data-page-gradient")).toBe(true);
+        paintTheme("", "");
+        expect(style.getPropertyValue("--page-image")).toBe("");
+        expect(document.documentElement.hasAttribute("data-page-gradient")).toBe(false);
+    });
+
+    it("offers shades from white to dark of the color at hand", () => {
+        expect(PALETTE).toContain("#ffffff");
+        expect(PALETTE).toContain("#000000");
+        const shades = shadesOf("#0f8a83");
+        expect(contrast(shades[0], "#ffffff")).toBeLessThan(1.2);
+        expect(contrast(shades[shades.length - 1], "#000000")).toBeLessThan(1.5);
+        expect(variationsOf(["#cdeffd", "#d7f7e4"])[9]).toHaveLength(2);
     });
 
     it("brings the old tint switch over as a background color", () => {
@@ -78,9 +133,9 @@ describe("header color", () => {
         }
     });
 
-    it("keeps typed colors readable", () => {
-        expect(parseHex("0F8A83")).toBe("#0f8a83");
-        expect(parseHex("#ffffff")).toBe("#9e9e9e");
-        expect(parseHex("#12")).toBeNull();
+    it("takes any typed color", () => {
+        expect(parseCode("0F8A83")).toBe("#0f8a83");
+        expect(parseCode("#ffffff")).toBe("#ffffff");
+        expect(parseCode("#12")).toBeNull();
     });
 });

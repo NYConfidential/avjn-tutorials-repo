@@ -1,22 +1,17 @@
 import "./headerColor.css";
-import { isDarkBack } from "../../features/settings/headColor";
-import { backPages, paintable } from "../../features/settings/themePalette";
+import { backLook, backStyle, hardToRead } from "../../features/settings/themePalette";
 import { Dialog } from "../Dialog";
 import { Tag } from "../Tag";
 import { HoldSlider } from "./HoldSlider";
-import { ShadeArea } from "./ShadeArea";
+import { PaintEditor, Swatch } from "./PaintEditor";
 import {
-    BACK_SHADES,
+    BACK_GRADIENTS,
     BACKGROUNDS,
-    HEAD_SHADES,
-    HUE_MAX,
-    hueColor,
-    hueOf,
+    joinBack,
     joinParts,
-    parseCode,
-    parseHex,
     sampleBadge,
     sampleGradient,
+    splitBack,
     splitParts,
     THEMES,
 } from "./themes";
@@ -33,12 +28,6 @@ interface HeaderColorPickerProps {
     onBackChange: (value: string) => void;
     onClose: () => void;
 }
-
-const DIRECTIONS = [
-    { angle: 90, label: "Across \u2192" },
-    { angle: 180, label: "Down \u2193" },
-    { angle: 135, label: "Diagonal \u2198" },
-];
 
 /**
  * A window for the app's colors, in two parts that don't touch each other: the headings, with the accents that follow
@@ -104,125 +93,78 @@ export function HeaderColorPicker({ open, value, back, onChange, onBackChange, o
 function HeaderChoices({ value, onChange }: { value: string; onChange: (value: string) => void }) {
     const parts = splitParts(value);
     const set = (change: Partial<typeof parts>) => onChange(joinParts({ ...parts, ...change }));
-
-    // While the headings are one color, a new main color takes the second along; a two-color theme keeps its second.
-    const setMain = (from: string) => {
-        set({ from, to: parts.to === parts.from ? from : parts.to });
-        return from;
-    };
+    const [first] = parts.colors;
+    const last = parts.colors[parts.colors.length - 1];
 
     return (
         <Tag name="HeaderChoices">
-            <>
-                <h3>Themes</h3>
-                <div className="head-themes">
-                    {THEMES.map((theme) => (
-                        <button
+            <PaintEditor
+                paint={parts}
+                onChange={set}
+                look={(colors) => sampleGradient(joinParts({ ...parts, kind: "linear", colors }))}
+                swatches={(solid) =>
+                    THEMES.filter((theme) => {
+                        const own = splitParts(theme.value).kind === "solid";
+                        return theme.value === "" || own === solid;
+                    }).map((theme) => (
+                        <Swatch
                             key={theme.name}
-                            type="button"
-                            className="reset-button"
-                            aria-pressed={value === theme.value}
+                            name={theme.name}
+                            pressed={value === theme.value}
+                            color={sampleGradient(theme.value)}
                             onClick={() => onChange(theme.value)}
-                        >
-                            <span aria-hidden="true" style={{ background: sampleGradient(theme.value) }} />
-                            {theme.name}
-                        </button>
-                    ))}
-                </div>
-
-                <h3>Custom</h3>
-                <ShadeArea value={parts.from} range={HEAD_SHADES} onChange={setMain} />
-                <ColorField label="Main color" value={parts.from} parse={parseHex} onChange={setMain} />
-                <ColorField label="Second heading color" value={parts.to} parse={parseHex} onChange={(to) => set({ to })} />
+                        />
+                    ))
+                }
+            >
                 <AmountField
                     label="Strength"
                     min={10}
                     value={parts.strength}
-                    track={`linear-gradient(90deg, var(--bg), ${parts.from})`}
-                    thumb={parts.from}
+                    track={`linear-gradient(90deg, var(--bg), ${first})`}
+                    thumb={first}
                     onChange={(strength) => set({ strength })}
                 />
                 <AmountField
                     label="Fade to the end"
                     min={0}
                     value={parts.fade}
-                    track={`linear-gradient(90deg, ${parts.to}, var(--bg))`}
-                    thumb={parts.to}
+                    track={`linear-gradient(90deg, ${last}, var(--bg))`}
+                    thumb={last}
                     onChange={(fade) => set({ fade })}
                 />
-                <div className="head-label">Direction</div>
-                <div className="head-directions" role="group" aria-label="Direction">
-                    {DIRECTIONS.map(({ angle, label }) => (
-                        <button
-                            key={angle}
-                            type="button"
-                            className="reset-button"
-                            aria-pressed={parts.angle === angle}
-                            onClick={() => set({ angle })}
-                        >
-                            {label}
-                        </button>
-                    ))}
-                </div>
-            </>
+            </PaintEditor>
         </Tag>
     );
 }
 
 function BackgroundChoices({ back, onChange }: { back: string; onChange: (value: string) => void }) {
-    // Which shades the drag area offers; it starts with those of the background in use.
-    const [chosen, setChosen] = useState<"light" | "dark" | null>(null);
-    const inUse = back && isDarkBack(back) ? "dark" : "light";
-    const shades = chosen ?? inUse;
-    // The usual background shows as the white it is until a color is picked.
-    const shown = back || "#ffffff";
-
-    function pick(color: string) {
-        const next = paintable(color);
-        setChosen(null);
-        onChange(next);
-        return next;
-    }
+    const paint = splitBack(back);
 
     return (
         <Tag name="BackgroundChoices">
-            <>
-                <h3>Themes</h3>
-                <div className="head-themes">
-                    {BACKGROUNDS.map((theme) => (
-                        <button
+            <PaintEditor
+                paint={paint}
+                onChange={(change) => onChange(joinBack({ ...paint, ...change }))}
+                look={(colors) => backStyle(joinBack({ ...paint, kind: "linear", colors })).image || colors[0]}
+                swatches={(solid) =>
+                    (solid ? BACKGROUNDS : BACK_GRADIENTS).map((theme) => (
+                        <Swatch
                             key={theme.name}
-                            type="button"
-                            className="reset-button"
-                            aria-pressed={back === theme.value}
-                            onClick={() => {
-                                setChosen(null);
-                                onChange(theme.value);
-                            }}
-                        >
-                            <span className="head-back" aria-hidden="true" style={{ background: theme.value || "#fff" }} />
-                            {theme.name}
-                        </button>
-                    ))}
-                </div>
-
-                <h3>Custom</h3>
-                <div className="head-shades" role="group" aria-label="Shades">
-                    {(["light", "dark"] as const).map((each) => (
-                        <button
-                            key={each}
-                            type="button"
-                            className="reset-button"
-                            aria-pressed={shades === each}
-                            onClick={() => setChosen(each)}
-                        >
-                            {each === "light" ? "Light shades" : "Dark shades"}
-                        </button>
-                    ))}
-                </div>
-                <ShadeArea key={shades} value={shown} range={BACK_SHADES[shades]} onChange={pick} />
-                <ColorField label="Background color" value={shown} parse={parseCode} onChange={pick} />
-            </>
+                            name={theme.name}
+                            pressed={back === theme.value}
+                            color={theme.value ? backStyle(theme.value).image || theme.value : "#fff"}
+                            onClick={() => onChange(theme.value)}
+                        />
+                    ))
+                }
+            >
+                {hardToRead(back) && (
+                    <p className="head-warning" role="status">
+                        Text may be hard to read on part of this background.
+                    </p>
+                )}
+            </PaintEditor>
         </Tag>
     );
 }
@@ -234,10 +176,10 @@ function BackgroundChoices({ back, onChange }: { back: string; onChange: (value:
 function Sample({ value, back, children }: { value: string; back: string; children: ReactNode }) {
     // Starts in the look the page has now.
     const [picked, setPicked] = useState(() => (document.documentElement.dataset.theme === "dark" ? "dark" : "light"));
-    // A dark background has no light look.
-    const dark = back !== "" && isDarkBack(back);
-    const scheme = dark ? "dark" : picked;
-    const [light, deep] = back ? backPages(back) : ["#fff", "#16171d"];
+    // Some backgrounds read in one look only.
+    const forced = backLook(back);
+    const scheme = forced || picked;
+    const painted = back ? backStyle(back) : { color: "light-dark(#fff,#16171d)", image: "" };
 
     return (
         <Tag name="Sample">
@@ -249,8 +191,8 @@ function Sample({ value, back, children }: { value: string; back: string; childr
                             type="button"
                             className="reset-button"
                             aria-pressed={scheme === each}
-                            disabled={dark && each === "light"}
-                            title={dark && each === "light" ? "A dark background uses the dark look" : undefined}
+                            disabled={forced !== "" && forced !== each}
+                            title={forced && forced !== each ? `This background uses the ${forced} look` : undefined}
                             onClick={() => setPicked(each)}
                         >
                             {each === "light" ? "Light" : "Dark"}
@@ -259,7 +201,7 @@ function Sample({ value, back, children }: { value: string; back: string; childr
                 </div>
                 <div
                     className={`head-sample ${scheme}`}
-                    style={{ colorScheme: scheme, background: scheme === "dark" ? deep : light }}
+                    style={{ colorScheme: scheme, background: [painted.image, painted.color].filter(Boolean).join(" ") }}
                 >
                     <div style={{ background: sampleGradient(value) }}>
                         <span style={sampleBadge(value)}>M3</span>
@@ -268,62 +210,6 @@ function Sample({ value, back, children }: { value: string; back: string; childr
                     <p>Calculate and compare values.</p>
                 </div>
                 {children}
-            </div>
-        </Tag>
-    );
-}
-
-/** One color: a hue slider and, for any other shade, its code. */
-interface ColorFieldProps {
-    label: string;
-    value: string;
-    /** Makes a typed code usable. Headings' colors also get a hue slider. */
-    parse: (text: string) => string | null;
-    onChange: (value: string) => void;
-}
-
-function ColorField({ label, value, parse, onChange }: ColorFieldProps) {
-    const id = useId();
-    // What is being typed, until it leaves the box.
-    const [typed, setTyped] = useState<string | null>(null);
-
-    return (
-        <Tag name="ColorField">
-            <div className="head-field">
-                <div className="head-label">
-                    <label htmlFor={id}>{label}</label>
-                    <input
-                        type="text"
-                        aria-label={`${label} code`}
-                        spellCheck={false}
-                        maxLength={7}
-                        value={typed ?? value}
-                        onChange={(e) => setTyped(e.target.value)}
-                        onBlur={() => {
-                            const hex = typed === null ? null : parse(typed);
-                            setTyped(null);
-                            if (hex) {
-                                onChange(hex);
-                            }
-                        }}
-                        onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                                e.currentTarget.blur();
-                            }
-                        }}
-                    />
-                </div>
-                {parse === parseHex && (
-                    <HoldSlider
-                        id={id}
-                        className="head-hue"
-                        min={0}
-                        max={HUE_MAX}
-                        value={hueOf(value)}
-                        style={{ "--thumb": value } as CSSProperties}
-                        onChange={(next) => onChange(hueColor(next))}
-                    />
-                )}
             </div>
         </Tag>
     );

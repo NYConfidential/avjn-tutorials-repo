@@ -1,0 +1,255 @@
+import { Tag } from "../Tag";
+import { HoldSlider } from "./HoldSlider";
+import { ShadeArea } from "./ShadeArea";
+import { fromNumbers, type Paint, PALETTE, parseCode, shadesOf, toNumbers, variationsOf } from "./themes";
+import { type CSSProperties, type ReactNode, useId, useState } from "react";
+
+interface PaintEditorProps {
+    paint: Paint;
+    onChange: (change: Partial<Paint>) => void;
+    /** The named ready-made choices: single colors, or gradients. */
+    swatches: (solid: boolean) => ReactNode;
+    /** How a set of colors looks as a swatch. */
+    look: (colors: string[]) => string;
+    /** Controls of this part alone, above its swatches. */
+    children?: ReactNode;
+}
+
+const SHAPES = [
+    { kind: "linear", label: "Linear" },
+    { kind: "radial", label: "Radial" },
+] as const;
+
+/** A color picker for a single color or a gradient of two or three. */
+export function PaintEditor({ paint, onChange, swatches, look, children }: PaintEditorProps) {
+    const { kind, angle, colors } = paint;
+    const [at, setAt] = useState(0);
+    const index = Math.min(at, colors.length - 1);
+    const color = colors[index];
+    const solid = kind === "solid";
+    // Picking the same color twice leaves a gradient that stores as solid, so the choice of tab is kept here.
+    const [gradientChosen, setGradientChosen] = useState(!solid);
+    const gradient = gradientChosen || !solid;
+    const stops = gradient && solid ? [color, color] : colors;
+    const stop = Math.min(at, stops.length - 1);
+    const angleId = useId();
+
+    function setColor(next: string) {
+        const all = stops.map((each, i) => (i === stop ? next : each));
+        // Headings of one color have no shape to keep; a second color gives them one.
+        onChange({ kind: gradient && solid ? "linear" : kind, colors: gradient ? all : [next] });
+    }
+
+    function toSolid() {
+        setGradientChosen(false);
+        setAt(0);
+        onChange({ kind: "solid", colors: [color] });
+    }
+
+    function toGradient() {
+        setGradientChosen(true);
+        setAt(1);
+        if (solid) {
+            // A second color a step away, so that the gradient shows at once.
+            const [hue, saturation, lightness] = toNumbers(color, "hsl");
+            const next = fromNumbers([(hue + 40) % 360, saturation, lightness > 90 ? 90 : lightness], "hsl");
+            onChange({ kind: "linear", colors: [color, next] });
+        }
+    }
+
+    return (
+        <Tag name="PaintEditor">
+            <>
+                <div className="head-parts" role="group" aria-label="Kind">
+                    <Choice label="Solid" pressed={!gradient} onClick={toSolid} />
+                    <Choice label="Gradient" pressed={gradient} onClick={toGradient} />
+                </div>
+
+                {gradient && (
+                    <>
+                        <div
+                            className="head-stops"
+                            role="group"
+                            aria-label="Gradient colors"
+                            style={{ background: `linear-gradient(90deg, ${stops.join(",")})` }}
+                        >
+                            {stops.map((each, i) => (
+                                <button
+                                    key={i}
+                                    type="button"
+                                    aria-label={`Color ${i + 1}`}
+                                    aria-pressed={stop === i}
+                                    style={{ background: each }}
+                                    onClick={() => setAt(i)}
+                                />
+                            ))}
+                        </div>
+                        <div className="head-parts" role="group" aria-label="Shape">
+                            {SHAPES.map((shape) => (
+                                <Choice
+                                    key={shape.kind}
+                                    label={shape.label}
+                                    pressed={(solid ? "linear" : kind) === shape.kind}
+                                    onClick={() => onChange({ kind: shape.kind, colors: stops })}
+                                />
+                            ))}
+                            <Choice
+                                label={stops.length > 2 ? "\u2212 Color" : "+ Color"}
+                                onClick={() => {
+                                    const next =
+                                        stops.length > 2 ? stops.filter((_, i) => i !== stop) : [stops[0], color, stops[1]];
+
+                                    setAt(1);
+                                    onChange({ kind: solid ? "linear" : kind, colors: next });
+                                }}
+                            />
+                        </div>
+                        {kind !== "radial" && (
+                            <div className="head-field">
+                                <div className="head-label">
+                                    <label htmlFor={angleId}>Angle</label>
+                                    <output htmlFor={angleId}>{angle}&deg;</output>
+                                </div>
+                                <HoldSlider
+                                    id={angleId}
+                                    min={0}
+                                    max={360}
+                                    step={5}
+                                    value={angle}
+                                    style={{ "--track": "var(--border)" } as CSSProperties}
+                                    onChange={(next) => onChange({ kind: "linear", angle: next, colors: stops })}
+                                />
+                            </div>
+                        )}
+                    </>
+                )}
+
+                <ShadeArea key={stop} value={stops[stop]} onChange={setColor} />
+                <Numbers value={stops[stop]} onChange={setColor} />
+                {children}
+
+                <h3>{gradient ? "Shades of your gradient" : "Shades of your color"}</h3>
+                <div className="head-themes head-mine" role="group" aria-label="Your shades">
+                    {gradient
+                        ? variationsOf(stops).map((each, i) => (
+                              <Swatch
+                                  key={i}
+                                  name={`Shade ${i + 1}`}
+                                  color={look(each)}
+                                  onClick={() => onChange({ kind: solid ? "linear" : kind, colors: each })}
+                              />
+                          ))
+                        : shadesOf(color).map((each, i) => (
+                              <Swatch key={i} name={`Shade ${i + 1}`} color={each} onClick={() => setColor(each)} />
+                          ))}
+                </div>
+
+                <h3>Swatches</h3>
+                <div className="head-themes" role="group" aria-label="Swatches">
+                    {swatches(!gradient)}
+                </div>
+                {!gradient && (
+                    <div className="head-themes head-palette" role="group" aria-label="Standard colors">
+                        {PALETTE.map((each) => (
+                            <Swatch key={each} name={each} pressed={color === each} color={each} onClick={() => setColor(each)} />
+                        ))}
+                    </div>
+                )}
+            </>
+        </Tag>
+    );
+}
+
+interface SwatchProps {
+    name: string;
+    pressed?: boolean;
+    color: string;
+    onClick: () => void;
+}
+
+export function Swatch({ name, pressed, color, onClick }: SwatchProps) {
+    return (
+        <button type="button" className="reset-button" aria-label={name} title={name} aria-pressed={pressed} onClick={onClick}>
+            <span aria-hidden="true" style={{ background: color }} />
+        </button>
+    );
+}
+
+function Choice({ label, pressed, onClick }: { label: string; pressed?: boolean; onClick: () => void }) {
+    return (
+        <button type="button" className="reset-button" aria-pressed={pressed} onClick={onClick}>
+            {label}
+        </button>
+    );
+}
+
+/** The color as numbers: its hex code, and the three parts of RGB or HSL. */
+function Numbers({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+    const [model, setModel] = useState<"rgb" | "hsl">("rgb");
+    const numbers = toNumbers(value, model);
+
+    return (
+        <Tag name="Numbers">
+            <>
+                <div className="head-parts" role="group" aria-label="Numbers">
+                    <Choice label="RGB" pressed={model === "rgb"} onClick={() => setModel("rgb")} />
+                    <Choice label="HSL" pressed={model === "hsl"} onClick={() => setModel("hsl")} />
+                </div>
+                <div className="head-numbers">
+                    <Box label="Hex" text={value} read={parseCode} onChange={onChange} />
+                    {[...model.toUpperCase()].map((letter, i) => (
+                        <Box
+                            key={letter}
+                            label={letter}
+                            text={String(numbers[i])}
+                            read={(text) => {
+                                const typed = Number(text);
+                                return text.trim() && Number.isFinite(typed) ? fromNumbers(numbers.with(i, typed), model) : null;
+                            }}
+                            onChange={onChange}
+                        />
+                    ))}
+                </div>
+            </>
+        </Tag>
+    );
+}
+
+interface BoxProps {
+    label: string;
+    text: string;
+    /** The color the typed text stands for, or null if it is none. */
+    read: (text: string) => string | null;
+    onChange: (value: string) => void;
+}
+
+function Box({ label, text, read, onChange }: BoxProps) {
+    // What is being typed, until it leaves the box.
+    const [typed, setTyped] = useState<string | null>(null);
+
+    return (
+        <label>
+            <input
+                type="text"
+                aria-label={label}
+                spellCheck={false}
+                maxLength={7}
+                value={typed ?? text}
+                onChange={(e) => setTyped(e.target.value)}
+                onBlur={() => {
+                    const color = typed === null ? null : read(typed);
+                    setTyped(null);
+                    if (color) {
+                        onChange(color);
+                    }
+                }}
+                onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                        e.currentTarget.blur();
+                    }
+                }}
+            />
+            {label}
+        </label>
+    );
+}

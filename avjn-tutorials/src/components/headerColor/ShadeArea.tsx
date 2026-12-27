@@ -1,6 +1,6 @@
 import { Tag } from "../Tag";
 import { HoldSlider } from "./HoldSlider";
-import { hexToShade, HUE_MAX, hueOf, type Shade, type ShadeRange, shadeToHex } from "./themes";
+import { hexToShade, HUE_MAX, hueOf, type Shade, shadeToHex } from "./themes";
 import { useHold } from "./useHold";
 import { type CSSProperties, type KeyboardEvent, useState } from "react";
 
@@ -15,16 +15,14 @@ const ARROWS: Record<string, [number, number]> = {
 
 interface ShadeAreaProps {
     value: string;
-    range: ShadeRange;
-    /** Takes a picked color and answers with the one put in use, which may be adjusted to stay readable. */
-    onChange: (value: string) => string;
+    onChange: (value: string) => void;
 }
 
 /**
- * A square to drag a finger across after a press and hold, paler to richer from left to right and darker toward the bottom, with a strip for
+ * A square to drag a finger across after a press and hold, paler to richer from left to right and darker toward black at the bottom, with a strip for
  * the hue under it.
  */
-export function ShadeArea({ value, range, onChange }: ShadeAreaProps) {
+export function ShadeArea({ value, onChange }: ShadeAreaProps) {
     // Kept beside the color, since turning a color back into its hue and shade loses a little on every move.
     const [kept, setKept] = useState<{ hex: string; shade: Shade }>(() => ({ hex: value, shade: hexToShade(value) }));
     const shade = kept.hex === value ? kept.shade : hexToShade(value);
@@ -32,21 +30,18 @@ export function ShadeArea({ value, range, onChange }: ShadeAreaProps) {
 
     function set(change: Partial<Shade>) {
         const next = { ...shade, ...change };
-        setKept({ hex: onChange(shadeToHex(next)), shade: next });
+        const hex = shadeToHex(next);
+        setKept({ hex, shade: next });
+        onChange(hex);
     }
 
-    type Ends = readonly [number, number];
-    const span = (share: number, [min, max]: Ends) => min + clamp(share, 0, 1) * (max - min);
-    const place = (amount: number, [min, max]: Ends) => clamp((amount - min) / (max - min), 0, 1) * 100;
+    const share = (amount: number) => clamp(amount, 0, 1);
 
     const hold = useHold<HTMLDivElement>((x, y, box) => {
-        set({
-            saturation: span((x - box.left) / box.width, range.saturation),
-            brightness: span(1 - (y - box.top) / box.height, range.brightness),
-        });
+        set({ saturation: share((x - box.left) / box.width), brightness: share(1 - (y - box.top) / box.height) });
     }, true);
 
-    const corner = (s: 0 | 1, b: 0 | 1) => shadeToHex({ hue, saturation: range.saturation[s], brightness: range.brightness[b] });
+    const pure = shadeToHex({ hue, saturation: 1, brightness: 1 });
 
     function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
         const step = ARROWS[event.key];
@@ -54,10 +49,7 @@ export function ShadeArea({ value, range, onChange }: ShadeAreaProps) {
             return;
         }
         event.preventDefault();
-        set({
-            saturation: clamp(saturation + step[0] * (range.saturation[1] - range.saturation[0]), ...range.saturation),
-            brightness: clamp(brightness + step[1] * (range.brightness[1] - range.brightness[0]), ...range.brightness),
-        });
+        set({ saturation: share(saturation + step[0]), brightness: share(brightness + step[1]) });
     }
 
     return (
@@ -70,21 +62,14 @@ export function ShadeArea({ value, range, onChange }: ShadeAreaProps) {
                     aria-label="Shade"
                     aria-valuenow={Math.round(saturation * 100)}
                     aria-valuetext={`Richness ${Math.round(saturation * 100)}%, brightness ${Math.round(brightness * 100)}%`}
-                    style={
-                        {
-                            "--top-left": corner(0, 1),
-                            "--top-right": corner(1, 1),
-                            "--bottom-left": corner(0, 0),
-                            "--bottom-right": corner(1, 0),
-                        } as CSSProperties
-                    }
+                    style={{ "--hue": pure } as CSSProperties}
                     {...hold}
                     onKeyDown={onKeyDown}
                 >
                     <span
                         style={{
-                            left: `${place(saturation, range.saturation)}%`,
-                            top: `${100 - place(brightness, range.brightness)}%`,
+                            left: `${saturation * 100}%`,
+                            top: `${100 - brightness * 100}%`,
                             background: value,
                         }}
                     />

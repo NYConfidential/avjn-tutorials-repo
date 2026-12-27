@@ -3,8 +3,8 @@
  * is chosen, so it costs the first screen nothing.
  */
 
-import { isDarkBack } from "./headColor";
-import { paintStatusBar } from "./theme";
+import "./themeBack.css";
+import { paintStatusBar, refreshLook } from "./theme";
 
 const DARK_PAGE = "#16171d";
 
@@ -26,7 +26,7 @@ export function contrast(one: string, other: string): number {
 
 /** The color, darkened on a light page or lightened on a dark one until text in it reads at the wanted contrast. */
 export function readable(color: string, page: string, wanted: number): string {
-    const toward = luminance(page) > 0.5 ? 0 : 255;
+    const toward = contrast("#000000", page) >= contrast("#ffffff", page) ? 0 : 255;
     let shade = color;
 
     for (let step = 1; step <= 25 && contrast(shade, page) < wanted; step++) {
@@ -40,16 +40,23 @@ const mix = (color: string, percent: number, base: string) => `color-mix(in srgb
 /** One value for the light theme and one for the dark; light-dark() picks by the color scheme where it is used. */
 const both = (light: string, dark: string) => `light-dark(${light},${dark})`;
 
+/** A gradient of either shape; a radial one spreads from near the top, or for a heading from its near end. */
+export const gradient = (radial: boolean, angle: string | number, stops: string[], from = "50% 20%") =>
+    radial ? `radial-gradient(circle at ${from},${stops})` : `linear-gradient(${angle}deg,${stops})`;
+
 /** The headings' gradient: strength is how deep the color is, fade how much of it is gone at the far end. */
 export function headGradient(value: string): string {
-    const [from, to, strength, fade, angle] = value.split(",");
+    const [from, to, strength, fade, angle, ...extra] = value.split(",");
+    const third = extra.find((part) => part.startsWith("#"));
+    const colors = third ? [from, third, to] : [from, to];
 
-    const stop = (color: string, share: number) => {
+    const stops = colors.map((color, i) => {
+        const share = 1 - ((Number(fade) / 100) * i) / (colors.length - 1);
         const percent = (factor: number) => Math.round(Number(strength) * factor * share);
         return both(mix(color, percent(0.5), "#fff"), mix(color, percent(0.7), DARK_PAGE));
-    };
+    });
 
-    return `linear-gradient(${angle}deg,${stop(from, 1)},${stop(to, 1 - Number(fade) / 100)})`;
+    return gradient(extra.includes("r"), angle, stops, "0% 50%");
 }
 
 /** The CSS variables a theme color replaces. The main color is the first of the value; see headColor.ts. */
@@ -96,38 +103,102 @@ export function blend(color: string, percent: number, page: string): string {
     return toHex(channels(color).map((value, i) => under[i] + ((value - under[i]) * percent) / 100));
 }
 
-/**
- * A background that text reads on: a light color is paled, or a dark one deepened, until the page's softer text has
- * enough contrast against it.
- */
-export function paintable(color: string): string {
-    const [text, toward] = isDarkBack(color) ? ["#b4bcc9", "#000000"] : ["#454c5a", "#ffffff"];
-    let shade = color;
+/** The colors of a stored background, whether one or a gradient's. */
+export const stopsOf = (back: string): string[] => back.match(/#[0-9a-f]{6}/g) ?? [];
 
-    for (let share = 4; share <= 100 && contrast(shade, text) < 7; share += 4) {
-        shade = blend(toward, share, color);
-    }
-    return shade;
+/** One color that stands for the background where a gradient can't be used. */
+export function pageColor(back: string): string {
+    const stops = stopsOf(back).map(channels);
+    return toHex([0, 1, 2].map((i) => stops.reduce((sum, stop) => sum + stop[i], 0) / stops.length));
 }
 
-/** The page's color in each look. A light background has a dark partner for the dark theme; a dark one is used as is. */
-export function backPages(back: string): [light: string, dark: string] {
-    const own = paintable(back);
-    return [own, isDarkBack(back) ? own : paintable(blend(own, 18, DARK_PAGE))];
+/** The text color each look uses for its softer text. */
+const SOFT = { light: "#454c5a", dark: "#b4bcc9" };
+const PURE = { light: "#000000", dark: "#ffffff" };
+
+/**
+ * The look a background calls for. A pale one has none of its own ("") and follows the theme, with a dark partner.
+ * Any other is shown as picked in both themes, under dark or light text, whichever reads better.
+ */
+export function backLook(back: string): "" | "light" | "dark" {
+    if (!back || stopsOf(back).every((stop) => contrast(stop, SOFT.light) >= 7)) {
+        return "";
+    }
+    const page = pageColor(back);
+    return contrast(page, PURE.light) >= contrast(page, PURE.dark) ? "light" : "dark";
+}
+
+/** Whether some part of the background is too close to the text's color for comfortable reading. */
+export function hardToRead(back: string): boolean {
+    const look = backLook(back);
+    return look !== "" && stopsOf(back).some((stop) => contrast(stop, PURE[look]) < 7);
+}
+
+/** A color of the background as each theme shows it. */
+function inBothThemes(color: string, look: string): string {
+    if (look) {
+        return color;
+    }
+    let partner = blend(color, 18, DARK_PAGE);
+    for (let share = 4; share <= 100 && contrast(partner, SOFT.dark) < 7; share += 4) {
+        partner = blend("#000000", share, partner);
+    }
+    return both(color, partner);
+}
+
+/** What the page shows behind everything: one color, and over it the gradient if the background is one. */
+export function backStyle(back: string): { color: string; image: string } {
+    const look = backLook(back);
+    const [kind, angle] = back.split(",");
+    const stops = stopsOf(back).map((stop) => inBothThemes(stop, look));
+    return {
+        color: inBothThemes(pageColor(back), look),
+        image: stops.length > 1 ? gradient(kind === "radial", angle, stops) : "",
+    };
 }
 
 /** Writes the theme color and the background to <html>, over index.css; "" takes one away again. */
 export function paintTheme(head: string, back: string) {
     const root = document.documentElement;
-    const [light, dark] = back ? backPages(back) : ["", ""];
-    const backVariables = { "--bg": back && both(light, dark), "--bar-light": light, "--bar-dark": dark };
+    const look = backLook(back);
+    const page = back ? pageColor(back) : "";
+    const { color, image } = back ? backStyle(back) : { color: "", image: "" };
+    // On a background of a middling shade, text goes pure black or white and links keep clear of it.
+    const strong = look !== "" && contrast(page, SOFT[look]) < 7;
+    const text = strong ? PURE[look] : "";
+
     const headNames = Object.keys(themeVariables(STANDARD_COLOR));
-    const headVariables = head ? themeVariables(head) : Object.fromEntries(headNames.map((name) => [name, ""]));
+
+    const variables: Record<string, string> = head
+        ? themeVariables(head)
+        : Object.fromEntries(headNames.map((name) => [name, ""]));
+
+    if (strong) {
+        const link = readable(head ? head.slice(0, 7) : STANDARD_COLOR.slice(0, 7), page, 4.5);
+        variables["--accent"] = link;
+        variables["--level-text"] = link;
+    }
+    Object.assign(variables, {
+        "--bg": color,
+        "--page-image": image,
+        "--text": text,
+        "--text-h": text,
+        "--text-muted": text,
+        "--bar-light": back && (look ? page : color.slice("light-dark(".length, "light-dark(".length + 7)),
+        "--bar-dark": back && (look ? page : color.slice(-8, -1)),
+    });
 
     // Setting a property to "" removes it.
-    for (const [name, shade] of Object.entries({ ...headVariables, ...backVariables })) {
+    for (const [name, shade] of Object.entries(variables)) {
         root.style.setProperty(name, shade);
     }
     root.toggleAttribute("data-theme-color", Boolean(head || back));
+    root.toggleAttribute("data-page-gradient", Boolean(image));
+    if (look) {
+        root.dataset.force = look;
+    } else {
+        delete root.dataset.force;
+    }
+    refreshLook();
     paintStatusBar();
 }

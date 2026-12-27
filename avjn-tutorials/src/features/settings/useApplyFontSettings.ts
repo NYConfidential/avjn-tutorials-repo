@@ -16,7 +16,6 @@ import {
     fontsFor,
     HEADER_LEVELS,
 } from "./fontSettingsSlice";
-import { isDarkBack } from "./headColor";
 import { applyTheme } from "./theme";
 import { useEffect, useMemo } from "react";
 
@@ -52,9 +51,9 @@ export function useApplyFontSettings() {
 
     const speechRate = effectiveSpeechRate(layers);
 
-    const backColor = layers.backColor;
+    useEffect(() => applyTheme(theme), [theme]);
 
-    useEffect(() => applyTheme(backColor && isDarkBack(backColor) ? "dark" : theme), [theme, backColor]);
+    const backColor = layers.backColor;
 
     const headColor = layers.headColor;
 

@@ -20,19 +20,24 @@ export function paintStatusBar() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", tint || BAR_COLORS[look]);
 }
 
+/** Sets the look again, after themePalette.ts has tied it to a background; see applyTheme. */
+export let refreshLook = () => {};
+
 /**
  * Sets data-theme on <html> to "light" or "dark", which every dark style in the app reads. With "system" it changes
- * with the device's setting; the returned function stops watching that.
+ * with the device's setting; the returned function stops watching that. A background that only one look reads on
+ * overrides the choice through data-force.
  */
 export function applyTheme(theme: Theme): () => void {
     const dark = window.matchMedia(DARK_QUERY);
 
     const set = () => {
-        const look = theme === "system" ? (dark.matches ? "dark" : "light") : theme;
-        document.documentElement.dataset.theme = look;
+        const root = document.documentElement.dataset;
+        root.theme = root.force || (theme === "system" ? (dark.matches ? "dark" : "light") : theme);
         paintStatusBar();
     };
 
+    refreshLook = set;
     set();
     dark.addEventListener("change", set);
     return () => dark.removeEventListener("change", set);

@@ -32,7 +32,7 @@ test("Dragging on the shade square changes the color while the sample bars stay 
     const square = picker.getByRole("slider", { name: "Shade" });
     await square.scrollIntoViewIfNeeded();
 
-    const code = picker.getByLabel("Main color code");
+    const code = picker.getByRole("textbox", { name: "Hex" });
     const before = await code.inputValue();
     const box = (await square.boundingBox())!;
     await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.3);
@@ -67,6 +67,12 @@ test("The background has a color of its own, which leaves the headings alone", a
     await picker.getByRole("button", { name: "Background", exact: true }).click();
     await picker.getByRole("button", { name: "Mint" }).click();
     await expect.poll(painted).toEqual(["rgb(226, 246, 234)", "light", ""]);
+    await picker.getByRole("button", { name: "Gradient" }).click();
+    await picker.getByRole("button", { name: "Sea" }).click();
+    await expect
+        .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).backgroundImage))
+        .toContain("gradient");
+    await picker.getByRole("button", { name: "Solid" }).click();
     // A dark background takes the dark look, so that the text is light.
     await picker.getByRole("button", { name: "Navy" }).click();
     await expect.poll(painted).toEqual(["rgb(15, 27, 48)", "dark", ""]);
@@ -81,7 +87,7 @@ test("A finger scrolls past the color controls, and moves them only after a pres
     await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme color" }).click();
     const picker = page.getByRole("dialog", { name: "Theme color" });
     const body = picker.locator(".dialog-body");
-    const code = picker.getByLabel("Main color code");
+    const code = picker.getByRole("textbox", { name: "Hex" });
     const touch = await page.context().newCDPSession(page);
 
     const finger = (type: string, x = 0, y = 0) =>
