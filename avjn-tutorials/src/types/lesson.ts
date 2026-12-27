@@ -86,6 +86,8 @@ export type ContentNode = BranchNode | SubsectionNode;
 
 /** The root of a module content file. */
 export interface ModuleContent extends BranchNode {
+    /** Set when the API was chosen and this came from the file instead. */
+    fromFiles?: boolean;
     level: "module";
     parentId: null;
 }

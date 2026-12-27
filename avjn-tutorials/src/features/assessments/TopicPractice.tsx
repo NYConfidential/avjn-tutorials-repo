@@ -9,6 +9,7 @@ import type { CurriculumModule } from "../../types/curriculum";
 import { nodeSelected, practiceFromSet } from "../curriculum/curriculumSlice";
 import { closePanel } from "../navigation/history";
 import { levelLabel } from "../outline/levelLabels";
+import { FromFilesNote } from "./FromFilesNote";
 import { PracticePanel } from "./PracticePanel";
 import { formatScore } from "./scoring";
 import { Sources } from "./Sources";
@@ -173,6 +174,7 @@ export function TopicPractice({ module, topicId, topicTitle }: Props) {
                                         }}
                                     >
                                         <ErrorBoundary fallback={<LoadFailed />}>
+                                            {files[kind]?.data?.fromFiles && <FromFilesNote />}
                                             <Suspense fallback={<StatusMessage>Loading…</StatusMessage>}>
                                                 {panelBody(kind)}
                                             </Suspense>

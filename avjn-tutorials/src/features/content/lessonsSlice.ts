@@ -1,5 +1,5 @@
-import { fetchJson, type LoadStatus } from "../../app/content";
-import { apiChosen } from "../../app/data/source";
+import type { LoadStatus } from "../../app/content";
+import { fetchChosen } from "../../app/data/chosen";
 import type { RootState } from "../../app/store";
 import type { CurriculumModule } from "../../types/curriculum";
 import { type ContentNode, isSubsection, type ModuleContent } from "../../types/lesson";
@@ -23,22 +23,13 @@ const initialState: LessonsState = {
 
 type ModuleRef = Pick<CurriculumModule, "id" | "contentFile">;
 
-/** The module as the reader's chosen source has it: the site's file, or the API with the file to fall back on. */
-async function loadContent({ id, contentFile }: ModuleRef): Promise<ModuleContent> {
-    const file = contentFile ?? "";
-
-    if (!apiChosen()) {
-        return fetchJson<ModuleContent>(file);
-    }
-
-    const { loadModule } = await import("./loadModuleFromApi");
-    return loadModule(id, file);
-}
-
 export const fetchModuleContent = createAsyncThunk(
     "lessons/fetchModule",
     async (module: ModuleRef) => {
-        const [content, definitions] = await Promise.all([loadContent(module), fetchDefinitions()]);
+        const [content, definitions] = await Promise.all([
+            fetchChosen<ModuleContent>(module.contentFile ?? ""),
+            fetchDefinitions(),
+        ]);
 
         return fillDefinitions(content, definitions);
     },

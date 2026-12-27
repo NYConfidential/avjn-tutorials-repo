@@ -1,6 +1,6 @@
 namespace AvjnTutorials.Api.Data
 {
-    // One class for each table that holds what a lesson shows. database/content/ defines the tables.
+    // One class for each table that holds what a lesson shows. Quizzes use the question, option and source ones too. database/content/ defines the tables.
 
     /// <summary>A row of content.Subsection: the teaching text and the one exercise.</summary>
     public class SubsectionRow
@@ -77,18 +77,26 @@ namespace AvjnTutorials.Api.Data
         public string? Code { get; set; }
     }
 
-    /// <summary>A row of content.QuizQuestion; only a subsection's own questions are read here.</summary>
+    /// <summary>A row of content.QuizQuestion: part of a quiz, or one of a subsection's own questions.</summary>
     public class QuizQuestionRow
     {
         public required string TutorialKey { get; set; }
 
         public required string QuestionId { get; set; }
 
+        public string? QuizId { get; set; }
+
         public string? SubsectionNodeId { get; set; }
 
         public int Position { get; set; }
 
+        public required string Kind { get; set; }
+
         public required string Prompt { get; set; }
+
+        public string? Code { get; set; }
+
+        public string? Language { get; set; }
 
         public string? Explanation { get; set; }
     }

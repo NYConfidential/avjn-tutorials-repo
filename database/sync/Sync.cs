@@ -10,12 +10,15 @@
 // every old version of a changed or removed row in the history tables.
 // Each tutorial also gets a ContentHash of its files, so that the site can tell when the database is behind, and the
 // hash of each file in ContentFiles, so that it can say which part is.
+// After writing to Azure it restarts the API, which keeps what it has read for up to 24 hours.
 
 #:package Microsoft.Data.SqlClient@7.1.2
 #:package Azure.Identity@1.21.0
 #:property PublishAot=false
 
+using System.ComponentModel;
 using System.Data;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -135,7 +138,7 @@ class Rows
     [
         "Tutorial", "Node", "Module", "Subsection", "CodeExample", "Pitfall", "ExerciseHint",
         "TypeDefinition", "SubsectionType", "Source", "SourceUse", "Quiz", "QuizQuestion", "QuizOption",
-        "InterviewQuestion", "KeyPoint", "FollowUp", "QuizQuestionLink", "InterviewQuestionLink",
+        "InterviewQuestion", "KeyPoint", "FollowUp", "QuizQuestion_Link", "InterviewQuestion_Link",
     ];
 
     public static readonly Dictionary<string, Design> Designs = [];
@@ -590,7 +593,7 @@ class TutorialReader(Rows rows, string folder, string key, Dictionary<(string, s
                     ("Explanation", Text(question, "explanation")));
 
                 AddOptions(questionId, question, [.. Items(question, "correct").Select(c => c.GetInt32())]);
-                AddLinks("QuizQuestionLink", questionId, question);
+                AddLinks("QuizQuestion_Link", questionId, question);
             }
         }
     }
@@ -635,7 +638,7 @@ class TutorialReader(Rows rows, string folder, string key, Dictionary<(string, s
                 ("IsRunnable", code is { } e ? Flag(e, "runnable") : null));
 
             AddTexts("KeyPoint", "QuestionId", questionId, Items(question, "keyPoints"));
-            AddLinks("InterviewQuestionLink", questionId, question);
+            AddLinks("InterviewQuestion_Link", questionId, question);
 
             int followUp = 0;
 
@@ -860,8 +863,8 @@ class Comparison
                 {
                     "Tutorial" or "TypeDefinition" => null,
                     "Quiz" or "InterviewQuestion" => (string)row["ModuleNodeId"],
-                    "QuizQuestion" or "QuizOption" or "QuizQuestionLink" => quizQuestions[Id(row, "QuestionId")],
-                    "KeyPoint" or "FollowUp" or "InterviewQuestionLink" => interviews[Id(row, "QuestionId")],
+                    "QuizQuestion" or "QuizOption" or "QuizQuestion_Link" => quizQuestions[Id(row, "QuestionId")],
+                    "KeyPoint" or "FollowUp" or "InterviewQuestion_Link" => interviews[Id(row, "QuestionId")],
                     _ => ModuleOf(tutorial, (string)row["NodeId"]),
                 };
 
@@ -1117,6 +1120,36 @@ class Program
         return new AzureCliCredential(options).GetToken(scope, CancellationToken.None).Token;
     }
 
+    /// <summary>
+    /// Restarts the web app, which empties the API's cache, with the account that "az login" signed in. The sync is
+    /// already saved by then, so a failure only says what to run by hand.
+    /// </summary>
+    static void RestartApi()
+    {
+        const string Arguments = "webapp restart --resource-group avjn-tutorials_group --name avjn-tutorials-api";
+        Console.WriteLine("Restarting the API, so that it reads the new content...");
+
+        try
+        {
+            // On Windows the Azure CLI is a .cmd file, which is only found by its full name.
+            using Process az = Process.Start(OperatingSystem.IsWindows() ? "az.cmd" : "az", Arguments);
+            az.WaitForExit();
+
+            if (az.ExitCode == 0)
+            {
+                Console.WriteLine("The API restarted.");
+                return;
+            }
+        }
+        catch (Win32Exception error)
+        {
+            Console.Error.WriteLine(error.Message);
+        }
+
+        Console.Error.WriteLine("The content is saved, but the API did not restart. Run this yourself:");
+        Console.Error.WriteLine($"az {Arguments}");
+    }
+
     /// <summary>Everything wrong with the files, so that it can all be fixed in one go.</summary>
     public static readonly List<string> Errors = [];
 
@@ -1312,6 +1345,13 @@ class Program
 
         comparison.Write(connection, fingerprints);
         Console.WriteLine("Done. The database now matches the JSON files.");
+
+        // Asked of the connection, because AVJN_SQL may name another server than the argument does.
+        if (connection.DataSource.Contains(".database.windows.net", StringComparison.OrdinalIgnoreCase))
+        {
+            RestartApi();
+        }
+
         return 0;
     }
 }

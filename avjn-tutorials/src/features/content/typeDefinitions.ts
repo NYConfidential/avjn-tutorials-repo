@@ -3,7 +3,7 @@
  * and filled into a module's declarations when it is loaded.
  */
 
-import { fetchJson } from "../../app/content";
+import { fetchChosen } from "../../app/data/chosen";
 import type { ContentNode, ModuleContent, TypeDeclaration } from "../../types/lesson";
 
 /** Each definition's code, keyed by namespace and type, e.g. "System.Linq.Enumerable". */
@@ -13,7 +13,7 @@ let request: Promise<Definitions> | null = null;
 
 export function fetchDefinitions(): Promise<Definitions> {
     // A failed request is forgotten, so loading the module again tries again.
-    request ??= fetchJson<Definitions>("types.json").catch((error: unknown) => {
+    request ??= fetchChosen<Definitions>("types.json").catch((error: unknown) => {
         request = null;
         throw error;
     });

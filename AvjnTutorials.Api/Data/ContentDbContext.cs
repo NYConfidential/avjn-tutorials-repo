@@ -27,6 +27,20 @@ namespace AvjnTutorials.Api.Data
 
         public DbSet<SourceUseRow> SourceUses => Set<SourceUseRow>();
 
+        public DbSet<QuizRow> Quizzes => Set<QuizRow>();
+
+        public DbSet<QuizQuestionLinkRow> QuizQuestionLinks => Set<QuizQuestionLinkRow>();
+
+        public DbSet<InterviewQuestionRow> InterviewQuestions => Set<InterviewQuestionRow>();
+
+        public DbSet<KeyPointRow> KeyPoints => Set<KeyPointRow>();
+
+        public DbSet<FollowUpRow> FollowUps => Set<FollowUpRow>();
+
+        public DbSet<InterviewQuestionLinkRow> InterviewQuestionLinks => Set<InterviewQuestionLinkRow>();
+
+        public DbSet<TypeDefinitionRow> TypeDefinitions => Set<TypeDefinitionRow>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             var tutorial = modelBuilder.Entity<Tutorial>();
@@ -67,9 +81,24 @@ namespace AvjnTutorials.Api.Data
                 .HasKey(r => r.SourceId);
             modelBuilder.Entity<SourceUseRow>().ToTable("SourceUse", "content")
                 .HasKey(r => new { r.TutorialKey, r.NodeId, r.UsedIn, r.Position });
+            modelBuilder.Entity<QuizRow>().ToTable("Quiz", "content")
+                .HasKey(r => new { r.TutorialKey, r.QuizId });
+            modelBuilder.Entity<QuizQuestionLinkRow>().ToTable("QuizQuestion_Link", "content")
+                .HasKey(r => new { r.TutorialKey, r.QuestionId, r.Position });
+            modelBuilder.Entity<InterviewQuestionRow>().ToTable("InterviewQuestion", "content")
+                .HasKey(r => new { r.TutorialKey, r.QuestionId });
+            modelBuilder.Entity<KeyPointRow>().ToTable("KeyPoint", "content")
+                .HasKey(r => new { r.TutorialKey, r.QuestionId, r.Position });
+            modelBuilder.Entity<FollowUpRow>().ToTable("FollowUp", "content")
+                .HasKey(r => new { r.TutorialKey, r.QuestionId, r.Position });
+            modelBuilder.Entity<InterviewQuestionLinkRow>().ToTable("InterviewQuestion_Link", "content")
+                .HasKey(r => new { r.TutorialKey, r.QuestionId, r.Position });
+            modelBuilder.Entity<TypeDefinitionRow>().ToTable("TypeDefinition", "content")
+                .HasKey(r => new { r.TutorialKey, r.TypeKey });
 
             // The ID columns are all varchar. Saying so lets the database use its indexes when searching by them.
-            string[] idColumns = ["TutorialKey", "NodeId", "SubsectionNodeId", "QuestionId", "UsedIn"];
+            string[] idColumns =
+                ["TutorialKey", "NodeId", "SubsectionNodeId", "ModuleNodeId", "QuizId", "QuestionId", "UsedIn"];
 
             foreach (var property in modelBuilder.Model.GetEntityTypes().SelectMany(e => e.GetProperties()))
             {

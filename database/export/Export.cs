@@ -70,11 +70,11 @@ class TutorialWriter(SqlConnection connection, string key, string folder)
         var quizzes = Load("Quiz", "ModuleNodeId, Position");
         var questions = Load("QuizQuestion", "Position");
         var options = Load("QuizOption", "QuestionId, Position");
-        var quizLinks = Load("QuizQuestionLink", "QuestionId, Position");
+        var quizLinks = Load("QuizQuestion_Link", "QuestionId, Position");
         var interviews = Load("InterviewQuestion", "ModuleNodeId, Position");
         var keyPoints = Load("KeyPoint", "QuestionId, Position");
         var followUps = Load("FollowUp", "QuestionId, Position");
-        var interviewLinks = Load("InterviewQuestionLink", "QuestionId, Position");
+        var interviewLinks = Load("InterviewQuestion_Link", "QuestionId, Position");
         var sources = new Table(
             connection,
             """

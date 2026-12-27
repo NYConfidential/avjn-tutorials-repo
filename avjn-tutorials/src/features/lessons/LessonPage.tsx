@@ -241,6 +241,9 @@ export function LessonPage({ onPick }: { onPick: () => void }) {
         <Tag name="LessonPage">
             <div className="lesson-page" ref={pageRef}>
                 {title}
+                {entry.content.fromFiles && (
+                    <StatusMessage tone="error">The API didn't answer, so this lesson is from the files.</StatusMessage>
+                )}
                 {topic ? (
                     <>
                         <SectionPractice id={id} />

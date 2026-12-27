@@ -50,6 +50,8 @@ export interface Quiz {
 }
 
 export interface QuizFile {
+    /** Set when the API was chosen and this came from the file instead. */
+    fromFiles?: boolean;
     /** The module's ID in curriculum.json, e.g. "13". */
     moduleId: string;
     quizzes: Quiz[];
@@ -78,6 +80,8 @@ export interface InterviewQuestion {
 }
 
 export interface InterviewFile {
+    /** Set when the API was chosen and this came from the file instead. */
+    fromFiles?: boolean;
     moduleId: string;
     questions: InterviewQuestion[];
     sources: Source[];

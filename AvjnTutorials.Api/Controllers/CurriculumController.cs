@@ -1,6 +1,8 @@
 using System.Text.Json.Serialization;
+using AvjnTutorials.Api.Caching;
 using AvjnTutorials.Api.Data;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.EntityFrameworkCore;
 
 namespace AvjnTutorials.Api.Controllers
@@ -31,6 +33,7 @@ namespace AvjnTutorials.Api.Controllers
     {
         /// <summary>A tutorial's modules, with their lessons and topics.</summary>
         [HttpGet]
+        [OutputCache(PolicyName = ContentCaching.Policy)]
         public async Task<ActionResult<Curriculum>> Get(string tutorialKey, CancellationToken cancellation)
         {
             var tutorial = await database.Tutorials
