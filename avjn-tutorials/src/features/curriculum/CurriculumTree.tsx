@@ -1,20 +1,18 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { tutorial } from "../../app/tutorials";
-import { breakable } from "../../components/breakable";
 import { Tag } from "../../components/Tag";
 import type { CurriculumModule } from "../../types/curriculum";
 import { STACKED_QUERY } from "../layout/useSidebarWidth";
 import { fetchModuleContent } from "../lessons/lessonsSlice";
 import { leaveMenuStep } from "../navigation/history";
 import { reloaded } from "../navigation/reload";
-import { Highlighted } from "../search/Highlighted";
 import { resultOpened } from "../search/searchSlice";
 import { SearchSlot } from "../search/SearchSlot";
 import { useElsewhereCount } from "../search/useElsewhereCount";
 import { useMenuSearch } from "../search/useMenuSearch";
 import { uiZoom } from "../settings/uiZoom";
 import { anchorSelected, assessmentAnchorSelected, assessmentSelected, nodeSelected, practiceFromSet } from "./curriculumSlice";
-import { LevelLabel } from "./LevelLabel";
+import { MenuRow } from "./MenuRow";
 import { buildMenuTree, flattenVisible, type MenuItem, parentId } from "./menuTree";
 import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -550,27 +548,7 @@ export function CurriculumTree({ modules, onPick }: Props) {
                                     <span className="tree-toggle leaf" aria-hidden="true" />
                                 </Tag>
                             )}
-                            {hit && hit.count > 0 ? (
-                                <span className="hit-stack">
-                                    <LevelLabel id={item.id} />
-                                    <span className="hit-count">
-                                        {hit.named > 0 ? "+" : ""}
-                                        {hit.count} <span>{hit.count === 1 ? "match" : "matches"}</span>
-                                    </span>
-                                </span>
-                            ) : (
-                                <LevelLabel id={item.id} />
-                            )}
-                            <Tag name="Title">
-                                <span className="tree-title">
-                                    {hit?.field === "title" && search.matcher ? (
-                                        <Highlighted text={item.title} matcher={search.matcher} />
-                                    ) : (
-                                        breakable(item.title, true)
-                                    )}
-                                    {item.soon && <span className="badge">soon</span>}
-                                </span>
-                            </Tag>
+                            <MenuRow item={item} hit={hit} matcher={search.matcher} />
                         </div>
                     </Tag>
                     {open && (

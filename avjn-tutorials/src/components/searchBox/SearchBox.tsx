@@ -22,11 +22,13 @@ interface SearchBoxProps {
     label: string;
     inputId: string;
     value: string;
+    /** How many characters a search needs. Until then the header asks for them. */
+    minLength: number;
     onChange: (value: string) => void;
     onClose: () => void;
     /** Enter in the box goes to the next match, Shift+Enter to the one before. */
     onStep: (by: 1 | -1) => void;
-    /** The two buttons under the status, such as Next and Previous. Using one closes the options. */
+    /** The two buttons under the status, left and right, such as Previous and Next. Using one closes the options. */
     actions: [SearchAction, SearchAction];
     /** What stops the search from running, shown in a red box. */
     warning?: string;
@@ -35,26 +37,29 @@ interface SearchBoxProps {
     /** Short notes under the status. */
     notes?: ReactNode;
     /**
-     * A bar that opens and closes the search options, such as FilterDropdowns. It says what is chosen, starts open
-     * while the box is empty, and closes when typing starts.
+     * Search options, such as FilterDropdowns, behind an "Options" button on the status line. They start open while the
+     * box is empty, and close when typing starts.
      */
-    options?: { summary: string; content: ReactNode };
+    options?: ReactNode;
     /** Buttons that belong to what is searched, at the foot of the card. */
     footer?: ReactNode;
 }
 
 /**
- * A bordered search card: a header with Close, the box, a status line, two buttons, the options bar and any footer. All but the footer stays pinned while what is below scrolls; the pinned height is left in --search-height
- * on the card's parent, so the parent can scroll matches clear of it.
+ * A bordered search card: a header with Close, the box, a status line with the Options button, two buttons and any
+ * footer. All but the footer stays pinned while what is below scrolls; the pinned height is left in --search-height on
+ * the card's parent, so the parent can scroll matches clear of it. A tap on the header brings the card to the top.
  *
- * On a phone, once something is typed the card saves height: no header or footer, and Close goes beside the box.
+ * On a phone, once there is enough typed to search, the card saves height: no header or footer, and Close goes beside
+ * the box.
  */
 export function SearchBox(props: SearchBoxProps) {
     const top = useRef<HTMLDivElement>(null);
     const [open, setOpen] = useState(() => props.value === "");
     const optionsId = useId();
     const phone = useSyncExternalStore(onPhoneChange, () => window.matchMedia(PHONE_QUERY).matches);
-    const compact = phone && props.value !== "";
+    const short = props.value.trim().length < props.minLength;
+    const compact = phone && !short;
 
     useLayoutEffect(() => {
         const box = top.current;
@@ -81,7 +86,7 @@ export function SearchBox(props: SearchBoxProps) {
         </Tag>
     );
 
-    const [main, other] = props.actions;
+    const [left, right] = props.actions;
 
     const action = (tag: string, { label, onClick, disabled }: SearchAction) => (
         <Tag name={tag}>
@@ -102,7 +107,15 @@ export function SearchBox(props: SearchBoxProps) {
                 <div className="searchbox-card">
                     {!compact && (
                         <div className="searchbox-head">
-                            <span className="searchbox-title">{props.title}</span>
+                            <button
+                                type="button"
+                                className="searchbox-title"
+                                aria-label={`${props.title}: move to the top`}
+                                onClick={() => top.current?.scrollIntoView({ block: "start" })}
+                            >
+                                {props.title}
+                                {short && <span className="searchbox-hint">Type {props.minLength} or more characters.</span>}
+                            </button>
                             {close}
                         </div>
                     )}
@@ -146,19 +159,7 @@ export function SearchBox(props: SearchBoxProps) {
                                 {props.status}
                             </p>
                         </Tag>
-                    </div>
-                    {props.notes}
-                    <div className="searchbox-actions" onClickCapture={() => setOpen(false)}>
-                        {action("NextButton", main)}
-                        {action("PreviousButton", other)}
-                    </div>
-                    {props.warning && (
-                        <p className="searchbox-warning" role="alert">
-                            {props.warning}
-                        </p>
-                    )}
-                    {props.options && (
-                        <>
+                        {props.options && (
                             <Tag name="OptionsToggle">
                                 <button
                                     type="button"
@@ -167,13 +168,22 @@ export function SearchBox(props: SearchBoxProps) {
                                     aria-controls={open ? optionsId : undefined}
                                     onClick={() => setOpen(!open)}
                                 >
-                                    <span>Options</span>
-                                    <span className="searchbox-summary">{props.options.summary}</span>
+                                    Options
                                 </button>
                             </Tag>
-                            {open && <div id={optionsId}>{props.options.content}</div>}
-                        </>
+                        )}
+                    </div>
+                    {props.notes}
+                    <div className="searchbox-actions" onClickCapture={() => setOpen(false)}>
+                        {action("PreviousButton", left)}
+                        {action("NextButton", right)}
+                    </div>
+                    {props.warning && (
+                        <p className="searchbox-warning" role="alert">
+                            {props.warning}
+                        </p>
                     )}
+                    {props.options && open && <div id={optionsId}>{props.options}</div>}
                 </div>
             </div>
             {props.footer && !compact && (

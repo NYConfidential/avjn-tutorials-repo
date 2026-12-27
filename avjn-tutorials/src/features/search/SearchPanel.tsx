@@ -29,7 +29,7 @@ export function SearchPanel({ search, footer }: { search: MenuSearch; footer?: R
         }
 
         if (!search.active) {
-            return `Type ${MIN_LENGTH} or more characters.`;
+            return "";
         }
 
         if (!hits.length) {
@@ -46,12 +46,13 @@ export function SearchPanel({ search, footer }: { search: MenuSearch; footer?: R
                 label="Search this tutorial"
                 inputId={SEARCH_INPUT_ID}
                 value={query}
+                minLength={MIN_LENGTH}
                 onChange={(value) => dispatch(queryChanged(value))}
                 onClose={() => dispatch(searchClosed())}
                 onStep={search.step}
                 actions={[
-                    { label: "Next", onClick: () => search.step(1), disabled: !hits.length },
-                    { label: "Previous", onClick: () => search.step(-1), disabled: !hits.length },
+                    { label: "‹ Previous", onClick: () => search.step(-1), disabled: !hits.length },
+                    { label: "Next ›", onClick: () => search.step(1), disabled: !hits.length },
                 ]}
                 warning={nothing ? NOTHING_PICKED : undefined}
                 status={

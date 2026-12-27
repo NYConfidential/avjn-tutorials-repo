@@ -27,7 +27,7 @@ export function PageSearch({ onElsewhere }: { onElsewhere: () => void }) {
         }
 
         if (!active) {
-            return `Type ${MIN_LENGTH} or more characters.`;
+            return "";
         }
 
         return count ? `${index + 1} of ${count}` : "Not on this page.";
@@ -41,6 +41,7 @@ export function PageSearch({ onElsewhere }: { onElsewhere: () => void }) {
                     label="Search this page"
                     inputId={SEARCH_INPUT_ID}
                     value={query}
+                    minLength={MIN_LENGTH}
                     onChange={(value) => dispatch(queryChanged(value))}
                     onClose={() => dispatch(searchClosed())}
                     onStep={walking ? step : first}
@@ -49,17 +50,17 @@ export function PageSearch({ onElsewhere }: { onElsewhere: () => void }) {
                     actions={
                         walking && count
                             ? [
-                                  { label: "Next", onClick: () => step(1) },
                                   // On the first match there is nothing before it, so the way out stands there.
-                                  index === 0 ? away : { label: "Previous", onClick: () => step(-1) },
+                                  index === 0 ? away : { label: "‹ Previous", onClick: () => step(-1) },
+                                  { label: "Next ›", onClick: () => step(1) },
                               ]
                             : [
+                                  away,
                                   {
                                       label: `On this page${active ? ` (${count})` : ""}`,
                                       onClick: first,
                                       disabled: !count,
                                   },
-                                  away,
                               ]
                     }
                     options={options}

@@ -46,15 +46,21 @@ test("over a lesson it searches that page first, then elsewhere", async ({ page 
 
     const options = page.locator(".searchbox-toggle");
     await expect(options).toHaveAttribute("aria-expanded", "true");
+
+    // The header asks for two characters until it has them.
+    const hint = page.getByText("Type 2 or more characters.");
+    await box.fill("t");
+    await expect(hint).toBeVisible();
     await box.fill("the");
+    await expect(hint).toBeHidden();
     await expect(options).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByRole("status").filter({ hasText: /^1 of \d+/ })).toBeVisible();
-    // "On this page" goes to the first match; then it is "Next", and the way out stands where "Previous" will be.
+    // "On this page" goes to the first match; then it is "Next", and the way out stands on the left, where "Previous" will be.
     await page.getByRole("button", { name: /^On this page \(\d+\)/ }).click();
     await expect(page.getByRole("button", { name: /^Elsewhere \(\d+\)/ })).toBeVisible();
-    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await page.getByRole("button", { name: "Next ›" }).click();
     await expect(page.getByRole("status").filter({ hasText: /^2 of \d+/ })).toBeVisible();
-    await page.getByRole("button", { name: "Previous", exact: true }).click();
+    await page.getByRole("button", { name: "‹ Previous" }).click();
 
     await page.getByRole("button", { name: /^Elsewhere \(\d+\)/ }).click();
     await expect(page.getByRole("searchbox", { name: "Search this tutorial" })).toHaveValue("the");
@@ -96,6 +102,15 @@ test("unticking All leaves nothing to search, and says so until a place is ticke
     await openMenu(page);
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page.getByRole("button", { name: "Look in: All" })).toBeVisible();
+});
+
+test("a tap on the header brings the search back to the top", async ({ page }) => {
+    await page.goto("/?tutorial=csharp");
+    await openMenu(page);
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.getByRole("button", { name: "Search: move to the top" }).click();
+    await expect.poll(async () => (await page.locator(".searchbox-card").boundingBox())?.y ?? 99).toBeLessThan(90);
 });
 
 test("the search over a short page goes to the top of a phone's screen", async ({ page }) => {
