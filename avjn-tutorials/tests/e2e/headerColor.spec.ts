@@ -281,7 +281,7 @@ test("A box opened near the bottom moves up to show what is inside", async ({ pa
     expect(Math.abs((await title.boundingBox())!.y - before)).toBeLessThan(2);
 });
 
-test("Open box titles are held under the color buttons", async ({ page }) => {
+test("One open box title at a time is held under the color buttons", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Options" }).first().click();
     await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme color" }).click();
@@ -295,17 +295,25 @@ test("Open box titles are held under the color buttons", async ({ page }) => {
 
     const under = async (title: typeof list, above: typeof list) => {
         const [a, b] = [(await above.boundingBox())!, (await title.boundingBox())!];
-        return Math.abs(b.y - (a.y + a.height));
+
+        return b.y - (a.y + a.height);
     };
 
-    // Scrolled into the open group, both titles stay, one under the other.
+    // At rest, no title lies over the first swatches.
+    expect(await under(shown.getByRole("button").first(), group)).toBeGreaterThan(-1);
+
+    // Scrolled into the open group, its title alone stays, and the list's has scrolled away.
     await shown.evaluate((swatches) => {
         const view = swatches.closest(".dialog-body")!;
+
         view.scrollBy({ top: swatches.getBoundingClientRect().top - view.getBoundingClientRect().top - 150 });
     });
-    await expect.poll(() => under(list, held)).toBeLessThan(2);
-    await expect.poll(() => under(group, list)).toBeLessThan(2);
-    // Closed by its held title, the group stays in view.
+    await expect.poll(async () => Math.abs(await under(group, held))).toBeLessThan(2);
+    expect(await under(list, held)).toBeLessThan(-20);
+
+    // Closed by its held title, it stays in view, and the list's title is held above it, not over it.
     await group.click();
+    await expect(shown).toBeHidden();
     await expect(group).toBeInViewport();
+    await expect.poll(() => under(group, list)).toBeGreaterThan(-1);
 });
