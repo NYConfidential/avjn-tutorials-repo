@@ -13,23 +13,12 @@ import {
     type FontSettingsState,
     HEADER_LEVELS,
     normaliseAppSettings,
-    normaliseCodeComments,
-    normaliseCodeFullScreen,
-    normaliseCodeLines,
-    normaliseCodeWidth,
-    normaliseContentWidth,
-    normaliseHeaderSizes,
-    normaliseLevelWeights,
     normaliseOverrides,
-    normaliseRevision,
-    normaliseRowSpacing,
-    normaliseShow,
-    normaliseSpeechRate,
-    normaliseSpeechVoice,
+    readChoices,
+    type StoredChoices,
+    withBlock,
 } from "./fontSettingsSlice";
-import { normaliseBackColor, normaliseHeadColor } from "./headColor";
 import { systemScale } from "./systemSize";
-import { normaliseTheme } from "./theme";
 
 /** The settings, kept in this device's local storage alone, so each device has its own. */
 const STORAGE_KEY = "csharp-tutorial:font-settings:v4";
@@ -41,33 +30,7 @@ const V2_STORAGE_KEY = "csharp-tutorial:font-settings:v2";
 const V1_STORAGE_KEY = "csharp-tutorial:font-settings:v1";
 
 /** Settings saved before the Content width or the Code tab's own settings existed lack them; they open at the factory values. */
-type StoredLayers = Partial<Record<"app" | FontGroupId, Partial<FontGroupSettings>>> & {
-    theme?: unknown;
-    headColor?: unknown;
-    backColor?: unknown;
-    headDark?: unknown;
-    backDark?: unknown;
-    followSystemSize?: unknown;
-    contentWidth?: unknown;
-    fitScreen?: unknown;
-    headerSizes?: unknown;
-    itemSizes?: unknown;
-    headerWeights?: unknown;
-    itemWeights?: unknown;
-    /** One weight for all the headers, before each level had its own. */
-    headerWeight?: unknown;
-    rowSpacing?: unknown;
-    badgeSize?: unknown;
-    codeLines?: unknown;
-    codeFullScreen?: unknown;
-    showExamples?: unknown;
-    examplesRevision?: unknown;
-    showExercises?: unknown;
-    exercisesRevision?: unknown;
-    codeWidth?: unknown;
-    codeComments?: unknown;
-    speechRate?: unknown;
-    speechVoice?: unknown;
+type StoredLayers = StoredChoices & {
     base?: StoredLayers;
     /** Set once the parts' sizes and weights are saved as differences from the Application's. */
     differences?: boolean;
@@ -96,11 +59,11 @@ function normaliseUnit(raw: unknown, fallback: number): number {
 }
 
 function parseBase(raw: StoredLayers | undefined): FontChoices {
-    const base = parseChoices(raw);
-    base.app.scale = normaliseUnit(raw?.app?.scale, 100);
+    const base = readChoices(raw);
+    base.app.scale = normaliseUnit((raw?.app as Partial<FontGroupSettings> | undefined)?.scale, 100);
     for (const group of FONT_GROUP_IDS) {
         if (base[group].scale !== undefined) {
-            base[group].scale = normaliseUnit(raw?.[group]?.scale, 100);
+            base[group].scale = normaliseUnit((raw?.[group] as Partial<FontGroupSettings> | undefined)?.scale, 100);
         }
     }
     base.contentWidth = normaliseUnit(raw?.contentWidth, 100);
@@ -117,7 +80,7 @@ function parseBase(raw: StoredLayers | undefined): FontChoices {
 }
 
 function parseLayers(raw: StoredLayers | undefined): FontLayers {
-    const choices = parseChoices(raw);
+    const choices = readChoices(raw);
     const base = parseBase(raw?.base);
     if (choices.followSystemSize) {
         // The system size may have changed since the settings were saved, so it is read again.
@@ -185,21 +148,6 @@ function toDifferences(layers: FontLayers): FontLayers {
     return layers;
 }
 
-/** The one old header weight, given to every level. The old factory one, bold, was nobody's choice, so it follows. */
-const OLD_FACTORY_HEADER_WEIGHT = 700;
-
-function oldHeaderWeights(weight: unknown) {
-    return weight === undefined || Number(weight) === OLD_FACTORY_HEADER_WEIGHT
-        ? {}
-        : Object.fromEntries(HEADER_LEVELS.map((level) => [level, weight]));
-}
-
-/** Settings saved before the block headings had their own took the subsection's, so they start from it. */
-function withBlock(raw: unknown) {
-    const stored = raw as Partial<Record<string, unknown>> | undefined;
-    return stored && { block: stored.subsection, ...stored };
-}
-
 /**
  * The Menu tab once had a size and a weight of its own for the whole menu. They are folded into the five levels, so
  * that the menu looks as it did.
@@ -226,45 +174,6 @@ function foldMenuText(layers: FontLayers): FontLayers {
         delete choices.menu.weight;
     }
     return layers;
-}
-
-/** A dark theme's color; one never stored still follows the light theme's. */
-const darkColor = (raw: unknown, normalise: (value: unknown) => string) =>
-    typeof raw === "string" && raw !== "auto" ? normalise(raw) : "auto";
-
-function parseChoices(raw: StoredLayers | undefined): FontChoices {
-    return {
-        theme: normaliseTheme(raw?.theme),
-        headColor: normaliseHeadColor(raw?.headColor),
-        backColor: normaliseBackColor(raw?.backColor, raw?.headColor),
-        headDark: darkColor(raw?.headDark, normaliseHeadColor),
-        backDark: darkColor(raw?.backDark, (value) => normaliseBackColor(value, "")),
-        app: normaliseAppSettings(raw?.app),
-        followSystemSize: raw?.followSystemSize === true,
-        menu: normaliseOverrides("menu", raw?.menu),
-        code: normaliseOverrides("code", raw?.code),
-        content: normaliseOverrides("content", raw?.content),
-        // Settings saved before "Fit to screen" measured the width against a fixed column, so theirs starts at 100%.
-        contentWidth: normaliseContentWidth(raw?.fitScreen === undefined ? undefined : raw.contentWidth),
-        fitScreen: raw?.fitScreen === true,
-        // Sizes saved under the older names were measured differently, so they are left behind.
-        headerSizes: normaliseHeaderSizes(withBlock(raw?.headerSizes)),
-        itemSizes: normaliseHeaderSizes(raw?.itemSizes),
-        headerWeights: normaliseLevelWeights(withBlock(raw?.headerWeights) ?? oldHeaderWeights(raw?.headerWeight)),
-        itemWeights: normaliseLevelWeights(raw?.itemWeights),
-        rowSpacing: normaliseRowSpacing(raw?.rowSpacing),
-        badgeSize: normaliseRowSpacing(raw?.badgeSize),
-        codeLines: normaliseCodeLines(raw?.codeLines),
-        codeFullScreen: normaliseCodeFullScreen(raw?.codeFullScreen),
-        showExamples: normaliseShow(raw?.showExamples),
-        examplesRevision: normaliseRevision(raw?.examplesRevision),
-        showExercises: normaliseShow(raw?.showExercises),
-        exercisesRevision: normaliseRevision(raw?.exercisesRevision),
-        codeWidth: normaliseCodeWidth(raw?.codeWidth),
-        codeComments: normaliseCodeComments(raw?.codeComments),
-        speechRate: normaliseSpeechRate(raw?.speechRate),
-        speechVoice: normaliseSpeechVoice(raw?.speechVoice),
-    };
 }
 
 /** What each part used out of the box in version 2. A value still equal to it was never changed by the user. */

@@ -1,7 +1,7 @@
 import type { ContentLevel } from "../../types/lesson";
 import { CODE_FONTS, type FontOption, nearestWeight, TEXT_FONTS } from "./fonts";
 import { normaliseBackColor, normaliseHeadColor } from "./headColor";
-import { FACTORY_THEME, type Theme } from "./theme";
+import { normaliseTheme, type Theme } from "./theme";
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
 export const FONT_SCALE_MIN = 50;
@@ -238,37 +238,87 @@ export function codeFontFromApp(appFont: string): string {
 
 export const factoryAppSettings: FontGroupSettings = { font: "system", scale: 100, weight: 400 };
 
-/** Out of the box every part follows the Application settings. */
-const factoryChoices: FontChoices = {
-    theme: FACTORY_THEME,
-    headColor: "",
-    backColor: "",
-    headDark: "auto",
-    backDark: "auto",
-    app: factoryAppSettings,
-    followSystemSize: false,
-    menu: {},
-    code: {},
-    content: {},
-    contentWidth: FACTORY_CONTENT_WIDTH,
-    fitScreen: false,
-    headerSizes: normaliseHeaderSizes(undefined),
-    itemSizes: normaliseHeaderSizes(undefined),
-    rowSpacing: 100,
-    badgeSize: 100,
-    headerWeights: {},
-    itemWeights: {},
-    codeLines: FACTORY_CODE_LINES,
-    codeFullScreen: FACTORY_CODE_FULL_SCREEN,
-    showExamples: false,
-    examplesRevision: 0,
-    showExercises: false,
-    exercisesRevision: 0,
-    codeWidth: FACTORY_CODE_WIDTH,
-    codeComments: FACTORY_CODE_COMMENTS,
-    speechRate: FACTORY_SPEECH_RATE,
-    speechVoice: "",
+/** Settings as they were saved: any of them may be missing or unusable. */
+export type StoredChoices = Partial<Record<keyof FontChoices, unknown>> & {
+    /** One weight for all the headers, before each level had its own. */
+    headerWeight?: unknown;
 };
+
+/** A dark theme's color; one never stored still follows the light theme's. */
+const darkColor = (raw: unknown, normalise: (value: unknown) => string) =>
+    typeof raw === "string" && raw !== "auto" ? normalise(raw) : "auto";
+
+/** Settings saved before the block headings had their own took the subsection's, so they start from it. */
+export function withBlock(raw: unknown) {
+    const stored = raw as Partial<Record<string, unknown>> | undefined;
+    return stored && { block: stored.subsection, ...stored };
+}
+
+/** The one old header weight, given to every level. The old factory one, bold, was nobody's choice, so it follows. */
+const OLD_FACTORY_HEADER_WEIGHT = 700;
+
+function oldHeaderWeights(weight: unknown) {
+    return weight === undefined || Number(weight) === OLD_FACTORY_HEADER_WEIGHT
+        ? {}
+        : Object.fromEntries(HEADER_LEVELS.map((level) => [level, weight]));
+}
+
+type Settings = {
+    [K in keyof FontChoices]: { tab: FontScopeId; read: (raw: StoredChoices) => FontChoices[K] };
+};
+
+/**
+ * Every setting once: the Options tab that holds it, and how it is read from what was saved. Reading nothing gives its
+ * factory value. A new setting goes here and in FontChoices, and the type check asks for both.
+ */
+export const SETTINGS: Settings = {
+    theme: { tab: "app", read: (raw) => normaliseTheme(raw.theme) },
+    headColor: { tab: "app", read: (raw) => normaliseHeadColor(raw.headColor) },
+    backColor: { tab: "app", read: (raw) => normaliseBackColor(raw.backColor, raw.headColor) },
+    headDark: { tab: "app", read: (raw) => darkColor(raw.headDark, normaliseHeadColor) },
+    backDark: { tab: "app", read: (raw) => darkColor(raw.backDark, (value) => normaliseBackColor(value, "")) },
+    app: { tab: "app", read: (raw) => normaliseAppSettings(raw.app as Partial<FontGroupSettings> | undefined) },
+    followSystemSize: { tab: "app", read: (raw) => raw.followSystemSize === true },
+    showExamples: { tab: "app", read: (raw) => normaliseShow(raw.showExamples) },
+    examplesRevision: { tab: "app", read: (raw) => normaliseRevision(raw.examplesRevision) },
+    showExercises: { tab: "app", read: (raw) => normaliseShow(raw.showExercises) },
+    exercisesRevision: { tab: "app", read: (raw) => normaliseRevision(raw.exercisesRevision) },
+    speechRate: { tab: "app", read: (raw) => normaliseSpeechRate(raw.speechRate) },
+    speechVoice: { tab: "app", read: (raw) => normaliseSpeechVoice(raw.speechVoice) },
+    menu: { tab: "menu", read: (raw) => normaliseOverrides("menu", raw.menu as FontOverrides | undefined) },
+    rowSpacing: { tab: "menu", read: (raw) => normaliseRowSpacing(raw.rowSpacing) },
+    badgeSize: { tab: "menu", read: (raw) => normaliseRowSpacing(raw.badgeSize) },
+    // Sizes saved under the older names were measured differently, so they are left behind.
+    itemSizes: { tab: "menu", read: (raw) => normaliseHeaderSizes(raw.itemSizes) },
+    itemWeights: { tab: "menu", read: (raw) => normaliseLevelWeights(raw.itemWeights) },
+    code: { tab: "code", read: (raw) => normaliseOverrides("code", raw.code as FontOverrides | undefined) },
+    codeLines: { tab: "code", read: (raw) => normaliseCodeLines(raw.codeLines) },
+    codeWidth: { tab: "code", read: (raw) => normaliseCodeWidth(raw.codeWidth) },
+    codeComments: { tab: "code", read: (raw) => normaliseCodeComments(raw.codeComments) },
+    codeFullScreen: { tab: "code", read: (raw) => normaliseCodeFullScreen(raw.codeFullScreen) },
+    content: { tab: "content", read: (raw) => normaliseOverrides("content", raw.content as FontOverrides | undefined) },
+    // Settings saved before "Fit to screen" measured the width against a fixed column, so theirs starts at 100%.
+    contentWidth: {
+        tab: "content",
+        read: (raw) => normaliseContentWidth(raw.fitScreen === undefined ? undefined : raw.contentWidth),
+    },
+    fitScreen: { tab: "content", read: (raw) => raw.fitScreen === true },
+    headerSizes: { tab: "content", read: (raw) => normaliseHeaderSizes(withBlock(raw.headerSizes)) },
+    headerWeights: {
+        tab: "content",
+        read: (raw) => normaliseLevelWeights(withBlock(raw.headerWeights) ?? oldHeaderWeights(raw.headerWeight)),
+    },
+};
+
+const SETTING_KEYS = Object.keys(SETTINGS) as (keyof FontChoices)[];
+
+/** Every setting made valid, from what was saved. */
+export function readChoices(raw: StoredChoices = {}): FontChoices {
+    return Object.fromEntries(SETTING_KEYS.map((key) => [key, SETTINGS[key].read(raw)])) as unknown as FontChoices;
+}
+
+/** Out of the box every part follows the Application settings. */
+const factoryChoices = readChoices();
 
 export const factoryFontLayers: FontLayers = { ...factoryChoices, base: factoryChoices };
 
@@ -498,30 +548,21 @@ export function sameSettings(a: FontOverrides, b: FontOverrides): boolean {
     return FONT_FIELDS.every((field) => a[field] === b[field]);
 }
 
+/** The counters of changes to the Show settings, which change nothing on their own. */
+const UNCOMPARED: readonly (keyof FontChoices)[] = ["examplesRevision", "exercisesRevision"];
+
+/** Equal values, or records holding equal values. */
+function sameValue(a: unknown, b: unknown): boolean {
+    if (typeof a !== "object" || typeof b !== "object" || !a || !b) {
+        return a === b;
+    }
+    const x = a as Record<string, unknown>;
+    const y = b as Record<string, unknown>;
+    return Object.keys({ ...x, ...y }).every((key) => x[key] === y[key]);
+}
+
 function sameChoices(a: FontChoices, b: FontChoices): boolean {
-    return (
-        a.theme === b.theme &&
-        a.headColor === b.headColor &&
-        a.backColor === b.backColor &&
-        a.headDark === b.headDark &&
-        a.backDark === b.backDark &&
-        a.followSystemSize === b.followSystemSize &&
-        a.contentWidth === b.contentWidth &&
-        a.fitScreen === b.fitScreen &&
-        HEADER_LEVELS.every((l) => a.headerSizes[l] === b.headerSizes[l] && a.itemSizes[l] === b.itemSizes[l]) &&
-        HEADER_LEVELS.every((l) => a.headerWeights[l] === b.headerWeights[l] && a.itemWeights[l] === b.itemWeights[l]) &&
-        a.rowSpacing === b.rowSpacing &&
-        a.badgeSize === b.badgeSize &&
-        a.codeLines === b.codeLines &&
-        a.codeFullScreen === b.codeFullScreen &&
-        a.showExamples === b.showExamples &&
-        a.showExercises === b.showExercises &&
-        a.codeWidth === b.codeWidth &&
-        a.codeComments === b.codeComments &&
-        a.speechRate === b.speechRate &&
-        a.speechVoice === b.speechVoice &&
-        FONT_SCOPE_IDS.every((scope) => sameSettings(a[scope], b[scope]))
-    );
+    return SETTING_KEYS.every((key) => UNCOMPARED.includes(key) || sameValue(a[key], b[key]));
 }
 
 export function sameLayers(a: FontLayers, b: FontLayers): boolean {
@@ -530,36 +571,12 @@ export function sameLayers(a: FontLayers, b: FontLayers): boolean {
 
 /** A copy that shares nothing with the state it came from. */
 function copyChoices(layers: FontChoices): FontChoices {
-    return {
-        theme: layers.theme,
-        headColor: layers.headColor,
-        backColor: layers.backColor,
-        headDark: layers.headDark,
-        backDark: layers.backDark,
-        app: { ...layers.app },
-        followSystemSize: layers.followSystemSize,
-        menu: { ...layers.menu },
-        code: { ...layers.code },
-        content: { ...layers.content },
-        contentWidth: layers.contentWidth,
-        fitScreen: layers.fitScreen,
-        headerSizes: { ...layers.headerSizes },
-        itemSizes: { ...layers.itemSizes },
-        rowSpacing: layers.rowSpacing,
-        badgeSize: layers.badgeSize,
-        headerWeights: { ...layers.headerWeights },
-        itemWeights: { ...layers.itemWeights },
-        codeLines: layers.codeLines,
-        codeFullScreen: layers.codeFullScreen,
-        showExamples: layers.showExamples,
-        examplesRevision: layers.examplesRevision,
-        showExercises: layers.showExercises,
-        exercisesRevision: layers.exercisesRevision,
-        codeWidth: layers.codeWidth,
-        codeComments: layers.codeComments,
-        speechRate: layers.speechRate,
-        speechVoice: layers.speechVoice,
-    };
+    const copy = SETTING_KEYS.map((key) => {
+        const value = layers[key];
+        return [key, typeof value === "object" ? { ...value } : value];
+    });
+
+    return Object.fromEntries(copy) as unknown as FontChoices;
 }
 
 function copyLayers(layers: FontLayers): FontLayers {
@@ -580,26 +597,9 @@ function fromBase(base: FontChoices): FontChoices {
 }
 
 /** The settings each tab holds. */
-const TAB_KEYS: Record<FontScopeId, readonly (keyof FontChoices)[]> = {
-    app: [
-        "theme",
-        "headColor",
-        "backColor",
-        "headDark",
-        "backDark",
-        "app",
-        "followSystemSize",
-        "showExamples",
-        "examplesRevision",
-        "showExercises",
-        "exercisesRevision",
-        "speechRate",
-        "speechVoice",
-    ],
-    menu: ["menu", "rowSpacing", "badgeSize", "itemSizes", "itemWeights"],
-    code: ["code", "codeLines", "codeWidth", "codeComments", "codeFullScreen"],
-    content: ["content", "contentWidth", "fitScreen", "headerSizes", "headerWeights"],
-};
+const TAB_KEYS = Object.fromEntries(
+    FONT_SCOPE_IDS.map((tab) => [tab, SETTING_KEYS.filter((key) => SETTINGS[key].tab === tab)]),
+) as Record<FontScopeId, (keyof FontChoices)[]>;
 
 function copyKeys(from: FontChoices, to: FontChoices, keys: readonly (keyof FontChoices)[]) {
     const source = copyChoices(from);
