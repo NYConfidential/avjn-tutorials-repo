@@ -36,3 +36,17 @@ for (const textSize of [16, 21, 24]) {
         });
     }
 }
+
+// As on a computer whose system font is wide, which is where the title was once cut off.
+for (const width of [290, 360, 412, 820]) {
+    test(`a wide font doesn't cut the title off at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto("/");
+        await page.addStyleTag({ content: `.app-header, .app-header * { font-family: "DejaVu Sans" !important }` });
+        const { title, nav, titleCutOff } = await rows(page);
+
+        expect(titleCutOff).toBe(false);
+        expect(nav.left).toBeGreaterThanOrEqual(title.right - 1);
+        expect(nav.right).toBeLessThanOrEqual(width);
+    });
+}

@@ -26,7 +26,9 @@ export function HomePage() {
                 <UpdateBar />
                 <Tag name="Header">
                     <header className="app-header home-header">
-                        <h1>Tutorials</h1>
+                        <h1>
+                            <span>Tutorials</span>
+                        </h1>
                         <nav className="app-header-links" aria-label="App">
                             <SourceSwitch useApi={useApi} onChange={setUseApi} />
                             <OptionsButton />
