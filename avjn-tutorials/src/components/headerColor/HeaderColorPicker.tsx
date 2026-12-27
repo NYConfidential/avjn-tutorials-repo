@@ -1,6 +1,14 @@
 import "./headerColor.css";
 import type { ColorKey, FontChoices } from "../../features/settings/fontSettingsSlice";
-import { backLook, backStyle, contrast, darkPartner, hardToRead, pageColor } from "../../features/settings/themePalette";
+import {
+    backLook,
+    backStyle,
+    contrast,
+    darkPartner,
+    hardToRead,
+    pageColor,
+    saturate,
+} from "../../features/settings/themePalette";
 import { Dialog } from "../Dialog";
 import { Tag } from "../Tag";
 import { HoldSlider } from "./HoldSlider";
@@ -194,7 +202,7 @@ function HeaderChoices({ value, back, scheme, box, onChange }: ChoicesProps) {
                                     key={theme.name}
                                     name={theme.name}
                                     titled
-                                    pressed={value === next}
+                                    pressed={value.replace(/,s\d+$/, "") === next}
                                     color={sampleGradient(next)}
                                     onClick={() => onChange(next)}
                                 />
@@ -213,7 +221,7 @@ function HeaderChoices({ value, back, scheme, box, onChange }: ChoicesProps) {
                                     onClick={() => {
                                         // In full strength, and in the direction already chosen.
                                         const kind = parts.kind === "solid" ? "linear" : parts.kind;
-                                        onChange(joinParts({ ...parts, kind, colors, strength: 100, fade: 0 }));
+                                        onChange(joinParts({ ...parts, kind, colors, strength: 100, fade: 0, vivid: 50 }));
                                     }}
                                 />
                             );
@@ -223,11 +231,11 @@ function HeaderChoices({ value, back, scheme, box, onChange }: ChoicesProps) {
             >
                 <AmountField
                     label="Strength"
-                    min={10}
-                    value={parts.strength}
-                    track={`linear-gradient(90deg, var(--bg), ${first})`}
-                    thumb={first}
-                    onChange={(strength) => set({ strength })}
+                    min={0}
+                    value={parts.vivid ?? 50}
+                    track={`linear-gradient(90deg, ${[0, 50, 100].map((vivid) => saturate(first, vivid))})`}
+                    thumb={saturate(first, parts.vivid ?? 50)}
+                    onChange={(vivid) => set({ vivid })}
                 />
                 <AmountField
                     label="Fade to the end"

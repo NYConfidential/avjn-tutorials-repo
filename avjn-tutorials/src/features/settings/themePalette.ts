@@ -47,21 +47,45 @@ export const gradient = (radial: boolean, angle: string | number, stops: string[
 /** The ready-made themes' strength. */
 const SOFT_STRENGTH = 55;
 
-/** The headings' gradient: strength is how deep the color is, fade how much of it is gone at the far end. */
+/** The Strength the reader set, 0 to 100, kept as ",s80" at the value's end; at 50 colors are as picked. */
+export const vividOf = (value: string) => Number(/,s(\d+)/.exec(value)?.[1] ?? 50);
+
+/** The color grayer below 50, down to gray at 0, and richer above it, up to the most vivid of its hue at 100. */
+export function saturate(color: string, vivid: number): string {
+    const values = channels(color);
+    const [low, high] = [Math.min(...values), Math.max(...values)];
+    const light = (low + high) / 2;
+    const now = (high - low) / (255 - Math.abs(2 * light - 255));
+
+    // A gray has no hue to bring out.
+    if (vivid === 50 || high === low) {
+        return color;
+    }
+    const wanted = vivid < 50 ? (now * vivid) / 50 : now + ((1 - now) * (vivid - 50)) / 50;
+
+    return toHex(values.map((value) => light + ((value - light) * wanted) / now));
+}
+
+/**
+ * The headings' gradient: strength is how deep the color is, fade how much of it is gone at the far end. A Strength
+ * set above 50 deepens a soft, fading look too, up to the whole color at 100.
+ */
 export function headGradient(value: string): string {
     const [from, to, strength, fade, angle, ...extra] = value.split(",");
     const third = extra.find((part) => part.startsWith("#"));
-    const colors = third ? [from, third, to] : [from, to];
+    const vivid = vividOf(value);
+    const colors = (third ? [from, third, to] : [from, to]).map((color) => saturate(color, vivid));
+    const more = Math.max(0, vivid - 50) / 50;
 
     // Up to the ready-made themes' strength a heading is a soft tint; past it the color deepens to as picked, though
     // never so far that the heading's text is lost on it.
-    const amount = Number(strength);
+    const amount = Number(strength) + (100 - Number(strength)) * more;
     const deep = Math.max(0, amount - SOFT_STRENGTH) / (100 - SOFT_STRENGTH);
     const light = Math.min(amount, SOFT_STRENGTH) * 0.5 + deep * (100 - SOFT_STRENGTH * 0.5);
     const dark = Math.min(amount, SOFT_STRENGTH) * 0.7 + deep * (100 - SOFT_STRENGTH * 0.7);
 
     const stops = colors.map((color, i) => {
-        const share = 1 - ((Number(fade) / 100) * i) / (colors.length - 1);
+        const share = 1 - (((Number(fade) * (1 - more)) / 100) * i) / (colors.length - 1);
 
         const percent = (target: number, page: string, text: string) => {
             let shown = Math.round(target * share);
@@ -82,7 +106,7 @@ export function headGradient(value: string): string {
 
 /** The CSS variables a theme color replaces. The main color is the first of the value; see headColor.ts. */
 export function themeVariables(value: string): Record<string, string> {
-    const main = value.slice(0, 7);
+    const main = saturate(value.slice(0, 7), vividOf(value));
     const accent = readable(main, "#ffffff", 6.2);
     const text = readable(main, "#ffffff", 7);
     const darkAccent = readable(main, DARK_PAGE, 7);
@@ -215,7 +239,7 @@ function write(head: string, back: string, asPicked: boolean) {
         : Object.fromEntries(headNames.map((name) => [name, ""]));
 
     if (strong) {
-        const link = readable(head ? head.slice(0, 7) : STANDARD_COLOR.slice(0, 7), page, 4.5);
+        const link = readable(head ? saturate(head.slice(0, 7), vividOf(head)) : STANDARD_COLOR.slice(0, 7), page, 4.5);
         variables["--accent"] = link;
         variables["--level-text"] = link;
     }
@@ -236,7 +260,7 @@ function write(head: string, back: string, asPicked: boolean) {
     root.toggleAttribute("data-theme-color", Boolean(head || back));
     root.toggleAttribute("data-page-gradient", Boolean(image));
     // Headings in a deep color take plain text: the accent would be lost on them.
-    root.toggleAttribute("data-head-deep", Number(head.split(",")[2]) > SOFT_STRENGTH);
+    root.toggleAttribute("data-head-deep", Number(head.split(",")[2]) > SOFT_STRENGTH || vividOf(head) > 50);
     if (look) {
         root.dataset.force = look;
     } else {

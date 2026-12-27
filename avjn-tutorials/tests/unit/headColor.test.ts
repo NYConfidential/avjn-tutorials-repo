@@ -23,6 +23,7 @@ import {
     headGradient,
     paintTheme,
     readable,
+    saturate,
 } from "../../src/features/settings/themePalette";
 import { describe, expect, it } from "vitest";
 
@@ -107,6 +108,22 @@ describe("header color", () => {
         expect(normaliseHeadColor(three)).toBe(three);
         expect(joinParts(splitParts(three))).toBe(three);
         expect(headGradient(three)).toContain("radial-gradient");
+    });
+
+    it("makes colors stronger or grayer around a Strength of 50", () => {
+        expect(saturate("#3a7ac8", 50)).toBe("#3a7ac8");
+        expect(saturate("#3a7ac8", 0)).toBe("#818181");
+        expect(saturate("#3a7ac8", 100)).toBe("#0375ff");
+        expect(saturate("#808080", 100)).toBe("#808080");
+
+        const soft = splitParts("#c62f3b,#c62f3b,55,70,90");
+        expect(soft.vivid).toBe(50);
+        expect(joinParts(soft)).toBe("#c62f3b,#c62f3b,55,70,90");
+
+        const stronger = joinParts({ ...soft, vivid: 90 });
+        expect(normaliseHeadColor(stronger)).toBe(stronger);
+        expect(splitParts(stronger).vivid).toBe(90);
+        expect(headGradient(stronger)).not.toBe(headGradient(joinParts(soft)));
     });
 
     it("paints a gradient behind the page", () => {

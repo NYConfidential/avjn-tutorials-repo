@@ -1,4 +1,4 @@
-import { headGradient, readable, STANDARD_COLOR, stopsOf } from "../../features/settings/themePalette";
+import { headGradient, readable, STANDARD_COLOR, stopsOf, vividOf } from "../../features/settings/themePalette";
 
 /** The hue slider runs from red to blue, which leaves purple out. */
 export const HUE_MAX = 225;
@@ -40,16 +40,20 @@ export interface Paint {
 export interface HeadParts extends Paint {
     strength: number;
     fade: number;
+    /** The Strength slider: saturation, 50 for the colors as picked. */
+    vivid?: number;
 }
 
 export const STANDARD: HeadParts = { kind: "solid", angle: 90, colors: ["#1d5fd6"], strength: 55, fade: 70 };
 
-export function joinParts({ kind, angle, colors, strength, fade }: HeadParts): string {
+export function joinParts({ kind, angle, colors, strength, fade, vivid = 50 }: HeadParts): string {
     const [from, ...rest] = colors;
     const radial = kind === "radial" ? ["r"] : [];
     const third = kind !== "solid" && rest.length > 1 ? [rest[0]] : [];
     const to = kind === "solid" ? from : rest[rest.length - 1];
-    return [from, to, strength, fade, angle, ...radial, ...third].join(",");
+    const saturation = vivid === 50 ? [] : [`s${vivid}`];
+
+    return [from, to, strength, fade, angle, ...radial, ...third, ...saturation].join(",");
 }
 
 export function splitParts(value: string): HeadParts {
@@ -63,6 +67,7 @@ export function splitParts(value: string): HeadParts {
         colors: solid ? [from] : third ? [from, third, to] : [from, to],
         strength: Number(strength),
         fade: Number(fade),
+        vivid: vividOf(value),
     };
 }
 
