@@ -1,0 +1,90 @@
+import { isPhone } from "../../app/screen";
+import { Tag } from "../../components/Tag";
+import { useEffect, useRef, useState } from "react";
+
+/** How much lower the header gets when it closes: --header-row twice, less --header-bar, in App.css. */
+const CLOSING = 68;
+
+/**
+ * On phones the header is one bar at the top of the screen, with its buttons in a second row. The row is open when a
+ * tutorial opens, closes on the first scroll and then stays closed, on every page and at its top, until the bar is
+ * tapped anywhere but the menu button (the title and ▾ fill the rest of it). The browser's scroll anchoring keeps the text still as the row goes. Wider screens show no ▾, and the
+ * class set here does nothing there.
+ */
+export default function HeaderMore() {
+    const button = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(true);
+
+    useEffect(() => {
+        const header = button.current?.closest("header");
+
+        if (!header) {
+            return;
+        }
+
+        // Where the page was when the row was opened: a scroll away from there closes it. Unknown for a moment after a
+        // tap, while the browser moves the page to keep the text still.
+        let openedAt: number | null = 0;
+        let frame = 0;
+
+        const closed = () => header.classList.contains("header-closed");
+
+        function show(opening: boolean) {
+            header!.classList.toggle("header-closed", !opening);
+            setOpen(opening);
+            cancelAnimationFrame(frame);
+            openedAt = null;
+
+            if (opening) {
+                frame = requestAnimationFrame(() => {
+                    frame = requestAnimationFrame(() => (openedAt = window.scrollY));
+                });
+            }
+        }
+
+        function onScroll() {
+            const y = window.scrollY;
+
+            // Going down, the page first scrolls by what closing takes off, so that the text does not jump.
+            if (!closed() && openedAt !== null && (y > Math.max(CLOSING, openedAt + 8) || y < openedAt - 8)) {
+                show(false);
+            }
+        }
+
+        // Heard here before the buttons' own handlers, which then measure the page with the row already closed.
+        function onClick(event: MouseEvent) {
+            const target = event.target as Element;
+
+            if (!isPhone()) {
+                return;
+            }
+
+            if (target.closest(".app-title, .header-more")) {
+                // The title's own handler, which goes back to the top, is for wider screens.
+                event.stopPropagation();
+                show(closed());
+            } else if (target.closest(".app-header-links > button")) {
+                show(false);
+            }
+        }
+
+        onScroll();
+        window.addEventListener("scroll", onScroll, { passive: true });
+        header.addEventListener("click", onClick);
+
+        return () => {
+            window.removeEventListener("scroll", onScroll);
+            header.removeEventListener("click", onClick);
+            cancelAnimationFrame(frame);
+            header.classList.remove("header-closed");
+        };
+    }, []);
+
+    return (
+        <Tag name="HeaderMore">
+            <button ref={button} type="button" className="header-more" aria-expanded={open} aria-label="App buttons">
+                {open ? "▴" : "▾"}
+            </button>
+        </Tag>
+    );
+}

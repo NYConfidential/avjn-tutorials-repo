@@ -28,9 +28,14 @@ const selected = (store: ReturnType<typeof loadedStore>) => store.getState().cur
 
 describe("LessonPage", () => {
     it("opens the menu when there is no page to show", () => {
-        const { openMenu, container } = open(null);
+        const { openMenu, container } = open("9");
         expect(openMenu).toHaveBeenCalledWith(true);
         expect(container).toBeEmptyDOMElement();
+    });
+
+    it("shows the first module when nothing is picked", () => {
+        open(null);
+        expect(screen.getByRole("heading", { name: "Lessons" })).toBeInTheDocument();
     });
 
     it("lists a module's lessons on its own page", () => {
@@ -51,17 +56,18 @@ describe("LessonPage", () => {
         expect(selected(store)).toBe("2");
     });
 
-    it("shows a lesson's goal and topics, with its title leading back to the module", () => {
+    it("shows a lesson's topics without its goal, with its title leading back to the module", () => {
         const { store } = open("1.1");
-        expect(screen.getByText("Know your values.")).toBeInTheDocument();
+        expect(screen.queryByText("Know your values.")).not.toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Topics" })).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Values" }));
         expect(selected(store)).toBe("1");
     });
 
-    it("shows a topic's sections and subsections with links up to the lesson and module", () => {
+    it("shows a topic's sections and subsections with links up to the lesson and module", async () => {
         const { store } = open("1.1.1");
         expect(screen.getByText("Explains 1.1.1.1.1.")).toBeInTheDocument();
-        expect(screen.getByText(/Code last checked/)).toHaveTextContent("24 December 2026");
+        expect(await screen.findByText(/Code last checked/)).toHaveTextContent("24 December 2026");
         scrolled.mockClear();
         fireEvent.click(screen.getByRole("button", { name: "Decimals" }));
         expect(scrolled).toHaveBeenCalledWith({ block: "start" });

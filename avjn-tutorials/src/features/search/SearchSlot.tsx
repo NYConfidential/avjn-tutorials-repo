@@ -37,16 +37,18 @@ function useSearchCards() {
 interface SearchSlotProps {
     open: boolean;
     search: MenuSearch;
+    /** Every match in the tutorial, also while the menu shows none. */
+    found: MenuSearch["hits"];
     /** Shown in the search card's foot while it is open, and on their own otherwise. */
     actions: ReactNode;
 }
 
 /** The whole tutorial's search, above the contents menu. */
-export function SearchSlot({ open, search, actions }: SearchSlotProps) {
+export function SearchSlot({ open, search, found, actions }: SearchSlotProps) {
     const cards = useSearchCards();
     return (
         <>
-            {cards && createElement(cards.MatchTotals, { hits: search.hits })}
+            {cards && createElement(cards.MatchTotals, { hits: search.hits, found })}
             {open && cards ? createElement(cards.SearchPanel, { search, footer: actions }) : actions}
         </>
     );

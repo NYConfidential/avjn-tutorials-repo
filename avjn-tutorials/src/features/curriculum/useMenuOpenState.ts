@@ -1,4 +1,4 @@
-import { useAppDispatch } from "../../app/hooks";
+import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import type { CurriculumModule } from "../../types/curriculum";
 import { fetchModuleContent } from "../content/lessonsSlice";
 import { reloaded } from "../navigation/reload";
@@ -29,6 +29,9 @@ interface Props {
 export function useMenuOpenState({ modules, allIds, currentId, navigationCount, revealCount, search }: Props) {
     const dispatch = useAppDispatch();
     const [seenReveal, setSeenReveal] = useState(revealCount);
+    const startId = useAppSelector(({ curriculum }) => (curriculum.selectedNodeId ? null : curriculum.selectedPageId));
+    // The first module, shown with nothing picked, stays closed until a level badge asks for it.
+    const unpicked = currentId === startId && revealCount === 0;
     /** The Expand all or Collapse all button just pressed, for the menu to keep in view. */
     const bulkFromRef = useRef<HTMLElement | null>(null);
 
@@ -74,11 +77,11 @@ export function useMenuOpenState({ modules, allIds, currentId, navigationCount, 
 
     const usual = useMemo(() => {
         if (!manualActive) {
-            return pathTo(currentId);
+            return unpicked ? {} : pathTo(currentId);
         }
 
         return manual.all ? { ...Object.fromEntries([...allIds].map((id) => [id, true])), ...manual.expanded } : manual.expanded;
-    }, [manualActive, manual, currentId, allIds]);
+    }, [manualActive, manual, currentId, unpicked, allIds]);
 
     const expanded = search.active ? searched : usual;
 

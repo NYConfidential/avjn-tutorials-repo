@@ -4,7 +4,6 @@ import { Tag } from "../../components/Tag";
 import type { CurriculumLesson, CurriculumModule } from "../../types/curriculum";
 import { nodeSelected } from "../curriculum/curriculumSlice";
 import { LevelLabel } from "../outline/LevelLabel";
-import { RefText } from "../refs/RefText";
 import { resultOpened } from "../search/searchSlice";
 
 // Loaded apart from the first screen's styles, which are at their limit.
@@ -53,20 +52,14 @@ function Cards({ items, onPick }: CardsProps) {
 
 interface Props {
     lesson: CurriculumLesson;
-    goal?: string;
     onPick: () => void;
 }
 
-/** A lesson's own page: its goal and the list of its topics. */
-export function LessonOverview({ lesson, goal, onPick }: Props) {
+/** A lesson's own page: the list of its topics. */
+export function LessonOverview({ lesson, onPick }: Props) {
     return (
         <Tag name="LessonOverview">
             <div className="lesson-overview">
-                {goal && (
-                    <p className="lesson-goal">
-                        <RefText text={goal} />
-                    </p>
-                )}
                 <h3>Topics</h3>
                 <Cards items={lesson.topics} onPick={onPick} />
             </div>

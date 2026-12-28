@@ -40,10 +40,10 @@ interface SearchBoxProps {
     /** Short notes under the status. */
     notes?: ReactNode;
     /**
-     * A bar that opens and closes the search options, such as FilterDropdowns. It says what is chosen, starts open
-     * while the box is empty, and closes when typing starts.
+     * A bar that opens and closes the search options, such as FilterDropdowns: its name, and a word on what is chosen.
+     * Except on a phone it starts open while the box is empty. It closes when typing starts.
      */
-    options?: { summary: string; content: ReactNode };
+    options?: { label: string; summary: string; content: ReactNode };
     /** Buttons that belong to what is searched, at the foot of the card. */
     footer?: ReactNode;
 }
@@ -52,16 +52,16 @@ interface SearchBoxProps {
  * A bordered search card: a header with Close, the box, ‹ and › with the status between them, the options bar and any
  * footer. All but the footer stays pinned while what is below scrolls. A tap on the header brings the card to the top.
  *
- * On a phone, once there is enough typed to search, the card saves height: no header or footer, and Close goes beside
- * the box.
+ * On a phone the card keeps one short shape, so that nothing moves as the keyboard comes up and the reader types: no
+ * header, Close beside the box, and the options closed until tapped. The footer goes once there is enough to search.
  */
 export function SearchBox(props: SearchBoxProps) {
     const top = useRef<HTMLDivElement>(null);
-    const [open, setOpen] = useState(() => props.value === "");
+    const [open, setOpen] = useState(() => props.value === "" && !isPhone());
     const optionsId = useId();
     const phone = useSyncExternalStore(onPhoneChange, isPhone);
     const short = props.value.trim().length < props.minLength;
-    const compact = phone && !short;
+    const searching = phone && !short;
 
     const close = (
         <Tag name="CloseButton">
@@ -117,13 +117,13 @@ export function SearchBox(props: SearchBoxProps) {
     return (
         <>
             <div
-                className={compact ? "searchbox-top searchbox-compact" : "searchbox-top"}
+                className={searching ? "searchbox-top searchbox-searching" : "searchbox-top"}
                 ref={top}
                 role="search"
                 aria-label={props.label}
             >
                 <div className="searchbox-card">
-                    {!compact && (
+                    {!phone && (
                         <div className="searchbox-head">
                             <button
                                 type="button"
@@ -168,14 +168,18 @@ export function SearchBox(props: SearchBoxProps) {
                                 }}
                             />
                         </Tag>
-                        {compact && close}
+                        {phone && close}
                     </div>
                     <div className="searchbox-info">
                         {paged ? arrow("FirstButton", "First match", "‹‹", paged.onFirst, paged.atFirst) : previous}
                         <Tag name="Status">
                             <p className="searchbox-status" role="status">
                                 {short ? (
-                                    <span className="searchbox-hint">Type {props.minLength} or more characters.</span>
+                                    <span className="searchbox-hint">
+                                        {phone
+                                            ? `Type ${props.minLength}+ characters`
+                                            : `Type ${props.minLength} or more characters.`}
+                                    </span>
                                 ) : (
                                     props.status
                                 )}
@@ -211,7 +215,7 @@ export function SearchBox(props: SearchBoxProps) {
                                     aria-controls={open ? optionsId : undefined}
                                     onClick={() => setOpen(!open)}
                                 >
-                                    <span>Options</span>
+                                    <span>{props.options.label}</span>
                                     <span className="searchbox-summary">{props.options.summary}</span>
                                 </button>
                             </Tag>
@@ -220,7 +224,7 @@ export function SearchBox(props: SearchBoxProps) {
                     )}
                 </div>
             </div>
-            {props.footer && !compact && (
+            {props.footer && !searching && (
                 <div className="searchbox-rest">
                     <div className="searchbox-foot">{props.footer}</div>
                 </div>

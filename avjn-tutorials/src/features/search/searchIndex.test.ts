@@ -50,7 +50,8 @@ describe("indexPassages", () => {
     it("lists a subsection's text and code, without bold marks and backticks", () => {
         const passages = index();
 
-        expect(passages.get("1")).toEqual([{ field: "text", text: "The goal" }]);
+        // A goal isn't shown on any page, so a search doesn't count it.
+        expect(passages.get("1")).toBeUndefined();
         expect(passages.get("1.1.1.1.1")).toContainEqual({ field: "text", text: "Use List<T>.\nMind it\nTry\nHint" });
         expect(passages.get("1.1.1.1.1")).toContainEqual({
             field: "code",

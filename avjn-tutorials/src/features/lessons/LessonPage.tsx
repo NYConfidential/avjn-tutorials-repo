@@ -16,14 +16,15 @@ import { LevelLabel } from "../outline/LevelLabel";
 import { levelPath } from "../outline/levelLabels";
 import { LessonOverview, ModuleOverview } from "./LessonOverview";
 import { ModuleLoading } from "./ModuleLoading";
-import { PageCheck } from "./PageCheck";
-import { PageNav } from "./PageNav";
 import { SubsectionView } from "./SubsectionView";
 import { topicTypes } from "./topicTypes.ts";
 import { TopicTypes } from "./TopicTypes.tsx";
 import { useKeepPlace } from "./useKeepPlace";
 import { useScrollSpy } from "./useScrollSpy";
-import { useDeferredValue, useEffect, useRef } from "react";
+import { lazy, Suspense, useDeferredValue, useEffect, useRef } from "react";
+
+// Loaded apart from the first screen's script, which is at its limit; it stands at the end of the page.
+const PageEnd = lazy(async () => ({ default: (await import("./PageEnd")).PageEnd }));
 
 interface NodeProps {
     node: ContentNode;
@@ -153,7 +154,6 @@ export function LessonPage({ onPick, openMenu }: { onPick: () => void; openMenu:
                     </Tag>
                     {module.contentFile === null && <StatusMessage>This module's content hasn't been written yet.</StatusMessage>}
                     <ModuleOverview module={module} onPick={onPick} />
-                    <PageNav current={selected} onPick={onPick} />
                 </div>
             </Tag>
         );
@@ -221,7 +221,9 @@ export function LessonPage({ onPick, openMenu }: { onPick: () => void; openMenu:
                 <div className="lesson-page" ref={pageRef}>
                     {title}
                     <StatusMessage>This module's content hasn't been written yet.</StatusMessage>
-                    <PageNav current={selected} onPick={onPick} />
+                    <Suspense>
+                        <PageEnd page={selected} onPick={onPick} />
+                    </Suspense>
                 </div>
             </Tag>
         );
@@ -266,10 +268,11 @@ export function LessonPage({ onPick, openMenu }: { onPick: () => void; openMenu:
                         )}
                     </>
                 ) : (
-                    <LessonOverview lesson={lesson} goal={node.goal} onPick={onPick} />
+                    <LessonOverview lesson={lesson} onPick={onPick} />
                 )}
-                <PageCheck page={selected} />
-                <PageNav current={selected} onPick={onPick} />
+                <Suspense>
+                    <PageEnd page={selected} onPick={onPick} />
+                </Suspense>
                 <div className="lesson-end" aria-hidden="true" />
             </div>
         </Tag>

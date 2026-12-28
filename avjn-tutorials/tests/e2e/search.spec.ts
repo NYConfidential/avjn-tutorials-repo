@@ -7,6 +7,12 @@ test("searches everywhere by default and lists what is picked", async ({ page })
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page.getByRole("searchbox", { name: "Search menu items" })).toBeFocused();
 
+    const phone = (page.viewportSize()?.width ?? 0) <= 600;
+
+    if (phone) {
+        await page.locator(".searchbox-toggle").click();
+    }
+
     const places = page.getByRole("list", { name: "Selected: Look in" }).getByRole("listitem");
     await expect(places).toHaveCount(6);
 
@@ -56,11 +62,14 @@ test("over a lesson it searches that page first, then elsewhere", async ({ page 
     const box = page.getByRole("searchbox", { name: "Search this page" });
     await expect(box).toBeFocused();
 
+    // A phone's options start closed, to leave room above the keyboard.
+    const phone = width <= 600;
     const options = page.locator(".searchbox-toggle");
-    await expect(options).toHaveAttribute("aria-expanded", "true");
+    await expect(options).toHaveAttribute("aria-expanded", String(!phone));
+    await expect(options).toHaveText("Page search options(default)");
 
     // The row between ‹ and › asks for two characters until it has them.
-    const hint = page.getByText("Type 2 or more characters.");
+    const hint = page.getByText(phone ? "Type 2+ characters" : "Type 2 or more characters.");
     await box.fill("t");
     await expect(hint).toBeVisible();
     await box.fill("the");
@@ -68,7 +77,8 @@ test("over a lesson it searches that page first, then elsewhere", async ({ page 
     await expect(options).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByRole("status").filter({ hasText: /^1 of \d+/ })).toBeVisible();
     // Elsewhere stays between ‹ and ›, and ‹‹‹ › ››› go to the ends.
-    const elsewhere = page.getByRole("button", { name: /^Elsewhere \(\d+\)/ });
+    // It counts the matches in the rest of the tutorial, of which "the" has many.
+    const elsewhere = page.getByRole("button", { name: /^Elsewhere \([1-9]\d*\)/ });
     await expect(elsewhere).toBeVisible();
     await page.getByRole("button", { name: "Next match" }).click();
     await expect(page.getByRole("status").filter({ hasText: /^2 of \d+/ })).toBeVisible();
@@ -106,7 +116,7 @@ test("a menu result opens its page at the first match, and coming back keeps the
 
     const row = page.locator('[data-id="1.1.1.1.1"] > .tree-row');
     const badge = row.locator(".level-label");
-    await expect(badge).toHaveText(/^s1\.1 \(\d+\)$/, { timeout: 15000 });
+    await expect(badge).toHaveText(/^s1\.1 \d+$/, { timeout: 15000 });
     await row.locator(".tree-title").click();
 
     const box = page.getByRole("searchbox", { name: "Search this page" });
@@ -115,7 +125,7 @@ test("a menu result opens its page at the first match, and coming back keeps the
 
     // A phone's menu is hidden by the pick; wider screens still show the results beside the page.
     await openMenu(page);
-    await expect(badge).toHaveText(/\(\d+\)$/);
+    await expect(badge).toHaveText(/ \d+$/);
 });
 
 test("a search counts matches in the badges, one width a level, until it is closed", async ({ page }) => {
@@ -125,7 +135,7 @@ test("a search counts matches in the badges, one width a level, until it is clos
     await page.getByRole("searchbox").fill("runtime");
 
     const badges = page.locator(".app-sidebar .tree-module > .tree-row > .level-label");
-    await expect(badges.first()).toHaveText(/^M1 \(\d+\)$/, { timeout: 15000 });
+    await expect(badges.first()).toHaveText(/^M1 \d+$/, { timeout: 15000 });
 
     // Every module's badge is as wide as the widest, while the counts change with what is typed.
     const spread = () =>
@@ -151,6 +161,12 @@ test("unticking All leaves nothing to search, and says so until a place is ticke
     await page.goto("/?tutorial=csharp");
     await openMenu(page);
     await page.getByRole("button", { name: "Search", exact: true }).click();
+    const phone = (page.viewportSize()?.width ?? 0) <= 600;
+
+    if (phone) {
+        await page.locator(".searchbox-toggle").click();
+    }
+
     await page.getByRole("button", { name: "Look in: All" }).click();
     await page.getByRole("checkbox", { name: "All" }).uncheck();
     await expect(page.getByRole("checkbox", { name: "Titles" })).not.toBeChecked();
@@ -163,10 +179,16 @@ test("unticking All leaves nothing to search, and says so until a place is ticke
     await page.reload();
     await openMenu(page);
     await page.getByRole("button", { name: "Search", exact: true }).click();
+
+    if (phone) {
+        await page.locator(".searchbox-toggle").click();
+    }
+
     await expect(page.getByRole("button", { name: "Look in: All" })).toBeVisible();
 });
 
 test("a tap on the header brings the search back to the top", async ({ page }) => {
+    test.skip((page.viewportSize()?.width ?? 0) <= 600, "a phone's search box has no header");
     await page.goto("/?tutorial=csharp");
     await openMenu(page);
     await page.getByRole("button", { name: "Search", exact: true }).click();
@@ -187,7 +209,9 @@ test("the search over a short page goes to the top of a phone's screen", async (
 
     await page.getByRole("button", { name: "Search", exact: true }).click();
     const card = page.locator(".page-search .searchbox-card");
-    await expect.poll(async () => (await card.boundingBox())?.y ?? 99).toBeLessThan(12);
+    // On a phone the header's bar stays above the box.
+    const limit = (page.viewportSize()?.width ?? 0) <= 600 ? 41 : 12;
+    await expect.poll(async () => (await card.boundingBox())?.y ?? 99).toBeLessThan(limit);
 });
 
 test("selected text offers Search in app, which searches for it", async ({ page }) => {
@@ -226,7 +250,7 @@ test("selected text offers Search in app, which searches for it", async ({ page 
 
 test("Menu Search stands in the header while the menu is beside the page, and trades places with Search", async ({ page }) => {
     await openPlace(page, "1.1.1");
-    const menuSearch = page.getByRole("button", { name: "Menu Search" });
+    const menuSearch = page.getByRole("button", { name: "Menu Search", exact: true });
 
     if ((page.viewportSize()?.width ?? 0) <= 800) {
         await expect(menuSearch).toHaveCount(0);
@@ -265,73 +289,106 @@ test("Menu Search stands in the header while the menu is beside the page, and tr
     await expect(menuSearch).toHaveCount(0);
 });
 
-test("magnifies the current match inside the menu, and nothing on the card can be selected", async ({ page }) => {
+test("marks the current match with a border, and a search resizes no badge", async ({ page }) => {
     await page.goto("/?tutorial=csharp");
     await openMenu(page);
+
+    const width = () =>
+        page
+            .locator(".app-sidebar .tree-module .level-label")
+            .first()
+            .boundingBox()
+            .then((box) => box!.width);
+
+    const before = await width();
     const header = page.getByRole("button", { name: "Menu Search", exact: true });
     await ((await header.isVisible()) ? header : page.getByRole("button", { name: "Search", exact: true })).click();
-    await page.getByRole("searchbox", { name: "Search menu items" }).fill("sdk");
+    await page.getByRole("searchbox", { name: "Search menu items" }).fill("the");
+    await expect(page.locator(".app-sidebar .tree-module .level-count").first()).toBeVisible({ timeout: 15000 });
+    expect(await width()).toBe(before);
 
-    const row = page.locator(".app-sidebar .tree-row[data-enlarged]");
+    // Every badge holds its count inside its width.
+    const overflowing = await page
+        .locator(".app-sidebar .tree-row .level-label")
+        .evaluateAll((badges) => badges.filter((badge) => badge.scrollWidth > badge.clientWidth).map((b) => b.textContent));
 
-    // A top row, then deeper ones: each stays in its place in the menu, spills nothing and covers no other row.
-    for (let step = 0; step < 4; step++) {
-        await expect(row).toHaveCount(1);
-        await expect(row).toHaveClass(/hit-current/);
+    expect(overflowing).toEqual([]);
+
+    // The border stays while the menu scrolls, goes with a tap elsewhere, and is back at the next step.
+    const current = page.locator(".app-sidebar .tree-row.hit-current");
+    await expect(current).toHaveCSS("outline-width", "3px");
+    await page.mouse.wheel(0, 100);
+    await expect(current).toHaveCSS("outline-style", "solid");
+    await page.getByRole("searchbox", { name: "Search menu items" }).click();
+    await expect(current).toHaveCSS("outline-style", "none");
+    await page.getByRole("button", { name: "Next match" }).click();
+    await expect(current).toHaveCSS("outline-style", "solid");
+
+    await expect(page.locator(".searchbox-card")).toHaveCSS("user-select", "none");
+    await expect(page.getByRole("searchbox", { name: "Search menu items" })).toHaveCSS("user-select", "text");
+});
+
+test("a match inside a type's code lands below everything pinned over it", async ({ page }) => {
+    await openPlace(page, "1.1.1");
+
+    if ((page.viewportSize()?.width ?? 0) <= 800 && (await page.locator("#app-sidebar").isVisible())) {
+        await page.getByRole("button", { name: "Contents menu", exact: true }).click();
+    }
+
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.getByRole("searchbox", { name: "Search this page" }).fill("the");
+    await expect(page.getByRole("status").filter({ hasText: /^1 of \d+/ })).toBeVisible();
+
+    // The first matches include several under the pinned headers of a type and its Description.
+    for (let step = 0; step < 6; step++) {
         await expect
             .poll(() =>
-                row.evaluate((element) => {
-                    const box = element.getBoundingClientRect();
-                    const tree = element.closest('[role="tree"]')!;
-                    const menu = tree.getBoundingClientRect();
-                    const rows = [...tree.querySelectorAll(".tree-row")];
-                    const at = rows.indexOf(element);
-                    const above = rows[at - 1]?.getBoundingClientRect().bottom ?? box.top;
-                    const below = rows[at + 1]?.getBoundingClientRect().top ?? box.bottom;
-
-                    return (
-                        box.left >= menu.left - 1 &&
-                        box.right <= menu.right + 1 &&
-                        above <= box.top + 1 &&
-                        below >= box.bottom - 1 &&
-                        element.scrollWidth <= element.clientWidth + 1
-                    );
+                page.evaluate(() => {
+                    // For a moment there may be none, while a type's description arrives and the matches are found anew.
+                    const match = [...(CSS.highlights.get("page-current") ?? [])][0] as Range | undefined;
+                    const at = match?.getClientRects()[0];
+                    const over = at && document.elementFromPoint(at.left + 1, at.top + at.height / 2);
+                    return !!over && over.contains(match!.startContainer);
                 }),
             )
             .toBe(true);
         await page.getByRole("button", { name: "Next match" }).click();
     }
-
-    // Scrolling leaves it big. A tap elsewhere doesn't, nor does its border stay, until the next step.
-    await page.mouse.wheel(0, 100);
-    await expect(row).toHaveCount(1);
-    await page.getByRole("searchbox", { name: "Search menu items" }).click();
-    await expect(row).toHaveCount(0);
-    await expect(page.locator(".app-sidebar .tree-row.hit-current")).toHaveCSS("outline-style", "none");
-    await page.getByRole("button", { name: "Next match" }).click();
-    await expect(row).toHaveCount(1);
-
-    await expect(page.locator(".searchbox-card")).toHaveCSS("user-select", "none");
-    await expect(page.getByRole("searchbox", { name: "Search menu items" })).toHaveCSS("user-select", "text");
-
-    await page.getByRole("button", { name: "Close search" }).click();
-    await expect(row).toHaveCount(0);
 });
 
-test("a tap on the magnified match brings it back to size and opens its page", async ({ page }) => {
-    await page.goto("/?tutorial=csharp");
-    await openMenu(page);
-    const header = page.getByRole("button", { name: "Menu Search", exact: true });
-    await ((await header.isVisible()) ? header : page.getByRole("button", { name: "Search", exact: true })).click();
-    await page.getByRole("searchbox", { name: "Search menu items" }).fill("sdk vs. runtime");
-    // The counts say which page a pick searches, so they are waited for.
-    await expect(page.locator("html")).toHaveAttribute("data-counting", "");
+test("closing the search leaves its match in sight, highlighted until a tap", async ({ page }) => {
+    await openPlace(page, "1.1.1");
 
-    const row = page.locator(".app-sidebar .tree-row[data-enlarged]");
-    await expect(row).toContainText("runtime");
-    await row.locator(".tree-title").click();
+    if ((page.viewportSize()?.width ?? 0) <= 800 && (await page.locator("#app-sidebar").isVisible())) {
+        await page.getByRole("button", { name: "Contents menu", exact: true }).click();
+    }
 
-    await expect(page.locator(".app-main .lesson-page")).toBeVisible();
-    await openMenu(page);
-    await expect(page.locator(".app-sidebar .tree-row[data-enlarged]")).toHaveCount(0);
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.getByRole("searchbox", { name: "Search this page" }).fill("the");
+    await expect(page.getByRole("status").filter({ hasText: /^1 of \d+/ })).toBeVisible();
+
+    for (let step = 0; step < 3; step++) {
+        await page.getByRole("button", { name: "Next match" }).click();
+    }
+
+    await page.getByRole("button", { name: "Close search" }).click();
+
+    // Where the highlighted match stands, or -1 while something covers it or it is off the screen.
+    const at = () =>
+        page.evaluate(() => {
+            const match = [...(CSS.highlights.get("page-current") ?? [])][0] as Range | undefined;
+            const rect = match?.getClientRects()[0];
+            const over = rect && document.elementFromPoint(rect.left + 1, rect.top + rect.height / 2);
+            return over && over.contains(match!.startContainer) ? rect.top : -1;
+        });
+
+    await page.waitForTimeout(800);
+    const top = await at();
+    expect(top).toBeGreaterThan(0);
+    // Under the pinned headings, not somewhere down the screen.
+    expect(top).toBeLessThan(230);
+
+    const pane = (await page.locator(".app-main").boundingBox())!;
+    await page.mouse.click(pane.x + 20, (page.viewportSize()?.height ?? 600) - 40);
+    await expect.poll(() => page.evaluate(() => CSS.highlights.has("page-current"))).toBe(false);
 });

@@ -14,7 +14,7 @@ A subsection that a senior engineer likely knows carries `"basic": true` beside 
 
 ## Pages and lesson goals
 
-A lesson has an overview page, showing its `goal` (one plain sentence in the lesson's node of the module file, required) and its topics, and every topic has a page of its own with its sections and subsections.
+A lesson has an overview page listing its topics. Its `goal` (one plain sentence in the lesson's node of the module file) is required but not shown, and every topic has a page of its own with its sections and subsections.
 
 ## Per-topic quizzes and interview questions
 

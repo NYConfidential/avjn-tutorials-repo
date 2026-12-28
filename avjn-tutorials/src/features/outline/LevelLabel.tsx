@@ -38,7 +38,9 @@ export function LevelLabel({ id, variant = "own", reveal = false, counted }: Pro
                     data-path={variant === "path" || undefined}
                     title={`${path} — ${spelled}`}
                 >
-                    {text}
+                    {own}
+                    {/* In the menu the count is small and inside the badge, which keeps its width. */}
+                    {!!count && <span className="level-count"> {count}</span>}
                 </span>
             </Tag>
         );
