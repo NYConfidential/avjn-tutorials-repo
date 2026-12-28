@@ -15,6 +15,18 @@ const TYPING_MS = 200;
 const HIT = "page-hit";
 const CURRENT = "page-current";
 
+/** What the reader does to take the page over, after which it isn't moved to a match by itself. */
+const TAKEN_OVER = ["pointerdown", "touchstart", "wheel", "keydown", "input"];
+
+/** The first match of an item on the page, or of the page itself under its breadcrumbs. */
+function firstOf(ranges: Range[], item: string | null): number {
+    const target = item ? document.getElementById(anchorElementId(item)) : null;
+
+    return ranges.findIndex((range) =>
+        target ? target.contains(range.startContainer) : !range.startContainer.parentElement?.closest(".breadcrumb"),
+    );
+}
+
 /** The matches of what is typed in the open page, highlighted, with the one Previous and Next have reached. */
 export function usePageSearch() {
     const typed = useAppSelector((state) => state.search.query);
@@ -24,6 +36,9 @@ export function usePageSearch() {
     const reached = useRef<Range>(undefined);
     const start = useAppSelector((state) => state.search.start);
     const page = useAppSelector((state) => state.curriculum.selectedPageId);
+    const assessment = useAppSelector((state) => state.curriculum.selectedAssessment);
+    // Set from a page's opening until the reader takes it over: the item on it whose first match is wanted.
+    const arrival = useRef<{ item: string | null }>(null);
     const [query, setQuery] = useState(typed);
     const [found, setFound] = useState<{ ranges: Range[]; index: number; moves: number }>({ ranges: [], index: 0, moves: 0 });
 
@@ -39,6 +54,13 @@ export function usePageSearch() {
             return { matcher: null, error: "That isn't a valid regular expression yet." };
         }
     }, [query, options]);
+
+    useEffect(() => {
+        arrival.current = { item: null };
+        const takeOver = () => (arrival.current = null);
+        TAKEN_OVER.forEach((type) => window.addEventListener(type, takeOver, true));
+        return () => TAKEN_OVER.forEach((type) => window.removeEventListener(type, takeOver, true));
+    }, [page, assessment]);
 
     useEffect(() => {
         const main = document.querySelector(".app-main");
@@ -63,6 +85,19 @@ export function usePageSearch() {
             timer = window.setTimeout(() => {
                 const ranges = look();
                 setFound((at) => {
+                    // A page still filling in after it opened, as when its code is coloured or its types arrive, is
+                    // taken to its first match again.
+                    const first = arrival.current ? firstOf(ranges, arrival.current.item) : -1;
+
+                    if (first >= 0) {
+                        const was = at.ranges[at.index];
+
+                        const moved =
+                            was?.startContainer !== ranges[first].startContainer || was.startOffset !== ranges[first].startOffset;
+
+                        return { ranges, index: first, moves: moved ? at.moves + 1 : at.moves };
+                    }
+
                     // The current match stays current when others come or go above it, as when a type closes.
                     const held = at.ranges[at.index];
 
@@ -96,10 +131,12 @@ export function usePageSearch() {
         }
 
         const timer = window.setTimeout(() => {
-            // For the page itself, the first match under the breadcrumbs.
-            const inside = found.ranges.findIndex((range) =>
-                target ? target.contains(range.startContainer) : !range.startContainer.parentElement?.closest(".breadcrumb"),
-            );
+            const item = start === page ? null : start;
+            const inside = firstOf(found.ranges, item);
+
+            if (arrival.current) {
+                arrival.current = { item };
+            }
 
             // With none inside, the page stays at the item, and ‹ and › go on from what follows it.
             const after = found.ranges.findIndex(

@@ -392,3 +392,38 @@ test("closing the search leaves its match in sight, highlighted until a tap", as
     await page.mouse.click(pane.x + 20, (page.viewportSize()?.height ?? 600) - 40);
     await expect.poll(() => page.evaluate(() => CSS.highlights.has("page-current"))).toBe(false);
 });
+
+test("a page reached with the search already filled opens at its first match", async ({ page }) => {
+    test.skip((page.viewportSize()?.width ?? 0) > 600, "the route through the menu in front of the page is a phone's");
+    test.slow();
+    await openPlace(page, "2.1");
+    const menu = page.getByRole("button", { name: "Contents menu", exact: true });
+
+    if (!(await page.locator("#app-sidebar").isVisible())) {
+        await menu.click();
+    }
+
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.getByRole("searchbox").first().fill("10");
+    await expect(page.locator('[data-id="1.1.1"] > .tree-row')).toContainText(/T1 \d+/, { timeout: 20000 });
+
+    await page.locator('[data-id="1"] > .tree-row').click();
+
+    for (const id of ["1.1", "1.1.1"]) {
+        await menu.click();
+        await page.locator(`[data-id="${id}"] > .tree-row`).click();
+    }
+
+    await expect(page.getByRole("status").filter({ hasText: /^1 of \d+/ })).toBeVisible();
+
+    await expect
+        .poll(() =>
+            page.evaluate(() => {
+                const match = [...(CSS.highlights.get("page-current") ?? [])][0] as Range | undefined;
+                const rect = match?.getClientRects()[0];
+                const over = rect && document.elementFromPoint(rect.left + 1, rect.top + rect.height / 2);
+                return !!over && over.contains(match!.startContainer);
+            }),
+        )
+        .toBe(true);
+});

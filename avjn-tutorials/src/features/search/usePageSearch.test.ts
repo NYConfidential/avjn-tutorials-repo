@@ -56,6 +56,24 @@ describe("usePageSearch", () => {
         await waitFor(() => expect(result.current.count).toBe(2));
     });
 
+    it("goes to the first match again as a page fills in, until the reader takes over", async () => {
+        const main = page("<p>a span</p>");
+        const { result } = search("span");
+        await waitFor(() => expect(main.scrollBy).toHaveBeenCalled());
+
+        // Colouring a code box replaces its text, and the match with it.
+        vi.mocked(main.scrollBy).mockClear();
+        main.querySelector("p")!.textContent = "the span";
+        await waitFor(() => expect(main.scrollBy).toHaveBeenCalled());
+
+        window.dispatchEvent(new Event("touchstart"));
+        await act(() => new Promise((done) => setTimeout(done, 50)));
+        vi.mocked(main.scrollBy).mockClear();
+        main.insertAdjacentHTML("afterbegin", "<p>span</p>");
+        await waitFor(() => expect(result.current.count).toBe(2));
+        expect(main.scrollBy).not.toHaveBeenCalled();
+    });
+
     it("starts at the item tapped in the menu", async () => {
         page('<p>span</p><div id="1.1.1.2"><p>span</p></div>');
         const store = newStore();
