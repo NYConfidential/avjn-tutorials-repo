@@ -63,6 +63,16 @@ const initialState: CurriculumState = {
     menuLeftCount: 0,
 };
 
+/**
+ * Shows the first module's page and marks its menu row, so that there is always a page behind the menu. Nothing counts
+ * as picked (selectedNodeId stays null): it has no address, makes no step in the history and its menu row stays closed.
+ */
+function showStart(state: CurriculumState) {
+    state.selectedAssessment = null;
+    state.selectedNodeId = null;
+    state.selectedPageId = state.activeNodeId = state.data?.modules[0]?.id ?? null;
+}
+
 /** Shows the lesson, topic, section or page element with this dotted ID; `nodeId` is the menu node that holds it. */
 function showAnchor(state: CurriculumState, anchorId: string, nodeId: string) {
     state.selectedAssessment = null;
@@ -151,7 +161,7 @@ const curriculumSlice = createSlice({
         /**
          * Goes to a place by its deep-link path, from the address bar or from the browser's Back and Forward. Back and
          * Forward also bring back the highlighted menu item and the scroll position. A path that isn't a place, such
-         * as "", shows the page from before anything was picked.
+         * as "", shows the first module, as before anything was picked.
          */
         locationRestored(
             state,
@@ -166,10 +176,7 @@ const curriculumSlice = createSlice({
             const target = parseDeepLink(`#/${path}`);
 
             if (!target) {
-                state.selectedAssessment = null;
-                state.selectedPageId = null;
-                state.selectedNodeId = null;
-                state.activeNodeId = null;
+                showStart(state);
                 state.navigationCount += 1;
                 state.restore = null;
                 return;
@@ -215,6 +222,11 @@ const curriculumSlice = createSlice({
                 state.status = "succeeded";
                 state.data = action.payload.curriculum;
                 state.source = action.payload.source;
+
+                // A link may have picked a place already.
+                if (!state.selectedPageId && !state.selectedAssessment) {
+                    showStart(state);
+                }
             })
             .addCase(fetchCurriculum.rejected, (state, action) => {
                 state.status = "failed";

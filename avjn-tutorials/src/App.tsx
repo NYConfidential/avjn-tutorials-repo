@@ -52,7 +52,7 @@ function App() {
     const showingAssessment = useAppSelector((state) => state.curriculum.selectedAssessment !== null);
     const searchOpen = useAppSelector((state) => state.search.open);
     const searchingPage = useAppSelector((state) => state.search.open && state.search.scope === "page");
-    const pageSelected = useAppSelector((state) => state.curriculum.selectedPageId !== null);
+    const pageSelected = useAppSelector((state) => state.curriculum.selectedNodeId !== null);
     const stacked = useSyncExternalStore(onStackedChange, isStacked);
     // With the menu beside the page, each has a search button of its own: "Menu Search" and the header's Search.
     const menuBeside = sidebarOpen && !stacked;
@@ -161,7 +161,8 @@ function App() {
         // the lesson beside it.
         const menu = sidebarOpen && isStacked() && document.getElementById("app-sidebar");
         const inFront = menu && menu.getBoundingClientRect().bottom > window.innerHeight / 2;
-        const onPage = (pageSelected || showingAssessment) && !inFront;
+        // With nothing picked yet, the menu is what the reader is looking at, while it shows.
+        const onPage = (pageSelected || showingAssessment || !sidebarOpen) && !inFront;
 
         // With the menu's search open beside a page, Search moves over to the page rather than closing.
         if (searchInView() && !(menuBeside && searchingAll && onPage)) {
@@ -188,7 +189,7 @@ function App() {
 
     // "Search in app" on selected text: over a lesson in that page, from the contents menu in everything.
     function searchSelected(text: string, fromMenu: boolean) {
-        openSearch(!fromMenu && (pageSelected || showingAssessment) ? "page" : "all", text);
+        openSearch(fromMenu ? "all" : "page", text);
     }
 
     // The page title takes the reader back to the top, with the contents menu open. On phones it opens the header's

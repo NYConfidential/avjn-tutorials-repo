@@ -376,6 +376,9 @@ export const historyMiddleware: Middleware<object, { curriculum: CurriculumState
     }
 
     saveNow();
+    // With nothing picked, the first module shows: picking it is the same place, not a step of its own.
+    const { selectedNodeId, selectedPageId } = store.getState().curriculum;
+    const start = selectedNodeId ? null : selectedPageId;
     const result = next(action);
     const { curriculum } = store.getState();
     const path = locationPath(curriculum);
@@ -385,7 +388,7 @@ export const historyMiddleware: Middleware<object, { curriculum: CurriculumState
     const before = currentEntry();
     const entry = newEntry(path, curriculum.activeNodeId);
 
-    if (before?.path === path && !before.menu) {
+    if (before && (before.path === path || (!before.path && path === start)) && !before.menu) {
         // The same place again: it scrolls back to the item, but Back shouldn't need two presses to leave it.
         replaceEntry({ ...entry, fromMenu: before.fromMenu, under: before.under });
     } else {

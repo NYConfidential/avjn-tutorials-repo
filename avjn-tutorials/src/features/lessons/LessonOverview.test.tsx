@@ -37,6 +37,6 @@ describe("module and lesson pages", () => {
 
         await userEvent.click(screen.getByRole("button", { name: /^L2: show/ }));
         expect(store.getState().curriculum.activeNodeId).toBe("1.2");
-        expect(store.getState().curriculum.selectedPageId).toBeNull();
+        expect(store.getState().curriculum.selectedNodeId).toBeNull();
     });
 });
