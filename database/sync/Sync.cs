@@ -9,7 +9,7 @@
 // written, all or nothing, and each gets the next ContentVersion. The reader tables are never touched. SQL Server keeps
 // every old version of a changed or removed row in the history tables.
 // Each tutorial also gets a ContentHash of its files, so that the site can tell when the database is behind, and the
-// hash of each file in ContentFiles, so that it can say which part is.
+// hash of each file in content.TutorialFile, so that it can say which part is.
 // After writing to Azure it restarts the API, which keeps what it has read for up to 24 hours.
 
 #:package Microsoft.Data.SqlClient@7.1.2
@@ -970,6 +970,14 @@ class Comparison
     {
         using SqlTransaction transaction = connection.BeginTransaction();
 
+        // A removed tutorial's file fingerprints go before the tutorial they point to.
+        foreach (DataRow row in deletes["Tutorial"])
+        {
+            using var command = new SqlCommand("DELETE FROM content.TutorialFile WHERE TutorialKey = @tutorial", connection, transaction);
+            command.Parameters.AddWithValue("@tutorial", row["TutorialKey"]);
+            command.ExecuteNonQuery();
+        }
+
         // New rows first, then changed ones, then removed ones, so that no link ever points to nothing.
         foreach (string table in Rows.Tables)
         {
@@ -1011,7 +1019,22 @@ class Comparison
         const string update = """
             UPDATE content.Tutorial SET ContentHash = @hash, ContentFiles = @files
             WHERE TutorialKey = @tutorial
-              AND (ContentHash IS NULL OR ContentHash <> @hash OR ContentFiles IS NULL OR ContentFiles <> @files)
+              AND (ContentHash IS NULL OR ContentHash <> @hash OR ContentFiles IS NULL OR ContentFiles <> @files);
+
+            DELETE FROM content.TutorialFile
+            WHERE TutorialKey = @tutorial
+              AND FilePath NOT IN (SELECT [key] COLLATE Latin1_General_100_CS_AS FROM OPENJSON(@files));
+
+            UPDATE f SET f.ContentHash = j.[value]
+            FROM content.TutorialFile AS f
+            JOIN OPENJSON(@files) AS j ON f.FilePath = j.[key] COLLATE Latin1_General_100_CS_AS
+            WHERE f.TutorialKey = @tutorial AND f.ContentHash <> j.[value];
+
+            INSERT INTO content.TutorialFile (TutorialKey, FilePath, ContentHash)
+            SELECT @tutorial, j.[key], j.[value]
+            FROM OPENJSON(@files) AS j
+            WHERE NOT EXISTS (SELECT * FROM content.TutorialFile AS f
+                              WHERE f.TutorialKey = @tutorial AND f.FilePath = j.[key] COLLATE Latin1_General_100_CS_AS);
             """;
 
         foreach (var (tutorial, fingerprint) in fingerprints)
@@ -1210,15 +1233,33 @@ class Program
     /// <summary>What each tutorial in the database was last synced with.</summary>
     static Dictionary<string, Fingerprint> StoredFingerprints(SqlConnection connection)
     {
-        using var command = new SqlCommand("SELECT TutorialKey, ContentHash, ContentFiles FROM content.Tutorial", connection);
-        using SqlDataReader reader = command.ExecuteReader();
+        var files = new Dictionary<string, SortedDictionary<string, string>>();
+
+        using (var command = new SqlCommand("SELECT TutorialKey, FilePath, ContentHash FROM content.TutorialFile", connection))
+        using (SqlDataReader reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                if (!files.TryGetValue(reader.GetString(0), out var paths))
+                {
+                    // The same order as FingerprintOf, so that the same files give the same text.
+                    files[reader.GetString(0)] = paths = new(StringComparer.Ordinal);
+                }
+
+                paths[reader.GetString(1)] = reader.GetString(2);
+            }
+        }
+
+        using var tutorials = new SqlCommand("SELECT TutorialKey, ContentHash FROM content.Tutorial", connection);
+        using SqlDataReader hashes = tutorials.ExecuteReader();
         var stored = new Dictionary<string, Fingerprint>();
 
-        while (reader.Read())
+        while (hashes.Read())
         {
-            stored[reader.GetString(0)] = new Fingerprint(
-                reader.IsDBNull(1) ? null : reader.GetString(1),
-                reader.IsDBNull(2) ? null : reader.GetString(2));
+            string tutorial = hashes.GetString(0);
+            stored[tutorial] = new Fingerprint(
+                hashes.IsDBNull(1) ? null : hashes.GetString(1),
+                files.TryGetValue(tutorial, out var paths) ? JsonSerializer.Serialize(paths) : null);
         }
 
         return stored;
@@ -1280,7 +1321,10 @@ class Program
 
         foreach (string file in Directory.GetFiles(Path.Combine("database", "content"), "*.sql"))
         {
-            if (!Rows.Tables.Contains(Path.GetFileNameWithoutExtension(file)))
+            // TutorialFile is left out: it holds the fingerprints of the files, not what they say.
+            string table = Path.GetFileNameWithoutExtension(file);
+
+            if (table != "TutorialFile" && !Rows.Tables.Contains(table))
             {
                 Errors.Add($"{file}: no JSON file fills this table.");
             }
