@@ -23,7 +23,7 @@ import { THEMES } from "../settings/theme";
 import { ApiWaitField } from "./ApiWaitField";
 import { ChoiceGroup } from "./ChoiceGroup";
 import { CustomMark } from "./CustomMark";
-import { FontFields } from "./FontFields";
+import { DefaultToggle, FontFields } from "./FontFields";
 import { DENSITY_LABELS, THEME_LABELS } from "./labels";
 import { NarrationField } from "./NarrationField";
 import { OptionsHelp } from "./OptionsHelp";
@@ -31,7 +31,7 @@ import { ScopeNote } from "./ScopeNote";
 import { ShareButton } from "./ShareButton";
 import { SpeechRateField, SpeechVoiceField } from "./SpeechFields";
 import { type Viewer, VIEWER_TITLES } from "./viewers";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 export interface AppFieldsProps {
     onOpenViewer: (viewer: Viewer) => void;
@@ -102,12 +102,16 @@ function DensityField() {
     const dispatch = useAppDispatch();
     const density = useAppSelector((state) => state.fontSettings.current.density);
     const baseDensity = useAppSelector((state) => state.fontSettings.current.base.density);
-
     const scale = useAppSelector((state) => state.fontSettings.current.densityScale);
+    const baseScale = useAppSelector((state) => state.fontSettings.current.base.densityScale);
     const id = useId();
+    const holder = useRef<HTMLDivElement>(null);
+    const sizeField = useRef<HTMLDivElement>(null);
+    const resize = (value: number) => holdStill(sizeField.current?.lastElementChild, () => dispatch(densityScaleChanged(value)));
 
     return (
-        <>
+        // options.css gives this no box; density.css keeps what is in it at the normal size under Custom.
+        <div className="density-settings" ref={holder}>
             <ChoiceGroup
                 name="DensityField"
                 legend="Density"
@@ -115,13 +119,14 @@ function DensityField() {
                 value={density}
                 usual={baseDensity}
                 label={(value) => DENSITY_LABELS[value]}
-                onChange={(value) => dispatch(densityChanged(value))}
+                onChange={(value) => holdStill(holder.current?.firstElementChild, () => dispatch(densityChanged(value)))}
             />
             {density === "custom" && (
                 <Tag name="DensityScaleField">
-                    <div className="field">
+                    <div className="field" ref={sizeField}>
                         <div className="field-label-row">
                             <label htmlFor={id}>Custom size</label>
+                            <DefaultToggle checked={scale === baseScale} onCheck={() => resize(baseScale)} />
                         </div>
                         <StepSlider
                             id={id}
@@ -129,7 +134,7 @@ function DensityField() {
                             max={DENSITY_SCALE_MAX}
                             step={DENSITY_SCALE_STEP}
                             value={scale}
-                            onChange={(value) => dispatch(densityScaleChanged(value))}
+                            onChange={resize}
                             lessLabel="Smaller controls"
                             moreLabel="Bigger controls"
                             shown={`${scale}%`}
@@ -137,8 +142,18 @@ function DensityField() {
                     </div>
                 </Tag>
             )}
-        </>
+        </div>
     );
+}
+
+/** The window shows the new sizes at once, so this scrolls it to keep what is being used under the finger. */
+function holdStill(element: Element | null | undefined, change: () => void) {
+    const body = element?.closest(".dialog-body");
+    const top = element?.getBoundingClientRect().top ?? 0;
+    change();
+    if (element && body) {
+        requestAnimationFrame(() => (body.scrollTop += element.getBoundingClientRect().top - top));
+    }
 }
 
 /** Light or dark. Only the Application tab has it: it is for the whole app. */

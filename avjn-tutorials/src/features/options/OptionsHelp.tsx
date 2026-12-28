@@ -113,7 +113,7 @@ function useEntries(scope: FontScopeId): Entry[] {
                 ],
                 [
                     "Density",
-                    "How tight buttons, boxes and menu rows are. Automatic sizes them for a finger on a touch screen and for a mouse elsewhere. Compact makes them smaller, Comfortable bigger. Custom shows a slider from 50% to 200%, where 100% is Automatic\u2019s size; this window stays as it is, so you can always set it back. Text keeps its size.",
+                    "How tight buttons, boxes and menu rows are. Automatic sizes them for a finger on a touch screen and for a mouse elsewhere. Compact makes them smaller, Comfortable bigger. Custom shows a slider from 50% to 200%, where 100% is Automatic\u2019s size. This window shows each size as you move it, while the Density settings and the bottom buttons stay as they are, so you can always set it back. Choosing Automatic returns the slider to 100%. Text keeps its size.",
                 ],
                 ["Theme", "Light, dark, or the same as your device."],
                 ["Theme color", "The color of the headings and buttons."],

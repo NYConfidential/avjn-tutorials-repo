@@ -131,7 +131,7 @@ function weightStyle(weight: { weight: number; stroke: string }): CSSProperties 
 }
 
 /** Ticked while a field shows its default; ticking it puts the default back. Changing the field unticks it. */
-function DefaultToggle({ checked, onCheck }: { checked: boolean; onCheck: () => void }) {
+export function DefaultToggle({ checked, onCheck }: { checked: boolean; onCheck: () => void }) {
     return (
         <span className="field-source-row">
             {!checked && <CustomMark />}

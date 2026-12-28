@@ -808,6 +808,10 @@ const fontSettingsSlice = createSlice({
         },
         densityChanged(state, action: PayloadAction<Density>) {
             state.current.density = action.payload;
+            // Back on Automatic, the custom size starts over.
+            if (action.payload === "auto") {
+                state.current.densityScale = 100;
+            }
         },
         densityScaleChanged(state, action: PayloadAction<number>) {
             state.current.densityScale = normaliseDensityScale(action.payload);
