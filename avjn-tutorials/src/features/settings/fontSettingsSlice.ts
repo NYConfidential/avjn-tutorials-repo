@@ -32,6 +32,11 @@ export type CodeLines = "auto" | "wrap" | "scroll";
 
 export const CODE_LINES: readonly CodeLines[] = ["auto", "wrap", "scroll"];
 export const FACTORY_CODE_LINES: CodeLines = "auto";
+/** How tight the controls and spacing are; "auto" goes by touch or mouse. */
+export type Density = "auto" | "compact" | "comfortable";
+
+export const DENSITIES: readonly Density[] = ["auto", "compact", "comfortable"];
+
 /**
  * The line width, in characters, the C# examples are formatted for. The content holds them at 80; for any other width
  * the app shows them as CSharpier prints them at that width (see scripts/format-csharp.mjs). It changes only how the
@@ -197,6 +202,8 @@ export interface FontChoices {
     itemWeights: LevelWeights;
     /** Long code lines, on the Code tab alone, like the width on the Contents tab. */
     codeLines: CodeLines;
+    /** Tighter or roomier controls and spacing, on the Application tab alone. */
+    density: Density;
     /** The Full screen button on code examples, on the Code tab alone. */
     codeFullScreen: boolean;
     /** Whether code examples start shown, on the Application tab alone. */
@@ -332,6 +339,7 @@ export const SETTINGS: Settings = {
     itemSizes: { tab: "menu", read: (raw) => normaliseHeaderSizes(raw.itemSizes) },
     itemWeights: { tab: "menu", read: (raw) => normaliseLevelWeights(raw.itemWeights) },
     code: { tab: "code", read: (raw) => normaliseOverrides("code", raw.code as FontOverrides | undefined) },
+    density: { tab: "app", read: (raw) => DENSITIES.find((value) => value === raw.density) ?? "auto" },
     codeLines: { tab: "code", read: (raw) => normaliseCodeLines(raw.codeLines) },
     codeWidth: { tab: "code", read: (raw) => normaliseCodeWidth(raw.codeWidth) },
     outputComments: { tab: "code", read: (raw) => normaliseCodeComments(raw.outputComments) },
@@ -785,6 +793,9 @@ const fontSettingsSlice = createSlice({
                 state.current.itemWeights[level] = difference;
             }
         },
+        densityChanged(state, action: PayloadAction<Density>) {
+            state.current.density = action.payload;
+        },
         codeLinesChanged(state, action: PayloadAction<CodeLines>) {
             state.current.codeLines = normaliseCodeLines(action.payload);
         },
@@ -903,6 +914,7 @@ export const {
     itemWeightChanged,
     rowSpacingChanged,
     badgeSizeChanged,
+    densityChanged,
     codeLinesChanged,
     codeFullScreenChanged,
     showExamplesChanged,

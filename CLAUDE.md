@@ -45,6 +45,8 @@ Buttons, drop-downs, text boxes, checkboxes, radios and tabs. The shared values 
 - Phones: a button is as wide as its text. One alone on its row is centered at half width, or wider if needed; "Show answer" keeps the full width. A drop-down is as wide as its longest choice.
 - One × size, always top right. Everything that opens has the same triangle.
 - Labels are above on phones and beside on tablet and desktop. Tablet and desktop keep their own sizes.
+- Sizes above are Density "Automatic", which goes by touch or mouse, not by the window's width. Compact and Comfortable (`features/settings/density.css`) change only the shared values.
+- A part arranges itself by the width it gets (a container query), not by naming devices.
 
 ## Spacing on phones
 

@@ -111,6 +111,10 @@ function useEntries(scope: FontScopeId): Entry[] {
                     "Voice",
                     "A voice on this device, used from the next sentence read. The tutorials are in English, so a voice for another language may sound odd.",
                 ],
+                [
+                    "Density",
+                    "How tight buttons, boxes and menu rows are. Automatic sizes them for a finger on a touch screen and for a mouse elsewhere. Compact makes them smaller, Comfortable bigger. Text keeps its size.",
+                ],
                 ["Theme", "Light, dark, or the same as your device."],
                 ["Theme color", "The color of the headings and buttons."],
                 ["Instructions", "The rules Claude follows for this app."],

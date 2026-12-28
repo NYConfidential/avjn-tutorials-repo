@@ -1,8 +1,10 @@
-import type { CodeComments, CodeLines } from "../settings/fontSettingsSlice";
+import type { CodeComments, CodeLines, Density } from "../settings/fontSettingsSlice";
 import type { Theme } from "../settings/theme";
 
 /** The words for the choices of the Options window, shared with the list of changes shown before Apply. */
 export const THEME_LABELS: Record<Theme, string> = { system: "Same as device", light: "Light", dark: "Dark" };
+
+export const DENSITY_LABELS: Record<Density, string> = { auto: "Automatic", compact: "Compact", comfortable: "Comfortable" };
 
 export const CODE_COMMENTS_LABELS: Record<CodeComments, { label: string; hint: string }> = {
     fit: {
@@ -19,7 +21,7 @@ export const CODE_COMMENTS_LABELS: Record<CodeComments, { label: string; hint: s
 export const CODE_LINES_LABELS: Record<CodeLines, { label: string; hint: string }> = {
     auto: {
         label: "Wrap on narrow screens",
-        hint: "Phones, small tablets and a phone held sideways wrap; wider screens scroll sideways.",
+        hint: "A narrow code box wraps, as on phones and small tablets; a wide one scrolls sideways.",
     },
     wrap: { label: "Always wrap", hint: "Long lines continue on the next line, so nothing is cut off." },
     scroll: {

@@ -52,6 +52,16 @@ export function useApplyFontSettings() {
 
     useEffect(() => applyTheme(theme), [theme]);
 
+    const density = layers.density;
+
+    // Automatic is the stylesheets as they are, so the other two are loaded only once chosen.
+    useEffect(() => {
+        document.documentElement.dataset.density = density;
+        if (density !== "auto") {
+            void import("./density.css");
+        }
+    }, [density]);
+
     const { headColor, backColor, headDark, backDark } = layers;
 
     useEffect(() => {

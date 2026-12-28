@@ -3,6 +3,8 @@ import { tutorialUrl } from "../../app/tutorials";
 import { Tag } from "../../components/Tag";
 import { canSpeak } from "../narration/speech";
 import {
+    DENSITIES,
+    densityChanged,
     fontChanged,
     scaleChanged,
     showExamplesChanged,
@@ -17,7 +19,7 @@ import { ApiWaitField } from "./ApiWaitField";
 import { ChoiceGroup } from "./ChoiceGroup";
 import { CustomMark } from "./CustomMark";
 import { FontFields } from "./FontFields";
-import { THEME_LABELS } from "./labels";
+import { DENSITY_LABELS, THEME_LABELS } from "./labels";
 import { NarrationField } from "./NarrationField";
 import { OptionsHelp } from "./OptionsHelp";
 import { ScopeNote } from "./ScopeNote";
@@ -51,6 +53,7 @@ export function AppFields({ onOpenViewer, onPickColor }: AppFieldsProps) {
                 <ShowFields />
                 {canSpeak && <SpeechRateField />}
                 {canSpeak && <SpeechVoiceField />}
+                <DensityField />
                 <ThemeField />
                 <HeadColorField onPick={onPickColor} />
                 {/* Here, not under the panel as on the other tabs, so that the reset stays the very last thing. */}
@@ -86,6 +89,25 @@ function ShowFields() {
                 ))}
             </div>
         </Tag>
+    );
+}
+
+/** Tighter or roomier controls. Only the Application tab has it: it is for the whole app. */
+function DensityField() {
+    const dispatch = useAppDispatch();
+    const density = useAppSelector((state) => state.fontSettings.current.density);
+    const baseDensity = useAppSelector((state) => state.fontSettings.current.base.density);
+
+    return (
+        <ChoiceGroup
+            name="DensityField"
+            legend="Density"
+            values={DENSITIES}
+            value={density}
+            usual={baseDensity}
+            label={(value) => DENSITY_LABELS[value]}
+            onChange={(value) => dispatch(densityChanged(value))}
+        />
     );
 }
 
