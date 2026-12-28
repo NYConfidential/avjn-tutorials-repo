@@ -4,13 +4,16 @@ import { StepSlider } from "../../components/StepSlider";
 import { Tag } from "../../components/Tag";
 import { canSpeak } from "../narration/speech";
 import {
+    bordersChanged,
     DENSITIES,
     DENSITY_SCALE_MAX,
     DENSITY_SCALE_MIN,
     DENSITY_SCALE_STEP,
     densityChanged,
     densityScaleChanged,
+    emphasisChanged,
     fontChanged,
+    LINE_MAX,
     scaleChanged,
     showExamplesChanged,
     showExercisesChanged,
@@ -31,7 +34,7 @@ import { ScopeNote } from "./ScopeNote";
 import { ShareButton } from "./ShareButton";
 import { SpeechRateField, SpeechVoiceField } from "./SpeechFields";
 import { type Viewer, VIEWER_TITLES } from "./viewers";
-import { useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 
 export interface AppFieldsProps {
     onOpenViewer: (viewer: Viewer) => void;
@@ -61,6 +64,7 @@ export function AppFields({ onOpenViewer, onPickColor }: AppFieldsProps) {
                         <SpeechRateField />
                     </SpeechVoiceField>
                 )}
+                <LineFields />
                 <DensityField />
                 <ThemeField />
                 <HeadColorField onPick={onPickColor} />
@@ -97,6 +101,78 @@ function ShowFields() {
                 ))}
             </div>
         </Tag>
+    );
+}
+
+/** The width of the borders, and of the thicker accent lines. Only the Application tab has them. */
+function LineFields() {
+    const dispatch = useAppDispatch();
+    const { borders, emphasis, base } = useAppSelector((state) => state.fontSettings.current);
+
+    const fields = [
+        {
+            label: "Borders",
+            value: borders,
+            usual: base.borders,
+            shown: `${borders}px`,
+            change: (value: number) => dispatch(bordersChanged(value)),
+            reset: () => dispatch(bordersChanged(base.borders)),
+            same: borders === base.borders,
+        },
+        {
+            label: "Emphasis",
+            // Untouched, the accent lines are 2 to 4 pixels: the slider stands in the middle of them.
+            value: emphasis ?? 3,
+            usual: base.emphasis,
+            shown: emphasis === null ? "2\u20134px" : `${emphasis}px`,
+            change: (value: number) => dispatch(emphasisChanged(value)),
+            reset: () => dispatch(emphasisChanged(base.emphasis)),
+            same: emphasis === base.emphasis,
+        },
+    ];
+
+    return (
+        <Tag name="LineFields">
+            <>
+                {fields.map(({ label, value, shown, change, reset, same }) => (
+                    <LineField key={label} label={label} value={value} shown={shown} onChange={change}>
+                        <DefaultToggle checked={same} onCheck={reset} unmarked />
+                    </LineField>
+                ))}
+            </>
+        </Tag>
+    );
+}
+
+interface LineFieldProps {
+    label: string;
+    value: number;
+    shown: string;
+    onChange: (value: number) => void;
+    children: ReactNode;
+}
+
+function LineField({ label, value, shown, onChange, children }: LineFieldProps) {
+    const id = useId();
+
+    return (
+        <div className="field line-field">
+            <div className="field-label-row">
+                <label htmlFor={id}>{label}</label>
+                {children}
+            </div>
+            <StepSlider
+                id={id}
+                min={0}
+                max={LINE_MAX}
+                step={1}
+                value={value}
+                onChange={onChange}
+                lessLabel={`Thinner ${label.toLowerCase()}`}
+                moreLabel={`Thicker ${label.toLowerCase()}`}
+                shown={shown}
+            />
+        </div>
     );
 }
 

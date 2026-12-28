@@ -15,21 +15,21 @@ test("an example's header comes to the top, stays pinned, and closes its box fro
 
     await label.click();
     await expect(label).toHaveAttribute("aria-expanded", "true");
-    await expect.poll(gap).toBeLessThanOrEqual(5);
+    await expect.poll(gap).toBeLessThanOrEqual(11);
 
-    // Read on into the code: the header stays where it is.
+    // Read on into the code: the header stays where it is, 5px below the subsection's.
     await page.mouse.move(200, 400);
     await caption.evaluate((bar) => {
         const main = bar.closest("main")!;
         const pane = getComputedStyle(main).overflowY !== "visible" ? main : window;
         pane.scrollBy({ top: 150 });
     });
-    await expect.poll(async () => Math.abs(await gap())).toBeLessThanOrEqual(2);
+    await expect.poll(async () => Math.abs((await gap()) - 5)).toBeLessThanOrEqual(2);
 
     // The first tap goes back to the start of the box, the next one closes it.
     await label.click();
     await expect(label).toHaveAttribute("aria-expanded", "true");
-    await expect.poll(gap).toBeGreaterThanOrEqual(3);
+    await expect.poll(gap).toBeGreaterThanOrEqual(7);
     await label.click();
     await expect(label).toHaveAttribute("aria-expanded", "false");
 });
