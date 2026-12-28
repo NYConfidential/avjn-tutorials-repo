@@ -67,7 +67,6 @@ describe("LessonPage", () => {
     it("shows a topic's sections and subsections with links up to the lesson and module", async () => {
         const { store } = open("1.1.1");
         expect(screen.getByText("Explains 1.1.1.1.1.")).toBeInTheDocument();
-        expect(await screen.findByText(/Code last checked/)).toHaveTextContent("24 December 2026");
         scrolled.mockClear();
         fireEvent.click(screen.getByRole("button", { name: "Decimals" }));
         expect(scrolled).toHaveBeenCalledWith({ block: "start" });

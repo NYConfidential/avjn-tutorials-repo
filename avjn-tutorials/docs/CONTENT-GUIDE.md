@@ -193,5 +193,5 @@ End the commit message with a `History-Title:` line (see the app's README.md).
 
 ## Last checked date
 
-A module's `"checked"` date in `curriculum.json` is shown under each of its pages as "Code last checked". Set it only
+A module's `"checked"` date in `curriculum.json` is a record the app doesn't show. Set it only
 after every C# example of the module has been compiled and run and its stated output compared.

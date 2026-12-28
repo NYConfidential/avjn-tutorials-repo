@@ -56,7 +56,6 @@ nests itself, such as `TreeItem`, appears once.
 | `features/lessons/BackToTop.tsx`           | BackToTop                                                                                                                                                         |
 | `features/lessons/LessonOverview.tsx`      | LessonOverview, TopicLink                                                                                                                                         |
 | `features/lessons/LessonPage.tsx`          | NodeView, Heading, Breadcrumb, LessonPage                                                                                                                         |
-| `features/lessons/PageCheck.tsx`           | PageCheck                                                                                                                                                         |
 | `features/lessons/PageNav.tsx`             | NextButton, PageNav                                                                                                                                               |
 | `features/lessons/SkipButton.tsx`          | SkipButton                                                                                                                                                        |
 | `features/lessons/SubsectionView.tsx`      | TypeLink, SubsectionView, Header, Heading, TitleButton, Controls, Explanation, TypeRefs, Pitfalls, Sources, End                                                   |
