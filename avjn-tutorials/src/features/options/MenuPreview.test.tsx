@@ -1,5 +1,5 @@
 import { appStore, renderApp, stubLayout } from "../../test/content";
-import { FakeObserver, stubObservers } from "../../test/hooks";
+import { stubObservers } from "../../test/hooks";
 import { MenuPreview } from "./MenuPreview";
 import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -32,19 +32,6 @@ describe("MenuPreview", () => {
         show();
         expect(screen.getByText("Methods and classes")).toBeInTheDocument();
         expect(screen.getByText("Numbers")).toBeInTheDocument();
-    });
-
-    it("sticks under the Options tabs", () => {
-        renderApp(
-            <div className="font-settings">
-                <div className="font-tabs" />
-                <MenuPreview />
-            </div>,
-            appStore(),
-        );
-        const sample = document.querySelector<HTMLElement>(".menu-preview-frame")!;
-        FakeObserver.made.at(-1)!.callback([]);
-        expect(sample.style.top).toBe("200px");
     });
 
     it("is made taller or shorter with the keys, within its limits, and keeps the height", () => {

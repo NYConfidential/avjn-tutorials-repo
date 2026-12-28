@@ -1,7 +1,7 @@
 import { readStored, store } from "../../app/storage";
 import { Tag } from "../../components/Tag";
 import { LevelLabel } from "../outline/LevelLabel";
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, useId, useState } from "react";
 
 interface Row {
     id: string;
@@ -157,30 +157,13 @@ function HeightHandle({ controls, onResize }: { controls: string; onResize: (hei
  * sets how tall it is.
  */
 export function MenuPreview() {
-    const box = useRef<HTMLDivElement>(null);
     const id = useId();
     const [height, resize] = usePreviewHeight();
     const limit = height === null ? undefined : ({ "--preview-height": `${height}px` } as CSSProperties);
 
-    // The tabs take one row or two, so where the sample sticks is measured.
-    useEffect(() => {
-        const sample = box.current!;
-        const tabs = sample.closest(".font-settings")?.querySelector<HTMLElement>(".font-tabs");
-        if (!tabs || typeof ResizeObserver === "undefined") {
-            return;
-        }
-
-        const observer = new ResizeObserver(() => {
-            sample.style.top = `${tabs.offsetHeight}px`;
-        });
-
-        observer.observe(tabs);
-        return () => observer.disconnect();
-    }, []);
-
     return (
         <Tag name="MenuPreview">
-            <div ref={box} className="menu-preview-frame">
+            <div className="menu-preview-frame">
                 <div
                     id={id}
                     className="font-preview menu-preview"

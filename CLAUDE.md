@@ -40,9 +40,10 @@ The rules for every project in this repository. This file is their single source
 
 Buttons, drop-downs, text boxes, checkboxes, radios and tabs. The shared values are at the top of `avjn-tutorials/src/forms.css`.
 
-- One family: the same sharp line in the theme's color and 10px corners. Only buttons get the shaded frame. Selected is filled, unavailable is pale.
+- One family: the same sharp line in the theme's color and 10px corners. Only buttons get the shaded frame. Selected is filled (except the open tab), unavailable is pale.
 - Phones: 27px high, 10px side padding, one text size that follows the phone's font setting (typing boxes keep 16px). Small controls (arrows, icon buttons) are 24px.
-- Phones: a button is as wide as its text. One alone on its row is centered at half width, or wider if needed; "Show answer" keeps the full width. A drop-down is as wide as its longest choice.
+- Phones: a button is as wide as its text. One alone on its row is centered at half width, or wider if needed; "Show answer" keeps the full width. A drop-down is as wide as its longest choice; in Options it fills its row.
+- Tabs are a tab control: a frame in the theme's color around their content, the open tab white and joined to it, the others tinted. 40px high (48px on tablet).
 - One × size, always top right. Everything that opens has the same triangle.
 - Labels are above on phones and beside on tablet and desktop. Tablet and desktop keep their own sizes.
 - Sizes above are Density "Automatic", which goes by touch or mouse, not by the window's width. Compact and Comfortable (`features/settings/density.css`) change only the shared values.

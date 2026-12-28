@@ -8,15 +8,18 @@ import { OPTIONS_TABS, type OptionsTab, tabLabel } from "./optionsTabs";
 import { ScopeNote } from "./ScopeNote";
 import { type Viewer } from "./viewers";
 import { type KeyboardEvent, useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 
 export interface FontSettingsPanelProps {
     active: OptionsTab;
     onActiveChange: (tab: OptionsTab) => void;
     onOpenViewer: (viewer: Viewer) => void;
     onPickColor: () => void;
+    /** Where the tabs go when they stand outside the settings; without it they sit above them. */
+    tabsSlot?: HTMLElement | null;
 }
 
-export function FontSettingsPanel({ active, onActiveChange, onOpenViewer, onPickColor }: FontSettingsPanelProps) {
+export function FontSettingsPanel({ active, onActiveChange, onOpenViewer, onPickColor, tabsSlot }: FontSettingsPanelProps) {
     const tabRefs = useRef<Partial<Record<OptionsTab, HTMLButtonElement | null>>>({});
     const id = useId();
     const showUsage = useShowUsage();
@@ -42,33 +45,37 @@ export function FontSettingsPanel({ active, onActiveChange, onOpenViewer, onPick
         tabRefs.current[tab]?.focus();
     }
 
+    const tabList = (
+        <Tag name="Tabs">
+            <div className="font-tabs" role="tablist" aria-label="Options">
+                {tabs.map((tab) => (
+                    <Tag key={tab} name="Tab">
+                        <button
+                            ref={(el) => {
+                                tabRefs.current[tab] = el;
+                            }}
+                            type="button"
+                            role="tab"
+                            id={`${id}-tab-${tab}`}
+                            aria-controls={`${id}-panel-${tab}`}
+                            aria-selected={active === tab}
+                            tabIndex={active === tab ? 0 : -1}
+                            data-label={tabLabel(tab)}
+                            onClick={() => onActiveChange(tab)}
+                            onKeyDown={onTabKeyDown}
+                        >
+                            {tabLabel(tab)}
+                        </button>
+                    </Tag>
+                ))}
+            </div>
+        </Tag>
+    );
+
     return (
         <Tag name="FontSettingsPanel">
             <section ref={section} className="font-settings">
-                <Tag name="Tabs">
-                    <div className="font-tabs" role="tablist" aria-label="Options">
-                        {tabs.map((tab) => (
-                            <Tag key={tab} name="Tab">
-                                <button
-                                    ref={(el) => {
-                                        tabRefs.current[tab] = el;
-                                    }}
-                                    type="button"
-                                    role="tab"
-                                    id={`${id}-tab-${tab}`}
-                                    aria-controls={`${id}-panel-${tab}`}
-                                    aria-selected={active === tab}
-                                    tabIndex={active === tab ? 0 : -1}
-                                    data-label={tabLabel(tab)}
-                                    onClick={() => onActiveChange(tab)}
-                                    onKeyDown={onTabKeyDown}
-                                >
-                                    {tabLabel(tab)}
-                                </button>
-                            </Tag>
-                        ))}
-                    </div>
-                </Tag>
+                {tabsSlot ? createPortal(tabList, tabsSlot) : tabList}
 
                 {tabs.map((tab) => (
                     <Tag key={tab} name="TabPanel">

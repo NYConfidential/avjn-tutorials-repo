@@ -25,6 +25,8 @@ export function OptionsDialog({ open, onClose }: OptionsDialogProps) {
     const [defaulting, setDefaulting] = useState<FontScopeId | null>(null);
     const [viewer, setViewer] = useState<Viewer | null>(null);
     const [picking, setPicking] = useState(false);
+    // The tabs stand above the scrolling settings, which they frame.
+    const [tabsSlot, setTabsSlot] = useState<HTMLDivElement | null>(null);
     const colors = useAppSelector((state) => state.fontSettings.current);
     const dispatch = useAppDispatch();
 
@@ -43,7 +45,8 @@ export function OptionsDialog({ open, onClose }: OptionsDialogProps) {
                     title="Options"
                     onClose={onClose}
                     floating
-                    className="options"
+                    className="options tabbed"
+                    bar={<div ref={setTabsSlot} />}
                     footer={
                         <FontDefaultsButtons
                             tab={active}
@@ -54,6 +57,7 @@ export function OptionsDialog({ open, onClose }: OptionsDialogProps) {
                     }
                 >
                     <FontSettingsPanel
+                        tabsSlot={tabsSlot}
                         active={active}
                         onActiveChange={setActive}
                         onOpenViewer={setViewer}

@@ -16,6 +16,8 @@ interface DialogProps {
     floating?: boolean;
     /** A further class on the window, for one that needs its own size. */
     className?: string;
+    /** Stays between the title and the scrolling body, such as a row of tabs. */
+    bar?: ReactNode;
 }
 
 /** Wider than the phone layout, where the window is a sheet from the bottom. */
@@ -30,7 +32,7 @@ interface Offset {
  * A window on the native <dialog> element. As a modal it traps focus, closes on Escape and on a click on the backdrop,
  * and gives focus back to the button that opened it. A floating one closes on Escape and the × button.
  */
-export function Dialog({ open, title, onClose, children, footer, floating = false, className }: DialogProps) {
+export function Dialog({ open, title, onClose, children, footer, floating = false, className, bar }: DialogProps) {
     const ref = useRef<HTMLDialogElement>(null);
     const titleId = useId();
     const [offset, setOffset] = useState<Offset>({ x: 0, y: 0 });
@@ -153,6 +155,7 @@ export function Dialog({ open, title, onClose, children, footer, floating = fals
                             </Tag>
                         </header>
                     </Tag>
+                    {bar}
                     <Tag name="Body">
                         <div className="dialog-body">{children}</div>
                     </Tag>

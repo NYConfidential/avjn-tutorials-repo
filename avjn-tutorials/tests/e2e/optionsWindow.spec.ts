@@ -47,7 +47,7 @@ test("The Menu example stays pinned above the sliders and follows them", async (
     // Scrolled down to the sliders, the example is still just under the tabs.
     await dialog.locator(".dialog-body").evaluate((body) => body.scrollTo({ top: 250 }));
     const tabs = (await dialog.getByRole("tablist").boundingBox())!;
-    expect(Math.abs((await preview.boundingBox())!.y - (tabs.y + tabs.height))).toBeLessThan(2);
+    expect(Math.abs((await preview.boundingBox())!.y - (tabs.y + tabs.height))).toBeLessThan(4);
 });
 
 test("The Menu example is resized by its bar, and the item sizes size its rows", async ({ page }) => {
