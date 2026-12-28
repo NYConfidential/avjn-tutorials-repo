@@ -2,6 +2,7 @@ import { useAppDispatch } from "../../app/hooks";
 import { levelLabel } from "../outline/levelLabels";
 import type { Hit } from "./findHits";
 import { matchesTotalled, type Totals } from "./searchSlice";
+import { useEnlargeCurrent } from "./useEnlargeCurrent";
 import { useEffect, useRef } from "react";
 
 /** How often at most the badges take in new hits. */
@@ -92,5 +93,6 @@ function useMatchTotals(hits: Hit[]) {
 /** Loaded with the search cards, after the first screen, which is at its limit. */
 export function MatchTotals({ hits }: { hits: Hit[] }) {
     useMatchTotals(hits);
+    useEnlargeCurrent();
     return null;
 }

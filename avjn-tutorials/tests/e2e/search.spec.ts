@@ -250,6 +250,8 @@ test("Menu Search stands in the header while the menu is beside the page, and tr
 
     // A result opens its page with the results still in the menu, and Menu Search returns to them.
     await menuSearch.click();
+    // The counts say which page a pick searches, so they are waited for.
+    await expect(page.locator("html")).toHaveAttribute("data-counting", "");
     await page.locator(".app-sidebar .tree-row.hit").nth(1).click();
     await expect(inPage).toHaveValue("class");
     await expect(page.locator(".app-sidebar .tree-row.hit").first()).toBeVisible();
@@ -261,4 +263,36 @@ test("Menu Search stands in the header while the menu is beside the page, and tr
     await expect(page.getByRole("searchbox")).toHaveCount(0);
     await page.getByRole("button", { name: "Contents menu", exact: true }).click();
     await expect(menuSearch).toHaveCount(0);
+});
+
+test("magnifies the current match inside the menu, and nothing on the card can be selected", async ({ page }) => {
+    await page.goto("/?tutorial=csharp");
+    await openMenu(page);
+    const header = page.getByRole("button", { name: "Menu Search", exact: true });
+    await ((await header.isVisible()) ? header : page.getByRole("button", { name: "Search", exact: true })).click();
+    await page.getByRole("searchbox", { name: "Search this tutorial" }).fill("sdk");
+
+    const row = page.locator(".app-sidebar .tree-row[data-enlarged]");
+
+    // A top row, then deeper ones: each stays between the menu's edges.
+    for (let step = 0; step < 4; step++) {
+        await expect(row).toHaveCount(1);
+        await expect(row).toHaveClass(/hit-current/);
+        await expect
+            .poll(() =>
+                row.evaluate((element) => {
+                    const box = element.getBoundingClientRect();
+                    const tree = element.closest('[role="tree"]')!.getBoundingClientRect();
+                    return box.left >= tree.left - 1 && box.right <= tree.right + 1 && box.width > tree.width * 0.95;
+                }),
+            )
+            .toBe(true);
+        await page.getByRole("button", { name: "Next match" }).click();
+    }
+
+    await expect(page.locator(".searchbox-card")).toHaveCSS("user-select", "none");
+    await expect(page.getByRole("searchbox", { name: "Search this tutorial" })).toHaveCSS("user-select", "text");
+
+    await page.getByRole("button", { name: "Close search" }).click();
+    await expect(row).toHaveCount(0);
 });

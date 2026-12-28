@@ -2,8 +2,6 @@ import "./search.css";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { SearchBox } from "../../components/searchBox/SearchBox";
 import { Tag } from "../../components/Tag";
-import { LevelLabel } from "../outline/LevelLabel";
-import { levelPath } from "../outline/levelLabels";
 import { MIN_LENGTH } from "./matcher";
 import { useSearchOptions } from "./searchOptions";
 import { NOTHING_PICKED, nothingPicked, queryChanged, SEARCH_INPUT_ID, searchClosed } from "./searchSlice";
@@ -18,7 +16,6 @@ export function SearchPanel({ search, footer }: { search: MenuSearch; footer?: R
     const query = useAppSelector((state) => state.search.query);
     const options = useSearchOptions("all");
     const { hits, index, error } = search;
-    const current = hits[index];
     const nothing = useAppSelector((state) => nothingPicked(state.search.options));
 
     function status(): string {
@@ -54,17 +51,7 @@ export function SearchPanel({ search, footer }: { search: MenuSearch; footer?: R
                 onStep={search.step}
                 canStep={hits.length > 0}
                 warning={nothing ? NOTHING_PICKED : undefined}
-                status={
-                    <>
-                        {status()}
-                        {current && (
-                            <span className="search-where" title={levelPath(current.id)}>
-                                {" "}
-                                <LevelLabel id={current.id} variant="path" />
-                            </span>
-                        )}
-                    </>
-                }
+                status={status()}
                 notes={
                     <>
                         {search.loading > 0 && (
