@@ -105,6 +105,12 @@ test("a phone's closed bar has a title no smaller than the subsections'", async 
             const header = (await page.locator(".app-header").boundingBox())!;
             const title = (await page.locator(".app-header h1").boundingBox())!;
             expect(title.height).toBeLessThanOrEqual(header.height);
+
+            // As shipped it also fits between the two buttons.
+            if (scale === "1") {
+                const spill = await page.locator(".app-title").evaluate((e) => e.scrollWidth - e.clientWidth);
+                expect(spill).toBeLessThanOrEqual(0);
+            }
         }
     }
 });
