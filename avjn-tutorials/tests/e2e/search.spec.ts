@@ -7,6 +7,12 @@ test("searches everywhere by default and lists what is picked", async ({ page })
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page.getByRole("searchbox", { name: "Search menu items" })).toBeFocused();
 
+    const phone = (page.viewportSize()?.width ?? 0) <= 600;
+
+    if (phone) {
+        await page.locator(".searchbox-toggle").click();
+    }
+
     const places = page.getByRole("list", { name: "Selected: Look in" }).getByRole("listitem");
     await expect(places).toHaveCount(6);
 
@@ -56,11 +62,13 @@ test("over a lesson it searches that page first, then elsewhere", async ({ page 
     const box = page.getByRole("searchbox", { name: "Search this page" });
     await expect(box).toBeFocused();
 
+    // A phone's options start closed, to leave room above the keyboard.
+    const phone = width <= 600;
     const options = page.locator(".searchbox-toggle");
-    await expect(options).toHaveAttribute("aria-expanded", "true");
+    await expect(options).toHaveAttribute("aria-expanded", String(!phone));
 
     // The row between ‹ and › asks for two characters until it has them.
-    const hint = page.getByText("Type 2 or more characters.");
+    const hint = page.getByText(phone ? "Type 2+ characters" : "Type 2 or more characters.");
     await box.fill("t");
     await expect(hint).toBeVisible();
     await box.fill("the");
@@ -151,6 +159,12 @@ test("unticking All leaves nothing to search, and says so until a place is ticke
     await page.goto("/?tutorial=csharp");
     await openMenu(page);
     await page.getByRole("button", { name: "Search", exact: true }).click();
+    const phone = (page.viewportSize()?.width ?? 0) <= 600;
+
+    if (phone) {
+        await page.locator(".searchbox-toggle").click();
+    }
+
     await page.getByRole("button", { name: "Look in: All" }).click();
     await page.getByRole("checkbox", { name: "All" }).uncheck();
     await expect(page.getByRole("checkbox", { name: "Titles" })).not.toBeChecked();
@@ -163,10 +177,16 @@ test("unticking All leaves nothing to search, and says so until a place is ticke
     await page.reload();
     await openMenu(page);
     await page.getByRole("button", { name: "Search", exact: true }).click();
+
+    if (phone) {
+        await page.locator(".searchbox-toggle").click();
+    }
+
     await expect(page.getByRole("button", { name: "Look in: All" })).toBeVisible();
 });
 
 test("a tap on the header brings the search back to the top", async ({ page }) => {
+    test.skip((page.viewportSize()?.width ?? 0) <= 600, "a phone's search box has no header");
     await page.goto("/?tutorial=csharp");
     await openMenu(page);
     await page.getByRole("button", { name: "Search", exact: true }).click();

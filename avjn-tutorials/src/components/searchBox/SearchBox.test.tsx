@@ -111,13 +111,15 @@ describe("SearchBox", () => {
         expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ block: "start" });
     });
 
-    it("drops its header and footer on a phone once there is enough to search", () => {
+    it("keeps one short shape on a phone, and drops its footer once there is enough to search", () => {
         screenIs.phone = true;
         const { input } = show();
+        expect(screen.queryByRole("button", { name: "Search: move to the top" })).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: /Options/ })).toHaveAttribute("aria-expanded", "false");
+        expect(screen.getByRole("status")).toHaveTextContent("Type 2+ characters");
         expect(screen.getByText("The footer")).toBeInTheDocument();
         fireEvent.change(input, { target: { value: "ab" } });
         expect(screen.queryByText("The footer")).not.toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Search: move to the top" })).not.toBeInTheDocument();
         expect(button("Close search")).toBeInTheDocument();
     });
 });

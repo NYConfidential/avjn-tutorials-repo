@@ -52,16 +52,16 @@ interface SearchBoxProps {
  * A bordered search card: a header with Close, the box, ‹ and › with the status between them, the options bar and any
  * footer. All but the footer stays pinned while what is below scrolls. A tap on the header brings the card to the top.
  *
- * On a phone, once there is enough typed to search, the card saves height: no header or footer, and Close goes beside
- * the box.
+ * On a phone the card keeps one short shape, so that nothing moves as the keyboard comes up and the reader types: no
+ * header, Close beside the box, and the options closed until tapped. The footer goes once there is enough to search.
  */
 export function SearchBox(props: SearchBoxProps) {
     const top = useRef<HTMLDivElement>(null);
-    const [open, setOpen] = useState(() => props.value === "");
+    const [open, setOpen] = useState(() => props.value === "" && !isPhone());
     const optionsId = useId();
     const phone = useSyncExternalStore(onPhoneChange, isPhone);
     const short = props.value.trim().length < props.minLength;
-    const compact = phone && !short;
+    const searching = phone && !short;
 
     const close = (
         <Tag name="CloseButton">
@@ -117,13 +117,13 @@ export function SearchBox(props: SearchBoxProps) {
     return (
         <>
             <div
-                className={compact ? "searchbox-top searchbox-compact" : "searchbox-top"}
+                className={searching ? "searchbox-top searchbox-searching" : "searchbox-top"}
                 ref={top}
                 role="search"
                 aria-label={props.label}
             >
                 <div className="searchbox-card">
-                    {!compact && (
+                    {!phone && (
                         <div className="searchbox-head">
                             <button
                                 type="button"
@@ -168,14 +168,18 @@ export function SearchBox(props: SearchBoxProps) {
                                 }}
                             />
                         </Tag>
-                        {compact && close}
+                        {phone && close}
                     </div>
                     <div className="searchbox-info">
                         {paged ? arrow("FirstButton", "First match", "‹‹", paged.onFirst, paged.atFirst) : previous}
                         <Tag name="Status">
                             <p className="searchbox-status" role="status">
                                 {short ? (
-                                    <span className="searchbox-hint">Type {props.minLength} or more characters.</span>
+                                    <span className="searchbox-hint">
+                                        {phone
+                                            ? `Type ${props.minLength}+ characters`
+                                            : `Type ${props.minLength} or more characters.`}
+                                    </span>
                                 ) : (
                                     props.status
                                 )}
@@ -220,7 +224,7 @@ export function SearchBox(props: SearchBoxProps) {
                     )}
                 </div>
             </div>
-            {props.footer && !compact && (
+            {props.footer && !searching && (
                 <div className="searchbox-rest">
                     <div className="searchbox-foot">{props.footer}</div>
                 </div>
