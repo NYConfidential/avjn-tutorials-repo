@@ -26,18 +26,45 @@ const ALIASES: Record<string, string> = {
     html: "xml",
 };
 
+/** One line of highlighted code, or a long comment with its text lines. */
+export type CodeItem = { html: string; comment: boolean } | { indent: string; lines: string[] };
+
+/** Lays out the lines' comments; null leaves a language's lines as they are. */
+export type Arrange = (lines: string[], wide: boolean) => CodeItem[] | null;
+
 /**
  * Returns the code as highlighted HTML, or null when the language has no grammar (the caller then shows plain text).
  * highlight.js escapes the code itself, so the result is safe to insert as HTML.
+ * "//" comments are laid out by `arrange` (comments.ts), where given.
  */
-export function highlightCode(code: string, language: string): string | null {
+export function highlightCode(code: string, language: string, arrange?: Arrange): string | null {
     const name = ALIASES[language] ?? language;
     if (!hljs.getLanguage(name)) {
         return null;
     }
     const lines = splitLines(hljs.highlight(code, { language: name, ignoreIllegals: true }).value);
     const wide = indentsWide(code);
-    return lines.map((line, i) => codeLine(markEndComments(line), i < lines.length - 1, wide)).join("");
+
+    const items =
+        arrange?.(lines, wide) ??
+        lines.map((html) => ({ html, comment: /^ *<span class="hljs-comment">[^<]*<\/span>$/.test(html) }));
+
+    return items
+        .map((item, i) => {
+            const last = i === items.length - 1;
+            return "lines" in item ? block(item, wide) : codeLine(item.html, !last, wide, item.comment);
+        })
+        .join("");
+}
+
+/** A long comment: its first line is a button that folds the rest, which stays in the page so a copy has it. */
+function block({ indent, lines }: { indent: string; lines: string[] }, wide: boolean): string {
+    const line = (text: string) => codeLine(`${indent}<span class="hljs-comment">${text}</span>`, false, wide, true);
+
+    return (
+        `<span class="code-note"><button type="button" class="note-fold" aria-expanded="true">${line("/*")}</button>` +
+        `<span class="note-body">${lines.map(line).join("")}${line("*/")}</span></span>`
+    );
 }
 
 /**
@@ -78,7 +105,7 @@ export function splitLines(html: string): string[] {
  * marked .wide and its indent sits in a .code-indent span, which App.css narrows on a narrow screen; the spaces stay in
  * the text, so a copy keeps them.
  */
-function codeLine(html: string, lineBreak: boolean, wide: boolean): string {
+function codeLine(html: string, lineBreak: boolean, wide: boolean, comment: boolean): string {
     const indent = /^ */.exec(stripTags(html))![0].length;
 
     // The text of a string is the program's own, so it gets no extra break points; a {…} inside an interpolated one does.
@@ -113,61 +140,9 @@ function codeLine(html: string, lineBreak: boolean, wide: boolean): string {
 
     const blank = stripTags(html).trim() === "" ? " blank" : "";
 
-    return `<span class="code-line${blank}${wide ? " wide" : ""}" style="--indent: ${indent}">${indented}${lineBreak ? '<span class="code-eol">\n</span>' : ""}</span>`;
+    return `<span class="code-line${blank}${wide ? " wide" : ""}${comment ? " code-comment" : ""}" style="--indent: ${indent}">${indented}${lineBreak ? '<span class="code-eol">\n</span>' : ""}</span>`;
 }
 
-const COMMENT_OPEN = '<span class="hljs-comment">//';
-
-/**
- * Marks each "//" comment that ends a line of code, such as "// Output 1: …", so App.css can show it beside the code
- * or on the line below, at the code's indent, by Options > Code > Output comments. The spaces before the comment go in
- * a .comment-gap span, and a .comment-break span holds a line break and the indent; App.css shows one of the two. Both
- * sit in a .comment-end span whose data-length is the length of the whole line, comment and all, in characters, so the
- * page can tell which lines are too long for their box. Only output comments end a line: a comment that explains code
- * sits on its own line above it (scripts/move-comments.cs and validate-content.cjs see to that), and comments on a
- * line of their own, and block comments, are left alone.
- */
-export function markEndComments(html: string): string {
-    return html
-        .split("\n")
-        .map((line) => {
-            const start = line.lastIndexOf(COMMENT_OPEN);
-            if (start < 0 || !endsWithComment(line.slice(start))) {
-                return line;
-            }
-            const before = line.slice(0, start);
-            const code = before.trimEnd();
-            const text = stripTags(code);
-            if (text.trim() === "") {
-                return line;
-            }
-            const gap = before.slice(code.length);
-            const plain = stripTags(line);
-            const indent = /^[ \t]*/.exec(plain)![0];
-            // Each entity, such as &quot;, is one character on screen.
-            const length = plain.replace(/&[^;]+;/g, "x").length;
-            return (
-                `${code}<span class="comment-end" data-length="${length}"><span class="comment-gap">${gap}</span>` +
-                `<span class="comment-break">\n<span class="comment-indent">${indent}</span></span></span>${line.slice(start)}`
-            );
-        })
-        .join("\n");
-}
-
-/** Whether the text, which starts with the comment's span, is that span alone, closed, and then only closing tags. */
-function endsWithComment(rest: string): boolean {
-    let depth = 0;
-    let i = 0;
-    for (const match of rest.matchAll(/<span\b[^>]*>|<\/span>/g)) {
-        depth += match[0] === "</span>" ? -1 : 1;
-        i = match.index + match[0].length;
-        if (depth === 0) {
-            break;
-        }
-    }
-    return depth === 0 && /^(<\/span>)*$/.test(rest.slice(i));
-}
-
-function stripTags(html: string): string {
+export function stripTags(html: string): string {
     return html.replace(/<[^>]*>/g, "");
 }

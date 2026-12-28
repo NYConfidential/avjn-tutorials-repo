@@ -90,7 +90,7 @@ export function settingChanges(before: FontLayers, after: FontLayers, voiceName:
     add("Menu badge font size", (l) => `${effectiveBadgeSize(l)}%`);
     add("Long lines", (l) => CODE_LINES_LABELS[l.codeLines].label);
     add("Format code for", (l) => `${Math.round((l.codeWidth * 100) / FACTORY_CODE_WIDTH)}%`);
-    add("Output comments", (l) => CODE_COMMENTS_LABELS[l.codeComments].label);
+    add("Output comments", (l) => CODE_COMMENTS_LABELS[l.outputComments].label);
     add("Full screen button", (l) => onOff(l.codeFullScreen));
     add("Lesson width", (l) => `${effectiveWidth(l)}%`);
     add("Fit to screen", (l) => onOff(l.fitScreen));

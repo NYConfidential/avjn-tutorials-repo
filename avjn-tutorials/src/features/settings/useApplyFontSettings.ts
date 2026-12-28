@@ -47,7 +47,6 @@ export function useApplyFontSettings() {
     const contentWidth = effectiveWidth(layers);
     const fitScreen = layers.fitScreen;
     const codeLines = layers.codeLines;
-    const codeComments = layers.codeComments;
 
     const speechRate = effectiveSpeechRate(layers);
 
@@ -119,6 +118,5 @@ export function useApplyFontSettings() {
         // App.css wraps or scrolls long code lines by this attribute.
         document.documentElement.dataset.codeLines = codeLines;
         // App.css shows end-of-line comments beside the code or on the line below by this one.
-        document.documentElement.dataset.codeComments = codeComments;
-    }, [menu, code, content, app, contentWidth, fitScreen, layers, codeLines, codeComments]);
+    }, [menu, code, content, app, contentWidth, fitScreen, layers, codeLines]);
 }

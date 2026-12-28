@@ -44,15 +44,15 @@ export const CODE_WIDTH_STEP = 4;
 export const FACTORY_CODE_WIDTH = 80;
 
 /**
- * Where an output comment, such as "// Output 1: …" at the end of a line that prints, shows. "fit" puts it on the line
- * below, at the code's indent, only when the line with its comment is too long for the code box, on any screen; a line
- * that fits keeps its comment beside it. The content keeps every output comment beside its code; only the display moves
- * it. Comments that explain code are on their own line above it in the content, so this never moves them.
+ * Where an output comment, such as "// Output 1: …" at the end of a line that prints, shows. "below", the usual, puts
+ * it on the line under it, at the code's indent; "fit" does so only when the line with its comment is too long for the
+ * code box. The content keeps every output comment beside its code; only the display moves it. It is saved as
+ * "outputComments": what was saved while "fit" was the usual, under the older name, is left behind.
  */
 export type CodeComments = "fit" | "below" | "beside";
 
-export const CODE_COMMENTS: readonly CodeComments[] = ["fit", "below", "beside"];
-export const FACTORY_CODE_COMMENTS: CodeComments = "fit";
+export const CODE_COMMENTS: readonly CodeComments[] = ["below", "fit", "beside"];
+export const FACTORY_CODE_COMMENTS: CodeComments = "below";
 
 /** How fast the Listen button reads, as a multiple of the voice's normal speed. */
 export const SPEECH_RATE_MIN = 0.5;
@@ -206,7 +206,7 @@ export interface FontChoices {
     /** The width the code is formatted for, on the Code tab alone. */
     codeWidth: number;
     /** Where output comments ("// Output 1: …") show, on the Code tab alone; other comments are always above their line. */
-    codeComments: CodeComments;
+    outputComments: CodeComments;
     /** The reading speed of the Listen button, on the Application tab alone. */
     speechRate: number;
     /** The voice that reads, by its voiceURI; "" for the device's default. On the Application tab alone. */
@@ -311,7 +311,7 @@ export const SETTINGS: Settings = {
     code: { tab: "code", read: (raw) => normaliseOverrides("code", raw.code as FontOverrides | undefined) },
     codeLines: { tab: "code", read: (raw) => normaliseCodeLines(raw.codeLines) },
     codeWidth: { tab: "code", read: (raw) => normaliseCodeWidth(raw.codeWidth) },
-    codeComments: { tab: "code", read: (raw) => normaliseCodeComments(raw.codeComments) },
+    outputComments: { tab: "code", read: (raw) => normaliseCodeComments(raw.outputComments) },
     codeFullScreen: { tab: "code", read: (raw) => normaliseCodeFullScreen(raw.codeFullScreen) },
     content: { tab: "content", read: (raw) => normaliseOverrides("content", raw.content as FontOverrides | undefined) },
     // Settings saved before "Fit to screen" measured the width against a fixed column, so theirs starts at 100%.
@@ -365,7 +365,7 @@ export function normaliseCodeLines(raw: unknown): CodeLines {
     return CODE_LINES.find((value) => value === raw) ?? FACTORY_CODE_LINES;
 }
 
-/** A stored comments choice made valid; a missing one moves a comment below when its line is too long, as is new to the page. */
+/** A stored comments choice made valid; a missing one puts an output comment on the line below. */
 export function normaliseCodeComments(raw: unknown): CodeComments {
     return CODE_COMMENTS.find((value) => value === raw) ?? FACTORY_CODE_COMMENTS;
 }
@@ -771,7 +771,7 @@ const fontSettingsSlice = createSlice({
             state.current.codeWidth = normaliseCodeWidth(action.payload);
         },
         codeCommentsChanged(state, action: PayloadAction<CodeComments>) {
-            state.current.codeComments = normaliseCodeComments(action.payload);
+            state.current.outputComments = normaliseCodeComments(action.payload);
         },
         speechRateChanged(state, action: PayloadAction<number>) {
             state.current.speechRate = normaliseSpeechRate(action.payload);

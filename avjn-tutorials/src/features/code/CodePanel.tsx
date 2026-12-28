@@ -8,14 +8,16 @@ import { type BuiltPrompt, CODE_MODES, type CodeDiscussMode, SUBSECTION_MODES } 
 import { RefText } from "../refs/RefText";
 import { bringUp } from "./bringUp";
 import { FullScreenButton } from "./FullScreenButton";
-import { useCommentsFit } from "./useCommentsFit";
+import { highlightCode } from "./highlight";
+import { useCommentLayout } from "./useCommentLayout";
 import { useFullScreen } from "./useFullScreen";
 import { type ShowBox, useShowBox } from "./useShowBox";
 import { useShownCode } from "./useShownCode";
-import { type CSSProperties, lazy, type MouseEvent, type ReactNode, Suspense, useId, useRef } from "react";
+import { type CSSProperties, lazy, type MouseEvent, type ReactNode, Suspense, useId, useMemo, useRef } from "react";
 
 // Compact styles that load apart from the first screen's, which are at their limit.
 void import("../lessons/compact.css");
+void import("./comments.css");
 
 // Loaded when first opened, to keep the first screen small.
 const CodeFullScreen = lazy(async () => ({ default: (await import("./CodeFullScreen")).CodeFullScreen }));
@@ -55,7 +57,7 @@ export function CodePanel({
     intro,
     collapse,
 }: Props) {
-    const { example, html, guide } = useShownCode(given);
+    const { example, width, guide } = useShownCode(given);
     const fullScreenButton = useAppSelector((state) => state.fontSettings.current.codeFullScreen);
     const [shown, setShown] = useShowBox(showBox, anchorId, given.code);
     const { open, opener, show: openFullScreen, dismiss } = useFullScreen();
@@ -102,7 +104,7 @@ export function CodePanel({
                     {typeof description === "string" ? <RefText text={description} /> : description}
                 </p>
             )}
-            {example.code && <CodeBody example={example} html={html} guide={guide} />}
+            {example.code && <CodeBody example={example} width={width} guide={guide} />}
         </>
     );
 
@@ -180,11 +182,12 @@ export function CodePanel({
 /** The code and, when it has one, its numbered output: in the box on the page and in the full-screen view alike. */
 export function CodeBody({
     example,
-    html,
+    width,
     guide,
 }: {
     example: CodeExample;
-    html: string | null;
+    /** The width chosen in Options > Code, which decides how comments are laid out. */
+    width: number;
     /** Where the box's width line stands, in characters from the start of a line; null for no line. */
     guide: number | null;
 }) {
@@ -192,12 +195,24 @@ export function CodeBody({
     const guideStyle = guide === null ? undefined : ({ "--code-guide-chars": guide } as CSSProperties);
 
     const codeRef = useRef<HTMLPreElement>(null);
-    useCommentsFit(codeRef, html);
+    const arrange = useCommentLayout(codeRef, example.language, width);
+
+    // The same object until the HTML changes, so a comment the reader folded stays folded.
+    const html = useMemo(() => {
+        const found = highlightCode(example.code, example.language, arrange);
+        return found === null ? null : { __html: found };
+    }, [example.code, example.language, arrange]);
+
+    /** A long comment's first line folds and opens it. */
+    function fold(event: MouseEvent<HTMLPreElement>) {
+        const button = (event.target as Element).closest(".note-fold");
+        button?.setAttribute("aria-expanded", String(button.getAttribute("aria-expanded") === "false"));
+    }
 
     return (
         <>
             <Tag name="Code">
-                <pre ref={codeRef} className="code-island">
+                <pre ref={codeRef} className="code-island" style={{ "--note-chars": width } as CSSProperties} onClick={fold}>
                     {html === null ? (
                         <code className={`language-${example.language}${guideClass}`} style={guideStyle}>
                             {example.code}
@@ -207,7 +222,7 @@ export function CodeBody({
                         <code
                             className={`hljs language-${example.language}${guideClass}`}
                             style={guideStyle}
-                            dangerouslySetInnerHTML={{ __html: html }}
+                            dangerouslySetInnerHTML={html}
                         />
                     )}
                 </pre>

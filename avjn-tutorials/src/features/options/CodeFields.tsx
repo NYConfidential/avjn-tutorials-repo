@@ -66,19 +66,19 @@ export function CodeWidthField() {
 /**
  * Where an output comment, such as "// Output 1: …" at the end of a line that prints, shows. Every other comment
  * explains the code and always sits on its own line above it, so this setting never moves one. Only the Code tab has
- * it, so it has no "Same as Application" switch; Reset to defaults on the Application tab sets it back to the line below when the line is too long.
+ * it, so it has no "Same as Application" switch; Reset to defaults on the Application tab sets it back to the line below.
  */
 export function CodeCommentsField() {
     const dispatch = useAppDispatch();
-    const codeComments = useAppSelector((state) => state.fontSettings.current.codeComments);
-    const baseComments = useAppSelector((state) => state.fontSettings.current.base.codeComments);
+    const outputComments = useAppSelector((state) => state.fontSettings.current.outputComments);
+    const baseComments = useAppSelector((state) => state.fontSettings.current.base.outputComments);
 
     return (
         <ChoiceGroup
             name="CodeCommentsField"
             legend="Output comments"
             values={CODE_COMMENTS}
-            value={codeComments}
+            value={outputComments}
             usual={baseComments}
             label={(value) => CODE_COMMENTS_LABELS[value].label}
             onChange={(value) => dispatch(codeCommentsChanged(value))}
