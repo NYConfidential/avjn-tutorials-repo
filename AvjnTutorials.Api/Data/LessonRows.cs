@@ -74,11 +74,8 @@ namespace AvjnTutorials.Api.Data
 
         public int Position { get; set; }
 
-        public required string TypeName { get; set; }
-
-        public string? Namespace { get; set; }
-
-        public required string Language { get; set; }
+        // "Namespace.Type": the content.TypeDefinition row that holds the type's name, namespace and language.
+        public required string TypeKey { get; set; }
 
         // Only when this page shows its own code for the type; otherwise TypeDefinition.Code is shown.
         public string? Code { get; set; }

@@ -110,8 +110,13 @@ namespace AvjnTutorials.Api.Controllers
                 .Where(r => r.TutorialKey == tutorialKey && r.NodeId.StartsWith(inside))
                 .OrderBy(r => r.Position)
                 .ToListAsync(cancellation);
+            // A type's name is in TypeDefinition, once for the tutorial, so it is joined to each place that lists it.
             var types = await database.SubsectionTypes.AsNoTracking()
                 .Where(r => r.TutorialKey == tutorialKey && r.NodeId.StartsWith(inside))
+                .Join(database.TypeDefinitions,
+                    r => new { r.TutorialKey, r.TypeKey },
+                    d => new { d.TutorialKey, d.TypeKey },
+                    (r, d) => new { r.NodeId, r.Position, r.Code, d.TypeName, d.Namespace, d.Language })
                 .OrderBy(r => r.Position)
                 .ToListAsync(cancellation);
             var questions = await database.QuizQuestions.AsNoTracking()
