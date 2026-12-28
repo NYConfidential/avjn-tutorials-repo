@@ -5,7 +5,7 @@ test("searches everywhere by default and lists what is picked", async ({ page })
     await page.goto("/?tutorial=csharp");
     await openMenu(page);
     await page.getByRole("button", { name: "Search", exact: true }).click();
-    await expect(page.getByRole("searchbox", { name: "Search this tutorial" })).toBeFocused();
+    await expect(page.getByRole("searchbox", { name: "Search menu items" })).toBeFocused();
 
     const places = page.getByRole("list", { name: "Selected: Look in" }).getByRole("listitem");
     await expect(places).toHaveCount(6);
@@ -83,7 +83,7 @@ test("over a lesson it searches that page first, then elsewhere", async ({ page 
     await page.getByRole("button", { name: /^Elsewhere \(\d+\)/ }).click();
 
     // The menu shows its first match and takes the focus, so no keyboard opens.
-    await expect(page.getByRole("searchbox", { name: "Search this tutorial" })).not.toBeFocused();
+    await expect(page.getByRole("searchbox", { name: "Search menu items" })).not.toBeFocused();
     const first = page.locator(".app-sidebar [role=treeitem]:focus");
     await expect(first).toBeVisible();
     await expect(first.locator("> .tree-row")).toBeInViewport();
@@ -95,7 +95,7 @@ test("over a lesson it searches that page first, then elsewhere", async ({ page 
             return Math.abs(row!.y - (card!.y + card!.height));
         })
         .toBeLessThan(3);
-    await expect(page.getByRole("searchbox", { name: "Search this tutorial" })).toHaveValue("the");
+    await expect(page.getByRole("searchbox", { name: "Search menu items" })).toHaveValue("the");
 });
 
 test("a menu result opens its page at the first match, and coming back keeps the results", async ({ page }) => {
@@ -142,7 +142,7 @@ test("a search counts matches in the badges, one width a level, until it is clos
     await page.locator('[data-id="1"] > .tree-row .tree-title').click();
     await expect(page.locator(".app-main .lesson-overview .level-label").first()).toHaveText(/^L1 \(\d+\)$/);
     await openMenu(page);
-    await expect(page.getByRole("searchbox", { name: "Search this tutorial" })).toBeVisible();
+    await expect(page.getByRole("searchbox", { name: "Search menu items" })).toBeVisible();
     await page.getByRole("button", { name: "Close search" }).click();
     await expect(badges.first()).toHaveText("M1");
 });
@@ -171,7 +171,7 @@ test("a tap on the header brings the search back to the top", async ({ page }) =
     await openMenu(page);
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.getByRole("button", { name: "Search: move to the top" }).click();
+    await page.getByRole("button", { name: "Search menu items: move to the top" }).click();
     await expect.poll(async () => (await page.locator(".searchbox-card").boundingBox())?.y ?? 99).toBeLessThan(90);
 });
 
@@ -234,7 +234,7 @@ test("Menu Search stands in the header while the menu is beside the page, and tr
     }
 
     const inPage = page.getByRole("searchbox", { name: "Search this page" });
-    const inMenu = page.getByRole("searchbox", { name: "Search this tutorial" });
+    const inMenu = page.getByRole("searchbox", { name: "Search menu items" });
     const search = page.getByRole("button", { name: "Search", exact: true });
 
     await search.click();
@@ -270,7 +270,7 @@ test("magnifies the current match inside the menu, and nothing on the card can b
     await openMenu(page);
     const header = page.getByRole("button", { name: "Menu Search", exact: true });
     await ((await header.isVisible()) ? header : page.getByRole("button", { name: "Search", exact: true })).click();
-    await page.getByRole("searchbox", { name: "Search this tutorial" }).fill("sdk");
+    await page.getByRole("searchbox", { name: "Search menu items" }).fill("sdk");
 
     const row = page.locator(".app-sidebar .tree-row[data-enlarged]");
 
@@ -305,14 +305,14 @@ test("magnifies the current match inside the menu, and nothing on the card can b
     // Scrolling leaves it big. A tap elsewhere doesn't, nor does its border stay, until the next step.
     await page.mouse.wheel(0, 100);
     await expect(row).toHaveCount(1);
-    await page.getByRole("searchbox", { name: "Search this tutorial" }).click();
+    await page.getByRole("searchbox", { name: "Search menu items" }).click();
     await expect(row).toHaveCount(0);
     await expect(page.locator(".app-sidebar .tree-row.hit-current")).toHaveCSS("outline-style", "none");
     await page.getByRole("button", { name: "Next match" }).click();
     await expect(row).toHaveCount(1);
 
     await expect(page.locator(".searchbox-card")).toHaveCSS("user-select", "none");
-    await expect(page.getByRole("searchbox", { name: "Search this tutorial" })).toHaveCSS("user-select", "text");
+    await expect(page.getByRole("searchbox", { name: "Search menu items" })).toHaveCSS("user-select", "text");
 
     await page.getByRole("button", { name: "Close search" }).click();
     await expect(row).toHaveCount(0);
@@ -323,7 +323,7 @@ test("a tap on the magnified match brings it back to size and opens its page", a
     await openMenu(page);
     const header = page.getByRole("button", { name: "Menu Search", exact: true });
     await ((await header.isVisible()) ? header : page.getByRole("button", { name: "Search", exact: true })).click();
-    await page.getByRole("searchbox", { name: "Search this tutorial" }).fill("sdk vs. runtime");
+    await page.getByRole("searchbox", { name: "Search menu items" }).fill("sdk vs. runtime");
     // The counts say which page a pick searches, so they are waited for.
     await expect(page.locator("html")).toHaveAttribute("data-counting", "");
 

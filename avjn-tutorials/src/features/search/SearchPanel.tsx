@@ -41,8 +41,8 @@ export function SearchPanel({ search, footer }: { search: MenuSearch; footer?: R
     return (
         <Tag name="SearchPanel">
             <SearchBox
-                title="Search"
-                label="Search this tutorial"
+                title="Search menu items"
+                label="Search menu items"
                 inputId={SEARCH_INPUT_ID}
                 value={query}
                 minLength={MIN_LENGTH}

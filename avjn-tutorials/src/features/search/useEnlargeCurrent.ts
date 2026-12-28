@@ -7,9 +7,9 @@ const SCALE = 1.15;
 const ROOMY = 240;
 
 /**
- * Magnifies a row where it stands: it starts and ends where it did, so the title wraps a little sooner, and the rows
- * below move down to make room, so that it lies over none of them. Only a deep row on a narrow screen, with too little
- * room for its title, reaches further to the left.
+ * Magnifies a row where it stands: it ends where it did and starts one tree step further left, and the rows below move
+ * down to make room, so that it lies over none of them. A top row has no step to take. A deep row on a narrow screen,
+ * with too little room for its title, reaches further left still.
  */
 function enlarge(row: HTMLElement) {
     const width = row.offsetWidth;
@@ -26,7 +26,10 @@ function enlarge(row: HTMLElement) {
     const treeBox = tree?.getBoundingClientRect();
     const zoom = (treeBox && treeBox.width / tree!.offsetWidth) || 1;
     const indent = treeBox ? Math.max(0, (row.getBoundingClientRect().left - treeBox.left) / zoom) : 0;
-    const wide = Math.floor(Math.max(width / SCALE, Math.min(ROOMY, (width + indent) / SCALE)));
+    const item = row.parentElement;
+    const parent = item?.parentElement?.closest('[role="treeitem"]');
+    const step = parent ? Math.max(0, (item!.getBoundingClientRect().left - parent.getBoundingClientRect().left) / zoom) : 0;
+    const wide = Math.floor(Math.max((width + Math.min(step, indent)) / SCALE, Math.min(ROOMY, (width + indent) / SCALE)));
     row.style.width = `${wide}px`;
     row.style.marginBottom = `${Math.ceil(row.offsetHeight * (SCALE - 1))}px`;
     row.style.transform = `translateX(${-Math.max(0, wide * SCALE - width)}px) scale(${SCALE})`;
