@@ -1,3 +1,4 @@
+import { useAppSelector } from "../../app/hooks";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 /** How much bigger the current match stands. */
@@ -42,9 +43,19 @@ function shrink(row: HTMLElement) {
     row.removeAttribute("data-enlarged");
 }
 
-/** Keeps the menu's current match magnified, through steps, opening rows and changes of size. */
+/** The menu's own ‹ and ›, and Elsewhere, which lands on the menu's first match. */
+const STEPPERS = ".app-sidebar .searchbox-step, .searchbox-action";
+
+/**
+ * Keeps the menu's current match magnified, through opening rows and changes of size, until the reader does something
+ * else: a tap or a click anywhere, or a key in the menu. Scrolling doesn't count. A step or a changed search magnifies
+ * again.
+ */
 export function useEnlargeCurrent() {
     const enlarged = useRef<HTMLElement | null>(null);
+    const rested = useRef(false);
+    const query = useAppSelector((state) => state.search.query);
+    const options = useAppSelector((state) => state.search.options);
 
     const update = useRef(() => {
         const row = document.querySelector<HTMLElement>(".app-sidebar .tree-row.hit-current");
@@ -61,8 +72,11 @@ export function useEnlargeCurrent() {
         }
 
         enlarged.current = row;
+        // A search that was closed starts afresh.
+        rested.current &&= row !== null;
+        row?.toggleAttribute("data-rested", rested.current);
 
-        if (row && tree) {
+        if (row && tree && !rested.current) {
             enlarge(row, tree);
         }
 
@@ -70,6 +84,10 @@ export function useEnlargeCurrent() {
             held.style.minHeight = "";
         }
     });
+
+    useLayoutEffect(() => {
+        rested.current = false;
+    }, [query, options]);
 
     // Before the menu scrolls to a new match, so that it brings the magnified row into view whole.
     useLayoutEffect(() => update.current());
@@ -95,6 +113,42 @@ export function useEnlargeCurrent() {
             if (enlarged.current) {
                 shrink(enlarged.current);
             }
+        };
+    }, []);
+
+    useEffect(() => {
+        const rest = () => {
+            if (enlarged.current?.hasAttribute("data-enlarged")) {
+                rested.current = true;
+                update.current();
+            }
+        };
+
+        // Caught before the tap does its own work, which goes ahead as usual.
+        const clicked = (event: MouseEvent) => {
+            if ((event.target as Element).closest(STEPPERS)) {
+                rested.current = false;
+            } else {
+                rest();
+            }
+        };
+
+        const pressed = (event: KeyboardEvent) => {
+            const target = event.target as Element;
+
+            if (event.key === "Enter" && target.closest(".app-sidebar .searchbox-card input")) {
+                rested.current = false;
+            } else if (event.key !== "Tab" && event.key !== "Shift" && target.closest('.app-sidebar [role="tree"]')) {
+                rest();
+            }
+        };
+
+        document.addEventListener("click", clicked, true);
+        document.addEventListener("keydown", pressed, true);
+
+        return () => {
+            document.removeEventListener("click", clicked, true);
+            document.removeEventListener("keydown", pressed, true);
         };
     }, []);
 }

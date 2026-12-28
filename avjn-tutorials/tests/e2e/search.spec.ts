@@ -290,9 +290,36 @@ test("magnifies the current match inside the menu, and nothing on the card can b
         await page.getByRole("button", { name: "Next match" }).click();
     }
 
+    // Scrolling leaves it big. A tap elsewhere doesn't, nor does its border stay, until the next step.
+    await page.mouse.wheel(0, 100);
+    await expect(row).toHaveCount(1);
+    await page.getByRole("searchbox", { name: "Search this tutorial" }).click();
+    await expect(row).toHaveCount(0);
+    await expect(page.locator(".app-sidebar .tree-row.hit-current")).toHaveCSS("outline-style", "none");
+    await page.getByRole("button", { name: "Next match" }).click();
+    await expect(row).toHaveCount(1);
+
     await expect(page.locator(".searchbox-card")).toHaveCSS("user-select", "none");
     await expect(page.getByRole("searchbox", { name: "Search this tutorial" })).toHaveCSS("user-select", "text");
 
     await page.getByRole("button", { name: "Close search" }).click();
     await expect(row).toHaveCount(0);
+});
+
+test("a tap on the magnified match brings it back to size and opens its page", async ({ page }) => {
+    await page.goto("/?tutorial=csharp");
+    await openMenu(page);
+    const header = page.getByRole("button", { name: "Menu Search", exact: true });
+    await ((await header.isVisible()) ? header : page.getByRole("button", { name: "Search", exact: true })).click();
+    await page.getByRole("searchbox", { name: "Search this tutorial" }).fill("sdk vs. runtime");
+    // The counts say which page a pick searches, so they are waited for.
+    await expect(page.locator("html")).toHaveAttribute("data-counting", "");
+
+    const row = page.locator(".app-sidebar .tree-row[data-enlarged]");
+    await expect(row).toContainText("runtime");
+    await row.locator(".tree-title").click();
+
+    await expect(page.locator(".app-main .lesson-page")).toBeVisible();
+    await openMenu(page);
+    await expect(page.locator(".app-sidebar .tree-row[data-enlarged]")).toHaveCount(0);
 });
