@@ -89,5 +89,6 @@ test("badges are centred on their text: the contents menu during a search", asyn
             return Math.abs(off) > 2 || box(".hit-count").top < badge.bottom ? [row.textContent] : [];
         }),
     );
+
     expect(wrong).toEqual([]);
 });
