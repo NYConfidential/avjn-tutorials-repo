@@ -56,8 +56,11 @@ export function AppFields({ onOpenViewer, onPickColor }: AppFieldsProps) {
                     onWeight={(value) => dispatch(weightChanged({ scope: "app", value }))}
                 />
                 <ShowFields />
-                {canSpeak && <SpeechRateField />}
-                {canSpeak && <SpeechVoiceField />}
+                {canSpeak && (
+                    <SpeechVoiceField>
+                        <SpeechRateField />
+                    </SpeechVoiceField>
+                )}
                 <DensityField />
                 <ThemeField />
                 <HeadColorField onPick={onPickColor} />

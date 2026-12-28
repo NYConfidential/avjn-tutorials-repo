@@ -15,10 +15,15 @@ const button = (name: string) => screen.getByRole("button", { name });
 const change = (store: ReturnType<typeof appStore>) => act(() => void store.dispatch(codeWidthChanged(90)));
 
 describe("FontDefaultsButtons", () => {
-    it("starts with Close and nothing to reset", () => {
-        const { onClose } = show("app");
-        expect(button("Reset to defaults")).toBeDisabled();
-        expect(button("Set as default")).toBeDisabled();
+    it("starts with Close, and nothing to reset or save changes nothing", () => {
+        const { store, onClose, onSetDefault } = show("code");
+        const before = store.getState().fontSettings;
+        for (const name of ["Reset to defaults", "Reset to app default", "Set as default"]) {
+            expect(button(name)).toBeEnabled();
+            fireEvent.click(button(name));
+        }
+        expect(store.getState().fontSettings).toEqual(before);
+        expect(onSetDefault).not.toHaveBeenCalled();
         fireEvent.click(button("Close"));
         expect(onClose).toHaveBeenCalled();
     });
@@ -44,10 +49,24 @@ describe("FontDefaultsButtons", () => {
         expect(store.getState().fontSettings.current.codeWidth).toBe(80);
     });
 
-    it("can't cancel from a tab that has no changes of its own", () => {
-        const { store } = show("menu");
+    it.each(["menu", "usage"] as const)("cancels every change from the %s tab, which has none of its own", (tab) => {
+        const { store } = show(tab);
         change(store);
-        expect(button("Cancel")).toBeDisabled();
+        fireEvent.click(button("Cancel"));
+        expect(store.getState().fontSettings.current.codeWidth).toBe(80);
+        expect(button("Close")).toBeInTheDocument();
+    });
+
+    it("cancels only its own changes while the tab has some", () => {
+        const { store } = show("code");
+        change(store);
+        const examples = store.getState().fontSettings.current.showExamples;
+        act(() => void store.dispatch(showExamplesChanged(!examples)));
+        fireEvent.click(button("Cancel"));
+        expect(store.getState().fontSettings.current.codeWidth).toBe(80);
+        expect(store.getState().fontSettings.current.showExamples).toBe(!examples);
+        fireEvent.click(button("Cancel"));
+        expect(store.getState().fontSettings.current.showExamples).toBe(examples);
     });
 
     it("has only Close and Apply on the Usage tab", () => {

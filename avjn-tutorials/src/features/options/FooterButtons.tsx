@@ -7,7 +7,6 @@ import {
     differsFromBase,
     FONT_SCOPE_IDS,
     type FontScopeId,
-    sameAsBase,
     sameLayers,
     tabBaseRestored,
 } from "../settings/fontSettingsSlice";
@@ -23,7 +22,8 @@ interface FontDefaultsButtonsProps {
 
 /**
  * The bottom buttons of the Options window: two on top, and under them the rest, ending in Close, which turns into
- * Cancel and Apply once something changes. Cancel takes back the changes on the tab on screen. There are three levels of
+ * Cancel and Apply once something changes. None is ever greyed out: one with nothing to do changes nothing. Cancel takes
+ * back the changes on the tab on screen, or every unapplied change where that tab has none. There are three levels of
  * defaults: the device's (Reset to system default, on the Application tab), the Application's (its Set as default) and
  * each part's own (its tab's Set as default). Reset to defaults goes back to the tab's own level and Reset to app
  * default, on a part's tab, to the Application's. Both wait for Apply.
@@ -37,10 +37,18 @@ export function FontDefaultsButtons({ tab, onSetDefault, onApply, onClose }: Fon
     // The Usage tab has no settings, so it has only Close or Apply.
     const scope = found ?? "app";
     const reset = scope === "app" ? baseRestored() : tabBaseRestored(scope);
-    const canReset = scope === "app" ? !sameAsBase(current) : differsFromBase(current, scope);
 
-    // Cancel takes back this tab's changes alone, so it has nothing to do while only another tab has some.
-    const canCancel = found && !sameLayers(current, fontSettingsReducer(state, changesDiscarded(found)).current);
+    function cancel() {
+        const own = found && !sameLayers(current, fontSettingsReducer(state, changesDiscarded(found)).current);
+        (own ? [found] : FONT_SCOPE_IDS).forEach((id) => dispatch(changesDiscarded(id)));
+    }
+
+    // With nothing of its own to save there is nothing to ask about, and saving would apply what still waits.
+    function setDefault() {
+        if (differsFromBase(current, scope)) {
+            onSetDefault(scope);
+        }
+    }
 
     return (
         <Tag name="FooterButtons">
@@ -50,7 +58,6 @@ export function FontDefaultsButtons({ tab, onSetDefault, onApply, onClose }: Fon
                         <button
                             type="button"
                             className="reset-button"
-                            disabled={!canReset}
                             title={
                                 scope === "app"
                                     ? "Shows your defaults on every tab. Apply keeps them."
@@ -64,7 +71,6 @@ export function FontDefaultsButtons({ tab, onSetDefault, onApply, onClose }: Fon
                             <button
                                 type="button"
                                 className="reset-button"
-                                disabled={sameLayers(current, fontSettingsReducer(state, appDefaultRestored(scope)).current)}
                                 title="Makes everything on this tab follow Application again. Apply keeps it."
                                 onClick={() => dispatch(appDefaultRestored(scope))}
                             >
@@ -74,13 +80,12 @@ export function FontDefaultsButtons({ tab, onSetDefault, onApply, onClose }: Fon
                         <button
                             type="button"
                             className="reset-button"
-                            disabled={!differsFromBase(current, scope)}
                             title={
                                 scope === "app"
                                     ? "Saves these as the default for the whole app; the other tabs keep their differences"
                                     : "Saves this tab’s settings as your default, shown as 100%"
                             }
-                            onClick={() => onSetDefault(scope)}
+                            onClick={setDefault}
                         >
                             Set as default
                         </button>
@@ -90,9 +95,8 @@ export function FontDefaultsButtons({ tab, onSetDefault, onApply, onClose }: Fon
                     <button
                         type="button"
                         className="reset-button"
-                        disabled={!canCancel}
-                        title="Takes back the changes on this tab that aren’t applied yet"
-                        onClick={() => found && dispatch(changesDiscarded(found))}
+                        title="Takes back this tab’s changes that aren’t applied yet, or all of them if it has none"
+                        onClick={cancel}
                     >
                         Cancel
                     </button>
