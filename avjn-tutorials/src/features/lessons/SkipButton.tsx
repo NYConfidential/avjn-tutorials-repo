@@ -13,7 +13,7 @@ interface Target {
 
 /**
  * The "Skip if you know this" button of every subsection, leading to whatever comes next: the next subsection of its section,
- * else the topic's next section, else the next page, as with the Next button. It names where it goes, e.g. "Ss2", "S2"
+ * else the topic's next section, else the next page, as with the Next button. It names where it goes, e.g. "s2", "S2"
  * or "T3". On the tutorial's very last subsection there is nowhere to go, so there is none.
  */
 export function SkipButton({ id, onPick }: { id: string; onPick: () => void }) {

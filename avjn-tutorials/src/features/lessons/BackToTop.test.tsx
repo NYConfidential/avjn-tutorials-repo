@@ -19,9 +19,9 @@ function renderRow(onPick = () => {}) {
 }
 
 describe("up badges", () => {
-    it("has one per level, each with an up arrow, the subsection's reading Ss1.1", () => {
+    it("has one per level, each with an up arrow, the subsection's reading s1.1", () => {
         renderRow();
-        expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["↑M1", "↑L1", "↑T1", "↑S1", "↑Ss1.1"]);
+        expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["↑M1", "↑L1", "↑T1", "↑S1", "↑s1.1"]);
     });
 
     it("shows the module in the menu and opens the lesson's page", async () => {

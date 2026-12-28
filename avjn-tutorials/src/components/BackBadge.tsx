@@ -4,7 +4,7 @@ import { Tag } from "./Tag";
 void import("./BackBadge.css");
 
 interface Props {
-    /** The badge of the place to go back to, such as "Ss1". */
+    /** The badge of the place to go back to, such as "s1". */
     to: string;
     onClick: () => void;
     className?: string;

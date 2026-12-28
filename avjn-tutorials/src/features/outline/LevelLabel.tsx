@@ -6,7 +6,7 @@ import { levelLabel, levelPath, levelPathTitle } from "./levelLabels";
 
 interface Props {
     id: string;
-    /** "own" shows only the node's label (Ss1); "path" shows the whole path (M13 L5 T2 S1 Ss1). */
+    /** "own" shows only the node's label (s1); "path" shows the whole path (M13 L5 T2 S1 s1). */
     variant?: "own" | "path";
     /** Makes the tag a button that shows its item in the contents menu, for the headings on a page. */
     reveal?: boolean;
@@ -15,7 +15,7 @@ interface Props {
 // Loaded apart from the first screen's styles, which are at their limit.
 void import("./levelMenu.css");
 
-/** A small tag such as "L5" or "Ss1"; hovering it shows the full path. */
+/** A small tag such as "L5" or "s1"; hovering it shows the full path. */
 export function LevelLabel({ id, variant = "own", reveal = false }: Props) {
     const dispatch = useAppDispatch();
     const path = levelPath(id);

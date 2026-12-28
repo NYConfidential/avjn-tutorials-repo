@@ -58,18 +58,18 @@ describe.each(TUTORIAL_IDS)("%s outline", (tutorialId) => {
         }
     });
 
-    it("labels every menu item M, L, T, S or Ss, a subsection with its section's number", () => {
+    it("labels every menu item M, L, T, S or s, a subsection with its section's number", () => {
         const byModuleId = Object.fromEntries(
             written.map((m) => [m.id, { status: "succeeded", content: readModule(tutorialId, m.contentFile!) }]),
         );
 
         const flat = (items: MenuItem[]): MenuItem[] => items.flatMap((item) => [item, ...flat(item.children)]);
         const items = flat(buildMenuTree(modules, byModuleId, true));
-        const patterns = [/^M\d+$/, /^L\d+$/, /^T\d+$/, /^S\d+$/, /^Ss\d+\.\d+$/];
+        const patterns = [/^M\d+$/, /^L\d+$/, /^T\d+$/, /^S\d+$/, /^s\d+\.\d+$/];
 
         for (const item of items.filter((i) => i.level !== "quizzes" && i.level !== "interview")) {
             expect(levelLabel(item.id), item.id).toMatch(patterns[item.depth]);
-            expect(levelPath(item.id), item.id).not.toMatch(/SS|ss/);
+            expect(levelPath(item.id), item.id).not.toMatch(/SS|Ss|ss/);
         }
     });
 });

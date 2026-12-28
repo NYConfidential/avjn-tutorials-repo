@@ -5,7 +5,7 @@ import { goBack, readVisitData, returnToSpot } from "../navigation/history";
 import { useEffect } from "react";
 
 /**
- * The way back from a followed reference: a "← Ss3" badge stays in the corner of the page it led to. It goes Back in the
+ * The way back from a followed reference: a "← s3" badge stays in the corner of the page it led to. It goes Back in the
  * browser's history, so the browser's own Back does the same, and either way the reader lands on the link they tapped.
  */
 export function RefBack() {

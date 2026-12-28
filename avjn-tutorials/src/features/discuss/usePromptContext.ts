@@ -5,7 +5,7 @@ import { useMemo } from "react";
 
 /**
  * The level path and the titles of every level above and including a node, for a "Discuss with Claude" prompt,
- * e.g. "M13.L5.T2.S1.Ss1" and ["M13: …", "M13.L5: …", …], and each level's badge and title as the menu
+ * e.g. "M13.L5.T2.S1.s1" and ["M13: …", "M13.L5: …", …], and each level's badge and title as the menu
  * shows them, e.g. ["M13 …", "L5 …", …].
  */
 export function usePromptContext(nodeId: string): { path: string; trail: string[]; crumbs: string[] } {

@@ -1,6 +1,6 @@
 /**
  * Finds the cross-references written in tutorial prose, so the page can turn them into links. A reference is a badge
- * path: "M22", "M22.L3", "M2.L1.T3.S1.Ss2". scripts/check-refs.mjs fails on one written any other way.
+ * path: "M22", "M22.L3", "M2.L1.T3.S1.s2". scripts/check-refs.mjs fails on one written any other way.
  *
  * No imports: scripts/check-refs.mjs runs this file with Node to check every reference in the content.
  */
@@ -14,8 +14,8 @@ export interface Reference {
 
 export type Piece = string | Reference;
 
-const BADGES = ["M", "L", "T", "S", "Ss"];
-const PATTERN = /(?<![\w.])M\d+(?:\.L\d+(?:\.T\d+(?:\.S\d+(?:\.Ss\d+)?)?)?)?(?!\w)/g;
+const BADGES = ["M", "L", "T", "S", "s"];
+const PATTERN = /(?<![\w.])M\d+(?:\.L\d+(?:\.T\d+(?:\.S\d+(?:\.s\d+)?)?)?)?(?!\w)/g;
 
 export function badgePath(id: string): string {
     return id

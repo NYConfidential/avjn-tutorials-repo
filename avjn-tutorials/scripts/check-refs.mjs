@@ -1,5 +1,5 @@
 // Fails when text a reader sees writes a place as anything but its badge path ("M9.L3"): as a bare number ("9.3.3.2"),
-// in words ("lesson 9.3") or with wrong casing or spacing ("M9 L3", "SS2"). Also lists the references that name no
+// in words ("lesson 9.3") or with wrong casing or spacing ("M9 L3", "Ss2"). Also lists the references that name no
 // place, which the app can't link. Run with: npm run validate:content
 
 import fs from "node:fs";
@@ -33,8 +33,8 @@ const NOT_A_PATH = ["(3.3.8)"]; // a WCAG success criterion
 
 const WORDED = /\b(?:modules?|lessons?|topics?|sections?|subsections?) \d+(?:\.\d+)*/gi;
 const BADGE_CHAIN = /(?<![\w.])[Mm]\d+(?:(?: ?[.›>/-] ?| )(?:SS|Ss|ss|[LTSlts])\d+)+(?!\w)/g;
-const BADGE_PATH = /^M\d+(?:\.L\d+(?:\.T\d+(?:\.S\d+(?:\.Ss\d+)?)?)?)?$/;
-const BAD_SS = /(?<![\w.])(?:SS|ss)\d+(?!\w)/g;
+const BADGE_PATH = /^M\d+(?:\.L\d+(?:\.T\d+(?:\.S\d+(?:\.s\d+)?)?)?)?$/;
+const BAD_SS = /(?<![\w.])(?:SS|Ss|ss)\d+(?!\w)/g;
 const NUMBER = /(?<![\w.^~@=-])\d+(?:\.\d+){1,4}(?![\w-]|\.\d)/g;
 /** Words that introduce a place; before a version number they're rare. */
 const POINTS_AT = /\b(?:see|covered in|described in|explained in|shown in|discussed in|back to|as in)\s$/i;

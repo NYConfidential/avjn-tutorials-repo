@@ -7,7 +7,7 @@ test("the up badges stand together in the middle, one for each level", async ({ 
     const row = end.locator(".back-row");
     const badges = row.getByRole("button");
 
-    await expect(badges).toHaveText([/^↑\s*M1$/, /^↑\s*L1$/, /^↑\s*T1$/, /^↑\s*S1$/, /^↑\s*Ss1\.1$/]);
+    await expect(badges).toHaveText([/^↑\s*M1$/, /^↑\s*L1$/, /^↑\s*T1$/, /^↑\s*S1$/, /^↑\s*s1\.1$/]);
     await row.scrollIntoViewIfNeeded();
 
     const box = (await row.boundingBox())!;

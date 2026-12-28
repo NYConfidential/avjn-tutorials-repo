@@ -22,7 +22,7 @@ interface Props<M extends CodeDiscussMode> {
     /** Builds the prompt and claude.ai link for one mode; called when the menu opens. */
     build: (mode: M) => BuiltPrompt;
     kind: "example" | "exercise" | "question" | "subsection" | "declaration";
-    /** What is being discussed, for screen readers, e.g. "Example 2" or "Ss1". */
+    /** What is being discussed, for screen readers, e.g. "Example 2" or "s1". */
     subject: string;
     /** The menu's items; the code-example and lesson-quiz set by default. */
     modes?: DiscussModeOption<M>[];

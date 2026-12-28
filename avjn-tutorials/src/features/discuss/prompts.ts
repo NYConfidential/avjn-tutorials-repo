@@ -134,7 +134,7 @@ const KIND_NAMES: Record<QuestionKind, string> = {
 };
 
 export interface PromptContext {
-    /** Level path, e.g. "M13.L5.T2.S1.Ss1". */
+    /** Level path, e.g. "M13.L5.T2.S1.s1". */
     path: string;
     /** Titles from the module down, e.g. ["M13: Generics", "M13.L5: Constraints", …]. */
     trail: string[];
@@ -233,7 +233,7 @@ const SUBSECTION_QUESTIONS: Record<DiscussMode, string> = {
 };
 
 /**
- * Names the subsection rather than sending its text, e.g. "C# Tutorial: M8 … > L1 … > T1 … > S2 … > Ss1 …", so the
+ * Names the subsection rather than sending its text, e.g. "C# Tutorial: M8 … > L1 … > T1 … > S2 … > s1 …", so the
  * message box stays short. `crumbs` holds each level's badge and title, from the module down.
  */
 export function buildSubsectionPrompt(mode: CodeDiscussMode, crumbs: string[]): BuiltPrompt {
