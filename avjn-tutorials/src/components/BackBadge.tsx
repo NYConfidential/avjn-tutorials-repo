@@ -4,8 +4,8 @@ import { Tag } from "./Tag";
 void import("./BackBadge.css");
 
 interface Props {
-    /** The badge of the place to go back to, such as "s1". */
-    to: string;
+    /** The badge of the place to go back to, such as "s1". Without it the badge only closes, and reads "Close". */
+    to?: string;
     onClick: () => void;
     className?: string;
 }
@@ -17,11 +17,17 @@ export function BackBadge({ to, onClick, className }: Props) {
             <button
                 type="button"
                 className={className ? `back-badge ${className}` : "back-badge"}
-                aria-label={`Back to ${to}`}
+                aria-label={to ? `Back to ${to}` : undefined}
                 onClick={onClick}
             >
-                <span aria-hidden="true">←</span>
-                {to}
+                {to ? (
+                    <>
+                        <span aria-hidden="true">←</span>
+                        {to}
+                    </>
+                ) : (
+                    "Close"
+                )}
             </button>
         </Tag>
     );
