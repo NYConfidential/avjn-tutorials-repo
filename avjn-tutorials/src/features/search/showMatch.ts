@@ -26,8 +26,27 @@ function coveredBy(match: Range, x: number, y: number): Element | null {
     return cover && !cover.contains(match.startContainer) ? cover : null;
 }
 
+/**
+ * The most layers ever pinned over a match: the search box, "Type definitions", a type's header and its Description's
+ * bar, with room for more.
+ */
+const LAYERS = 8;
+
+let again = 0;
+
 /** Scrolls the page until a match sits just under the pinned search box and any headers pinned below that. */
 export function showMatch(range: Range) {
+    place(range);
+    cancelAnimationFrame(again);
+    // The scroll itself can move what is pinned, as a phone's header closes, so the place is checked once more.
+    again = requestAnimationFrame(() => {
+        if (range.startContainer.isConnected) {
+            place(range);
+        }
+    });
+}
+
+function place(range: Range) {
     const main = document.querySelector<HTMLElement>(".app-main");
     const box = document.querySelector<HTMLElement>(".page-search .searchbox-top");
 
@@ -38,9 +57,9 @@ export function showMatch(range: Range) {
     const zoom = uiZoom();
     const onPage = pageScrolls(main);
     const by = (delta: number) => (onPage ? window : main).scrollBy({ top: delta / zoom });
-    // Where the box's bottom is once it is pinned.
-    const barHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--update-bar-height")) || 0;
-    const top = (onPage ? barHeight * zoom : main.getBoundingClientRect().top) + box.offsetHeight * zoom;
+    // Where the box's bottom is once it is pinned. On a phone its own "top" clears the update bar and the header.
+    const pinnedAt = onPage ? parseFloat(getComputedStyle(box).top) || 0 : 0;
+    const top = (onPage ? pinnedAt * zoom : main.getBoundingClientRect().top) + box.offsetHeight * zoom;
 
     // A match in a pinned header itself doesn't move with the page while pinned: the part it heads is brought up.
     const header = pinned(range.startContainer.parentElement);
@@ -53,7 +72,7 @@ export function showMatch(range: Range) {
     by(range.getBoundingClientRect().top - top - GAP);
 
     // Each header pinned over the match moves it down by as much as it covers.
-    for (let tries = 0; tries < 3; tries++) {
+    for (let tries = 0; tries < LAYERS; tries++) {
         const at = range.getBoundingClientRect();
         const cover = coveredBy(range, at.left + 1, at.top + at.height / 2);
 

@@ -22,12 +22,15 @@ function search(query: string, store = newStore()) {
 }
 
 afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     document.body.innerHTML = "";
 });
 
 describe("usePageSearch", () => {
     it("counts the page's matches, steps and jumps through them, and scrolls to each", async () => {
+        // Held back: showMatch's second look, a frame later, has its own test.
+        vi.spyOn(window, "requestAnimationFrame").mockReturnValue(0);
         const main = page("<p>span, span and span</p>");
         const { result } = search("span");
 

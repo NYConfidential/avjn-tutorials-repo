@@ -327,3 +327,31 @@ test("marks the current match with a border, and a search resizes no badge", asy
     await expect(page.locator(".searchbox-card")).toHaveCSS("user-select", "none");
     await expect(page.getByRole("searchbox", { name: "Search menu items" })).toHaveCSS("user-select", "text");
 });
+
+test("a match inside a type's code lands below everything pinned over it", async ({ page }) => {
+    await openPlace(page, "1.1.1");
+
+    if ((page.viewportSize()?.width ?? 0) <= 800 && (await page.locator("#app-sidebar").isVisible())) {
+        await page.getByRole("button", { name: "Contents menu", exact: true }).click();
+    }
+
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.getByRole("searchbox", { name: "Search this page" }).fill("the");
+    await expect(page.getByRole("status").filter({ hasText: /^1 of \d+/ })).toBeVisible();
+
+    // The first matches include several under the pinned headers of a type and its Description.
+    for (let step = 0; step < 6; step++) {
+        await expect
+            .poll(() =>
+                page.evaluate(() => {
+                    // For a moment there may be none, while a type's description arrives and the matches are found anew.
+                    const match = [...(CSS.highlights.get("page-current") ?? [])][0] as Range | undefined;
+                    const at = match?.getClientRects()[0];
+                    const over = at && document.elementFromPoint(at.left + 1, at.top + at.height / 2);
+                    return !!over && over.contains(match!.startContainer);
+                }),
+            )
+            .toBe(true);
+        await page.getByRole("button", { name: "Next match" }).click();
+    }
+});
