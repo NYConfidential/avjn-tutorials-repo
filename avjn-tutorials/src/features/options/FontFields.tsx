@@ -16,7 +16,7 @@ import {
 } from "../settings/fontSettingsSlice";
 import { isDefault } from "../settings/isDefault";
 import { CustomMark } from "./CustomMark";
-import { BadgeSizeField, RowSpacingField } from "./MenuSliderFields";
+import { RowSpacingField } from "./MenuSliderFields";
 import { type CSSProperties, useId } from "react";
 
 interface FontFieldsProps {
@@ -68,7 +68,6 @@ export function FontFields({ scope, values, fontNote, onFont, onScale, onWeight 
                 {scope === "menu" ? (
                     // The menu's sizes and weights are set level by level, further down.
                     <>
-                        <BadgeSizeField />
                         <RowSpacingField />
                     </>
                 ) : (

@@ -5,6 +5,7 @@ import { Tag } from "../../components/Tag";
 import { LEVEL_NAMES, LEVEL_PREFIXES } from "../outline/levelLabels";
 import { findFont } from "../settings/fonts";
 import {
+    badgeSizeChanged,
     CONTENT_LEVELS,
     defaultTicked,
     effectiveHeaderWeight,
@@ -40,9 +41,10 @@ export function HeaderSizeFields() {
                 about={
                     <Description name="About header sizes">
                         <p className="field-note">
-                            The headers on the lesson pages, without changing the text. They keep the same font, and grow and
-                            shrink with the Application font size, not the content&rsquo;s. Block headings are the small ones over
-                            an example, an exercise, sources, type definitions, pitfalls and each question.
+                            The headers on the lesson pages, without changing the text. Each level&rsquo;s title and badge have
+                            their own size. The headers keep the same font, and grow and shrink with the Application font size,
+                            not the content&rsquo;s. Block headings are the small ones over an example, an exercise, sources, type
+                            definitions, pitfalls and each question.
                         </p>
                     </Description>
                 }
@@ -61,6 +63,15 @@ export function HeaderSizeFields() {
                         max={HEADING_SCALE_MAX}
                         step={HEADING_SCALE_STEP}
                         onSize={(value) => dispatch(headerScaleChanged({ level, value }))}
+                        badgeSize={
+                            level === "block"
+                                ? undefined
+                                : {
+                                      value: layers.headerBadgeSizes[level],
+                                      onChange: (value) => dispatch(badgeSizeChanged({ sizes: "headerSizes", level, value })),
+                                      sign: LEVEL_PREFIXES[index],
+                                  }
+                        }
                         follows={headerFollows(layers, level)}
                         onDefault={() => dispatch(defaultTicked({ sizes: "headerSizes", level }))}
                     />
@@ -70,7 +81,7 @@ export function HeaderSizeFields() {
     );
 }
 
-/** The rows of the contents menu: a size and a weight for each level's title. Only the Menu tab has them. */
+/** The rows of the contents menu: a title size, a badge size and a weight for each level. Only the Menu tab has them. */
 export function ItemSizeFields() {
     const dispatch = useAppDispatch();
     const layers = useAppSelector((state) => state.fontSettings.current);
@@ -83,8 +94,8 @@ export function ItemSizeFields() {
                 about={
                     <Description name="About menu item sizes">
                         <p className="field-note">
-                            The titles of the contents menu, level by level. The badges keep their size, and the headers on the
-                            lesson pages don&rsquo;t change.
+                            The contents menu, level by level: each title and badge has its own size. Quizzes and Interview
+                            Questions badges go with the sections. The headers on the lesson pages don&rsquo;t change.
                         </p>
                     </Description>
                 }
@@ -103,6 +114,11 @@ export function ItemSizeFields() {
                         max={HEADING_SCALE_MAX}
                         step={HEADING_SCALE_STEP}
                         onSize={(value) => dispatch(itemScaleChanged({ level, value }))}
+                        badgeSize={{
+                            value: layers.itemBadgeSizes[level],
+                            onChange: (value) => dispatch(badgeSizeChanged({ sizes: "itemSizes", level, value })),
+                            sign: LEVEL_PREFIXES[index],
+                        }}
                         follows={itemFollows(layers, level)}
                         onDefault={() => dispatch(defaultTicked({ sizes: "itemSizes", level }))}
                     />

@@ -18,6 +18,8 @@ interface FontControlProps {
     max: number;
     step: number;
     onSize: (size: number) => void;
+    /** A second slider, for the badge's size apart from the text's. */
+    badgeSize?: { value: number; onChange: (size: number) => void; sign: string };
     /** Whether its size and weight are the default ones. Left out where there is no default to show. */
     follows?: boolean;
     /** Puts the default size and weight back. */
@@ -33,6 +35,7 @@ const TITLE_EM = 0.88;
  */
 export function FontControl(props: FontControlProps) {
     const { title, badge, font, weight, onWeight, size, min, max, step, onSize, follows, onDefault } = props;
+    const { badgeSize } = props;
     const id = useId();
     const shown = resolveWeight(font, weight);
     const look = { fontFamily: font.stack, fontWeight: shown.weight, WebkitTextStrokeWidth: shown.stroke };
@@ -87,6 +90,22 @@ export function FontControl(props: FontControlProps) {
                     more="A+"
                     shown={`${size}%`}
                 />
+                {badgeSize && (
+                    <StepSlider
+                        id={`${id}-badge`}
+                        label={`${title} badge size`}
+                        min={min}
+                        max={max}
+                        step={step}
+                        value={badgeSize.value}
+                        onChange={badgeSize.onChange}
+                        lessLabel={`Smaller ${title.toLowerCase()} badge size`}
+                        moreLabel={`Larger ${title.toLowerCase()} badge size`}
+                        less={<span className="badge-sign">{`${badgeSize.sign}\u2212`}</span>}
+                        more={<span className="badge-sign">{`${badgeSize.sign}+`}</span>}
+                        shown={`${badgeSize.value}%`}
+                    />
+                )}
             </div>
         </Tag>
     );

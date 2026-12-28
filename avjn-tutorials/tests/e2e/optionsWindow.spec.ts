@@ -31,7 +31,7 @@ test("The Menu example stays pinned above the sliders and follows them", async (
     const badge = preview.locator(".level-label").first();
     const size = (await badge.boundingBox())!.height;
     for (let i = 0; i < 6; i++) {
-        await dialog.getByRole("button", { name: "Smaller menu badges" }).click();
+        await dialog.getByRole("button", { name: "Smaller module badge size" }).click();
     }
     expect((await badge.boundingBox())!.height).toBeLessThan(size);
 
@@ -84,6 +84,20 @@ test("The Menu example is resized by its bar, and the item sizes size its rows",
     // The title grows alone: no badge does.
     expect([await size(module), await size(lesson)]).toEqual(sizes);
     expect(await size(title)).toBeCloseTo(titleSize * 1.2, 1);
+
+    // A level's badge size changes its own badge and nothing else.
+    for (let i = 0; i < 4; i++) {
+        await dialog.getByRole("button", { name: "Larger lesson badge size" }).click();
+    }
+    expect(await size(lesson)).toBeCloseTo(sizes[1] * 1.2, 1);
+    expect(await size(module)).toBe(sizes[0]);
+    expect(await size(title)).toBeCloseTo(titleSize * 1.2, 1);
+
+    // "Same as default" covers the badge's slider too.
+    const box = dialog.getByRole("group", { name: "Lesson", exact: true }).getByRole("checkbox");
+    await expect(box).not.toBeChecked();
+    await box.click();
+    expect(await size(lesson)).toBe(sizes[1]);
 
     await dialog.getByRole("tab", { name: "Contents" }).click();
     await expect(dialog.getByRole("group", { name: "Headers" })).toBeVisible();

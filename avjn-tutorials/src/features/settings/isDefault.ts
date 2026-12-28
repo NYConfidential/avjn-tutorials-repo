@@ -5,6 +5,7 @@
 import fontSettingsReducer, {
     type DefaultTarget,
     defaultTicked,
+    effectiveBadgeSize,
     effectiveHeaderSize,
     effectiveHeaderWeight,
     effectiveItemSize,
@@ -25,7 +26,11 @@ export function isDefault(layers: FontLayers, target: DefaultTarget): boolean {
         const { sizes, level } = target;
         const size = sizes === "headerSizes" ? effectiveHeaderSize : effectiveItemSize;
         const weight = sizes === "headerSizes" ? effectiveHeaderWeight : effectiveItemWeight;
-        return size(layers, level) === size(reset, level) && weight(layers, level) === weight(reset, level);
+        return (
+            size(layers, level) === size(reset, level) &&
+            effectiveBadgeSize(layers, sizes, level) === effectiveBadgeSize(reset, sizes, level) &&
+            weight(layers, level) === weight(reset, level)
+        );
     }
 
     const { scope, fields } = target;
