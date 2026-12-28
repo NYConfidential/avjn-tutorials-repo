@@ -48,3 +48,35 @@ test("a phone's header closes when Search opens", async ({ page }) => {
     await expect(page.locator(".page-search .searchbox-card")).toBeInViewport();
     await expect(page.getByRole("button", { name: "App buttons" })).toHaveAttribute("aria-expanded", "false");
 });
+
+test("a tap anywhere on a phone's bar but the menu button opens and closes the header", async ({ page }) => {
+    test.skip((page.viewportSize()?.width ?? 0) > 600, "wider screens keep the buttons beside the title");
+    await openPlace(page, "3.2.2");
+    const header = page.locator(".app-header");
+    const search = header.getByRole("button", { name: "Search", exact: true });
+    const width = page.viewportSize()!.width;
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await expect(search).toBeHidden();
+
+    // The empty space at the right edge, and just past the menu's area on the left.
+    for (const x of [width - 2, 55]) {
+        await page.touchscreen.tap(x, 3);
+        await expect(search).toBeVisible();
+        await page.touchscreen.tap(x, 3);
+        await expect(search).toBeHidden();
+    }
+
+    // The space beside the buttons does nothing.
+    await page.touchscreen.tap(width - 2, 3);
+    await expect(search).toBeVisible();
+    await page.touchscreen.tap(2, 70);
+    await page.touchscreen.tap(width - 2, 70);
+    await expect(search).toBeVisible();
+    await page.touchscreen.tap(width - 2, 3);
+
+    // Well to the right of its icon, the menu button still has the tap.
+    await expect(page.locator("#app-sidebar")).toBeHidden();
+    await page.touchscreen.tap(50, 14);
+    await expect(page.locator("#app-sidebar")).toBeVisible();
+    await expect(search).toBeHidden();
+});

@@ -7,8 +7,8 @@ const CLOSING = 68;
 
 /**
  * On phones the header is one bar at the top of the screen, with its buttons in a second row. The row is open when a
- * tutorial opens, closes on the first scroll and then stays closed, on every page and at its top, until ▾ or the title
- * is tapped. The browser's scroll anchoring keeps the text still as the row goes. Wider screens show no ▾, and the
+ * tutorial opens, closes on the first scroll and then stays closed, on every page and at its top, until the bar is
+ * tapped anywhere but the menu button (the title and ▾ fill the rest of it). The browser's scroll anchoring keeps the text still as the row goes. Wider screens show no ▾, and the
  * class set here does nothing there.
  */
 export default function HeaderMore() {
