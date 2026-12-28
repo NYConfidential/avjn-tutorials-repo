@@ -18,7 +18,7 @@ interface NodeBase {
 
 export interface BranchNode extends NodeBase {
     level: BranchLevel;
-    /** A lesson's goal, one sentence shown on its overview page. */
+    /** A lesson's goal in one sentence. Kept in the content, not shown in the app. */
     goal?: string;
     children: ContentNode[];
 }

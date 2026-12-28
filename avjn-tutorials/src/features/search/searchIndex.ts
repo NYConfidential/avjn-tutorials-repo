@@ -60,10 +60,6 @@ function contentPassages(content: ModuleContent, quickQuiz: boolean, into: Map<s
             return;
         }
 
-        if (node.goal) {
-            into.set(node.id, [{ field: "text", text: plain(node.goal) }]);
-        }
-
         node.children.forEach(visit);
     }
 

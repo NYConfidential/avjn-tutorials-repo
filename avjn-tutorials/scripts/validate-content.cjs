@@ -11,7 +11,7 @@
 //     question needs a stable ID, a correct answer, an explanation, and relatedIds that exist in the module
 //   - a comment at the end of a line of code in an example that isn't C# (XML, shell, text): a comment that explains
 //     code goes on its own line above it. C# examples are checked by npm run format:csharp:check instead.
-//   - a lesson without a goal, the sentence its overview page shows
+//   - a lesson without a goal, the one sentence that says what it is for
 //   - in a tutorial with topicPractice, a quiz or interview question whose topicId isn't a topic of the module, or a
 //     topic left without a quiz or questions in a module's file; in other tutorials, any topicId
 //   - a module marked outlineOnly that has written lessons, or one that isn't and has none

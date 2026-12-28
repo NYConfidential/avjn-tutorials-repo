@@ -266,7 +266,7 @@ export function LessonPage({ onPick, openMenu }: { onPick: () => void; openMenu:
                         )}
                     </>
                 ) : (
-                    <LessonOverview lesson={lesson} goal={node.goal} onPick={onPick} />
+                    <LessonOverview lesson={lesson} onPick={onPick} />
                 )}
                 <PageCheck page={selected} />
                 <PageNav current={selected} onPick={onPick} />

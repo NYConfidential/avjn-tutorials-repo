@@ -51,9 +51,10 @@ describe("LessonPage", () => {
         expect(selected(store)).toBe("2");
     });
 
-    it("shows a lesson's goal and topics, with its title leading back to the module", () => {
+    it("shows a lesson's topics without its goal, with its title leading back to the module", () => {
         const { store } = open("1.1");
-        expect(screen.getByText("Know your values.")).toBeInTheDocument();
+        expect(screen.queryByText("Know your values.")).not.toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Topics" })).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Values" }));
         expect(selected(store)).toBe("1");
     });
