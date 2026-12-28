@@ -47,10 +47,11 @@ describe("Set as default", () => {
     });
 
     it("shows the menu's badge size as 100% once saved", () => {
-        const state = run(badgeSizeChanged(70), baseSaved("menu"));
+        const state = run(badgeSizeChanged({ sizes: "itemSizes", level: "topic", value: 70 }), baseSaved("menu"));
 
-        expect(state.current.badgeSize).toBe(100);
-        expect(effectiveBadgeSize(state.defaults)).toBe(70);
+        expect(state.current.itemBadgeSizes.topic).toBe(100);
+        expect(effectiveBadgeSize(state.defaults, "itemSizes", "topic")).toBe(70);
+        expect(effectiveBadgeSize(state.defaults, "itemSizes", "module")).toBe(100);
     });
 
     it("saves the header sizes with the Contents tab", () => {

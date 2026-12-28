@@ -87,7 +87,6 @@ export function settingChanges(before: FontLayers, after: FontLayers, voiceName:
     add("Dark background color", (l) => (l.backDark === "auto" ? "Same as light" : backColorName(l.backDark)));
     FONT_GROUP_IDS.forEach(addFont);
     add("Menu row spacing", (l) => `${effectiveRowSpacing(l)}%`);
-    add("Menu badge font size", (l) => `${effectiveBadgeSize(l)}%`);
     add("Long lines", (l) => CODE_LINES_LABELS[l.codeLines].label);
     add("Format code for", (l) => `${Math.round((l.codeWidth * 100) / FACTORY_CODE_WIDTH)}%`);
     add("Output comments", (l) => CODE_COMMENTS_LABELS[l.outputComments].label);
@@ -96,6 +95,10 @@ export function settingChanges(before: FontLayers, after: FontLayers, voiceName:
     add("Fit to screen", (l) => onOff(l.fitScreen));
     CONTENT_LEVELS.forEach((level) => add(`${LEVEL_NAMES[level]} menu item font size`, (l) => `${effectiveItemSize(l, level)}%`));
     HEADER_LEVELS.forEach((level) => add(`${headerName(level)} header font size`, (l) => `${effectiveHeaderSize(l, level)}%`));
+    CONTENT_LEVELS.forEach((level) => {
+        add(`${LEVEL_NAMES[level]} menu badge size`, (l) => `${effectiveBadgeSize(l, "itemSizes", level)}%`);
+        add(`${LEVEL_NAMES[level]} header badge size`, (l) => `${effectiveBadgeSize(l, "headerSizes", level)}%`);
+    });
     CONTENT_LEVELS.forEach((level) =>
         add(`${LEVEL_NAMES[level]} menu item weight`, (l) => WEIGHT_NAMES[effectiveItemWeight(l, level)]),
     );

@@ -2,6 +2,7 @@ import { strongWeight } from "./fonts";
 import {
     CONTENT_LEVELS,
     effectiveScale,
+    everyLevel,
     factoryFontLayers,
     FONT_FIELDS,
     FONT_GROUP_IDS,
@@ -67,15 +68,15 @@ function parseBase(raw: StoredLayers | undefined): FontChoices {
         }
     }
     base.contentWidth = normaliseUnit(raw?.contentWidth, 100);
-    for (const key of ["headerSizes", "itemSizes"] as const) {
-        const sizes: Partial<Record<string, unknown>> = withBlock(raw?.[key]) ?? {};
+    for (const key of ["headerSizes", "itemSizes", "headerBadgeSizes", "itemBadgeSizes"] as const) {
+        const common = key === "itemBadgeSizes" ? everyLevel(raw?.badgeSize) : undefined;
+        const sizes: Partial<Record<string, unknown>> = withBlock(raw?.[key] ?? common) ?? {};
         for (const level of HEADER_LEVELS) {
             base[key][level] = normaliseUnit(sizes[level], 100);
         }
     }
     base.speechRate = normaliseUnit(raw?.speechRate, 1);
     base.rowSpacing = normaliseUnit(raw?.rowSpacing, 100);
-    base.badgeSize = normaliseUnit(raw?.badgeSize, 100);
     return base;
 }
 

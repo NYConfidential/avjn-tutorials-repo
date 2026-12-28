@@ -1,13 +1,7 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { StepSlider } from "../../components/StepSlider";
 import { Tag } from "../../components/Tag";
-import {
-    badgeSizeChanged,
-    ROW_SPACING_MAX,
-    ROW_SPACING_MIN,
-    ROW_SPACING_STEP,
-    rowSpacingChanged,
-} from "../settings/fontSettingsSlice";
+import { ROW_SPACING_MAX, ROW_SPACING_MIN, ROW_SPACING_STEP, rowSpacingChanged } from "../settings/fontSettingsSlice";
 import { CustomMark } from "./CustomMark";
 import { useId } from "react";
 
@@ -41,24 +35,6 @@ function PercentField({ label, lessLabel, moreLabel, value, onChange }: PercentF
                 shown={`${value}%`}
             />
         </div>
-    );
-}
-
-/** The size of the contents menu's badges. Only the Menu tab has it; the sample above shows it. */
-export function BadgeSizeField() {
-    const dispatch = useAppDispatch();
-    const size = useAppSelector((state) => state.fontSettings.current.badgeSize);
-
-    return (
-        <Tag name="BadgeSizeField">
-            <PercentField
-                label="Badge font size"
-                lessLabel="Smaller menu badges"
-                moreLabel="Larger menu badges"
-                value={size}
-                onChange={(value) => dispatch(badgeSizeChanged(value))}
-            />
-        </Tag>
     );
 }
 

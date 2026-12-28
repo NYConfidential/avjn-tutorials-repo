@@ -185,8 +185,10 @@ export interface FontChoices {
     itemSizes: HeaderSizes;
     /** The space between the rows of the contents menu, on the Menu tab alone. */
     rowSpacing: number;
-    /** The size of the contents menu's badges, as a percentage of the usual, on the Menu tab alone. */
-    badgeSize: number;
+    /** The size of each level's badges in the contents menu, apart from the titles; Menu tab alone. */
+    itemBadgeSizes: HeaderSizes;
+    /** The size of each level's badges in the lesson headers, apart from the titles; Contents tab alone. */
+    headerBadgeSizes: HeaderSizes;
     /** The weight of each level's lesson headers, on the Contents tab alone. */
     headerWeights: LevelWeights;
     /** The weight of each level's rows in the contents menu, on the Menu tab alone. */
@@ -258,7 +260,12 @@ export const factoryAppSettings: FontGroupSettings = { font: "system", scale: 10
 export type StoredChoices = Partial<Record<keyof FontChoices, unknown>> & {
     /** One weight for all the headers, before each level had its own. */
     headerWeight?: unknown;
+    /** One size for all the menu's badges, before each level had its own. */
+    badgeSize?: unknown;
 };
+
+/** The one old badge size, given to every level. */
+export const everyLevel = (value: unknown) => Object.fromEntries(HEADER_LEVELS.map((level) => [level, value]));
 
 /** A dark theme's color; one never stored still follows the light theme's. */
 const darkColor = (raw: unknown, normalise: (value: unknown) => string) =>
@@ -304,7 +311,11 @@ export const SETTINGS: Settings = {
     apiWait: { tab: "app", read: (raw) => normaliseApiWait(raw.apiWait) },
     menu: { tab: "menu", read: (raw) => normaliseOverrides("menu", raw.menu as FontOverrides | undefined) },
     rowSpacing: { tab: "menu", read: (raw) => normaliseRowSpacing(raw.rowSpacing) },
-    badgeSize: { tab: "menu", read: (raw) => normaliseRowSpacing(raw.badgeSize) },
+    itemBadgeSizes: {
+        tab: "menu",
+        read: (raw) => normaliseHeaderSizes(raw.itemBadgeSizes ?? everyLevel(raw.badgeSize)),
+    },
+    headerBadgeSizes: { tab: "content", read: (raw) => normaliseHeaderSizes(raw.headerBadgeSizes) },
     // Sizes saved under the older names were measured differently, so they are left behind.
     itemSizes: { tab: "menu", read: (raw) => normaliseHeaderSizes(raw.itemSizes) },
     itemWeights: { tab: "menu", read: (raw) => normaliseLevelWeights(raw.itemWeights) },
@@ -494,6 +505,14 @@ export function effectiveItemSize(layers: FontLayers, level: HeaderLevel): numbe
     return scaled(layers.base.itemSizes[level], layers.itemSizes[level]);
 }
 
+/** Where the badge sizes that go with each group of title sizes are kept. */
+const BADGE_KEYS = { headerSizes: "headerBadgeSizes", itemSizes: "itemBadgeSizes" } as const;
+
+export function effectiveBadgeSize(layers: FontLayers, sizes: keyof typeof BADGE_KEYS, level: HeaderLevel): number {
+    const key = BADGE_KEYS[sizes];
+    return scaled(layers.base[key][level], layers[key][level]);
+}
+
 /** What a level's headers are drawn with: its own weight, or the Application's. */
 export function effectiveHeaderWeight(layers: FontLayers, level: HeaderLevel): number {
     return nearestWeight(layers.app.weight + (layers.headerWeights[level] ?? 0));
@@ -517,6 +536,7 @@ function toDefault(layers: FontLayers, target: DefaultTarget) {
         const { sizes, level } = target;
         const weights = sizes === "headerSizes" ? "headerWeights" : "itemWeights";
         layers[sizes][level] = 100;
+        layers[BADGE_KEYS[sizes]][level] = 100;
         const saved = layers.base[weights][level];
         delete layers[weights][level];
         if (saved !== undefined) {
@@ -539,10 +559,6 @@ function toDefault(layers: FontLayers, target: DefaultTarget) {
 
 export function effectiveRowSpacing(layers: FontLayers): number {
     return scaled(layers.base.rowSpacing, layers.rowSpacing);
-}
-
-export function effectiveBadgeSize(layers: FontLayers): number {
-    return scaled(layers.base.badgeSize, layers.badgeSize);
 }
 
 export function effectiveSpeechRate(layers: FontLayers): number {
@@ -609,7 +625,8 @@ function fromBase(base: FontChoices): FontChoices {
     choices.itemSizes = normaliseHeaderSizes(undefined);
     choices.speechRate = FACTORY_SPEECH_RATE;
     choices.rowSpacing = 100;
-    choices.badgeSize = 100;
+    choices.itemBadgeSizes = normaliseHeaderSizes(undefined);
+    choices.headerBadgeSizes = normaliseHeaderSizes(undefined);
     return choices;
 }
 
@@ -736,8 +753,9 @@ const fontSettingsSlice = createSlice({
         rowSpacingChanged(state, action: PayloadAction<number>) {
             state.current.rowSpacing = normaliseRowSpacing(action.payload);
         },
-        badgeSizeChanged(state, action: PayloadAction<number>) {
-            state.current.badgeSize = normaliseRowSpacing(action.payload);
+        badgeSizeChanged(state, action: PayloadAction<{ sizes: keyof typeof BADGE_KEYS; level: ContentLevel; value: number }>) {
+            const { sizes, level, value } = action.payload;
+            state.current[BADGE_KEYS[sizes]][level] = normaliseHeadingScale(value);
         },
         headerWeightChanged(state, action: PayloadAction<{ level: HeaderLevel; value: number }>) {
             const { level, value } = action.payload;
@@ -816,15 +834,16 @@ const fontSettingsSlice = createSlice({
             }
             if (tab === "menu") {
                 next.rowSpacing = effectiveRowSpacing(current);
-                next.badgeSize = effectiveBadgeSize(current);
                 for (const level of CONTENT_LEVELS) {
                     next.itemSizes[level] = effectiveItemSize(current, level);
+                    next.itemBadgeSizes[level] = effectiveBadgeSize(current, "itemSizes", level);
                 }
             }
             if (tab === "content") {
                 next.contentWidth = effectiveWidth(current);
                 for (const level of HEADER_LEVELS) {
                     next.headerSizes[level] = effectiveHeaderSize(current, level);
+                    next.headerBadgeSizes[level] = effectiveBadgeSize(current, "headerSizes", level);
                 }
             }
             copyKeys(next, current.base, TAB_KEYS[tab]);

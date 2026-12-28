@@ -1,6 +1,7 @@
 import {
     baseSaved,
     defaultTicked,
+    effectiveBadgeSize,
     effectiveHeaderSize,
     effectiveHeaderWeight,
     effectiveItemSize,
@@ -111,6 +112,19 @@ describe("settings saved before each level had its own weight", () => {
 
         expect(effectiveItemSize(layers, "module")).toBe(110);
         expect(layers.menu.scale).toBeUndefined();
+    });
+});
+
+describe("the one badge size saved before each level had its own", () => {
+    beforeEach(() => localStorage.clear());
+
+    it("starts every menu level, and leaves the page headers alone", () => {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ badgeSize: 120, base: { badgeSize: 80 }, differences: true }));
+        const { current } = loadFontSettings();
+
+        expect(effectiveBadgeSize(current, "itemSizes", "module")).toBe(96);
+        expect(effectiveBadgeSize(current, "itemSizes", "subsection")).toBe(96);
+        expect(effectiveBadgeSize(current, "headerSizes", "module")).toBe(100);
     });
 });
 

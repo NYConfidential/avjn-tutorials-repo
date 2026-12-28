@@ -105,11 +105,12 @@ export function useApplyFontSettings() {
         // App.css picks one for each header.
         // Added above and below each row of the contents menu; each 10% is a pixel.
         style.setProperty("--row-space", `${(effectiveRowSpacing(layers) - 100) / 10}px`);
-        style.setProperty("--badge-scale", String(effectiveBadgeSize(layers) / 100));
         // --item-1 to --item-5 size each level's rows in the contents menu in the same way; levelMenu.css reads them.
         HEADER_LEVELS.forEach((level, index) => {
             style.setProperty(`--head-${index + 1}`, String(effectiveHeaderSize(layers, level) / 100));
             style.setProperty(`--item-${index + 1}`, String(effectiveItemSize(layers, level) / 100));
+            style.setProperty(`--head-badge-${index + 1}`, String(effectiveBadgeSize(layers, "headerSizes", level) / 100));
+            style.setProperty(`--item-badge-${index + 1}`, String(effectiveBadgeSize(layers, "itemSizes", level) / 100));
             setWeight(style, `head-${index + 1}`, contentFont, effectiveHeaderWeight(layers, level));
             const menuFont = findFont(fontsFor("menu"), menu.font);
             setWeight(style, `item-${index + 1}`, menuFont, effectiveItemWeight(layers, level));
