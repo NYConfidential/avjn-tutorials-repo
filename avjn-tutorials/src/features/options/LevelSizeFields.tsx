@@ -70,7 +70,7 @@ export function HeaderSizeFields() {
     );
 }
 
-/** The rows of the contents menu: a size and a weight for each level's title and badge. Only the Menu tab has them. */
+/** The rows of the contents menu: a size and a weight for each level's title. Only the Menu tab has them. */
 export function ItemSizeFields() {
     const dispatch = useAppDispatch();
     const layers = useAppSelector((state) => state.fontSettings.current);
@@ -83,8 +83,8 @@ export function ItemSizeFields() {
                 about={
                     <Description name="About menu item sizes">
                         <p className="field-note">
-                            The titles and badges of the contents menu, level by level, without changing the headers on the lesson
-                            pages.
+                            The titles of the contents menu, level by level. The badges keep their size, and the headers on the
+                            lesson pages don&rsquo;t change.
                         </p>
                     </Description>
                 }
