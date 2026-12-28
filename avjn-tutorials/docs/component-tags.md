@@ -51,6 +51,7 @@ nests itself, such as `TreeItem`, appears once.
 | `features/curriculum/TreeItem.tsx`         | TreeItem, Row, Toggle, Loading                                                                                                                                    |
 | `features/discuss/DiscussWithClaude.tsx`   | DiscussWithClaude, Button, Menu, MenuItem                                                                                                                         |
 | `features/home/HomePage.tsx`               | HomePage, Header, TutorialCard                                                                                                                                    |
+| `features/layout/HeaderMore.tsx`           | HeaderMore                                                                                                                                                        |
 | `features/layout/Splitter.tsx`             | Splitter                                                                                                                                                          |
 | `features/lessons/BackToTop.tsx`           | BackToTop                                                                                                                                                         |
 | `features/lessons/LessonOverview.tsx`      | LessonOverview, TopicLink                                                                                                                                         |
