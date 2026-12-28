@@ -214,8 +214,8 @@ function DensityField() {
                             step={DENSITY_SCALE_STEP}
                             value={scale}
                             onChange={resize}
-                            lessLabel="Smaller controls"
-                            moreLabel="Bigger controls"
+                            lessLabel="Smaller everything"
+                            moreLabel="Bigger everything"
                             shown={`${scale}%`}
                         />
                     </div>
@@ -227,11 +227,15 @@ function DensityField() {
 
 /** The window shows the new sizes at once, so this scrolls it to keep what is being used under the finger. */
 function holdStill(element: Element | null | undefined, change: () => void) {
-    const body = element?.closest(".dialog-body");
+    const body = element?.closest<HTMLElement>(".dialog-body");
     const top = element?.getBoundingClientRect().top ?? 0;
     change();
     if (element && body) {
-        requestAnimationFrame(() => (body.scrollTop += element.getBoundingClientRect().top - top));
+        // The window may be zoomed: scrollTop counts its own pixels, the box's top the screen's.
+        requestAnimationFrame(() => {
+            const zoom = body.getBoundingClientRect().height / body.offsetHeight || 1;
+            body.scrollTop += (element.getBoundingClientRect().top - top) / zoom;
+        });
     }
 }
 

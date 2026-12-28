@@ -3,6 +3,8 @@ import {
     codeLinesChanged,
     colorChanged,
     contentWidthChanged,
+    densityChanged,
+    densityScaleChanged,
     fontChanged,
     scaleChanged,
     speechRateChanged,
@@ -35,6 +37,13 @@ describe("useApplyFontSettings", () => {
 
         expect(root.style.zoom).toBe("1.2");
         expect(variable("--code-scale")).toBe("0.75");
+        expect(variable("--font-scale")).toBe("1");
+    });
+
+    it("zooms everything by Custom density, on top of the Application size", () => {
+        applied(scaleChanged({ scope: "app", value: 120 }), densityChanged("custom"), densityScaleChanged(50));
+
+        expect(root.style.zoom).toBe("0.6");
         expect(variable("--font-scale")).toBe("1");
     });
 

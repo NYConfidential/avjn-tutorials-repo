@@ -38,8 +38,8 @@ export const LINE_MAX = 5;
 export const FACTORY_BORDERS = 1;
 
 function normaliseLine(raw: unknown, usual: number): number {
-    const value = Math.round(Number(raw ?? usual));
-    return Number.isFinite(value) ? Math.min(LINE_MAX, Math.max(0, value)) : usual;
+    const value = Number(raw ?? usual);
+    return value >= 0 && value <= LINE_MAX ? Math.round(value) : usual;
 }
 
 /** How tight the controls and spacing are; "auto" goes by touch or mouse. */
@@ -821,11 +821,12 @@ const fontSettingsSlice = createSlice({
                 state.current.itemWeights[level] = difference;
             }
         },
+        // The sliders hold to 0 to 5, and what is saved is read through normaliseLine.
         bordersChanged(state, action: PayloadAction<number>) {
-            state.current.borders = normaliseLine(action.payload, FACTORY_BORDERS);
+            state.current.borders = action.payload;
         },
         emphasisChanged(state, action: PayloadAction<number | null>) {
-            state.current.emphasis = action.payload === null ? null : normaliseLine(action.payload, 0);
+            state.current.emphasis = action.payload;
         },
         densityChanged(state, action: PayloadAction<Density>) {
             state.current.density = action.payload;

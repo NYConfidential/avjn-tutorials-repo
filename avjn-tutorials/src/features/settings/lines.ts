@@ -75,7 +75,23 @@ function rewriteSheets() {
 let watching = false;
 
 /** Rewrites the sheets loaded so far, and each one that comes later with a part of the app. */
-export function drawLines() {
+export function drawLines(borders: number, emphasis: number | null) {
+    const root = document.documentElement;
+    const line = borders === 1 ? null : borders;
+    root.dataset.lines = "";
+
+    for (const [name, value] of [
+        ["--line", line === null ? null : `${line}px`],
+        ["--grow", line === null ? null : `${2 * (line - 1)}px`],
+        ["--emphasis", emphasis === null ? null : `${emphasis}px`],
+    ] as const) {
+        if (value === null) {
+            root.style.removeProperty(name);
+        } else {
+            root.style.setProperty(name, value);
+        }
+    }
+
     rewriteSheets();
     if (watching) {
         return;

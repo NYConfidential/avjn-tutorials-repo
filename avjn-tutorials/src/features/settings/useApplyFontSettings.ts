@@ -56,23 +56,10 @@ export function useApplyFontSettings() {
 
     const { borders, emphasis } = layers;
 
-    // Unset, each line keeps the width the style sheets give it; lines.ts is loaded only once one is moved.
+    // Unmoved, each line keeps the width the style sheets give it; lines.ts is loaded only once one is moved.
     useEffect(() => {
-        const style = document.documentElement.style;
-        const line = borders === 1 ? null : borders;
-        for (const [name, value] of [
-            ["--line", line === null ? null : `${line}px`],
-            ["--grow", line === null ? null : `${2 * (line - 1)}px`],
-            ["--emphasis", emphasis === null ? null : `${emphasis}px`],
-        ] as const) {
-            if (value === null) {
-                style.removeProperty(name);
-            } else {
-                style.setProperty(name, value);
-            }
-        }
-        if (line !== null || emphasis !== null) {
-            void import("./lines").then(({ drawLines }) => drawLines());
+        if (borders !== 1 || emphasis !== null || document.documentElement.dataset.lines) {
+            void import("./lines").then(({ drawLines }) => drawLines(borders, emphasis));
         }
     }, [borders, emphasis]);
 
@@ -115,7 +102,9 @@ export function useApplyFontSettings() {
         // own size is set relative to it and its text ends up the size its slider says. A phone has no width to spare,
         // so there the page only ever shrinks; above 100% the text alone grows.
         const zoom = window.matchMedia?.(PHONE_QUERY).matches ? Math.min(app.scale, 100) : app.scale;
-        style.zoom = String(zoom / 100);
+        // Custom density zooms on top of that, so it takes text and everything else with it.
+        const density = layers.density === "custom" ? layers.densityScale / 100 : 1;
+        style.zoom = String((zoom / 100) * density);
         style.setProperty("--ui-zoom", style.zoom);
         // The whole Application size, for the Options window, which cancels the zoom. On a phone over 100% it isn't in it.
         style.setProperty("--app-text", String(app.scale / 100));
