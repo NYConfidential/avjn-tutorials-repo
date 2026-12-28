@@ -15,8 +15,10 @@ const variable = (name: string) => document.documentElement.style.getPropertyVal
 
 function totals(hits: Hit[]) {
     const store = newStore();
+
     const view = (next: Hit[]) =>
         createElement(Provider, { store, children: createElement(MatchTotals, { hits: next, found: next }) });
+
     const { rerender } = render(view(hits));
     act(() => void vi.advanceTimersByTime(300));
     return { store, update: (next: Hit[]) => rerender(view(next)) };

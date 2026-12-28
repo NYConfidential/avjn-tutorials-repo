@@ -2,7 +2,14 @@ import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { FilterChoice, FilterGroup } from "../../components/searchBox/FilterChoice";
 import { type Filter, FilterDropdowns } from "../../components/searchBox/FilterDropdowns";
 import { Tag } from "../../components/Tag";
-import { optionsChanged, saveSearchOptions, type SearchOptions, type SearchScope, type WordPart } from "./searchSlice";
+import {
+    DEFAULT_OPTIONS,
+    optionsChanged,
+    saveSearchOptions,
+    type SearchOptions,
+    type SearchScope,
+    type WordPart,
+} from "./searchSlice";
 
 /** Where a search can look, in the order they are listed. */
 const PLACES = [
@@ -124,16 +131,17 @@ export function useSearchOptions(scope: SearchScope) {
         },
     ];
 
-    const summary = [
-        options.regex ? "Regex" : options.match === "any" ? match : part,
-        options.matchCase ? "Case sensitive" : "",
-        scope === "all" && all ? "All" : "",
-    ]
-        .filter(Boolean)
-        .join(", ");
+    // One word for the bar, which has no room to list the choices: whether any of them has been changed.
+    const unchanged =
+        options.matchCase === DEFAULT_OPTIONS.matchCase &&
+        options.regex === DEFAULT_OPTIONS.regex &&
+        options.part === DEFAULT_OPTIONS.part &&
+        options.match === DEFAULT_OPTIONS.match &&
+        PLACES.every(([place]) => looks(place));
 
     return {
-        summary,
+        label: scope === "page" ? "Page search options" : "Menu search options",
+        summary: unchanged ? "(default)" : "(modified)",
         content: (
             <Tag name="SearchFilters">
                 <FilterDropdowns filters={filters} />

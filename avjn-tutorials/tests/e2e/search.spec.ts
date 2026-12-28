@@ -66,6 +66,7 @@ test("over a lesson it searches that page first, then elsewhere", async ({ page 
     const phone = width <= 600;
     const options = page.locator(".searchbox-toggle");
     await expect(options).toHaveAttribute("aria-expanded", String(!phone));
+    await expect(options).toHaveText("Page search options(default)");
 
     // The row between ‹ and › asks for two characters until it has them.
     const hint = page.getByText(phone ? "Type 2+ characters" : "Type 2 or more characters.");
@@ -247,7 +248,7 @@ test("selected text offers Search in app, which searches for it", async ({ page 
 
 test("Menu Search stands in the header while the menu is beside the page, and trades places with Search", async ({ page }) => {
     await openPlace(page, "1.1.1");
-    const menuSearch = page.getByRole("button", { name: "Menu Search" });
+    const menuSearch = page.getByRole("button", { name: "Menu Search", exact: true });
 
     if ((page.viewportSize()?.width ?? 0) <= 800) {
         await expect(menuSearch).toHaveCount(0);

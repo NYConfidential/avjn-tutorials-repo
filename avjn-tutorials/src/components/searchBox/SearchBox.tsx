@@ -40,10 +40,10 @@ interface SearchBoxProps {
     /** Short notes under the status. */
     notes?: ReactNode;
     /**
-     * A bar that opens and closes the search options, such as FilterDropdowns. It says what is chosen, starts open
-     * while the box is empty, and closes when typing starts.
+     * A bar that opens and closes the search options, such as FilterDropdowns: its name, and a word on what is chosen.
+     * Except on a phone it starts open while the box is empty. It closes when typing starts.
      */
-    options?: { summary: string; content: ReactNode };
+    options?: { label: string; summary: string; content: ReactNode };
     /** Buttons that belong to what is searched, at the foot of the card. */
     footer?: ReactNode;
 }
@@ -215,7 +215,7 @@ export function SearchBox(props: SearchBoxProps) {
                                     aria-controls={open ? optionsId : undefined}
                                     onClick={() => setOpen(!open)}
                                 >
-                                    <span>Options</span>
+                                    <span>{props.options.label}</span>
                                     <span className="searchbox-summary">{props.options.summary}</span>
                                 </button>
                             </Tag>

@@ -29,7 +29,7 @@ function show(value = "", over: Partial<ComponentProps<typeof SearchBox>> = {}) 
                 minLength={2}
                 canStep
                 status="1 of 3"
-                options={{ summary: "Contains", content: <p>The options</p> }}
+                options={{ label: "Search options", summary: "(default)", content: <p>The options</p> }}
                 footer={<p>The footer</p>}
                 {...handlers}
                 onChange={(next) => {
@@ -57,7 +57,7 @@ describe("SearchBox", () => {
         expect(onChange).toHaveBeenCalledWith("ab");
         expect(screen.getByRole("status")).toHaveTextContent("1 of 3");
         expect(options()).not.toBeInTheDocument();
-        fireEvent.click(screen.getByRole("button", { name: /Options/ }));
+        fireEvent.click(screen.getByRole("button", { name: /options/ }));
         expect(options()).toBeInTheDocument();
     });
 
@@ -115,7 +115,7 @@ describe("SearchBox", () => {
         screenIs.phone = true;
         const { input } = show();
         expect(screen.queryByRole("button", { name: "Search: move to the top" })).not.toBeInTheDocument();
-        expect(screen.getByRole("button", { name: /Options/ })).toHaveAttribute("aria-expanded", "false");
+        expect(screen.getByRole("button", { name: /options/ })).toHaveAttribute("aria-expanded", "false");
         expect(screen.getByRole("status")).toHaveTextContent("Type 2+ characters");
         expect(screen.getByText("The footer")).toBeInTheDocument();
         fireEvent.change(input, { target: { value: "ab" } });
