@@ -1,6 +1,6 @@
 /**
  * Finds the cross-references written in tutorial prose, so the page can turn them into links. A reference is a badge
- * path: "M22", "M22.L3", "M2.L1.T3.S1.s2". scripts/check-refs.mjs fails on one written any other way.
+ * path: "M22", "M22.L3", "M2.L1.T3.S1.s2", or "M2.L1.T3.S1.p3" for a practice. scripts/check-refs.mjs fails on one written any other way.
  *
  * No imports: scripts/check-refs.mjs runs this file with Node to check every reference in the content.
  */
@@ -15,13 +15,16 @@ export interface Reference {
 export type Piece = string | Reference;
 
 const BADGES = ["M", "L", "T", "S", "s"];
-const PATTERN = /(?<![\w.])M\d+(?:\.L\d+(?:\.T\d+(?:\.S\d+(?:\.s\d+)?)?)?)?(?!\w)/g;
+const PATTERN = /(?<![\w.])M\d+(?:\.L\d+(?:\.T\d+(?:\.S\d+(?:\.[sp]\d+)?)?)?)?(?!\w)/g;
 
 export function badgePath(id: string): string {
-    return id
-        .split(".")
-        .map((part, i) => `${BADGES[i]}${part}`)
-        .join(".");
+    return (
+        id
+            .split(".")
+            // A practice's part already carries its letter.
+            .map((part, i) => (part.startsWith("p") ? part : `${BADGES[i]}${part}`))
+            .join(".")
+    );
 }
 
 /** The text cut into plain runs and the references between them. */
@@ -33,7 +36,7 @@ export function parseRefs(text: string): Piece[] {
         const found = match[0];
         pieces.push(text.slice(end, match.index));
         end = match.index + found.length;
-        pieces.push({ id: found.match(/\d+/g)!.join("."), text: found });
+        pieces.push({ id: found.match(/p?\d+/g)!.join("."), text: found });
     }
 
     pieces.push(text.slice(end));

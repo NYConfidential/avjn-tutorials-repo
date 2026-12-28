@@ -85,7 +85,7 @@ export function parseDeepLink(hash: string): DeepLinkTarget | null {
         return kind ? { page: "assessment", moduleId: pageId.split(".")[0], kind, anchorId: anchorId ?? null } : null;
     }
 
-    const nodeId = /^\d+(?:\.\d+)*(?:\.(?:quizzes|interview)(?![a-z]))?/.exec(path)?.[0];
+    const nodeId = /^\d+(?:\.\d+)*(?:\.p\d+|\.(?:quizzes|interview)(?![a-z]))?/.exec(path)?.[0];
     return nodeId ? { page: "lesson", anchorId: path, nodeId } : null;
 }
 

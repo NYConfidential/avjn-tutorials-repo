@@ -20,3 +20,10 @@ describe("parseRefs", () => {
         expect(badgePath("22.3.1")).toBe("M22.L3.T1");
     });
 });
+
+describe("references to practices", () => {
+    it("reads a practice's badge path and writes it back", () => {
+        expect(parseRefs("See M13.L2.T2.S1.p3.")).toEqual(["See ", { id: "13.2.2.1.p3", text: "M13.L2.T2.S1.p3" }, "."]);
+        expect(badgePath("13.2.2.1.p3")).toBe("M13.L2.T2.S1.p3");
+    });
+});
