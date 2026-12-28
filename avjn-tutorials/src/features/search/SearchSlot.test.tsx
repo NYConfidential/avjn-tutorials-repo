@@ -13,7 +13,7 @@ const search = { hits: [] } as unknown as MenuSearch;
 
 describe("SearchSlot", () => {
     it("shows its actions alone until the search opens, then in the card's foot", async () => {
-        const at = (open: boolean) => <SearchSlot open={open} search={search} actions={<p>Actions</p>} />;
+        const at = (open: boolean) => <SearchSlot open={open} search={search} found={[]} actions={<p>Actions</p>} />;
         const { rerender } = render(at(false));
         expect(screen.getByText("Actions")).toBeInTheDocument();
         expect(await screen.findByText("Totals")).toBeInTheDocument();

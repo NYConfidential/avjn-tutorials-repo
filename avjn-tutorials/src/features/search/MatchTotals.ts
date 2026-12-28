@@ -93,9 +93,10 @@ function useMatchTotals(hits: Hit[]) {
 }
 
 /** Loaded with the search cards, after the first screen, which is at its limit. */
-export function MatchTotals({ hits }: { hits: Hit[] }) {
+export function MatchTotals({ hits, found }: { hits: Hit[]; found: Hit[] }) {
     useMatchTotals(hits);
-    useElsewhereCount(hits);
+    // All that was found, not only what the menu shows: it shows none while the page is searched.
+    useElsewhereCount(found);
     useEnlargeCurrent();
     return null;
 }

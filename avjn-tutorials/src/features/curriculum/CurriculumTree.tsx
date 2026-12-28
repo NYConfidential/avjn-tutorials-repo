@@ -156,7 +156,12 @@ export function CurriculumTree({ modules, onPick }: Props) {
     return (
         <Tag name="CurriculumTree">
             <nav className="curriculum-tree" aria-label="Contents">
-                <SearchSlot open={searchOpen} search={search} actions={<BulkActions place="top" onSetAll={setAllOpen} />} />
+                <SearchSlot
+                    open={searchOpen}
+                    search={search}
+                    found={menuSearch.hits}
+                    actions={<BulkActions place="top" onSetAll={setAllOpen} />}
+                />
                 <ul
                     role="tree"
                     aria-label="Contents"

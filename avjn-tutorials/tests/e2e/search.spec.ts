@@ -76,7 +76,8 @@ test("over a lesson it searches that page first, then elsewhere", async ({ page 
     await expect(options).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByRole("status").filter({ hasText: /^1 of \d+/ })).toBeVisible();
     // Elsewhere stays between ‹ and ›, and ‹‹‹ › ››› go to the ends.
-    const elsewhere = page.getByRole("button", { name: /^Elsewhere \(\d+\)/ });
+    // It counts the matches in the rest of the tutorial, of which "the" has many.
+    const elsewhere = page.getByRole("button", { name: /^Elsewhere \([1-9]\d*\)/ });
     await expect(elsewhere).toBeVisible();
     await page.getByRole("button", { name: "Next match" }).click();
     await expect(page.getByRole("status").filter({ hasText: /^2 of \d+/ })).toBeVisible();
