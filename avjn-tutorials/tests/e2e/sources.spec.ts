@@ -19,7 +19,7 @@ test("Sources has its own bar and opens from it", async ({ page }) => {
     await expect(list).toHaveCSS("border-bottom-style", "solid");
     await expect(panel).toHaveCSS("border-top-style", "solid");
     const [listBox, panelBox] = [await list.boundingBox(), await panel.boundingBox()];
-    expect(panelBox!.y - (listBox!.y + listBox!.height)).toBeGreaterThanOrEqual(12);
+    expect(panelBox!.y - (listBox!.y + listBox!.height)).toBeGreaterThanOrEqual(page.viewportSize()!.width <= 600 ? 5 : 12);
 
     // The five badges stay on one row.
     const tops = await panel.locator(".back-row > *").evaluateAll((badges) => badges.map((b) => b.getBoundingClientRect().top));

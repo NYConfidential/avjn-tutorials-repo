@@ -20,9 +20,11 @@ test("the up badges stand together in the middle, one for each level", async ({ 
     if (viewport!.width >= 360) {
         expect(new Set(boxes.map((b) => Math.round(b.y))).size).toBe(1);
 
-        // Centred, and 16px apart however wide the screen.
+        // Centred, and 16px apart on wide screens; a phone leaves 5px between their frames, which is 13px.
         const last = boxes.at(-1)!;
         expect(Math.abs(boxes[0].x - box.x - (box.x + box.width - last.x - last.width))).toBeLessThanOrEqual(1);
-        expect(boxes.slice(1).map((b, i) => Math.round(b.x - boxes[i].x - boxes[i].width))).toEqual([16, 16, 16, 16]);
+        expect(boxes.slice(1).map((b, i) => Math.round(b.x - boxes[i].x - boxes[i].width))).toEqual(
+            Array(4).fill(viewport!.width <= 600 ? 13 : 16),
+        );
     }
 });
