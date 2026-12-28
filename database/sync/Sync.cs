@@ -39,7 +39,7 @@ class Design
     /// <summary>The columns that hold no field of the files: versions, dates and the hash of the files.</summary>
     public static string[] DatabaseOnly(string table) => table switch
     {
-        "Tutorial" => ["CreatedAt", "ContentVersion", "ChangedAt", "ContentHash", "ContentFiles"],
+        "Tutorial" => ["CreatedAt", "ContentVersion", "ChangedAt", "ContentHash"],
         "Module" => ["CreatedAt", "ContentVersion", "ChangedAt"],
         _ => ["CreatedAt"],
     };
@@ -1017,9 +1017,8 @@ class Comparison
     {
         // Only a changed one is written, so that the history holds no copies of the same row.
         const string update = """
-            UPDATE content.Tutorial SET ContentHash = @hash, ContentFiles = @files
-            WHERE TutorialKey = @tutorial
-              AND (ContentHash IS NULL OR ContentHash <> @hash OR ContentFiles IS NULL OR ContentFiles <> @files);
+            UPDATE content.Tutorial SET ContentHash = @hash
+            WHERE TutorialKey = @tutorial AND (ContentHash IS NULL OR ContentHash <> @hash);
 
             DELETE FROM content.TutorialFile
             WHERE TutorialKey = @tutorial
