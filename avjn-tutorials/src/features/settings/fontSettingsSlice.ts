@@ -66,7 +66,9 @@ export const FACTORY_CODE_FULL_SCREEN = true;
 /** How long, in seconds, the app waits for the API before it asks what to do; see app/data/apiWait.ts. */
 export const API_WAIT_MIN = 1;
 export const API_WAIT_MAX = 120;
-export const FACTORY_API_WAIT = 30;
+export const FACTORY_API_WAIT = 60;
+/** The usual wait before narration became a setting; saved along with everything else, so not a choice of its own. */
+const OLD_FACTORY_API_WAIT = 30;
 
 /** A stored wait made valid: a whole number of seconds within the box's limits; a missing one is the usual. */
 export function normaliseApiWait(raw: unknown): number {
@@ -215,6 +217,8 @@ export interface FontChoices {
     speechVoice: string;
     /** The seconds the app waits for the API, on the Application tab alone. */
     apiWait: number;
+    /** Whether lessons have Play buttons that read them aloud, on the Application tab alone. */
+    narration: boolean;
 }
 
 /**
@@ -308,7 +312,15 @@ export const SETTINGS: Settings = {
     exercisesRevision: { tab: "app", read: (raw) => normaliseRevision(raw.exercisesRevision) },
     speechRate: { tab: "app", read: (raw) => normaliseSpeechRate(raw.speechRate) },
     speechVoice: { tab: "app", read: (raw) => normaliseSpeechVoice(raw.speechVoice) },
-    apiWait: { tab: "app", read: (raw) => normaliseApiWait(raw.apiWait) },
+    apiWait: {
+        tab: "app",
+        // Settings saved without "narration" are older than the 60 seconds, so their 30 moves up to it.
+        read: (raw) =>
+            normaliseApiWait(
+                raw.narration === undefined && Number(raw.apiWait) === OLD_FACTORY_API_WAIT ? undefined : raw.apiWait,
+            ),
+    },
+    narration: { tab: "app", read: (raw) => raw.narration === true },
     menu: { tab: "menu", read: (raw) => normaliseOverrides("menu", raw.menu as FontOverrides | undefined) },
     rowSpacing: { tab: "menu", read: (raw) => normaliseRowSpacing(raw.rowSpacing) },
     itemBadgeSizes: {
@@ -797,6 +809,9 @@ const fontSettingsSlice = createSlice({
         apiWaitChanged(state, action: PayloadAction<number>) {
             state.current.apiWait = normaliseApiWait(action.payload);
         },
+        narrationChanged(state, action: PayloadAction<boolean>) {
+            state.current.narration = action.payload;
+        },
         speechVoiceChanged(state, action: PayloadAction<string>) {
             state.current.speechVoice = normaliseSpeechVoice(action.payload);
         },
@@ -897,6 +912,7 @@ export const {
     speechRateChanged,
     speechVoiceChanged,
     apiWaitChanged,
+    narrationChanged,
     defaultTicked,
     changesApplied,
     changesDiscarded,

@@ -6,7 +6,7 @@ import { ContentWidthField } from "./ContentWidthField";
 import { FontFields } from "./FontFields";
 import { HeaderSizeFields, ItemSizeFields } from "./LevelSizeFields";
 import { MenuPreview } from "./MenuPreview";
-import { ScopeHeading } from "./ScopeHeading";
+import { OptionsHelp } from "./OptionsHelp";
 
 export function GroupFields({ group }: { group: FontGroupId }) {
     const dispatch = useAppDispatch();
@@ -16,7 +16,7 @@ export function GroupFields({ group }: { group: FontGroupId }) {
     return (
         <Tag name="GroupFields">
             <>
-                <ScopeHeading scope={group} />
+                <OptionsHelp scope={group} />
                 {/* Above the settings, so that the whole sample is in view as soon as the tab opens. */}
                 {group === "menu" && <MenuPreview />}
                 <FontFields

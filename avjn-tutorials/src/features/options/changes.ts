@@ -74,6 +74,7 @@ export function settingChanges(before: FontLayers, after: FontLayers, voiceName:
     };
 
     add("Wait for API", (l) => `${l.apiWait} s`);
+    add("Narration", (l) => onOff(l.narration));
     addFont("app");
     add("Font size follows system", (l) => onOff(l.followSystemSize));
     add("Show examples", (l) => onOff(l.showExamples));

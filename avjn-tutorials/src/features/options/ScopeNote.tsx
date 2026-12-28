@@ -1,10 +1,9 @@
 import { useAppSelector } from "../../app/hooks";
 import { Tag } from "../../components/Tag";
-import { type FontScopeId, sameLayers } from "../settings/fontSettingsSlice";
-import { OptionsHelp } from "./OptionsHelp";
+import { sameLayers } from "../settings/fontSettingsSlice";
 
-/** Whether there are changes still to apply, and the tab's help. */
-export function ScopeNote({ scope }: { scope: FontScopeId }) {
+/** Whether there are changes still to apply. */
+export function ScopeNote() {
     const { current, applied } = useAppSelector((state) => state.fontSettings);
     const pending = !sameLayers(current, applied);
 
@@ -14,7 +13,6 @@ export function ScopeNote({ scope }: { scope: FontScopeId }) {
                 <p className={`font-defaults-note${pending ? " pending" : ""}`} role="status">
                     {pending ? "You have changes that aren\u2019t applied yet." : ""}
                 </p>
-                <OptionsHelp scope={scope} />
             </div>
         </Tag>
     );
