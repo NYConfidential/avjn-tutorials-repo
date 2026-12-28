@@ -27,7 +27,9 @@ test("searches everywhere by default and lists what is picked", async ({ page })
     await page.getByRole("searchbox").fill("class");
     await expect(page.getByRole("status").filter({ hasText: /^1 of \d+/ })).toBeVisible();
 
-    // The first match comes right under the search card, and the box keeps the cursor.
+    // The first match comes right under the search card, and stays there when the badges widen to take their counts.
+    // The box keeps the cursor.
+    await expect(page.locator("html")).toHaveAttribute("data-counting", "");
     await expect
         .poll(async () => {
             const card = await page.locator(".app-sidebar .searchbox-top").boundingBox();

@@ -9,6 +9,23 @@ const PAUSE_MS = 300;
 
 const PRACTICE = /\.(quizzes|interview)$/;
 
+/** The match a new search has brought flush under the menu's search card, if it is still there. */
+function flushMatch() {
+    const card = document.querySelector(".app-sidebar .searchbox-top");
+    const row = document.querySelector<HTMLElement>(".app-sidebar .hit-current");
+
+    return card && row && Math.abs(row.getBoundingClientRect().top - card.getBoundingClientRect().bottom) < 2 ? row : null;
+}
+
+/** Wider badges can wrap the titles above a match and push it down: this puts it back under the card. */
+function bringBack(row: HTMLElement) {
+    window.requestAnimationFrame(() => {
+        row.style.scrollMarginTop = "var(--search-height, 0px)";
+        row.scrollIntoView({ block: "start" });
+        row.style.scrollMarginTop = "";
+    });
+}
+
 /**
  * Adds up each item's matches with those of everything under it, for the counts in the badges. It also leaves in
  * --count-1 to --count-5 the widest badge's length at each level, so that a level's badges share one width. Quizzes and
@@ -47,6 +64,7 @@ function useMatchTotals(hits: Hit[]) {
             }
 
             const root = document.documentElement;
+            const flush = flushMatch();
             root.toggleAttribute("data-counting", hits.length > 0);
 
             for (let level = 1; level <= 5; level++) {
@@ -54,6 +72,10 @@ function useMatchTotals(hits: Hit[]) {
             }
 
             dispatch(matchesTotalled(totals));
+
+            if (flush) {
+                bringBack(flush);
+            }
         };
 
         latest.current = hits;
