@@ -8,7 +8,6 @@ import { type AssessmentKind, assessmentNodeId, type InterviewFile, type QuizFil
 import type { CurriculumModule } from "../../types/curriculum";
 import { nodeSelected, practiceFromSet } from "../curriculum/curriculumSlice";
 import { closePanel } from "../navigation/history";
-import { levelLabel } from "../outline/levelLabels";
 import { FromFilesNote } from "./FromFilesNote";
 import { PracticePanel } from "./PracticePanel";
 import { formatScore } from "./scoring";
@@ -166,7 +165,6 @@ export function TopicPractice({ module, topicId, topicTitle }: Props) {
                                         open={openKind === kind}
                                         title={`${NAMES[kind]}: ${topicTitle}`}
                                         fromTop={selectedNodeId === id && !from}
-                                        backTo={levelLabel(from ?? topicId)}
                                         onClose={() => {
                                             if (openKind === kind) {
                                                 closePanel(topicId, dispatch);
