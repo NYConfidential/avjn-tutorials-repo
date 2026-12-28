@@ -110,11 +110,14 @@ function useEntries(scope: FontScopeId): Entry[] {
                 ],
                 ["Show examples", "Shows or hides every example in all tutorials. Each one still opens and hides on its own."],
                 ["Show exercises", "The same for every exercise."],
-                ["Narration speed", "The speed of the voice behind the Play button, from the next sentence it reads."],
-                ["Voice language", "Narrows the list of voices to one language."],
                 [
                     "Voice",
-                    "A voice on this device, used from the next sentence read. The tutorials are in English, so a voice for another language may sound odd.",
+                    "A voice on this device, used from the next sentence read. The button beside it plays a sample. The tutorials are in English, so a voice for another language may sound odd.",
+                ],
+                ["Narration speed", "The speed of the voice behind the Play button, from the next sentence it reads."],
+                [
+                    "Voice language",
+                    "Narrows the list of voices to one language. Refresh voices asks the browser for its voices again.",
                 ],
                 [
                     "Density",

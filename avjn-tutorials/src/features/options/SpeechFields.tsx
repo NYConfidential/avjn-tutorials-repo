@@ -29,7 +29,7 @@ import {
     speechVoiceChanged,
 } from "../settings/fontSettingsSlice";
 import { CustomMark } from "./CustomMark";
-import { useEffect, useId, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useId, useState, useSyncExternalStore } from "react";
 
 /** How fast the Listen button reads. Only the Application tab has it: it is about the lessons, like the Show boxes. */
 export function SpeechRateField() {
@@ -64,8 +64,11 @@ export function SpeechRateField() {
 
 const SAMPLE_TEXT = "This is how the tutorial will sound when it is read aloud.";
 
-/** Which of the device's voices reads. Beside the speed, on the Application tab. */
-export function SpeechVoiceField() {
+/**
+ * Which of the device's voices reads, on the Application tab: the voice with its sample button first, then what's passed
+ * in (the speed), and last the language that narrows the list.
+ */
+export function SpeechVoiceField({ children }: { children?: ReactNode }) {
     const dispatch = useAppDispatch();
     const chosen = useAppSelector((state) => state.fontSettings.current.speechVoice);
     const usual = useAppSelector((state) => state.fontSettings.current.base.speechVoice);
@@ -88,58 +91,83 @@ export function SpeechVoiceField() {
     // A voice this device doesn't have shows as Default, which is what speaks in its place.
     const shown = voices.some((voice) => voice.voiceURI === chosen) ? chosen : "";
 
+    const sample = playing ? "Stop sample" : "Play sample";
+
     return (
         <Tag name="SpeechVoiceField">
-            <div className="field speech-voice-field">
-                <div className="field-label-row">
-                    <label htmlFor={`${id}-language`}>Voice language</label>
+            <>
+                <div className="field speech-voice-field">
+                    <div className="field-label-row">
+                        <label htmlFor={`${id}-voice`}>Voice</label>
+                        {chosen !== usual && <CustomMark />}
+                    </div>
+                    <div className="voice-control">
+                        <select id={`${id}-voice`} value={shown} onChange={(e) => dispatch(speechVoiceChanged(e.target.value))}>
+                            <option value="">Default</option>
+                            {listed.map((voice) => (
+                                <option key={voice.voiceURI} value={voice.voiceURI}>
+                                    {voice.name} ({voice.lang})
+                                </option>
+                            ))}
+                        </select>
+                        <button
+                            type="button"
+                            className="reset-button voice-play"
+                            aria-label={sample}
+                            title={sample}
+                            onClick={() =>
+                                playing ? stopSpeaking() : speak({ id: SAMPLE_ID, chunks: [SAMPLE_TEXT] }, () => null)
+                            }
+                        >
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                                <path d={playing ? "M6 6h12v12H6z" : "M7 5l12 7-12 7z"} />
+                            </svg>
+                        </button>
+                    </div>
                 </div>
-                <div className="voice-control">
-                    <select
-                        id={`${id}-language`}
-                        value={language}
-                        onChange={(e) => {
-                            setPicked(e.target.value);
-                            saveVoiceLanguage(e.target.value);
-                        }}
-                    >
-                        <option value={ALL_LANGUAGES}>All voices</option>
-                        {voiceLanguages(voices).map(({ code, name }) => (
-                            <option key={code} value={code}>
-                                {name}
-                            </option>
-                        ))}
-                    </select>
-                    <button type="button" className="reset-button voice-refresh" onClick={() => setFound(refreshVoices())}>
-                        Refresh voices
-                    </button>
+                {children}
+                <div className="field voice-language-field">
+                    <div className="field-label-row">
+                        <label htmlFor={`${id}-language`}>Voice language</label>
+                    </div>
+                    <div className="voice-control">
+                        <select
+                            id={`${id}-language`}
+                            value={language}
+                            onChange={(e) => {
+                                setPicked(e.target.value);
+                                saveVoiceLanguage(e.target.value);
+                            }}
+                        >
+                            <option value={ALL_LANGUAGES}>All voices</option>
+                            {voiceLanguages(voices).map(({ code, name }) => (
+                                <option key={code} value={code}>
+                                    {name}
+                                </option>
+                            ))}
+                        </select>
+                        <button type="button" className="reset-button voice-refresh" onClick={() => setFound(refreshVoices())}>
+                            Refresh voices
+                        </button>
+                    </div>
+                    <div className="voice-note">
+                        <p className="field-note" role="status">
+                            {found !== null &&
+                                `The browser reports ${found} ${found === 1 ? "voice" : "voices"}. If a new one is missing, close the browser completely and open it again.`}
+                        </p>
+                        {found !== null && (
+                            <button
+                                type="button"
+                                className="dialog-close"
+                                aria-label="Hide message"
+                                onClick={() => setFound(null)}
+                            >
+                                ×
+                            </button>
+                        )}
+                    </div>
                 </div>
-                <p className="field-note" role="status">
-                    {found !== null &&
-                        `The browser reports ${found} ${found === 1 ? "voice" : "voices"}. If a new one is missing, close the browser completely and open it again.`}
-                </p>
-                <div className="field-label-row">
-                    <label htmlFor={`${id}-voice`}>Voice</label>
-                    {chosen !== usual && <CustomMark />}
-                </div>
-                <div className="voice-control">
-                    <select id={`${id}-voice`} value={shown} onChange={(e) => dispatch(speechVoiceChanged(e.target.value))}>
-                        <option value="">Default</option>
-                        {listed.map((voice) => (
-                            <option key={voice.voiceURI} value={voice.voiceURI}>
-                                {voice.name} ({voice.lang})
-                            </option>
-                        ))}
-                    </select>
-                    <button
-                        type="button"
-                        className="reset-button"
-                        onClick={() => (playing ? stopSpeaking() : speak({ id: SAMPLE_ID, chunks: [SAMPLE_TEXT] }, () => null))}
-                    >
-                        {playing ? "Stop sample" : "Play sample"}
-                    </button>
-                </div>
-            </div>
+            </>
         </Tag>
     );
 }

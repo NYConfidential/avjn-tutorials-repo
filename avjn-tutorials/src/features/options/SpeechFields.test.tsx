@@ -64,5 +64,7 @@ describe("SpeechVoiceField", () => {
         expect(screen.getByRole("button", { name: "Play sample" })).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Refresh voices" }));
         expect(screen.getByRole("status")).toHaveTextContent("The browser reports 2 voices.");
+        fireEvent.click(screen.getByRole("button", { name: "Hide message" }));
+        expect(screen.getByRole("status")).toBeEmptyDOMElement();
     });
 });
