@@ -35,10 +35,14 @@ export function LevelLabel({ id, variant = "own", reveal = false, counted }: Pro
                 <span
                     className={className}
                     data-level={level}
+                    // A label such as "s2.10" needs a wider badge in the menu, with or without a count.
+                    data-long={own.length > 4 || undefined}
                     data-path={variant === "path" || undefined}
                     title={`${path} — ${spelled}`}
                 >
-                    {text}
+                    {own}
+                    {/* In the menu the count is small and inside the badge, which keeps its width. */}
+                    {count ? <span className="level-count"> {count}</span> : null}
                 </span>
             </Tag>
         );
