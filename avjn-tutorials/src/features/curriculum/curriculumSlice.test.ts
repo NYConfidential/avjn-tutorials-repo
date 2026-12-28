@@ -94,3 +94,20 @@ describe("loading and selectors", () => {
         expect(state).toMatchObject({ status: "failed", error: "offline" });
     });
 });
+
+describe("the start of a tutorial", () => {
+    it("shows the first module with nothing picked, so it has no address", () => {
+        const state = run(loaded);
+        expect(state).toMatchObject({ selectedPageId: "1", activeNodeId: "1", selectedNodeId: null, navigationCount: 0 });
+        expect(locationPath(state)).toBe("");
+    });
+
+    it("comes back to it on Back to before any pick", () => {
+        const state = run(loaded, nodeSelected("1.1.1"), locationRestored({ path: "" }));
+        expect(state).toMatchObject({ selectedPageId: "1", selectedNodeId: null });
+    });
+
+    it("leaves a place a link picked before the modules arrived", () => {
+        expect(run(nodeSelected("1.1.1"), loaded).selectedPageId).toBe("1.1.1");
+    });
+});
