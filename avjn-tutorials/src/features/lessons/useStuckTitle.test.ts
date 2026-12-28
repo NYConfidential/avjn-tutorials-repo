@@ -1,6 +1,6 @@
 import { FakeObserver, stubObservers } from "../../test/hooks";
 import { useStuckTitle } from "./useStuckTitle";
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { createElement, useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -44,5 +44,18 @@ describe("useStuckTitle", () => {
         const header = show(0, 60);
 
         expect(header).not.toHaveAttribute("data-stuck");
+    });
+
+    it.each([
+        ["is back in its place", 0],
+        ["is pushed away", -40],
+    ])("closes an opened title once the header %s", (_, down) => {
+        const header = show(200, 60);
+        header.dataset.open = "";
+        fireEvent.scroll(document);
+        expect(header).toHaveAttribute("data-open");
+        header.getBoundingClientRect = () => ({ top: down }) as DOMRect;
+        fireEvent.scroll(document);
+        expect(header).not.toHaveAttribute("data-open");
     });
 });
