@@ -9,7 +9,8 @@ const [first] = readCurriculum("csharp").modules;
 function offCentre(page: Page) {
     return page.evaluate(() =>
         [...document.querySelectorAll(".level-label")].flatMap((badge) => {
-            let box = badge.parentElement;
+            // In the menu the text is the row's name; a match count under the badge isn't beside it.
+            let box = badge.closest(".tree-row")?.querySelector(".tree-title") ?? badge.parentElement;
 
             while (box && !box.textContent!.replace(badge.textContent!, "").trim()) {
                 box = box.parentElement;
@@ -65,4 +66,28 @@ test("badges are centred on their text: the contents menu, all open", async ({ p
     await page.locator(".tree-actions-top .tree-action").first().click();
     await expect(page.locator(".app-sidebar .tree-subsection").first()).toBeVisible();
     await expect.poll(() => offCentre(page)).toEqual([]);
+});
+
+test("badges are centred on their text: the contents menu during a search", async ({ page }) => {
+    // Without a place in the address, the header's Search is the menu's on wide screens too.
+    await page.goto("/?tutorial=csharp");
+    await openMenu(page);
+    await page.locator(".tree-actions-top .tree-action").first().click();
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.getByRole("searchbox").fill("the");
+    await expect(page.locator(".app-sidebar .tree-subsection .hit-count").first()).toBeVisible();
+    await expect.poll(() => offCentre(page)).toEqual([]);
+
+    // The arrow is level with the badge too, and the count stays under it.
+    const wrong = await page.locator(".app-sidebar .tree-row:has(.hit-count)").evaluateAll((rows) =>
+        rows.flatMap((row) => {
+            const box = (part: string) => row.querySelector(part)!.getBoundingClientRect();
+            const badge = box(".level-label");
+            const arrow = box(".tree-toggle");
+            const off = (arrow.top + arrow.bottom - badge.top - badge.bottom) / 2;
+
+            return Math.abs(off) > 2 || box(".hit-count").top < badge.bottom ? [row.textContent] : [];
+        }),
+    );
+    expect(wrong).toEqual([]);
 });
