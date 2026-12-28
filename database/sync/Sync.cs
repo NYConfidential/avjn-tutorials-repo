@@ -278,7 +278,7 @@ class TutorialReader(Rows rows, string folder, string key, Dictionary<(string, s
             ("PromptStack", Text(prompts, "stack")),
             ("PromptCosts", Text(prompts, "costs")));
 
-        ReadTypes();
+        ReadTypes(Text(tutorial, "codeLanguage"));
 
         // Every module's places go in first, because a question can point to any of them.
         var modules = curriculum.GetProperty("modules").EnumerateArray().ToList();
@@ -306,26 +306,34 @@ class TutorialReader(Rows rows, string folder, string key, Dictionary<(string, s
         }
     }
 
-    void ReadTypes()
+    void ReadTypes(string codeLanguage)
     {
         used.Add("curriculum.json");
         var code = Definitions("types.json");
         var description = Definitions("descriptions.json");
-        var keys = new HashSet<string>(code.Keys.Concat(description.Keys), StringComparer.Ordinal);
+        var names = new Dictionary<string, (string Name, string? Namespace, string Language)>(StringComparer.Ordinal);
 
-        // A type the compiler generates has its code on the subsection, and may have no entry in either file.
         foreach (var file in Directory.GetFiles(Path.Combine(folder, "lessons"), "*.json"))
         {
-            CollectTypeKeys(Program.Load(file), keys);
+            CollectTypeNames(Program.Load(file), names);
         }
+
+        // A type the compiler generates has its code on the subsection, and may have no entry in either file.
+        var keys = new HashSet<string>(code.Keys.Concat(description.Keys).Concat(names.Keys), StringComparer.Ordinal);
 
         foreach (string type in keys)
         {
+            // A type no subsection lists goes by its key, in the language of its tutorial.
+            var (name, space, language) = names.TryGetValue(type, out var listed) ? listed : (type, null, codeLanguage);
+
             rows.Add("TypeDefinition",
                 ("TutorialKey", key),
                 ("TypeKey", type),
                 ("Code", code.GetValueOrDefault(type)),
-                ("Description", description.GetValueOrDefault(type)));
+                ("Description", description.GetValueOrDefault(type)),
+                ("TypeName", name),
+                ("Namespace", space),
+                ("Language", language));
         }
     }
 
@@ -388,16 +396,25 @@ class TutorialReader(Rows rows, string folder, string key, Dictionary<(string, s
         }
     }
 
-    static void CollectTypeKeys(JsonElement node, HashSet<string> keys)
+    /// <summary>Each listed type's name, namespace and language, which must be the same wherever it is listed.</summary>
+    void CollectTypeNames(JsonElement node, Dictionary<string, (string Name, string? Namespace, string Language)> names)
     {
         foreach (JsonElement declaration in Items(node, "declarations"))
         {
-            keys.Add(TypeKey(declaration));
+            string type = TypeKey(declaration);
+            var found = (Text(declaration, "type"), Optional(declaration, "namespace"), Text(declaration, "language"));
+
+            if (names.TryGetValue(type, out var known) && known != found)
+            {
+                Program.Errors.Add($"{key}, type {type}: it is listed with two different names, namespaces or languages.");
+            }
+
+            names[type] = found;
         }
 
         foreach (JsonElement child in Items(node, "children"))
         {
-            CollectTypeKeys(child, keys);
+            CollectTypeNames(child, names);
         }
     }
 

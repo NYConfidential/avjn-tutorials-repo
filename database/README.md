@@ -5,6 +5,7 @@ The files that create the database. Each table is one `.sql` file; `AvjnTutorial
 - `Security/Schemas.sql`: the two schemas, `content` and `reader`
 - `content/`: what you write (the tutorials, quizzes and interview questions)
 - `reader/`: what readers save
+- `migrations/`: changes a publish can't make, such as filling a new column; `migrate/Migrate.cs` runs them
 - `sync/Sync.cs`: writes what changed in the JSON files to the content tables, and tests the files
 - `export/Export.cs`: writes the JSON files back from the database and compares them
 
@@ -21,7 +22,8 @@ Run these in the repository's root folder. They need the .NET SDK.
 
 1. Install SqlPackage, once: `dotnet tool install -g microsoft.sqlpackage`
 2. Build the project: `dotnet build database`
-3. Publish it:
+3. If the database already has tables, run the migrations: `dotnet run database/migrate/Migrate.cs`
+4. Publish it:
 
 ```
 sqlpackage /Action:Publish /SourceFile:database/bin/Debug/AvjnTutorials.dacpac /TargetServerName:localhost\SQLEXPRESS /TargetDatabaseName:AvjnTutorials /TargetTrustServerCertificate:True
@@ -77,9 +79,10 @@ az login --tenant YOUR-TENANT-ID
 
 A personal account publishes with an access token from that sign-in; SqlPackage's `/UniversalAuthentication` refuses it.
 
-Publish the tables, in PowerShell:
+Run the migrations, then publish the tables, in PowerShell:
 
 ```
+dotnet run database/migrate/Migrate.cs -- "avjn-tutorials-sql.database.windows.net"
 $token = az account get-access-token --resource https://database.windows.net --query accessToken -o tsv
 sqlpackage /Action:Publish /SourceFile:database/bin/Debug/AvjnTutorials.dacpac /TargetServerName:avjn-tutorials-sql.database.windows.net /TargetDatabaseName:AvjnTutorials /AccessToken:$token /p:AllowIncompatiblePlatform=True
 ```

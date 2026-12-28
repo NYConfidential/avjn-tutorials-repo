@@ -13,6 +13,10 @@ CREATE TABLE [content].[TypeDefinition]
         CONSTRAINT DF_TypeDefinition_UpdatedAt DEFAULT SYSUTCDATETIME(),
     ValidTo     datetime2(7)  GENERATED ALWAYS AS ROW END HIDDEN NOT NULL
         CONSTRAINT DF_TypeDefinition_ValidTo DEFAULT CONVERT(datetime2(7), '9999-12-31 23:59:59.9999999'),
+    -- The type's name, namespace and language. They come last, where database/migrations adds them.
+    TypeName    nvarchar(200) NOT NULL,
+    Namespace   nvarchar(200) NULL,
+    Language    varchar(20)   NOT NULL,
     PERIOD FOR SYSTEM_TIME (UpdatedAt, ValidTo),
     CONSTRAINT PK_TypeDefinition PRIMARY KEY (TutorialKey, TypeKey),
     CONSTRAINT FK_TypeDefinition_Tutorial FOREIGN KEY (TutorialKey) REFERENCES [content].[Tutorial] (TutorialKey)
