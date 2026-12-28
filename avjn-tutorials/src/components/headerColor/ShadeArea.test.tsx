@@ -1,6 +1,38 @@
-// UNIT-TEST-PENDING: tests for ShadeArea.tsx are not written yet.
-import { describe, it } from "vitest";
+import { ShadeArea } from "./ShadeArea";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { describe, expect, it } from "vitest";
+
+function open(start = "#804040") {
+    const now = { color: start };
+
+    function Area() {
+        const [color, setColor] = useState(start);
+        return <ShadeArea value={color} onChange={(next) => setColor((now.color = next))} />;
+    }
+
+    render(<Area />);
+    return { now, square: screen.getByRole("slider", { name: "Shade" }) };
+}
 
 describe("ShadeArea", () => {
-    it.todo("add tests");
+    it("gets richer to the right and brighter upwards with the arrows", () => {
+        const { now, square } = open();
+        expect(square).toHaveAttribute("aria-valuetext", "Richness 50%, brightness 50%");
+        fireEvent.keyDown(square, { key: "ArrowRight" });
+        fireEvent.keyDown(square, { key: "ArrowUp" });
+        expect(square).toHaveAttribute("aria-valuetext", "Richness 52%, brightness 52%");
+        fireEvent.keyDown(square, { key: "ArrowLeft" });
+        fireEvent.keyDown(square, { key: "ArrowDown" });
+        expect(square).toHaveAttribute("aria-valuetext", "Richness 50%, brightness 50%");
+        const before = now.color;
+        fireEvent.keyDown(square, { key: "a" });
+        expect(now.color).toBe(before);
+    });
+
+    it("turns the hue with the strip under it", () => {
+        const { now } = open("#ff0000");
+        fireEvent.change(screen.getByRole("slider", { name: "Hue" }), { target: { value: "120" } });
+        expect(now.color).toBe("#00ff00");
+    });
 });

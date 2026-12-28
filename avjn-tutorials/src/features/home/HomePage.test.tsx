@@ -1,6 +1,41 @@
-// UNIT-TEST-PENDING: tests for HomePage.tsx are not written yet.
-import { describe, it } from "vitest";
+import { appStore, renderApp } from "../../test/content";
+import { HomePage } from "./HomePage";
+import type { ListSource } from "./useTutorialList";
+import { fireEvent, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+const list = vi.hoisted(() => ({ source: "files", setUseApi: vi.fn() }));
+vi.mock("./useTutorialList", () => ({
+    useTutorialList: () => ({
+        tutorials: [{ id: "csharp", title: "C#", description: "The language." }],
+        source: list.source,
+        useApi: false,
+        setUseApi: list.setUseApi,
+    }),
+}));
+vi.mock("../settings/useApplyFontSettings", () => ({ useApplyFontSettings: () => {} }));
+vi.mock("../warnings/Warnings", () => ({ Warnings: () => null, CardWarning: ({ id }: { id: string }) => <p>card {id}</p> }));
+
+function show(source: ListSource) {
+    list.source = source;
+    renderApp(<HomePage />, appStore());
+}
 
 describe("HomePage", () => {
-    it.todo("add tests");
+    it("links to each tutorial and switches where the list comes from", async () => {
+        show("files");
+        expect(screen.getByRole("link", { name: /C#/ })).toHaveAttribute("href", "/?tutorial=csharp");
+        expect(await screen.findByText("card csharp")).toBeInTheDocument();
+        expect(screen.queryByRole("status")).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "API" }));
+        expect(list.setUseApi).toHaveBeenCalledWith(true);
+    });
+
+    it.each([
+        ["asking-api", "status", "Asking the API"],
+        ["api-failed", "alert", "The API didn't answer"],
+    ] as const)("says when the list is %s", (source, role, text) => {
+        show(source);
+        expect(screen.getByRole(role)).toHaveTextContent(text);
+    });
 });
