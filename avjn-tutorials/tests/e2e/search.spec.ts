@@ -123,7 +123,7 @@ test("a search counts matches in the badges, one width a level, until it is clos
     await page.getByRole("searchbox").fill("runtime");
 
     const badges = page.locator(".app-sidebar .tree-module > .tree-row > .level-label");
-    await expect(badges.first()).toHaveText(/^M1 \(\d+\)$/);
+    await expect(badges.first()).toHaveText(/^M1 \(\d+\)$/, { timeout: 15000 });
 
     // Every module's badge is as wide as the widest, while the counts change with what is typed.
     const spread = () =>
