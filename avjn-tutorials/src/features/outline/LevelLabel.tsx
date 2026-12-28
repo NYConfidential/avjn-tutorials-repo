@@ -1,4 +1,4 @@
-import { useAppDispatch } from "../../app/hooks";
+import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { Tag } from "../../components/Tag";
 import { assessmentKindOf } from "../../types/assessment";
 import { menuRevealRequested } from "../curriculum/curriculumSlice";
@@ -10,18 +10,22 @@ interface Props {
     variant?: "own" | "path";
     /** Makes the tag a button that shows its item in the contents menu, for the headings on a page. */
     reveal?: boolean;
+    /** While the menu shows a search, the badge says how many matches are in its item. */
+    counted?: boolean;
 }
 
 // Loaded apart from the first screen's styles, which are at their limit.
 void import("./levelMenu.css");
 
 /** A small tag such as "L5" or "s1"; hovering it shows the full path. */
-export function LevelLabel({ id, variant = "own", reveal = false }: Props) {
+export function LevelLabel({ id, variant = "own", reveal = false, counted }: Props) {
     const dispatch = useAppDispatch();
     const path = levelPath(id);
     const kind = assessmentKindOf(id);
     const className = kind ? `level-label level-${kind}` : "level-label";
-    const text = variant === "own" ? levelLabel(id) : path;
+    const count = useAppSelector((state) => counted && state.search.totals[id]?.count);
+    const own = variant === "own" ? levelLabel(id) : path;
+    const text = count ? `${own} (${count})` : own;
     const spelled = levelPathTitle(id);
     const level = kind ? undefined : id.split(".").length;
 

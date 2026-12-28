@@ -1,9 +1,16 @@
+import type { MatchTotals } from "./MatchTotals";
 import type { PageSearch } from "./PageSearch";
 import type { SearchPanel } from "./SearchPanel";
 import type { MenuSearch } from "./useMenuSearch";
 import { createElement, type ReactNode, useEffect, useState } from "react";
 
-let loaded: { SearchPanel: typeof SearchPanel; PageSearch: typeof PageSearch } | undefined;
+interface Cards {
+    SearchPanel: typeof SearchPanel;
+    PageSearch: typeof PageSearch;
+    MatchTotals: typeof MatchTotals;
+}
+
+let loaded: Cards | undefined;
 
 /**
  * The search cards are fetched just after the first screen, so they stay out of what a phone has to load first. They
@@ -14,9 +21,9 @@ function useSearchCards() {
 
     useEffect(() => {
         if (!cards) {
-            Promise.all([import("./SearchPanel"), import("./PageSearch")]).then(
-                ([panel, page]) => {
-                    loaded = { SearchPanel: panel.SearchPanel, PageSearch: page.PageSearch };
+            Promise.all([import("./SearchPanel"), import("./PageSearch"), import("./MatchTotals")]).then(
+                ([panel, page, totals]) => {
+                    loaded = { SearchPanel: panel.SearchPanel, PageSearch: page.PageSearch, MatchTotals: totals.MatchTotals };
                     setCards(loaded);
                 },
                 // Offline, or a new version replaced the files: the next visit tries again.
@@ -38,7 +45,12 @@ interface SearchSlotProps {
 /** The whole tutorial's search, above the contents menu. */
 export function SearchSlot({ open, search, actions }: SearchSlotProps) {
     const cards = useSearchCards();
-    return open && cards ? createElement(cards.SearchPanel, { search, footer: actions }) : actions;
+    return (
+        <>
+            {cards && createElement(cards.MatchTotals, { hits: search.hits })}
+            {open && cards ? createElement(cards.SearchPanel, { search, footer: actions }) : actions}
+        </>
+    );
 }
 
 /** The open page's search, above the lesson. */

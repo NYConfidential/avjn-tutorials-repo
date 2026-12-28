@@ -1,10 +1,11 @@
-import { useAppDispatch } from "../../app/hooks";
+import { useAppDispatch, useAppStore } from "../../app/hooks";
 import { breakable } from "../../components/breakable";
 import { Tag } from "../../components/Tag";
 import type { CurriculumLesson, CurriculumModule } from "../../types/curriculum";
 import { nodeSelected } from "../curriculum/curriculumSlice";
 import { LevelLabel } from "../outline/LevelLabel";
 import { RefText } from "../refs/RefText";
+import { resultOpened } from "../search/searchSlice";
 
 // Loaded apart from the first screen's styles, which are at their limit.
 void import("./overview.css");
@@ -20,7 +21,14 @@ interface CardsProps {
 function Cards({ items, onPick }: CardsProps) {
     const dispatch = useAppDispatch();
 
+    const store = useAppStore();
+
     function open(id: string) {
+        // During a search a topic opens at its first match, as from the menu.
+        if (id.split(".").length === 3 && store.getState().search.totals[id]?.onPage) {
+            dispatch(resultOpened(id));
+        }
+
         dispatch(nodeSelected(id));
         onPick();
     }
@@ -30,7 +38,7 @@ function Cards({ items, onPick }: CardsProps) {
             {items.map((item) => (
                 <li key={item.id}>
                     <div className="topic-link">
-                        <LevelLabel id={item.id} reveal />
+                        <LevelLabel id={item.id} reveal counted />
                         <Tag name="TopicLink">
                             <button type="button" className="topic-open" onClick={() => open(item.id)}>
                                 {breakable(item.title)}

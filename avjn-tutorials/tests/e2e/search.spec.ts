@@ -98,7 +98,8 @@ test("a menu result opens its page at the first match, and coming back keeps the
     await page.getByRole("searchbox").fill("runtime");
 
     const row = page.locator('[data-id="1.1.1.1.1"] > .tree-row');
-    await expect(row.locator(".hit-count")).toHaveText(/^\+?\d+ match(es)?$/);
+    const badge = row.locator(".level-label");
+    await expect(badge).toHaveText(/^s1\.1 \(\d+\)$/, { timeout: 15000 });
     await row.locator(".tree-title").click();
 
     const box = page.getByRole("searchbox", { name: "Search this page" });
@@ -107,7 +108,36 @@ test("a menu result opens its page at the first match, and coming back keeps the
 
     // A phone's menu is hidden by the pick; wider screens still show the results beside the page.
     await openMenu(page);
-    await expect(row.locator(".hit-count")).toBeVisible();
+    await expect(badge).toHaveText(/\(\d+\)$/);
+});
+
+test("a search counts matches in the badges, one width a level, until it is closed", async ({ page }) => {
+    await page.goto("/?tutorial=csharp");
+    await openMenu(page);
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.getByRole("searchbox").fill("runtime");
+
+    const badges = page.locator(".app-sidebar .tree-module > .tree-row > .level-label");
+    await expect(badges.first()).toHaveText(/^M1 \(\d+\)$/);
+
+    // Every module's badge is as wide as the widest, while the counts change with what is typed.
+    const spread = () =>
+        badges.evaluateAll((all) => {
+            const widths = all.map((one) => one.getBoundingClientRect().width);
+            return Math.max(...widths) - Math.min(...widths);
+        });
+
+    await expect.poll(spread).toBeLessThan(1);
+    await page.getByRole("searchbox").fill("the");
+    await expect.poll(spread).toBeLessThan(1);
+
+    // A module only lists its lessons, which carry their counts too, and the search stays where it was.
+    await page.locator('[data-id="1"] > .tree-row .tree-title').click();
+    await expect(page.locator(".app-main .lesson-overview .level-label").first()).toHaveText(/^L1 \(\d+\)$/);
+    await openMenu(page);
+    await expect(page.getByRole("searchbox", { name: "Search this tutorial" })).toBeVisible();
+    await page.getByRole("button", { name: "Close search" }).click();
+    await expect(badges.first()).toHaveText("M1");
 });
 
 test("unticking All leaves nothing to search, and says so until a place is ticked", async ({ page }) => {

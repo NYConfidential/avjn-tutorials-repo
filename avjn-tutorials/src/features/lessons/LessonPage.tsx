@@ -42,7 +42,7 @@ function NodeView({ node, types, onPick }: NodeProps) {
             <section className={`node node-${node.level}`} id={node.id}>
                 <Tag name="Heading">
                     <h3 className="level-head">
-                        <LevelLabel id={node.id} reveal />{" "}
+                        <LevelLabel id={node.id} reveal counted />{" "}
                         <Tag name="TitleButton">
                             <button
                                 type="button"

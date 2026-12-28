@@ -109,7 +109,7 @@ export function SubsectionView({ node, topicTypes, onPick }: Props) {
             <article className="subsection" id={node.id} ref={ref}>
                 <Tag name="Header">
                     <header ref={headerRef}>
-                        <LevelLabel id={node.id} reveal />
+                        <LevelLabel id={node.id} reveal counted />
                         <Tag name="Heading">
                             <h4>
                                 <Tag name="TitleButton">

@@ -1,5 +1,6 @@
 /** Renders one part of the app with its own store, holding the outline given. */
 import curriculumReducer, { fetchCurriculum } from "../features/curriculum/curriculumSlice";
+import searchReducer from "../features/search/searchSlice";
 import type { Curriculum } from "../types/curriculum";
 import { configureStore } from "@reduxjs/toolkit";
 import { render } from "@testing-library/react";
@@ -7,7 +8,7 @@ import type { ReactElement } from "react";
 import { Provider } from "react-redux";
 
 export function renderWithOutline(element: ReactElement, curriculum: Curriculum) {
-    const store = configureStore({ reducer: { curriculum: curriculumReducer } });
+    const store = configureStore({ reducer: { curriculum: curriculumReducer, search: searchReducer } });
     store.dispatch(fetchCurriculum.fulfilled({ curriculum, source: "files" }, "test"));
     return { store, ...render(<Provider store={store}>{element}</Provider>) };
 }

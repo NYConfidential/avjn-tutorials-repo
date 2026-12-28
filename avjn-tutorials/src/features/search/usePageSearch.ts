@@ -103,7 +103,6 @@ export function usePageSearch() {
             return;
         }
 
-        // The page itself has no element of its own: its first match is the first of all.
         const target = start === page ? null : document.getElementById(anchorElementId(start));
 
         if (start !== page && !target) {
@@ -111,14 +110,21 @@ export function usePageSearch() {
         }
 
         const timer = window.setTimeout(() => {
-            const inside = found.ranges.findIndex(
-                (range) =>
-                    !target ||
-                    target.contains(range.startContainer) ||
-                    target.compareDocumentPosition(range.startContainer) & Node.DOCUMENT_POSITION_FOLLOWING,
+            // For the page itself, the first match under the breadcrumbs.
+            const inside = found.ranges.findIndex((range) =>
+                target ? target.contains(range.startContainer) : !range.startContainer.parentElement?.closest(".breadcrumb"),
             );
 
-            setFound((at) => ({ ...at, index: Math.max(0, inside), moves: at.moves + 1 }));
+            // With none inside, the page stays at the item, and ‹ and › go on from what follows it.
+            const after = found.ranges.findIndex(
+                (range) => target && target.compareDocumentPosition(range.startContainer) & Node.DOCUMENT_POSITION_FOLLOWING,
+            );
+
+            setFound((at) => ({
+                ...at,
+                index: Math.max(0, inside >= 0 ? inside : after),
+                moves: inside >= 0 ? at.moves + 1 : at.moves,
+            }));
             dispatch(startReached());
         }, TYPING_MS);
 
@@ -145,7 +151,8 @@ export function usePageSearch() {
     useEffect(() => {
         const current = found.ranges[found.index];
 
-        if (current) {
+        // A page opened at an item waits for its first match there.
+        if (current && !start) {
             show(current);
         }
         // Only a new search or a step moves the page, not a fresh look at the same matches.

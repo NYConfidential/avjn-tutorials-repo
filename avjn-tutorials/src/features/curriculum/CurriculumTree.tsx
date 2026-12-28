@@ -1,9 +1,10 @@
-import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { useAppDispatch, useAppSelector, useAppStore } from "../../app/hooks";
 import { tutorial } from "../../app/tutorials";
 import { Tag } from "../../components/Tag";
 import type { CurriculumModule } from "../../types/curriculum";
 import { leaveMenuStep } from "../navigation/history";
-import { resultOpened } from "../search/searchSlice";
+import type { Hit } from "../search/findHits";
+import { resultOpened, searchOpened } from "../search/searchSlice";
 import { SearchSlot } from "../search/SearchSlot";
 import { useElsewhereCount } from "../search/useElsewhereCount";
 import { useMenuSearch } from "../search/useMenuSearch";
@@ -16,6 +17,9 @@ import { onTreeKeyDown } from "./treeKeys";
 import { useMenuOpenState } from "./useMenuOpenState";
 import { useMenuScroll } from "./useMenuScroll";
 import { useMemo, useRef, useState } from "react";
+
+/** One empty list, so that what follows the hits sees no change while there is no search. */
+const NO_HITS: Hit[] = [];
 
 interface Props {
     modules: CurriculumModule[];
@@ -45,11 +49,14 @@ export function CurriculumTree({ modules, onPick }: Props) {
     const searchOpen = useAppSelector((state) => state.search.open && state.search.scope === "all");
     // A page opened from the results leaves them showing in the menu.
     const showResults = useAppSelector((state) => state.search.open && (state.search.scope === "all" || state.search.fromMenu));
+    // Read at the pick only, so that new counts don't redraw the whole menu.
+    const store = useAppStore();
     const menuSearch = useMenuSearch(items, modules);
     useElsewhereCount(menuSearch.hits);
 
     const search = useMemo(
-        () => (showResults ? menuSearch : { ...menuSearch, active: false, key: "", matcher: null, hits: [], byId: new Map() }),
+        () =>
+            showResults ? menuSearch : { ...menuSearch, active: false, key: "", matcher: null, hits: NO_HITS, byId: new Map() },
         [showResults, menuSearch],
     );
 
@@ -84,11 +91,15 @@ export function CurriculumTree({ modules, onPick }: Props) {
 
         // A match in a code example or a question goes to that exact place.
         const anchor = search.byId.get(item.id)?.anchor;
-        // A topic's quizzes and interview questions open in a panel of their own, which the page search can't reach.
-        const panel = (item.level === "quizzes" || item.level === "interview") && item.depth > 1;
+        const { totals, fromMenu } = store.getState().search;
+        const practice = item.level === "quizzes" || item.level === "interview";
 
-        if (search.byId.has(item.id) && !panel) {
+        // A topic, section or subsection is searched from its first match. A module's or lesson's page only lists what
+        // is in it. A topic's quizzes and interview questions open in a panel, which the page search can't reach.
+        if (practice ? item.depth === 1 && search.byId.has(item.id) : item.depth > 1 && totals[item.id]?.onPage) {
             dispatch(resultOpened(item.id));
+        } else if (!practice && fromMenu) {
+            dispatch(searchOpened("all"));
         }
 
         leaveMenuStep(anchor ?? item.id);

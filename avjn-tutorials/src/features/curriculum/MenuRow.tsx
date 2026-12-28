@@ -13,26 +13,11 @@ interface MenuRowProps {
     matcher: Matcher | null;
 }
 
-/**
- * What a row of the contents menu shows after its arrow: on the left the badge, with the count of search matches under
- * it, and on the right the name, centred on the two.
- */
+/** What a row of the contents menu shows after its arrow: the badge, with the count of search matches, and the name. */
 export function MenuRow({ item, hit, matcher }: MenuRowProps) {
-    const badge = <LevelLabel id={item.id} />;
-
     return (
         <>
-            {hit && hit.count > 0 ? (
-                <span className="hit-stack">
-                    {badge}
-                    <span className="hit-count">
-                        {hit.named > 0 ? "+" : ""}
-                        {hit.count} <span>{hit.count === 1 ? "match" : "matches"}</span>
-                    </span>
-                </span>
-            ) : (
-                badge
-            )}
+            <LevelLabel id={item.id} counted />
             <Tag name="Title">
                 <span className="tree-title">
                     {hit?.field === "title" && matcher ? (

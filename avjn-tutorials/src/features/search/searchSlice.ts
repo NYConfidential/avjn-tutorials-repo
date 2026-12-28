@@ -26,6 +26,9 @@ export interface SearchOptions {
     regex: boolean;
 }
 
+/** An item's matches with those of everything under it, and whether any are outside quizzes and interview questions. */
+export type Totals = Record<string, { count: number; onPage: boolean }>;
+
 export interface SearchState {
     open: boolean;
     scope: SearchScope;
@@ -37,6 +40,8 @@ export interface SearchState {
     toFirst: boolean;
     /** How many matches there are outside the open page. */
     elsewhere: number;
+    /** By item id, while the menu shows a search. */
+    totals: Totals;
     query: string;
     options: SearchOptions;
 }
@@ -104,6 +109,7 @@ const searchSlice = createSlice({
         start: null,
         toFirst: false,
         elsewhere: 0,
+        totals: {},
         query: "",
         options: loadOptions(),
     }),
@@ -137,6 +143,9 @@ const searchSlice = createSlice({
         elsewhereCounted(state, action: PayloadAction<number>) {
             state.elsewhere = action.payload;
         },
+        matchesTotalled(state, action: PayloadAction<Totals>) {
+            state.totals = action.payload;
+        },
         /** Closing clears what was typed, which puts the menu back as it was. */
         searchClosed(state) {
             state.open = false;
@@ -165,5 +174,6 @@ export const {
     elsewhereOpened,
     firstShown,
     elsewhereCounted,
+    matchesTotalled,
 } = searchSlice.actions;
 export default searchSlice.reducer;
