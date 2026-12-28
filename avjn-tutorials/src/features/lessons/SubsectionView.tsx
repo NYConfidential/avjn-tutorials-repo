@@ -1,3 +1,5 @@
+import "../narration/narration.css";
+import { useAppSelector } from "../../app/hooks";
 import { tutorial } from "../../app/tutorials";
 import { breakable } from "../../components/breakable";
 import { Tag } from "../../components/Tag";
@@ -10,7 +12,6 @@ import { CodePanel } from "../code/CodePanel";
 import { DiscussWithClaude } from "../discuss/DiscussWithClaude";
 import { buildExamplePrompt, buildExercisePrompt, buildSubsectionPrompt, SUBSECTION_MODES } from "../discuss/prompts";
 import { usePromptContext } from "../discuss/usePromptContext";
-import { ListenButton } from "../narration/ListenButton";
 import { canSpeak } from "../narration/speech";
 import { exampleAnchorId } from "../outline/deepLinks";
 import { LevelLabel } from "../outline/LevelLabel";
@@ -24,7 +25,10 @@ import { visitType } from "./topicTypes";
 import { typeMentions } from "./typeMentions";
 import { useHeaderHeight } from "./useHeaderHeight";
 import { useStuckTitle } from "./useStuckTitle";
-import type { ReactNode } from "react";
+import { lazy, type ReactNode, Suspense } from "react";
+
+/** Loaded only for those who turn narration on. */
+const ListenButton = lazy(() => import("../narration/ListenButton").then((m) => ({ default: m.ListenButton })));
 
 interface Props {
     node: SubsectionNode;
@@ -36,7 +40,8 @@ interface Props {
 
 export function SubsectionView({ node, topicTypes, onPick }: Props) {
     const hasContent = node.explanation.trim().length > 0;
-    const listen = hasContent && canSpeak;
+    const narration = useAppSelector((state) => state.fontSettings.current.narration);
+    const listen = hasContent && canSpeak && narration;
     const practice = useHasTopicPractice(node.id);
     const promptContext = usePromptContext(node.id);
     const { ref, headerRef } = useHeaderHeight();
@@ -135,7 +140,11 @@ export function SubsectionView({ node, topicTypes, onPick }: Props) {
                                         modes={SUBSECTION_MODES}
                                         build={(mode) => buildSubsectionPrompt(mode, promptContext.crumbs)}
                                     />
-                                    {listen && <ListenButton node={node} />}
+                                    {listen && (
+                                        <Suspense fallback={null}>
+                                            <ListenButton node={node} />
+                                        </Suspense>
+                                    )}
                                 </div>
                             </Tag>
                         )}

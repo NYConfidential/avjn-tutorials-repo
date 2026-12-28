@@ -1,10 +1,10 @@
+import { FACTORY_API_WAIT } from "../../features/settings/fontSettingsSlice";
 import { askApiAgain, askingToWait, keepWaiting, startWaiting, useStaticFiles, usingStatic } from "./apiWait";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../components/addApiWaitPrompt", () => ({ addApiWaitPrompt: vi.fn() }));
 
-// The factory wait.
-const WAIT_MS = 30_000;
+const WAIT_MS = FACTORY_API_WAIT * 1000;
 
 describe("apiWait", () => {
     beforeEach(() => vi.useFakeTimers());

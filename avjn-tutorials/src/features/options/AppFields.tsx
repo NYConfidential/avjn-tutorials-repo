@@ -18,7 +18,8 @@ import { ChoiceGroup } from "./ChoiceGroup";
 import { CustomMark } from "./CustomMark";
 import { FontFields } from "./FontFields";
 import { THEME_LABELS } from "./labels";
-import { ScopeHeading } from "./ScopeHeading";
+import { NarrationField } from "./NarrationField";
+import { OptionsHelp } from "./OptionsHelp";
 import { ScopeNote } from "./ScopeNote";
 import { ShareButton } from "./ShareButton";
 import { SpeechRateField, SpeechVoiceField } from "./SpeechFields";
@@ -37,8 +38,9 @@ export function AppFields({ onOpenViewer, onPickColor }: AppFieldsProps) {
     return (
         <Tag name="AppFields">
             <>
-                <ScopeHeading scope="app" />
+                <OptionsHelp scope="app" />
                 <ApiWaitField />
+                {canSpeak && <NarrationField />}
                 <FontFields
                     scope="app"
                     values={layers.app}
@@ -52,7 +54,7 @@ export function AppFields({ onOpenViewer, onPickColor }: AppFieldsProps) {
                 <ThemeField />
                 <HeadColorField onPick={onPickColor} />
                 {/* Here, not under the panel as on the other tabs, so that the reset stays the very last thing. */}
-                <ScopeNote scope="app" />
+                <ScopeNote />
                 <AppActions onOpenViewer={onOpenViewer} />
                 <SystemDefaultField />
             </>

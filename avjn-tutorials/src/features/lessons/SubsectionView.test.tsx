@@ -1,8 +1,9 @@
 import { CONTENT, CURRICULUM, loadedStore, renderApp, stubLayout, subsection } from "../../test/content";
 import { stubObservers } from "../../test/hooks";
 import type { SubsectionNode } from "../../types/lesson";
+import { narrationChanged } from "../settings/fontSettingsSlice";
 import { SubsectionView } from "./SubsectionView";
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const visit = vi.hoisted(() => vi.fn());
@@ -66,6 +67,18 @@ describe("SubsectionView", () => {
         show(full);
         fireEvent.click(screen.getByRole("button", { name: "Part 1.1.1.1.1" }));
         expect(scrolled).toHaveBeenCalledWith({ block: "start" });
+    });
+
+    it("has a Play button only while narration is on", async () => {
+        vi.stubGlobal("speechSynthesis", { cancel: vi.fn(), getVoices: () => [] });
+        vi.resetModules();
+        const { SubsectionView: Speaking } = await import("./SubsectionView");
+        const { store } = renderApp(<Speaking node={full} topicTypes={[stack]} onPick={() => {}} />, loadedStore());
+        expect(screen.queryByRole("button", { name: "Listen to s1.1" })).not.toBeInTheDocument();
+        act(() => void store.dispatch(narrationChanged(true)));
+        expect(await screen.findByRole("button", { name: "Listen to s1.1" })).toBeInTheDocument();
+        act(() => void store.dispatch(narrationChanged(false)));
+        expect(screen.queryByRole("button", { name: "Listen to s1.1" })).not.toBeInTheDocument();
     });
 
     it("says when the content is still to come", () => {
