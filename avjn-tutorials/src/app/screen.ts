@@ -10,6 +10,13 @@ export function isStacked(): boolean {
     return window.matchMedia(STACKED_QUERY).matches;
 }
 
+/** For useSyncExternalStore: calls back when the layout changes between stacked and side by side. */
+export function onStackedChange(listener: () => void) {
+    const query = window.matchMedia(STACKED_QUERY);
+    query.addEventListener("change", listener);
+    return () => query.removeEventListener("change", listener);
+}
+
 export function isPhone(): boolean {
     return window.matchMedia(PHONE_QUERY).matches;
 }

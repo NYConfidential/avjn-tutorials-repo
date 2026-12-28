@@ -186,3 +186,42 @@ test("selected text offers Search in app, which searches for it", async ({ page 
     await expect(page.getByRole("status").filter({ hasText: /^1 of \d+/ })).toBeVisible();
     await expect(chip).toBeHidden();
 });
+
+test("Menu Search stands in the header while the menu is beside the page, and trades places with Search", async ({ page }) => {
+    await openPlace(page, "1.1.1");
+    const menuSearch = page.getByRole("button", { name: "Menu Search" });
+
+    if ((page.viewportSize()?.width ?? 0) <= 800) {
+        await expect(menuSearch).toHaveCount(0);
+        return;
+    }
+
+    const inPage = page.getByRole("searchbox", { name: "Search this page" });
+    const inMenu = page.getByRole("searchbox", { name: "Search this tutorial" });
+    const search = page.getByRole("button", { name: "Search", exact: true });
+
+    await search.click();
+    await inPage.fill("class");
+
+    // One box at a time, and what is typed goes with it.
+    await menuSearch.click();
+    await expect(inMenu).toHaveValue("class");
+    await expect(inPage).toHaveCount(0);
+    await search.click();
+    await expect(inPage).toHaveValue("class");
+    await expect(inMenu).toHaveCount(0);
+
+    // A result opens its page with the results still in the menu, and Menu Search returns to them.
+    await menuSearch.click();
+    await page.locator(".app-sidebar .tree-row.hit").nth(1).click();
+    await expect(inPage).toHaveValue("class");
+    await expect(page.locator(".app-sidebar .tree-row.hit").first()).toBeVisible();
+    await menuSearch.click();
+    await expect(inMenu).toHaveValue("class");
+
+    // A second press closes it, and hiding the menu takes the button away.
+    await menuSearch.click();
+    await expect(page.getByRole("searchbox")).toHaveCount(0);
+    await page.getByRole("button", { name: "Contents menu", exact: true }).click();
+    await expect(menuSearch).toHaveCount(0);
+});

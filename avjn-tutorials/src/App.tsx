@@ -1,5 +1,5 @@
 import { useAppDispatch, useAppSelector } from "./app/hooks";
-import { isStacked } from "./app/screen";
+import { isStacked, onStackedChange } from "./app/screen";
 import { tutorial, tutorialUrl } from "./app/tutorials";
 import { uiZoom } from "./app/uiZoom";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -28,7 +28,7 @@ import { PageSearchSlot } from "./features/search/SearchSlot";
 import { useResultsOnReturn } from "./features/search/useResultsOnReturn";
 import { useApplyFontSettings } from "./features/settings/useApplyFontSettings";
 import type { CSSProperties } from "react";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 
 // Loaded apart from the first screen's script, which is at its limit.
@@ -52,6 +52,10 @@ function App() {
     const searchOpen = useAppSelector((state) => state.search.open);
     const searchingPage = useAppSelector((state) => state.search.open && state.search.scope === "page");
     const pageSelected = useAppSelector((state) => state.curriculum.selectedPageId !== null);
+    const stacked = useSyncExternalStore(onStackedChange, isStacked);
+    // With the menu beside the page, each has a search button of its own: "Menu Search" and the header's Search.
+    const menuBeside = sidebarOpen && !stacked;
+    const searchingAll = searchOpen && !searchingPage;
     const navigationCount = useAppSelector((state) => state.curriculum.navigationCount);
     const revealCount = useAppSelector((state) => state.curriculum.revealCount);
     const [seenReveal, setSeenReveal] = useState(revealCount);
@@ -137,22 +141,34 @@ function App() {
         }
     }
 
+    function searchInView(): boolean {
+        const rect = document.getElementById(SEARCH_INPUT_ID)?.getBoundingClientRect();
+        return searchOpen && !!rect && rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight;
+    }
+
+    // The button in the header, shown while the menu is beside the page: the whole tutorial's search, in the menu.
+    function toggleMenuSearch() {
+        if (searchingAll && searchInView()) {
+            dispatch(searchClosed());
+        } else {
+            openSearch("all");
+        }
+    }
+
     // Over a lesson, Search looks in that page; over the contents menu, in everything. A second press, with the box in
     // view, closes it.
     function toggleSearch() {
-        const box = document.getElementById(SEARCH_INPUT_ID);
-        const rect = box?.getBoundingClientRect();
-
-        if (searchOpen && rect && rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight) {
-            dispatch(searchClosed());
-            return;
-        }
-
         // Where the menu is stacked above the lesson it is in front while it fills half the screen; wider screens show
         // the lesson beside it.
         const menu = sidebarOpen && isStacked() && document.getElementById("app-sidebar");
         const inFront = menu && menu.getBoundingClientRect().bottom > window.innerHeight / 2;
         const onPage = (pageSelected || showingAssessment) && !inFront;
+
+        // With the menu's search open beside a page, Search moves over to the page rather than closing.
+        if (searchInView() && !(menuBeside && searchingAll && onPage)) {
+            dispatch(searchClosed());
+            return;
+        }
 
         if (!onPage && !sidebarOpen) {
             menuOpening();
@@ -228,6 +244,18 @@ function App() {
                                     </button>
                                 </Tag>
                             </h1>
+                            {menuBeside && (
+                                <Tag name="MenuSearchButton">
+                                    <button
+                                        type="button"
+                                        className="link-button menu-search-button"
+                                        aria-expanded={searchingAll}
+                                        onClick={toggleMenuSearch}
+                                    >
+                                        Menu Search
+                                    </button>
+                                </Tag>
+                            )}
                         </div>
                         <nav className="app-header-links" aria-label="App">
                             <Tag name="HomeLink">
@@ -239,7 +267,7 @@ function App() {
                                 <button
                                     type="button"
                                     className="link-button"
-                                    aria-expanded={searchingPage || (searchOpen && sidebarOpen)}
+                                    aria-expanded={searchingPage || (searchingAll && sidebarOpen && !menuBeside)}
                                     onClick={toggleSearch}
                                 >
                                     Search
