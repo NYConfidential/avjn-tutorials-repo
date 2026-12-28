@@ -2,14 +2,14 @@ import { isPhone } from "../../app/screen";
 import { Tag } from "../../components/Tag";
 import { useEffect, useRef, useState } from "react";
 
-/** The height of the header's one row, as --header-row in App.css. */
-const ROW = 48;
+/** How much lower the header gets when it closes: --header-row twice, less --header-bar, in App.css. */
+const CLOSING = 68;
 
 /**
- * On phones the header is one bar at the top of the screen, with its buttons in a second row. The row is open at the
- * top of a page and closes once the reader scrolls down into the text; ▾ or the title opens and closes it. Scrolling
- * back up leaves it closed until the very top, so nothing moves under the reader. Wider screens show no ▾, and the
- * classes set here do nothing there.
+ * On phones the header is one bar at the top of the screen, with its buttons in a second row. The row is open when a
+ * tutorial opens, closes on the first scroll and then stays closed, on every page and at its top, until ▾ or the title
+ * is tapped. The browser's scroll anchoring keeps the text still as the row goes. Wider screens show no ▾, and the
+ * class set here does nothing there.
  */
 export default function HeaderMore() {
     const button = useRef<HTMLButtonElement>(null);
@@ -22,28 +22,32 @@ export default function HeaderMore() {
             return;
         }
 
-        // Where the page was when the row was opened: scrolling further down from there closes it.
-        let openedAt = 0;
+        // Where the page was when the row was opened: a scroll away from there closes it. Unknown for a moment after a
+        // tap, while the browser moves the page to keep the text still.
+        let openedAt: number | null = 0;
+        let frame = 0;
 
         const closed = () => header.classList.contains("header-closed");
 
         function show(opening: boolean) {
-            openedAt = window.scrollY;
-            // Closed further down the page, the header keeps its height in the page, so that the text stays still.
-            header!.classList.toggle("header-spaced", !opening && window.scrollY >= ROW);
             header!.classList.toggle("header-closed", !opening);
             setOpen(opening);
+            cancelAnimationFrame(frame);
+            openedAt = null;
+
+            if (opening) {
+                frame = requestAnimationFrame(() => {
+                    frame = requestAnimationFrame(() => (openedAt = window.scrollY));
+                });
+            }
         }
 
         function onScroll() {
             const y = window.scrollY;
 
-            if (!closed() && y > Math.max(ROW, openedAt + 8)) {
+            // Going down, the page first scrolls by what closing takes off, so that the text does not jump.
+            if (!closed() && openedAt !== null && (y > Math.max(CLOSING, openedAt + 8) || y < openedAt - 8)) {
                 show(false);
-            } else if (y <= 0 && closed() && !(document.activeElement instanceof HTMLInputElement)) {
-                show(true);
-            } else if (!closed()) {
-                openedAt = Math.min(openedAt, y);
             }
         }
 
@@ -71,7 +75,8 @@ export default function HeaderMore() {
         return () => {
             window.removeEventListener("scroll", onScroll);
             header.removeEventListener("click", onClick);
-            header.classList.remove("header-closed", "header-spaced");
+            cancelAnimationFrame(frame);
+            header.classList.remove("header-closed");
         };
     }, []);
 
