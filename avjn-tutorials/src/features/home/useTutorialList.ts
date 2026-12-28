@@ -1,4 +1,5 @@
 import { loadTutorialListFromApi } from "../../app/data/api";
+import { askApiAgain } from "../../app/data/apiWait";
 import { tutorialListFromJson } from "../../app/data/json";
 import { apiChosen, chooseSource } from "../../app/data/source";
 import type { ListedTutorial } from "../../app/data/types";
@@ -44,6 +45,7 @@ export function useTutorialList(): TutorialList {
 
     function choose(next: boolean) {
         if (next !== useApi) {
+            askApiAgain();
             setAnswer(null);
             setUseApi(next);
         }

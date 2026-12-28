@@ -15,7 +15,7 @@ const CardWarning = lazy(async () => ({ default: (await import("../warnings/Warn
 
 /** What the page says about the list; nothing in the usual case, the files. */
 const SOURCE_NOTES: Record<Exclude<ListSource, "files">, string> = {
-    "asking-api": "Asking the API for this list. After 10 seconds the files' list stays.",
+    "asking-api": "Asking the API for this list. The files' list shows until it answers.",
     api: "This list came from the database, through the API.",
     "api-failed": "The API didn't answer, so this list is from the files.",
 };

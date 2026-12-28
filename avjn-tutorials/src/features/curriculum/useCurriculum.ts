@@ -25,9 +25,7 @@ export function useCurriculum() {
         dispatch(fetchCurriculum());
     }, [dispatch]);
 
-    const loadingText = apiChosen()
-        ? "Asking the API for the modules. After 10 seconds the files are used."
-        : "Loading curriculum…";
+    const loadingText = apiChosen() ? "Asking the API for the modules…" : "Loading curriculum…";
 
     return { data, status, error, loadingText, sourceNote: data ? SOURCE_NOTES[source] : null };
 }

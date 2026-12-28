@@ -63,6 +63,20 @@ export const FACTORY_SPEECH_RATE = 1;
 /** Whether each code example has a Full screen button. */
 export const FACTORY_CODE_FULL_SCREEN = true;
 
+/** How long, in seconds, the app waits for the API before it asks what to do; see app/data/apiWait.ts. */
+export const API_WAIT_MIN = 1;
+export const API_WAIT_MAX = 120;
+export const FACTORY_API_WAIT = 30;
+
+/** A stored wait made valid: a whole number of seconds within the box's limits; a missing one is the usual. */
+export function normaliseApiWait(raw: unknown): number {
+    const value = Math.round(Number(raw));
+    if (raw === undefined || raw === null || raw === "" || !Number.isFinite(value)) {
+        return FACTORY_API_WAIT;
+    }
+    return Math.min(API_WAIT_MAX, Math.max(API_WAIT_MIN, value));
+}
+
 /** A stored heading size made valid; a missing or unusable one is the headings' normal size. */
 export function normaliseHeadingScale(raw: unknown): number {
     const value = Number(raw);
@@ -197,6 +211,8 @@ export interface FontChoices {
     speechRate: number;
     /** The voice that reads, by its voiceURI; "" for the device's default. On the Application tab alone. */
     speechVoice: string;
+    /** The seconds the app waits for the API, on the Application tab alone. */
+    apiWait: number;
 }
 
 /**
@@ -285,6 +301,7 @@ export const SETTINGS: Settings = {
     exercisesRevision: { tab: "app", read: (raw) => normaliseRevision(raw.exercisesRevision) },
     speechRate: { tab: "app", read: (raw) => normaliseSpeechRate(raw.speechRate) },
     speechVoice: { tab: "app", read: (raw) => normaliseSpeechVoice(raw.speechVoice) },
+    apiWait: { tab: "app", read: (raw) => normaliseApiWait(raw.apiWait) },
     menu: { tab: "menu", read: (raw) => normaliseOverrides("menu", raw.menu as FontOverrides | undefined) },
     rowSpacing: { tab: "menu", read: (raw) => normaliseRowSpacing(raw.rowSpacing) },
     badgeSize: { tab: "menu", read: (raw) => normaliseRowSpacing(raw.badgeSize) },
@@ -759,6 +776,9 @@ const fontSettingsSlice = createSlice({
         speechRateChanged(state, action: PayloadAction<number>) {
             state.current.speechRate = normaliseSpeechRate(action.payload);
         },
+        apiWaitChanged(state, action: PayloadAction<number>) {
+            state.current.apiWait = normaliseApiWait(action.payload);
+        },
         speechVoiceChanged(state, action: PayloadAction<string>) {
             state.current.speechVoice = normaliseSpeechVoice(action.payload);
         },
@@ -857,6 +877,7 @@ export const {
     codeCommentsChanged,
     speechRateChanged,
     speechVoiceChanged,
+    apiWaitChanged,
     defaultTicked,
     changesApplied,
     changesDiscarded,

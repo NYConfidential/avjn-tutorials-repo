@@ -1,16 +1,15 @@
 /** Loading from the API, which reads the database. json.ts loads the same things from the site's files. */
 import type { Curriculum } from "../../types/curriculum";
 import { tutorial } from "../tutorials";
+import { startWaiting, usingStatic } from "./apiWait";
 import type { ListedTutorial } from "./types";
 
 const API_URL = "https://avjn-tutorials-api-fsa9c5ckbdgmeeez.centralus-01.azurewebsites.net/api";
-/** A reader waits this long for an answer, then gets the files. */
-export const API_TIMEOUT_MS = 10_000;
 /** The free web app and database both sleep when unused, and waking them can take over a minute. */
 const PATIENT_TIMEOUT_MS = 120_000;
 /** After no answer, a server error or "too many calls", the files are used for this long without asking. */
 export const PAUSE_MS = 60_000;
-/** The most calls on their way at once. A call's time limit starts when it is sent, not while it waits its turn. */
+/** The most calls on their way at once. A call's wait starts when it is sent, not while it waits its turn. */
 export const AT_ONCE = 6;
 
 let pausedUntil = 0;
@@ -37,9 +36,7 @@ function passTurn() {
     }
 }
 
-async function request<T>(path: string, timeoutMs: number, cancel?: AbortSignal): Promise<T> {
-    const timeout = AbortSignal.timeout(timeoutMs);
-    const signal = cancel ? AbortSignal.any([cancel, timeout]) : timeout;
+async function request<T>(path: string, signal: AbortSignal): Promise<T> {
     const response = await fetch(`${API_URL}/${path}`, { signal });
 
     if (!response.ok) {
@@ -55,18 +52,35 @@ function unavailable(error: unknown): boolean {
     return status === undefined || status === 429 || status >= 500;
 }
 
-/** A call a reader is waiting for: in turn, with the short time limit, and not at all during a pause. */
+/**
+ * A call a reader is waiting for: in turn, for as long as the reader cares to wait (see apiWait.ts), and not at all
+ * during a pause or once the reader chose the static files.
+ */
 async function getFromApi<T>(path: string, cancel?: AbortSignal): Promise<T> {
     await takeTurn();
 
     try {
+        if (usingStatic()) {
+            throw new Error(`Not asking the API for ${path}: the static files were chosen`);
+        }
+
         if (Date.now() < pausedUntil) {
             throw new Error(`Not asking the API for ${path}: it failed less than a minute ago`);
         }
 
-        return await request<T>(path, API_TIMEOUT_MS, cancel);
+        const givenUp = new AbortController();
+        const done = startWaiting(() => givenUp.abort());
+        let answered = false;
+
+        try {
+            const answer = await request<T>(path, cancel ? AbortSignal.any([cancel, givenUp.signal]) : givenUp.signal);
+            answered = true;
+            return answer;
+        } finally {
+            done(answered);
+        }
     } catch (error) {
-        if (Date.now() >= pausedUntil && !cancel?.aborted && unavailable(error)) {
+        if (Date.now() >= pausedUntil && !usingStatic() && !cancel?.aborted && unavailable(error)) {
             pausedUntil = Date.now() + PAUSE_MS;
         }
 
@@ -85,7 +99,7 @@ export function loadTutorialListFromApi(cancel: AbortSignal): Promise<ListedTuto
  * so that its warnings aren't missed.
  */
 export function loadTutorialListPatiently(): Promise<ListedTutorial[]> {
-    return request<ListedTutorial[]>("tutorials", PATIENT_TIMEOUT_MS);
+    return request<ListedTutorial[]>("tutorials", AbortSignal.timeout(PATIENT_TIMEOUT_MS));
 }
 
 /** The open tutorial's modules, with their lessons and topics. */

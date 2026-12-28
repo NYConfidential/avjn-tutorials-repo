@@ -73,6 +73,7 @@ export function settingChanges(before: FontLayers, after: FontLayers, voiceName:
         add(named("Weight"), (l) => fieldValue(l, scope, "weight"));
     };
 
+    add("Wait for API", (l) => `${l.apiWait} s`);
     addFont("app");
     add("Font size follows system", (l) => onOff(l.followSystemSize));
     add("Show examples", (l) => onOff(l.showExamples));

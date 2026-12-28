@@ -24,6 +24,7 @@ nests itself, such as `TreeItem`, appears once.
 | File (under `src/`)                        | Tags                                                                                                                                                              |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `App.tsx`                                  | App, Header, SidebarToggle, TitleButton, HomeLink, SearchButton, Sidebar, Main                                                                                    |
+| `components/ApiWaitPrompt.tsx`             | ApiWaitPrompt                                                                                                                                                     |
 | `components/BackBadge.tsx`                 | BackBadge                                                                                                                                                         |
 | `components/Description.tsx`               | Description                                                                                                                                                       |
 | `components/Dialog.tsx`                    | Dialog, Header, CloseButton, Body, Footer                                                                                                                         |
@@ -60,6 +61,7 @@ nests itself, such as `TreeItem`, appears once.
 | `features/lessons/TopicTypes.tsx`          | TopicTypes, Header, ToggleButton, ExpandAllButton, Type, Bar, BackButton                                                                                          |
 | `features/lessons/TypeDescription.tsx`     | TypeDescription, DescriptionToggle                                                                                                                                |
 | `features/narration/ListenButton.tsx`      | PlayButton, PauseButton, StopButton, ListenButton                                                                                                                 |
+| `features/options/ApiWaitField.tsx`        | ApiWaitField                                                                                                                                                      |
 | `features/options/AppFields.tsx`           | AppFields, ShowFields, ThemeField, HeadColorField, AppActions, SystemDefaultField                                                                                 |
 | `features/options/ApplyConfirmDialog.tsx`  | ApplyConfirmDialog, SetDefaultConfirmDialog                                                                                                                       |
 | `features/options/CodeFields.tsx`          | CodeWidthField, CodeCommentsField, CodeLinesField, CodeFullScreenField                                                                                            |

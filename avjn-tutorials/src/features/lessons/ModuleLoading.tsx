@@ -20,7 +20,7 @@ export function ModuleLoading({ title }: { title: string }) {
 
     return (
         <StatusMessage>
-            Loading {title}…{slow && " The server is waking up; after 10 seconds the files are used."}
+            Loading {title}…{slow && " The server is waking up."}
         </StatusMessage>
     );
 }

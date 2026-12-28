@@ -15,6 +15,7 @@ import {
 } from "../settings/fontSettingsSlice";
 import { systemScale } from "../settings/systemSize";
 import { THEMES } from "../settings/theme";
+import { ApiWaitField } from "./ApiWaitField";
 import { ChoiceGroup } from "./ChoiceGroup";
 import { CustomMark } from "./CustomMark";
 import { FontFields } from "./FontFields";
@@ -40,6 +41,7 @@ export function AppFields({ onOpenViewer, onPickColor }: AppFieldsProps) {
         <Tag name="AppFields">
             <>
                 <ScopeHeading scope="app" />
+                <ApiWaitField />
                 <div className="app-followers" role="group" aria-label="Which parts follow these settings">
                     <Description name="About the other tabs">
                         <ul>

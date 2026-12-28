@@ -1,4 +1,5 @@
 /** A module's lessons from the API, with a fake one in place of fetch: nothing here calls the live API. */
+import { askApiAgain, useStaticFiles } from "../../app/data/apiWait";
 import type { ModuleContent } from "../../types/lesson";
 import { ModuleLoading, WAKING_AFTER_MS } from "../lessons/ModuleLoading";
 import lessonsReducer, { fetchModuleContent } from "./lessonsSlice";
@@ -62,10 +63,7 @@ describe("a module's lessons with the switch on API", () => {
         expect(entry().content?.title).toBe("From the file");
     });
 
-    it("come from the file when the API takes too long", async () => {
-        const timeout = new AbortController();
-        vi.spyOn(AbortSignal, "timeout").mockReturnValue(timeout.signal);
-
+    it("come from the file when the reader stops waiting", async () => {
         const apiCalls = fakeFetch(
             (signal) => new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason))),
         );
@@ -74,11 +72,11 @@ describe("a module's lessons with the switch on API", () => {
         await vi.waitFor(() => expect(apiCalls()).toHaveLength(1));
         expect(entry().status).toBe("loading");
 
-        timeout.abort(new DOMException("Timed out", "TimeoutError"));
+        useStaticFiles();
         await loading;
+        askApiAgain();
 
         expect(entry().content?.title).toBe("From the file");
-        expect(AbortSignal.timeout).toHaveBeenCalledWith(10_000);
     });
 
     it("say the server is waking up when the wait is long", () => {
