@@ -7,8 +7,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AvjnTutorials.Api.Controllers
 {
-    // The answer has the same shape as the site's quizzes/module-NN.json, so the React app can use either.
-
+    /*
+    The answer has the same shape as the site's quizzes/module-NN.json, so the React app can use either.
+    Kind is single, multiple, trueFalse, output or bug. RelatedIds are the places in the lessons a question tests.
+    */
     public record QuizQuestion(
         string Id,
         string Kind,
@@ -29,16 +31,18 @@ namespace AvjnTutorials.Api.Controllers
 
     public record ModuleQuizzes(string ModuleId, List<Quiz> Quizzes, List<CitedSource> Sources);
 
+    // A module's quizzes, with their questions, options and cited pages.
     [ApiController]
     [Route("api/tutorials/{tutorialKey}/quizzes/{moduleId}")]
     public class QuizzesController(ContentDbContext database) : ControllerBase
     {
-        /// <summary>One module's quizzes, such as /api/tutorials/csharp/quizzes/1.</summary>
+        // One module's quizzes, such as /api/tutorials/csharp/quizzes/1.
         [HttpGet]
         [OutputCache(PolicyName = ContentCaching.Policy)]
         public async Task<ActionResult<ModuleQuizzes>> Get(
             string tutorialKey, string moduleId, CancellationToken cancellation)
         {
+            // A module with no quiz file is a 404, as it is on the site.
             var hasQuizzes = await database.Modules.AnyAsync(
                 m => m.TutorialKey == tutorialKey && m.NodeId == moduleId && m.QuizFile != null,
                 cancellation);
@@ -53,6 +57,11 @@ namespace AvjnTutorials.Api.Controllers
                 .Where(q => q.TutorialKey == tutorialKey && q.ModuleNodeId == moduleId)
                 .OrderBy(q => q.Position)
                 .ToListAsync(cancellation);
+
+            /*
+            Not run yet: it has no ToListAsync, so it is only the description of a query. The options and links queries
+            below build on it, and EF turns each into one SQL statement with a subquery.
+            */
             var questionsInModule = database.QuizQuestions.AsNoTracking()
                 .Where(q => q.TutorialKey == tutorialKey && database.Quizzes.Any(z => z.TutorialKey == tutorialKey
                     && z.QuizId == q.QuizId
@@ -76,6 +85,7 @@ namespace AvjnTutorials.Api.Controllers
             var optionsOf = options.ToLookup(o => o.QuestionId);
             var linksOf = links.ToLookup(l => l.QuestionId, l => l.NodeId);
 
+            // Turns one row, and its options and links, into the shape that is sent.
             QuizQuestion Question(QuizQuestionRow question)
             {
                 var choices = optionsOf[question.QuestionId].ToList();

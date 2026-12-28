@@ -1,7 +1,9 @@
 namespace AvjnTutorials.Api.Data
 {
-    // One class for each table that only the quizzes and interview questions use. database/content/ defines the tables.
-
+    /*
+    One class for each table that only the quizzes and interview questions use. database/content/ defines the tables.
+    The "required" keyword is for the compiler's null checks; EF fills the properties from the row.
+    */
     public class QuizRow
     {
         public required string TutorialKey { get; set; }
@@ -10,7 +12,7 @@ namespace AvjnTutorials.Api.Data
 
         public required string ModuleNodeId { get; set; }
 
-        /// <summary>Only in a tutorial that shows each topic's quiz on the topic's page.</summary>
+        // Only in a tutorial that shows each topic's quiz on the topic's page.
         public string? TopicNodeId { get; set; }
 
         public int Position { get; set; }
@@ -20,7 +22,7 @@ namespace AvjnTutorials.Api.Data
         public required string Description { get; set; }
     }
 
-    /// <summary>A place a quiz question tests.</summary>
+    // A place a quiz question tests.
     public class QuizQuestionLinkRow
     {
         public required string TutorialKey { get; set; }
@@ -32,7 +34,7 @@ namespace AvjnTutorials.Api.Data
         public required string NodeId { get; set; }
     }
 
-    /// <summary>A row of content.InterviewQuestion. The Code columns are empty when there is no code example.</summary>
+    // A row of content.InterviewQuestion. The Code columns are empty when there is no code example.
     public class InterviewQuestionRow
     {
         public required string TutorialKey { get; set; }
@@ -60,6 +62,7 @@ namespace AvjnTutorials.Api.Data
         public bool? IsRunnable { get; set; }
     }
 
+    // One point a good answer to an interview question makes.
     public class KeyPointRow
     {
         public required string TutorialKey { get; set; }
@@ -71,6 +74,7 @@ namespace AvjnTutorials.Api.Data
         public required string Text { get; set; }
     }
 
+    // A question an interviewer might ask next, with its answer.
     public class FollowUpRow
     {
         public required string TutorialKey { get; set; }
@@ -84,7 +88,7 @@ namespace AvjnTutorials.Api.Data
         public required string Answer { get; set; }
     }
 
-    /// <summary>A place an interview question tests.</summary>
+    // A place an interview question tests.
     public class InterviewQuestionLinkRow
     {
         public required string TutorialKey { get; set; }
