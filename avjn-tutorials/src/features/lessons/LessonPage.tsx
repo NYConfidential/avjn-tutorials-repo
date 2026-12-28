@@ -16,6 +16,7 @@ import { LevelLabel } from "../outline/LevelLabel";
 import { levelPath } from "../outline/levelLabels";
 import { LessonOverview, ModuleOverview } from "./LessonOverview";
 import { ModuleLoading } from "./ModuleLoading";
+import { toggleTitle } from "./oneRow";
 import { SubsectionView } from "./SubsectionView";
 import { topicTypes } from "./topicTypes.ts";
 import { TopicTypes } from "./TopicTypes.tsx";
@@ -49,9 +50,13 @@ function NodeView({ node, types, onPick }: NodeProps) {
                                 type="button"
                                 className="head-title"
                                 title="Scroll this section to the top"
-                                onClick={(event) => event.currentTarget.closest("section")?.scrollIntoView({ block: "start" })}
+                                onClick={(event) => {
+                                    if (!toggleTitle(event.currentTarget)) {
+                                        event.currentTarget.closest("section")?.scrollIntoView({ block: "start" });
+                                    }
+                                }}
                             >
-                                {breakable(node.title)}
+                                <span className="one-row">{breakable(node.title)}</span>
                             </button>
                         </Tag>
                     </h3>
