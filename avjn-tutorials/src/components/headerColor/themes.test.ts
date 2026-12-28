@@ -87,9 +87,9 @@ describe("the picker's colors", () => {
     it("shows a color among its shades, pale to deep, and a gradient among its variations", () => {
         const shades = shadesOf("#1d5fd6");
 
-        expect(shades).toHaveLength(10);
+        expect(shades).toHaveLength(20);
         expect(shades).toContain("#1d5fd6");
-        expect(new Set(shades).size).toBe(10);
+        expect(new Set(shades).size).toBe(20);
         expect(variationsOf(["#1d5fd6", "#0f8a83"])).toContainEqual(["#1d5fd6", "#0f8a83"]);
         expect(halfway("#000000", "#ffffff")).toBe("#808080");
     });

@@ -230,7 +230,8 @@ export function gradientGroups(all: readonly string[][]) {
     });
 }
 
-const LEVELS = [0.97, 0.91, 0.83, 0.72, 0.6, 0.48, 0.37, 0.27, 0.17, 0.08];
+/** Twenty lightnesses, evenly from nearly white to nearly black. */
+const LEVELS = Array.from({ length: 20 }, (_, i) => 0.97 - (i * 0.89) / 19);
 
 const nearest = (lightness: number) =>
     LEVELS.reduce((best, level, i) => (Math.abs(level - lightness) < Math.abs(LEVELS[best] - lightness) ? i : best), 0);
