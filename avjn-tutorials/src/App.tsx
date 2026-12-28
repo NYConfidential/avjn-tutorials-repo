@@ -1,7 +1,6 @@
 import { useAppDispatch, useAppSelector } from "./app/hooks";
 import { isStacked, onStackedChange } from "./app/screen";
 import { tutorial, tutorialUrl } from "./app/tutorials";
-import { uiZoom } from "./app/uiZoom";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { LoadFailed } from "./components/LoadFailed";
 import { StatusMessage } from "./components/StatusMessage";
@@ -40,6 +39,8 @@ const AssessmentPage = lazy(async () => ({
 const SelectionSearch = lazy(async () => ({
     default: (await import("./features/search/SelectionSearch")).SelectionSearch,
 }));
+
+const HeaderMore = lazy(() => import("./features/layout/HeaderMore"));
 
 const Splitter = lazy(async () => ({ default: (await import("./features/layout/Splitter")).Splitter }));
 
@@ -129,11 +130,9 @@ function App() {
 
         const input = document.getElementById(SEARCH_INPUT_ID);
 
-        // Scrolled by how far down the box still is: a box already pinned stays where the reader is.
-        const top = input?.closest(".searchbox-top")?.getBoundingClientRect().top ?? 0;
-
-        if (isStacked() && top > 0) {
-            window.scrollBy({ top: top / uiZoom() });
+        // A box already pinned stays where the reader is; one further down comes to its pinned place.
+        if (isStacked()) {
+            input?.closest(".searchbox-top")?.scrollIntoView();
         }
 
         if (text === undefined && opened.type === searchOpened.type) {
@@ -192,7 +191,8 @@ function App() {
         openSearch(!fromMenu && (pageSelected || showingAssessment) ? "page" : "all", text);
     }
 
-    // On phones the page title takes the reader back to the top of the page, with the contents menu open.
+    // The page title takes the reader back to the top, with the contents menu open. On phones it opens the header's
+    // buttons instead (HeaderMore).
     function goToTop() {
         menuOpening();
         setSidebarOpen(true);
@@ -275,6 +275,11 @@ function App() {
                             </Tag>
                             <OptionsButton />
                         </nav>
+                        <ErrorBoundary>
+                            <Suspense>
+                                <HeaderMore />
+                            </Suspense>
+                        </ErrorBoundary>
                     </header>
                 </Tag>
                 <div
