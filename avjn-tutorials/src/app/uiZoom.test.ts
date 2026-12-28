@@ -1,6 +1,11 @@
-// UNIT-TEST-PENDING: tests for uiZoom.ts are not written yet.
-import { describe, it } from "vitest";
+import { uiZoom } from "./uiZoom";
+import { describe, expect, it } from "vitest";
 
 describe("uiZoom", () => {
-    it.todo("add tests");
+    it("is the page's zoom, or 1 without one", () => {
+        expect(uiZoom()).toBe(1);
+        document.documentElement.style.zoom = "1.25";
+        expect(uiZoom()).toBe(1.25);
+        document.documentElement.style.zoom = "";
+    });
 });

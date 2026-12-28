@@ -1,6 +1,11 @@
-// UNIT-TEST-PENDING: tests for hasTopicPractice.ts are not written yet.
-import { describe, it } from "vitest";
+import type { CurriculumModule } from "../../types/curriculum";
+import { hasTopicPractice } from "./hasTopicPractice";
+import { describe, expect, it } from "vitest";
 
 describe("hasTopicPractice", () => {
-    it.todo("add tests");
+    it("is a module's own choice in a tutorial without it", () => {
+        expect(hasTopicPractice({ topicPractice: true } as CurriculumModule)).toBe(true);
+        expect(hasTopicPractice({} as CurriculumModule)).toBe(false);
+        expect(hasTopicPractice(undefined)).toBe(false);
+    });
 });

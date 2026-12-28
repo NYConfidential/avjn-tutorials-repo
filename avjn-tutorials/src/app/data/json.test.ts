@@ -1,6 +1,12 @@
-// UNIT-TEST-PENDING: tests for json.ts are not written yet.
-import { describe, it } from "vitest";
+import { loadCurriculumFromJson, tutorialListFromJson } from "./json";
+import { describe, expect, it, vi } from "vitest";
 
-describe("json", () => {
-    it.todo("add tests");
+describe("loading from the files", () => {
+    it("reads the curriculum file, and needs none for the list of tutorials", async () => {
+        const fetch = vi.spyOn(window, "fetch").mockResolvedValue(new Response('{"modules":[]}'));
+
+        await expect(loadCurriculumFromJson()).resolves.toEqual({ modules: [] });
+        expect(fetch).toHaveBeenCalledWith("/content/csharp/curriculum.json");
+        expect(tutorialListFromJson.map((t) => t.id)).toContain("csharp");
+    });
 });

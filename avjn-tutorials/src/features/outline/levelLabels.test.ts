@@ -3,26 +3,21 @@ import { describe, expect, it } from "vitest";
 
 describe("level labels", () => {
     it.each([
-        ["2", "M2"],
-        ["2.1", "L1"],
-        ["2.1.3", "T3"],
-        ["2.1.3.1", "S1"],
-        ["2.1.3.1.2", "s1.2"],
+        ["13", "M13"],
+        ["13.5", "L5"],
+        ["13.5.2", "T2"],
+        ["13.5.2.3", "S3"],
         ["13.5.2.3.1", "s3.1"],
-    ])("%s is labelled %s", (id, label) => {
+        ["13.quizzes", "Q"],
+        ["2.1.1.interview", "IQ"],
+    ])("labels %s as %s", (id, label) => {
         expect(levelLabel(id)).toBe(label);
     });
 
-    it("writes a full path with dots, s carrying its own number only", () => {
-        expect(levelPath("2.1.3.1.2")).toBe("M2.L1.T3.S1.s2");
-    });
-
-    it("spells the path in words", () => {
+    it("spells out the whole path", () => {
+        expect(levelPath("13.5.2.1.1")).toBe("M13.L5.T2.S1.s1");
+        expect(levelPath("2.1.1.quizzes")).toBe("M2.L1.T1.Q");
         expect(levelPathTitle("13.5.2")).toBe("Module 13 › Lesson 5 › Topic 2");
-    });
-
-    it("labels quiz and interview items Q and IQ", () => {
-        expect(levelLabel("2.1.3.quizzes")).toBe("Q");
-        expect(levelLabel("2.1.3.interview")).toBe("IQ");
+        expect(levelPathTitle("13.interview")).toBe("Module 13 › Interview Questions");
     });
 });

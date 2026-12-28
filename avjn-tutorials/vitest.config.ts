@@ -20,5 +20,11 @@ export default defineConfig({
         include: ["src/**/*.test.{ts,tsx}"],
         setupFiles: ["src/test/setup.ts"],
         restoreMocks: true,
+        coverage: {
+            // Every source file, not only those a test loads, or the number comes out too high.
+            include: ["src/**/*.{ts,tsx}"],
+            exclude: ["src/test/**", "src/**/*.test.{ts,tsx}", "src/**/*.d.ts"],
+            reporter: ["text", "text-summary", "html"],
+        },
     },
 });

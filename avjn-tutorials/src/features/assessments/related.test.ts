@@ -1,6 +1,12 @@
-// UNIT-TEST-PENDING: tests for related.ts are not written yet.
-import { describe, it } from "vitest";
+import { isAbout } from "./related";
+import { describe, expect, it } from "vitest";
 
-describe("related", () => {
-    it.todo("add tests");
+describe("isAbout", () => {
+    it("goes by the first place a question names", () => {
+        expect(isAbout(["1.1.1.2.1"], "1.1.1.2")).toBe(true);
+        expect(isAbout(["1.1.1.2"], "1.1.1.2")).toBe(true);
+        expect(isAbout(["1.1.1.21"], "1.1.1.2")).toBe(false);
+        expect(isAbout(["1.1.1.1", "1.1.1.2"], "1.1.1.2")).toBe(false);
+        expect(isAbout([], "1.1.1.2")).toBe(false);
+    });
 });

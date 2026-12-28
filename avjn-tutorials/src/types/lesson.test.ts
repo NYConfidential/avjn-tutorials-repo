@@ -1,6 +1,9 @@
-// UNIT-TEST-PENDING: tests for lesson.ts are not written yet.
-import { describe, it } from "vitest";
+import { type ContentNode, isSubsection } from "./lesson";
+import { describe, expect, it } from "vitest";
 
-describe("lesson", () => {
-    it.todo("add tests");
+describe("isSubsection", () => {
+    it("tells the node that holds content from those that group", () => {
+        expect(isSubsection({ level: "subsection" } as ContentNode)).toBe(true);
+        expect(isSubsection({ level: "section" } as ContentNode)).toBe(false);
+    });
 });

@@ -58,3 +58,51 @@ describe("wrapWords", () => {
         expect(wrapWords("one two three four", 12)).toEqual(["one two", "three four"]);
     });
 });
+
+describe("joinSentences", () => {
+    const full = "This first line of the comment is long enough that it was broken for";
+
+    it("joins a sentence broken over two lines", () => {
+        expect(joinSentences([full, "want of room."])).toEqual([`${full} want of room.`]);
+    });
+
+    it.each(["- a list item", "1) a step", "   indented"])("keeps %j on its own line", (next) => {
+        expect(joinSentences([full, next])).toEqual([full, next]);
+    });
+
+    it("keeps lines that end a sentence, and short ones, apart", () => {
+        expect(joinSentences([`${full}.`, "Next."])).toHaveLength(2);
+        expect(joinSentences(["short", "next"])).toHaveLength(2);
+    });
+});
+
+describe("wrapWords", () => {
+    it("breaks between words and keeps the indent", () => {
+        expect(wrapWords("  one two three four", 12)).toEqual(["  one two", "  three four"]);
+    });
+
+    it("gives a word too long a line of its own", () => {
+        expect(wrapWords("a supercalifragilistic b", 12)).toEqual(["a", "supercalifragilistic", "b"]);
+    });
+});
+
+describe("output comments", () => {
+    const line = `Print(x); ${comment("// Output 1: 16")}`;
+
+    it("stay beside the code while the line fits", () => {
+        expect(layoutComments([line], { ...layout, output: "fit" }, false)).toEqual([{ html: line, comment: false }]);
+    });
+
+    it("go under the line when it doesn't fit the box", () => {
+        expect(layoutComments([line], { ...layout, output: "fit", box: 20, wraps: true }, false)).toHaveLength(2);
+    });
+
+    it("are never folded into the comment above", () => {
+        const items = layoutComments([comment("// Prints"), comment("// Output: 1")], layout, true);
+
+        expect(items).toEqual([
+            { html: comment("// Prints"), comment: true },
+            { html: comment("// Output: 1"), comment: true },
+        ]);
+    });
+});
