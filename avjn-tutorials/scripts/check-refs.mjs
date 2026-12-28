@@ -32,8 +32,8 @@ const NOT_SHOWN = new Set([
 const NOT_A_PATH = ["(3.3.8)"]; // a WCAG success criterion
 
 const WORDED = /\b(?:modules?|lessons?|topics?|sections?|subsections?) \d+(?:\.\d+)*/gi;
-const BADGE_CHAIN = /(?<![\w.])[Mm]\d+(?:(?: ?[.›>/-] ?| )(?:SS|Ss|ss|[LTSlts])\d+)+(?!\w)/g;
-const BADGE_PATH = /^M\d+(?:\.L\d+(?:\.T\d+(?:\.S\d+(?:\.s\d+)?)?)?)?$/;
+const BADGE_CHAIN = /(?<![\w.])[Mm]\d+(?:(?: ?[.›>/-] ?| )(?:SS|Ss|ss|[LTSltsp])\d+)+(?!\w)/g;
+const BADGE_PATH = /^M\d+(?:\.L\d+(?:\.T\d+(?:\.S\d+(?:\.[sp]\d+)?)?)?)?$/;
 const BAD_SS = /(?<![\w.])(?:SS|Ss|ss)\d+(?!\w)/g;
 const NUMBER = /(?<![\w.^~@=-])\d+(?:\.\d+){1,4}(?![\w-]|\.\d)/g;
 /** Words that introduce a place; before a version number they're rare. */

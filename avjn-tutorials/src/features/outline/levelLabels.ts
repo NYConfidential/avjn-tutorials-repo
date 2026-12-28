@@ -3,6 +3,8 @@
  * Each part of the ID gets the prefix of its level:
  * M = Module, L = Lesson, T = Topic, S = Section, s = Subsection. A subsection's own badge carries its section's
  * number as well as its own, as in "s3.1".
+ * A section's last subsections may be practices, advice from experience. Their ID's last part carries its own "p", as in
+ * "13.2.2.1.p3", and they number on from the subsections, so theirs is "p1.3".
  * A module's interview-preparation pages, "13.quizzes" and "13.interview", get Q and IQ.
  */
 
@@ -33,6 +35,8 @@ function parts(id: string): string[] {
     return id.split(".").slice(0, LEVEL_PREFIXES.length);
 }
 
+const isPractice = (part: string) => part.startsWith("p");
+
 /** The node's own label, e.g. "13.5.2.3.1" → "s3.1", "13.5" → "L5". */
 export function levelLabel(id: string): string {
     const kind = assessmentKindOf(id);
@@ -45,7 +49,8 @@ export function levelLabel(id: string): string {
     const last = all.length - 1;
 
     if (LEVEL_PREFIXES[last] === "s") {
-        return `s${all[last - 1]}.${all[last]}`;
+        const own = all[last];
+        return isPractice(own) ? `p${all[last - 1]}.${own.slice(1)}` : `s${all[last - 1]}.${own}`;
     }
 
     return `${LEVEL_PREFIXES[last]}${all[last]}`;
@@ -60,7 +65,7 @@ export function levelPath(id: string): string {
     }
 
     return parts(id)
-        .map((part, i) => `${LEVEL_PREFIXES[i]}${part}`)
+        .map((part, i) => (isPractice(part) ? part : `${LEVEL_PREFIXES[i]}${part}`))
         .join(".");
 }
 
@@ -74,6 +79,6 @@ export function levelPathTitle(id: string): string {
 
     const names = Object.values(LEVEL_NAMES);
     return parts(id)
-        .map((part, i) => `${names[i]} ${part}`)
+        .map((part, i) => (isPractice(part) ? `In practice ${part.slice(1)}` : `${names[i]} ${part}`))
         .join(" › ");
 }

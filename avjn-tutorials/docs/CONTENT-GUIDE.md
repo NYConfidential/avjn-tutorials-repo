@@ -16,6 +16,15 @@ A subsection that a senior engineer likely knows carries `"basic": true` beside 
 
 A lesson has an overview page listing its topics. Its `goal` (one plain sentence in the lesson's node of the module file) is required but not shown, and every topic has a page of its own with its sections and subsections.
 
+## In practice
+
+In the Claude tutorial, a section may end with practices: advice from experience, shown with a **p** badge. A practice is a subsection with the usual fields, and:
+
+- Its ID's last part starts with `p` and takes the section's next free number: after `13.2.2.1.2` comes `13.2.2.1.p3`, badge **p1.3**. Refer to it as `M13.L2.T2.S1.p3`.
+- Practices go after all of their section's subsections. A subsection added later goes above them and takes the next free number, so existing IDs never change.
+- It gives a situation, the practice, why, and an example. It needs no quiz or interview questions; `codeExamples`, `exercise` and `sources` may be empty.
+- Add one at a time, and only once its full text is approved. The site is public, so use neutral names.
+
 ## Per-topic quizzes and interview questions
 
 Each topic has its own quiz and interview questions: the React tutorial is marked `"topicPractice": true` in `tutorials.json`, and every module of the C# and Claude tutorials is marked in its `curriculum.json`. Buttons under the topic's title and cards at its end open them in a panel, and buttons at the end of each subsection open it at that part. The files, their wiring in `curriculum.json` and their fields are the ones described below, one `quizzes/module-NN.json` and one `interview/module-NN.json` per module, with these rules:
