@@ -22,6 +22,9 @@ export default function HeaderMore() {
             return;
         }
 
+        // For the closed bar's height, which <html> needs too. Set once: the title stays while the page does.
+        document.documentElement.classList.toggle("long-header", !!header.querySelector(".long-title"));
+
         // Where the page was when the row was opened: a scroll away from there closes it. Unknown for a moment after a
         // tap, while the browser moves the page to keep the text still.
         let openedAt: number | null = 0;
