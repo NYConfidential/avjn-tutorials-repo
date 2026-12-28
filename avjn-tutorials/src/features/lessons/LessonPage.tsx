@@ -24,7 +24,7 @@ import { useScrollSpy } from "./useScrollSpy";
 import { lazy, Suspense, useDeferredValue, useEffect, useRef } from "react";
 
 // Loaded apart from the first screen's script, which is at its limit; it stands at the end of the page.
-const PageEnd = lazy(async () => ({ default: (await import("./PageEnd")).PageEnd }));
+const PageNav = lazy(async () => ({ default: (await import("./PageNav")).PageNav }));
 
 interface NodeProps {
     node: ContentNode;
@@ -222,7 +222,7 @@ export function LessonPage({ onPick, openMenu }: { onPick: () => void; openMenu:
                     {title}
                     <StatusMessage>This module's content hasn't been written yet.</StatusMessage>
                     <Suspense>
-                        <PageEnd page={selected} onPick={onPick} />
+                        <PageNav current={selected} onPick={onPick} />
                     </Suspense>
                 </div>
             </Tag>
@@ -271,7 +271,7 @@ export function LessonPage({ onPick, openMenu }: { onPick: () => void; openMenu:
                     <LessonOverview lesson={lesson} onPick={onPick} />
                 )}
                 <Suspense>
-                    <PageEnd page={selected} onPick={onPick} />
+                    <PageNav current={selected} onPick={onPick} />
                 </Suspense>
                 <div className="lesson-end" aria-hidden="true" />
             </div>
