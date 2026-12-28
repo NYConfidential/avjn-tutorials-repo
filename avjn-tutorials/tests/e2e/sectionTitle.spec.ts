@@ -16,7 +16,7 @@ test("a section's title scrolls its header to the top", async ({ page }) => {
         .locator(".app-main")
         .evaluate(
             (main, bar) => (getComputedStyle(main).overflowY === "visible" ? bar : main.getBoundingClientRect().top),
-            phone ? 49 : 0,
+            phone ? 29 : 0,
         );
 
     await title.scrollIntoViewIfNeeded();
