@@ -16,9 +16,9 @@ describe("ViewerDialog", () => {
         const onClose = vi.fn();
         render(<ViewerDialog viewer={viewer} onClose={onClose} />);
         expect(screen.getByRole("dialog", { name: title })).toHaveTextContent(text);
-        // The history has no × of its own, only the button below.
+        // The × at the top and the button below.
         const buttons = screen.getAllByRole("button", { name: "Close" });
-        expect(buttons).toHaveLength(viewer === "history" ? 1 : 2);
+        expect(buttons).toHaveLength(2);
         fireEvent.click(buttons.at(-1)!);
         expect(onClose).toHaveBeenCalled();
     });

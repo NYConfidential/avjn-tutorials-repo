@@ -111,8 +111,7 @@ for (const name of ["Instructions", "Update history"]) {
         await dialog.getByRole("button", { name }).click();
 
         const viewer = page.getByRole("dialog", { name });
-        // Update history closes from its bottom button only.
-        await expect(viewer.locator(".dialog-close")).toHaveCount(name === "Update history" ? 0 : 1);
+        await expect(viewer.locator(".dialog-close")).toHaveCount(1);
         await viewer.locator(".dialog-footer").getByRole("button", { name: "Close" }).click();
         await expect(viewer).toBeHidden();
         await expect(dialog).toBeVisible();

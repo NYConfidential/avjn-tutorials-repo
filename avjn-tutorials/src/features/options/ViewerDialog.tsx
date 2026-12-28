@@ -15,7 +15,6 @@ export function ViewerDialog({ viewer, onClose }: { viewer: Viewer | null; onClo
                 title={viewer ? VIEWER_TITLES[viewer] : ""}
                 className="options"
                 onClose={onClose}
-                noCloseX={viewer === "history"}
                 footer={
                     <button type="button" className="reset-button footer-push" onClick={onClose}>
                         Close

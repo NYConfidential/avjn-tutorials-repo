@@ -208,8 +208,8 @@ export function OptionsHelp({ scope }: { scope: FontScopeId }) {
                         aria-controls={open ? id : undefined}
                         onClick={() => setOpen(!open)}
                     >
-                        Help
                         <span className="help-chevron" aria-hidden="true" />
+                        Help
                     </button>
                 </div>
                 {open && (
