@@ -1,7 +1,6 @@
 using AvjnTutorials.Api.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Text.Json;
 
 namespace AvjnTutorials.Api.Controllers
 {
@@ -30,13 +29,21 @@ namespace AvjnTutorials.Api.Controllers
                 .OrderBy(t => t.SortOrder)
                 .ToListAsync(cancellation);
 
-            // ContentFiles is stored as JSON text, so it is turned back into an object here, after the query.
+            // Every tutorial's files in one query, then looked up by tutorial. A lookup is empty for a key it lacks.
+            var files = (await database.TutorialFiles
+                .AsNoTracking()
+                .ToListAsync(cancellation))
+                .ToLookup(f => f.TutorialKey);
+
+            // A tutorial that was never synced has no rows, and is sent as null.
             return [.. tutorials.Select(t => new TutorialSummary(
                 t.TutorialKey,
                 t.Title,
                 t.Description,
                 t.ContentHash,
-                t.ContentFiles is null ? null : JsonSerializer.Deserialize<Dictionary<string, string>>(t.ContentFiles)))];
+                files[t.TutorialKey].Any()
+                    ? files[t.TutorialKey].ToDictionary(f => f.FilePath, f => f.ContentHash)
+                    : null))];
         }
     }
 }

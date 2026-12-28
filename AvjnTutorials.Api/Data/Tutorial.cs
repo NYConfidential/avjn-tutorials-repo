@@ -18,8 +18,5 @@ namespace AvjnTutorials.Api.Data
 
         // A hash of the JSON files the tutorial was last synced from; null until then.
         public string? ContentHash { get; set; }
-
-        // Each of those files with its hash, as JSON; null until then.
-        public string? ContentFiles { get; set; }
     }
 }

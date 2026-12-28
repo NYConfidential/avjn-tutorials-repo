@@ -12,6 +12,8 @@ namespace AvjnTutorials.Api.Data
         // One DbSet for each table the controllers query. Source has none: it is reached through SourceUse.
         public DbSet<Tutorial> Tutorials => Set<Tutorial>();
 
+        public DbSet<TutorialFile> TutorialFiles => Set<TutorialFile>();
+
         public DbSet<Node> Nodes => Set<Node>();
 
         public DbSet<ModuleDetail> Modules => Set<ModuleDetail>();
@@ -58,6 +60,12 @@ namespace AvjnTutorials.Api.Data
             // The column is varchar, not nvarchar.
             tutorial.Property(t => t.TutorialKey).IsUnicode(false).HasMaxLength(20);
             tutorial.Property(t => t.ContentHash).IsUnicode(false).IsFixedLength().HasMaxLength(64);
+
+            var file = modelBuilder.Entity<TutorialFile>();
+            file.ToTable("TutorialFile", "content");
+            file.HasKey(f => new { f.TutorialKey, f.FilePath });
+            file.Property(f => f.TutorialKey).IsUnicode(false).HasMaxLength(20);
+            file.Property(f => f.ContentHash).IsUnicode(false).IsFixedLength().HasMaxLength(64);
 
             var node = modelBuilder.Entity<Node>();
             node.ToTable("Node", "content");
