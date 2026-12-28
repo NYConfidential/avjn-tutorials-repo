@@ -23,14 +23,21 @@ export function Warnings() {
     const { warnings, answer } = useWarnings();
     const [open, setOpen] = useState(false);
 
-    if (warnings.length === 0) {
+    // An open window stays after a sync has cleared its warning, to say so.
+    if (warnings.length === 0 && !open) {
         return null;
     }
 
     return (
         <Tag name="Warnings">
             <>
-                <WarningSign className="warnings-button" label={`Warnings (${warnings.length})`} onClick={() => setOpen(true)} />
+                {warnings.length > 0 && (
+                    <WarningSign
+                        className="warnings-button"
+                        label={`Warnings (${warnings.length})`}
+                        onClick={() => setOpen(true)}
+                    />
+                )}
                 <WarningsWindow open={open} onClose={() => setOpen(false)} warnings={warnings} answer={answer} />
             </>
         </Tag>
@@ -43,18 +50,20 @@ export function CardWarning({ id }: { id: string }) {
     const [open, setOpen] = useState(false);
     const own = warnings.filter((warning) => warning.tutorials.includes(id));
 
-    if (own.length === 0) {
+    if (own.length === 0 && !open) {
         return null;
     }
 
     return (
         <Tag name="CardWarning">
             <>
-                <WarningSign
-                    className="warnings-button card-warning"
-                    label={`Warnings for ${TUTORIALS.find((t) => t.id === id)?.title}`}
-                    onClick={() => setOpen(true)}
-                />
+                {own.length > 0 && (
+                    <WarningSign
+                        className="warnings-button card-warning"
+                        label={`Warnings for ${TUTORIALS.find((t) => t.id === id)?.title}`}
+                        onClick={() => setOpen(true)}
+                    />
+                )}
                 <WarningsWindow open={open} onClose={() => setOpen(false)} warnings={own} answer={answer} only={id} />
             </>
         </Tag>

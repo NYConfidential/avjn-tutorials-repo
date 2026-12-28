@@ -1,0 +1,82 @@
+name: Sync the content to Azure SQL
+
+# It does what database/sync/Sync.cs does on the owner's PC: by itself after a push to dev that changes what the
+# tutorials say, and by hand from the "Sync now" button in the app's warning window (api/src/functions/sync.js) or
+# "Run workflow" on the Actions tab, for when the database is behind all the same.
+on:
+  push:
+    branches:
+      - dev
+    # What Sync.cs reads. Not this file, so that editing the workflow writes nothing.
+    paths:
+      - "avjn-tutorials/public/content/**"
+      - "avjn-tutorials/src/app/tutorials.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  actions: read
+
+# One sync at a time, and every one gets its turn, so that the run the button watches is never dropped.
+concurrency:
+  group: sync
+  queue: max
+
+env:
+  SQL_RESOURCE_GROUP: avjn-tutorials_group
+  SQL_SERVER: avjn-tutorials-sql
+
+jobs:
+  sync:
+    name: Sync content
+    if: github.ref == 'refs/heads/dev' && vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    steps:
+      # Always the latest dev, so that a run that waited its turn never writes older content over newer.
+      - uses: actions/checkout@v6
+        with:
+          ref: dev
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Sign in to Azure
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # A push can change the tables too, and the content is written only after they are published.
+      - name: Wait for a publish of the tables
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 30
+          while [ "$(gh run list --workflow database.yml --limit 20 --json status --jq 'map(select(.status != "completed")) | length')" != "0" ]; do
+            sleep 20
+          done
+
+      - name: Let this machine through the firewall
+        id: firewall
+        run: |
+          ip=$(curl --silent --fail --retry 3 https://api.ipify.org)
+          az sql server firewall-rule create \
+            --resource-group "$SQL_RESOURCE_GROUP" --server "$SQL_SERVER" \
+            --name "github-$GITHUB_RUN_ID" --start-ip-address "$ip" --end-ip-address "$ip"
+
+      # The script asks before it writes; pressing the button was the yes. It saves the content even if the API then
+      # fails to restart, and the API would keep serving the old content for a day, so that fails the run too.
+      - name: Sync
+        shell: bash
+        run: |
+          echo yes | dotnet run database/sync/Sync.cs -- "$SQL_SERVER.database.windows.net" 2>&1 | tee sync.log
+          ! grep -q "did not restart" sync.log
+
+      - name: Close the firewall again
+        if: always() && steps.firewall.outcome != 'skipped'
+        run: |
+          az sql server firewall-rule delete \
+            --resource-group "$SQL_RESOURCE_GROUP" --server "$SQL_SERVER" --name "github-$GITHUB_RUN_ID"

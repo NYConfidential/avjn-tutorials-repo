@@ -8,6 +8,9 @@ import { lazy, Suspense } from "react";
 // The files' hashes come with this list, so they load only when the window is opened.
 const DifferenceList = lazy(async () => ({ default: (await import("./DifferenceList")).DifferenceList }));
 
+// Only the owner ever presses it, so it too loads with the window.
+const SyncButton = lazy(async () => ({ default: (await import("./SyncButton")).SyncButton }));
+
 interface Props {
     open: boolean;
     onClose: () => void;
@@ -19,7 +22,18 @@ interface Props {
 
 export function WarningsWindow({ open, onClose, warnings, answer, only }: Props) {
     return (
-        <Dialog open={open} title="Warnings" onClose={onClose}>
+        <Dialog
+            open={open}
+            title="Warnings"
+            onClose={onClose}
+            footer={
+                open && (
+                    <Suspense>
+                        <SyncButton behind={warnings.length > 0} />
+                    </Suspense>
+                )
+            }
+        >
             <ul className="warnings-list">
                 {warnings.map(({ id, title, tutorials, text, command }) => (
                     <li key={id}>

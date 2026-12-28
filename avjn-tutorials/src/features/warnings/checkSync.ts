@@ -32,6 +32,16 @@ export function stillGood(answer: SyncAnswer | null): boolean {
     return answer !== null && answer.behind.length === 0 && Date.now() - answer.at < KEEP_MS;
 }
 
+const listeners = new Set<(answer: SyncAnswer) => void>();
+
+/** Calls back with every new answer. Returns what stops it. */
+export function onAnswer(listener: (answer: SyncAnswer) => void): () => void {
+    listeners.add(listener);
+    return () => {
+        listeners.delete(listener);
+    };
+}
+
 /** The request on its way, shared by the signs on the page. */
 let asking: Promise<SyncAnswer> | null = null;
 
@@ -73,5 +83,6 @@ async function ask(): Promise<SyncAnswer> {
         // Storage may be full or turned off; the next visit then asks again.
     }
 
+    listeners.forEach((listener) => listener(answer));
     return answer;
 }

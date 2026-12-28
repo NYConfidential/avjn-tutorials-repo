@@ -19,7 +19,7 @@ const CACHE_MS = 10 * 60 * 1000;
 let cache;
 
 /** Who is signed in, from the header Static Web Apps adds (staticwebapp.config.json lets only signed-in calls in). */
-function signedInUser(request) {
+export function signedInUser(request) {
   const header = request.headers.get("x-ms-client-principal");
   if (!header) return undefined;
   try {

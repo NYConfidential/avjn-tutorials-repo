@@ -7,6 +7,7 @@ vi.mock("./checkSync", () => ({
     askApi: () => check.askApi(),
     keptAnswer: () => check.keptAnswer(),
     stillGood: () => check.stillGood(),
+    onAnswer: () => () => {},
 }));
 
 beforeEach(() => {

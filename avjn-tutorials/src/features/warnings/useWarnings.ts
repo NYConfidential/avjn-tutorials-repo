@@ -1,4 +1,4 @@
-import { askApi, keptAnswer, stillGood, type SyncAnswer } from "./checkSync";
+import { askApi, keptAnswer, onAnswer, stillGood, type SyncAnswer } from "./checkSync";
 import { useEffect, useState } from "react";
 
 export interface Warning {
@@ -19,7 +19,7 @@ function syncWarnings(behind: string[]): Warning[] {
                   id: "out-of-sync",
                   title: "JSON files are out of sync",
                   tutorials: behind,
-                  text: "The database is behind the files. Run this in the avjn\u2011tutorials\u2011repo folder, not inside avjn\u2011tutorials:",
+                  text: "The database is behind the files. Press Sync now, or run this in the avjn\u2011tutorials\u2011repo folder, not inside avjn\u2011tutorials:",
                   command: 'dotnet run database/sync/Sync.cs -- "avjn-tutorials-sql.database.windows.net"',
               },
           ];
@@ -28,6 +28,9 @@ function syncWarnings(behind: string[]): Warning[] {
 /** Everything to warn about now, and the answer it came from. A new kind of warning is one more list added here. */
 export function useWarnings(): { warnings: Warning[]; answer: SyncAnswer | null } {
     const [answer, setAnswer] = useState(keptAnswer);
+
+    // A check made after a sync reaches every sign on the page.
+    useEffect(() => onAnswer(setAnswer), []);
 
     useEffect(() => {
         if (stillGood(keptAnswer())) {
