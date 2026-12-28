@@ -535,9 +535,6 @@ class TutorialReader(Rows rows, string folder, string key, Dictionary<(string, s
                 ("NodeId", id),
                 ("Position", ++position),
                 ("TypeKey", TypeKey(declaration)),
-                ("TypeName", Text(declaration, "type")),
-                ("Namespace", Optional(declaration, "namespace")),
-                ("Language", Text(declaration, "language")),
                 ("Code", Optional(declaration, "code")));
         }
 

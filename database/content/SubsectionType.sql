@@ -5,9 +5,6 @@ CREATE TABLE [content].[SubsectionType]
     NodeId      varchar(30)   NOT NULL,
     Position    int           NOT NULL,
     TypeKey     nvarchar(200) COLLATE Latin1_General_100_CS_AS NOT NULL,
-    TypeName    nvarchar(200) NOT NULL,
-    Namespace   nvarchar(200) NULL,
-    Language    varchar(20)   NOT NULL,
     -- Only where the subsection has its own code; otherwise TypeDefinition.Code is shown.
     Code        nvarchar(max) NULL,
     -- When the row first appeared, and when it last changed (UTC). Old versions move to the history table by themselves.

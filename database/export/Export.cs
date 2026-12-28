@@ -123,9 +123,10 @@ class TutorialWriter(SqlConnection connection, string key, string folder)
             {
                 result["declarations"] = Program.Array(types.Where("NodeId", id).Select(t =>
                 {
-                    var declaration = new JsonObject { ["type"] = Text(t, "TypeName") };
-                    Set(declaration, "namespace", t["Namespace"]);
-                    declaration["language"] = Text(t, "Language");
+                    DataRow definition = definitions.One("TypeKey", Text(t, "TypeKey"));
+                    var declaration = new JsonObject { ["type"] = Text(definition, "TypeName") };
+                    Set(declaration, "namespace", definition["Namespace"]);
+                    declaration["language"] = Text(definition, "Language");
                     Set(declaration, "code", t["Code"]);
                     return declaration;
                 }));
