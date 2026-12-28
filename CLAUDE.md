@@ -5,12 +5,12 @@ The rules for every project in this repository. This file is their single source
 ## Top rule
 
 - Before starting any implementation, ask me with a decision card. The only exceptions are my reply to a card or words like "start now", "do it" or "push". When unsure, show the card.
-- Never push to master or main, and never force push.
+- Master: off limits unless I explicitly ask, and then only through a pull request. Never force push.
 
 ## Cards
 
 - Answer my question or idea first and restate it in one line. Then describe the work in short bullets with bold labels, followed by the card.
-- The card has two options: "Implement and deploy" (push that task to dev without asking again) and "Hold off" (I want to add comments first; it isn't a no).
+- The card has two options: "Implement and deploy" (push that task to dev without asking again) and "Discuss further" (wait, I want to talk first).
 - If I remind you of an unanswered box, say "this box has been waiting for you" and show it again. For a box waiting in another thread, link to it.
 - Ask with a card before changing these rules or the project settings.
 
