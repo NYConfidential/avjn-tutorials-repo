@@ -116,7 +116,7 @@ test("a menu result opens its page at the first match, and coming back keeps the
 
     const row = page.locator('[data-id="1.1.1.1.1"] > .tree-row');
     const badge = row.locator(".level-label");
-    await expect(badge).toHaveText(/^s1\.1 \(\d+\)$/, { timeout: 15000 });
+    await expect(badge).toHaveText(/^s1\.1 \d+$/, { timeout: 15000 });
     await row.locator(".tree-title").click();
 
     const box = page.getByRole("searchbox", { name: "Search this page" });
@@ -125,7 +125,7 @@ test("a menu result opens its page at the first match, and coming back keeps the
 
     // A phone's menu is hidden by the pick; wider screens still show the results beside the page.
     await openMenu(page);
-    await expect(badge).toHaveText(/\(\d+\)$/);
+    await expect(badge).toHaveText(/ \d+$/);
 });
 
 test("a search counts matches in the badges, one width a level, until it is closed", async ({ page }) => {
@@ -135,7 +135,7 @@ test("a search counts matches in the badges, one width a level, until it is clos
     await page.getByRole("searchbox").fill("runtime");
 
     const badges = page.locator(".app-sidebar .tree-module > .tree-row > .level-label");
-    await expect(badges.first()).toHaveText(/^M1 \(\d+\)$/, { timeout: 15000 });
+    await expect(badges.first()).toHaveText(/^M1 \d+$/, { timeout: 15000 });
 
     // Every module's badge is as wide as the widest, while the counts change with what is typed.
     const spread = () =>
@@ -289,73 +289,41 @@ test("Menu Search stands in the header while the menu is beside the page, and tr
     await expect(menuSearch).toHaveCount(0);
 });
 
-test("magnifies the current match inside the menu, and nothing on the card can be selected", async ({ page }) => {
+test("marks the current match with a border, and a search resizes no badge", async ({ page }) => {
     await page.goto("/?tutorial=csharp");
     await openMenu(page);
+
+    const width = () =>
+        page
+            .locator(".app-sidebar .tree-module .level-label")
+            .first()
+            .boundingBox()
+            .then((box) => box!.width);
+
+    const before = await width();
     const header = page.getByRole("button", { name: "Menu Search", exact: true });
     await ((await header.isVisible()) ? header : page.getByRole("button", { name: "Search", exact: true })).click();
-    await page.getByRole("searchbox", { name: "Search menu items" }).fill("sdk");
+    await page.getByRole("searchbox", { name: "Search menu items" }).fill("the");
+    await expect(page.locator(".app-sidebar .tree-module .level-count").first()).toBeVisible({ timeout: 15000 });
+    expect(await width()).toBe(before);
 
-    const row = page.locator(".app-sidebar .tree-row[data-enlarged]");
+    // Every badge holds its count inside its width.
+    const overflowing = await page
+        .locator(".app-sidebar .tree-row .level-label")
+        .evaluateAll((badges) => badges.filter((badge) => badge.scrollWidth > badge.clientWidth).map((b) => b.textContent));
 
-    // A top row, then deeper ones: each stays in its place in the menu, spills nothing and covers no other row.
-    for (let step = 0; step < 4; step++) {
-        await expect(row).toHaveCount(1);
-        await expect(row).toHaveClass(/hit-current/);
-        await expect
-            .poll(() =>
-                row.evaluate((element) => {
-                    const box = element.getBoundingClientRect();
-                    const tree = element.closest('[role="tree"]')!;
-                    const menu = tree.getBoundingClientRect();
-                    const rows = [...tree.querySelectorAll(".tree-row")];
-                    const at = rows.indexOf(element);
-                    const above = rows[at - 1]?.getBoundingClientRect().bottom ?? box.top;
-                    const below = rows[at + 1]?.getBoundingClientRect().top ?? box.bottom;
+    expect(overflowing).toEqual([]);
 
-                    return (
-                        box.left >= menu.left - 1 &&
-                        box.right <= menu.right + 1 &&
-                        above <= box.top + 1 &&
-                        below >= box.bottom - 1 &&
-                        element.scrollWidth <= element.clientWidth + 1
-                    );
-                }),
-            )
-            .toBe(true);
-        await page.getByRole("button", { name: "Next match" }).click();
-    }
-
-    // Scrolling leaves it big. A tap elsewhere doesn't, nor does its border stay, until the next step.
+    // The border stays while the menu scrolls, goes with a tap elsewhere, and is back at the next step.
+    const current = page.locator(".app-sidebar .tree-row.hit-current");
+    await expect(current).toHaveCSS("outline-width", "3px");
     await page.mouse.wheel(0, 100);
-    await expect(row).toHaveCount(1);
+    await expect(current).toHaveCSS("outline-style", "solid");
     await page.getByRole("searchbox", { name: "Search menu items" }).click();
-    await expect(row).toHaveCount(0);
-    await expect(page.locator(".app-sidebar .tree-row.hit-current")).toHaveCSS("outline-style", "none");
+    await expect(current).toHaveCSS("outline-style", "none");
     await page.getByRole("button", { name: "Next match" }).click();
-    await expect(row).toHaveCount(1);
+    await expect(current).toHaveCSS("outline-style", "solid");
 
     await expect(page.locator(".searchbox-card")).toHaveCSS("user-select", "none");
     await expect(page.getByRole("searchbox", { name: "Search menu items" })).toHaveCSS("user-select", "text");
-
-    await page.getByRole("button", { name: "Close search" }).click();
-    await expect(row).toHaveCount(0);
-});
-
-test("a tap on the magnified match brings it back to size and opens its page", async ({ page }) => {
-    await page.goto("/?tutorial=csharp");
-    await openMenu(page);
-    const header = page.getByRole("button", { name: "Menu Search", exact: true });
-    await ((await header.isVisible()) ? header : page.getByRole("button", { name: "Search", exact: true })).click();
-    await page.getByRole("searchbox", { name: "Search menu items" }).fill("sdk vs. runtime");
-    // The counts say which page a pick searches, so they are waited for.
-    await expect(page.locator("html")).toHaveAttribute("data-counting", "");
-
-    const row = page.locator(".app-sidebar .tree-row[data-enlarged]");
-    await expect(row).toContainText("runtime");
-    await row.locator(".tree-title").click();
-
-    await expect(page.locator(".app-main .lesson-page")).toBeVisible();
-    await openMenu(page);
-    await expect(page.locator(".app-sidebar .tree-row[data-enlarged]")).toHaveCount(0);
 });

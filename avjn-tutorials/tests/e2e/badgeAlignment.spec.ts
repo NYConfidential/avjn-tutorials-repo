@@ -75,6 +75,6 @@ test("badges are centred on their text: the contents menu during a search", asyn
     await page.locator(".tree-actions-top .tree-action").first().click();
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.getByRole("searchbox").fill("the");
-    await expect(page.locator(".app-sidebar .tree-subsection .level-label").first()).toContainText("(");
+    await expect(page.locator(".app-sidebar .tree-subsection .level-count").first()).toBeVisible();
     await expect.poll(() => offCentre(page)).toEqual([]);
 });
