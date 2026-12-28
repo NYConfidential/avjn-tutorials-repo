@@ -318,7 +318,7 @@ function App() {
                                         {status === "failed" ? error : loadingText}
                                     </StatusMessage>
                                 ) : (
-                                    <LessonPage onPick={onPick} />
+                                    <LessonPage onPick={onPick} openMenu={setSidebarOpen} />
                                 )}
                             </ErrorBoundary>
                         </main>

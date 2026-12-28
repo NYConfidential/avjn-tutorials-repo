@@ -1,5 +1,4 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
-import { Description } from "../../components/Description";
 import { StepSlider } from "../../components/StepSlider";
 import { Tag } from "../../components/Tag";
 import {
@@ -27,12 +26,6 @@ export function ContentWidthField() {
     return (
         <Tag name="ContentWidthField">
             <div className="field content-width-field">
-                <Description name="About lesson width">
-                    <p className="field-note">
-                        How much of the room for the lesson its text, code boxes and quizzes take. Above 100% the page scrolls
-                        sideways. Fit to screen fills the screen, with only a small margin at the edges.
-                    </p>
-                </Description>
                 <div className="field-label-row">
                     <label htmlFor={`${id}-width`}>Width</label>
                     <label className="inherit-toggle">

@@ -1,5 +1,4 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
-import { Description } from "../../components/Description";
 import { StepSlider } from "../../components/StepSlider";
 import { Tag } from "../../components/Tag";
 import {
@@ -43,9 +42,6 @@ export function SpeechRateField() {
     return (
         <Tag name="SpeechRateField">
             <div className="field speech-rate-field">
-                <Description name="About narration speed">
-                    <p className="field-note">The speed of the voice behind the Play button, from the next sentence it reads.</p>
-                </Description>
                 <div className="field-label-row">
                     <label htmlFor={`${id}-rate`}>Narration speed</label>
                     {rate !== FACTORY_SPEECH_RATE && <CustomMark />}
@@ -95,12 +91,6 @@ export function SpeechVoiceField() {
     return (
         <Tag name="SpeechVoiceField">
             <div className="field speech-voice-field">
-                <Description name="About voices">
-                    <p className="field-note">
-                        A voice on this device, used from the next sentence read. The tutorials are in English, so a voice for
-                        another language may sound odd.
-                    </p>
-                </Description>
                 <div className="field-label-row">
                     <label htmlFor={`${id}-language`}>Voice language</label>
                 </div>

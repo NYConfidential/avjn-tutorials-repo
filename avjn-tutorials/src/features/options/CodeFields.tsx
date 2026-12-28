@@ -1,5 +1,4 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
-import { Description } from "../../components/Description";
 import { StepSlider } from "../../components/StepSlider";
 import { Tag } from "../../components/Tag";
 import {
@@ -34,14 +33,6 @@ export function CodeWidthField() {
     return (
         <Tag name="CodeWidthField">
             <div className="field code-width-field">
-                <Description name="About code width">
-                    <p className="field-note">
-                        Lays out the C# examples, as CSharpier would, for lines of at most {width} characters: a smaller width
-                        breaks long statements over more lines, a larger one keeps more on each line. The code boxes always take
-                        the whole width of the lesson; Long lines above says what happens to a line that is still too long for its
-                        box.
-                    </p>
-                </Description>
                 <div className="field-label-row">
                     <label htmlFor={`${id}-code-width`}>Format code for</label>
                     {width !== baseWidth && <CustomMark />}
@@ -82,21 +73,7 @@ export function CodeCommentsField() {
             usual={baseComments}
             label={(value) => CODE_COMMENTS_LABELS[value].label}
             onChange={(value) => dispatch(codeCommentsChanged(value))}
-        >
-            <Description name="About output comments">
-                <ul>
-                    {CODE_COMMENTS.map((value) => (
-                        <li key={value}>
-                            <strong>{CODE_COMMENTS_LABELS[value].label}:</strong> {CODE_COMMENTS_LABELS[value].hint}
-                        </li>
-                    ))}
-                </ul>
-                <p className="field-note">
-                    For the comment that shows what a line prints, such as <code>// Output 1: Hello</code>. A comment that
-                    explains the code is always on its own line above it, whatever is chosen here.
-                </p>
-            </Description>
-        </ChoiceGroup>
+        />
     );
 }
 
@@ -118,17 +95,7 @@ export function CodeLinesField() {
             usual={baseLines}
             label={(value) => CODE_LINES_LABELS[value].label}
             onChange={(value) => dispatch(codeLinesChanged(value))}
-        >
-            <Description name="About long lines">
-                <ul>
-                    {CODE_LINES.map((value) => (
-                        <li key={value}>
-                            <strong>{CODE_LINES_LABELS[value].label}:</strong> {CODE_LINES_LABELS[value].hint}
-                        </li>
-                    ))}
-                </ul>
-            </Description>
-        </ChoiceGroup>
+        />
     );
 }
 
@@ -144,12 +111,6 @@ export function CodeFullScreenField() {
     return (
         <Tag name="CodeFullScreenField">
             <div className="field code-fullscreen-field">
-                <Description name="About the Full screen button">
-                    <p className="field-note">
-                        Opens the example and its output, or the exercise, over the whole screen, which suits a phone held
-                        sideways. Back, Escape or the × button close it.
-                    </p>
-                </Description>
                 <div className="field-label-row">
                     <label className="choice">
                         <input

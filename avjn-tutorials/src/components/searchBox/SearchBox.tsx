@@ -83,8 +83,10 @@ export function SearchBox(props: SearchBoxProps) {
 
     const close = (
         <Tag name="CloseButton">
-            <button type="button" className="searchbox-button" aria-label="Close search" onClick={props.onClose}>
-                ×
+            <button type="button" className="searchbox-button searchbox-close" aria-label="Close search" onClick={props.onClose}>
+                <svg width="12" height="12" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                    <path d="M1.5 1.5l9 9m0-9-9 9" />
+                </svg>
             </button>
         </Tag>
     );

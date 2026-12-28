@@ -1,5 +1,4 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
-import { Description } from "../../components/Description";
 import { FontControl } from "../../components/FontControl";
 import { Tag } from "../../components/Tag";
 import { findFont, resolveWeight, strongWeight } from "../settings/fonts";
@@ -23,7 +22,6 @@ interface FontFieldsProps {
     scope: FontScopeId;
     /** The values in use, resolved from the Application settings where the part follows them. */
     values: FontGroupSettings;
-    fontNote?: string;
     onFont: (value: string) => void;
     onScale: (value: number) => void;
     onWeight: (value: number) => void;
@@ -31,7 +29,7 @@ interface FontFieldsProps {
 
 const TEXT_TITLES: Record<FontScopeId, string> = { app: "Text", menu: "Menu", code: "Code text", content: "Lesson text" };
 
-export function FontFields({ scope, values, fontNote, onFont, onScale, onWeight }: FontFieldsProps) {
+export function FontFields({ scope, values, onFont, onScale, onWeight }: FontFieldsProps) {
     const dispatch = useAppDispatch();
     const layers = useAppSelector((state) => state.fontSettings.current);
     const fontTarget: DefaultTarget = { scope, fields: ["font"] };
@@ -58,11 +56,6 @@ export function FontFields({ scope, values, fontNote, onFont, onScale, onWeight 
                             </option>
                         ))}
                     </select>
-                    {fontNote && (
-                        <Description name="About the code font">
-                            <p className="field-note">{fontNote}</p>
-                        </Description>
-                    )}
                 </div>
 
                 {scope === "menu" ? (

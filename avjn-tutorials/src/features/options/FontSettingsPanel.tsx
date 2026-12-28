@@ -84,7 +84,7 @@ export function FontSettingsPanel({ active, onActiveChange, onOpenViewer, onPick
                     </Tag>
                 ))}
 
-                {FONT_GROUP_IDS.some((group) => group === active) && <ScopeNote />}
+                {FONT_GROUP_IDS.map((group) => group === active && <ScopeNote key={group} scope={group} />)}
             </section>
         </Tag>
     );

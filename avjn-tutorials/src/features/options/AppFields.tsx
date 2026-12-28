@@ -1,10 +1,8 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { tutorialUrl } from "../../app/tutorials";
-import { Description } from "../../components/Description";
 import { Tag } from "../../components/Tag";
 import { canSpeak } from "../narration/speech";
 import {
-    FONT_GROUP_IDS,
     fontChanged,
     scaleChanged,
     showExamplesChanged,
@@ -20,7 +18,6 @@ import { ChoiceGroup } from "./ChoiceGroup";
 import { CustomMark } from "./CustomMark";
 import { FontFields } from "./FontFields";
 import { THEME_LABELS } from "./labels";
-import { listNames, ownNames, SCOPE_LABELS } from "./optionsTabs";
 import { ScopeHeading } from "./ScopeHeading";
 import { ScopeNote } from "./ScopeNote";
 import { ShareButton } from "./ShareButton";
@@ -42,25 +39,6 @@ export function AppFields({ onOpenViewer, onPickColor }: AppFieldsProps) {
             <>
                 <ScopeHeading scope="app" />
                 <ApiWaitField />
-                <div className="app-followers" role="group" aria-label="Which parts follow these settings">
-                    <Description name="About the other tabs">
-                        <ul>
-                            {FONT_GROUP_IDS.map((group) => {
-                                const own = ownNames(layers, group);
-                                return (
-                                    <li key={group}>
-                                        <span className="app-follower-name">{SCOPE_LABELS[group].tab}</span>{" "}
-                                        {own.length === 0 ? (
-                                            <span className="field-source">follows all settings</span>
-                                        ) : (
-                                            <span className="field-source custom">own {listNames(own)}</span>
-                                        )}
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    </Description>
-                </div>
                 <FontFields
                     scope="app"
                     values={layers.app}
@@ -74,7 +52,7 @@ export function AppFields({ onOpenViewer, onPickColor }: AppFieldsProps) {
                 <ThemeField />
                 <HeadColorField onPick={onPickColor} />
                 {/* Here, not under the panel as on the other tabs, so that the reset stays the very last thing. */}
-                <ScopeNote />
+                <ScopeNote scope="app" />
                 <AppActions onOpenViewer={onOpenViewer} />
                 <SystemDefaultField />
             </>
@@ -95,11 +73,6 @@ function ShowFields() {
     return (
         <Tag name="ShowFields">
             <div className="field">
-                <Description name="About examples and exercises">
-                    <p className="field-note">
-                        Shows or hides every example or exercise in all tutorials. Each one still opens and hides on its own.
-                    </p>
-                </Description>
                 {fields.map(({ label, checked, usual, change }) => (
                     <div key={label} className="field-label-row">
                         <label className="choice">
@@ -208,17 +181,9 @@ function SystemDefaultField() {
                         </button>
                     </div>
                 ) : (
-                    <>
-                        <Description name="About system default">
-                            <p className="field-note">
-                                Puts every setting on every tab back to follow this device. Set as default, below, then saves your
-                                own starting point for the whole app.
-                            </p>
-                        </Description>
-                        <button type="button" className="reset-button system-reset" onClick={() => setAsking(true)}>
-                            Reset to system default
-                        </button>
-                    </>
+                    <button type="button" className="reset-button system-reset" onClick={() => setAsking(true)}>
+                        Reset to system default
+                    </button>
                 )}
             </div>
         </Tag>

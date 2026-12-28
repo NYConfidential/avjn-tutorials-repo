@@ -10,26 +10,22 @@ import {
 } from "../settings/fontSettingsSlice";
 import { headerFollows, isDefault, itemFollows } from "../settings/isDefault";
 
-export const SCOPE_LABELS: Record<FontScopeId, { tab: string; heading: string; hint: string }> = {
+export const SCOPE_LABELS: Record<FontScopeId, { tab: string; heading: string }> = {
     app: {
         tab: "Application",
         heading: "Application",
-        hint: "The base font, font size and weight for the whole app. Menu, Code and Contents build on these: a size or weight you change there is kept as a difference, so it moves with these. The header and this Options window use them too.",
     },
     menu: {
         tab: "Menu",
         heading: "Contents menu",
-        hint: "The tree of modules and lessons on the left.",
     },
     code: {
         tab: "Code",
         heading: "Code boxes",
-        hint: "Code examples and their output: fonts (only monospace ones), the width code is formatted for, long lines and the Full screen button.",
     },
     content: {
         tab: "Contents",
         heading: "Lesson content",
-        hint: "Lesson text, the headers' sizes, and the width of the lesson column with everything in it.",
     },
 };
 

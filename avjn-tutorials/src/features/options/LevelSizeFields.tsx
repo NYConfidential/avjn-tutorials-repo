@@ -1,5 +1,4 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
-import { Description } from "../../components/Description";
 import { FontControl } from "../../components/FontControl";
 import { Tag } from "../../components/Tag";
 import { LEVEL_NAMES, LEVEL_PREFIXES } from "../outline/levelLabels";
@@ -36,20 +35,7 @@ export function HeaderSizeFields() {
 
     return (
         <Tag name="HeaderSizeFields">
-            <LevelGroup
-                label="Headers"
-                about={
-                    <Description name="About header sizes">
-                        <p className="field-note">
-                            The headers on the lesson pages, without changing the text. Each level&rsquo;s title and badge have
-                            their own size. The headers keep the same font, and grow and shrink with the Application font size,
-                            not the content&rsquo;s. Block headings are the small ones over an example, an exercise, sources, type
-                            definitions, pitfalls and each question.
-                        </p>
-                    </Description>
-                }
-                custom={!HEADER_LEVELS.every((level) => headerFollows(layers, level))}
-            >
+            <LevelGroup label="Headers" custom={!HEADER_LEVELS.every((level) => headerFollows(layers, level))}>
                 {HEADER_LEVELS.map((level, index) => (
                     <FontControl
                         key={level}
@@ -89,18 +75,7 @@ export function ItemSizeFields() {
 
     return (
         <Tag name="ItemSizeFields">
-            <LevelGroup
-                label="Menu items"
-                about={
-                    <Description name="About menu item sizes">
-                        <p className="field-note">
-                            The contents menu, level by level: each title and badge has its own size. Quizzes and Interview
-                            Questions badges go with the sections. The headers on the lesson pages don&rsquo;t change.
-                        </p>
-                    </Description>
-                }
-                custom={!CONTENT_LEVELS.every((level) => itemFollows(layers, level))}
-            >
+            <LevelGroup label="Menu items" custom={!CONTENT_LEVELS.every((level) => itemFollows(layers, level))}>
                 {CONTENT_LEVELS.map((level, index) => (
                     <FontControl
                         key={level}
@@ -138,21 +113,18 @@ function LevelBadge({ depth }: { depth: number }) {
 
 interface LevelGroupProps {
     label: string;
-    /** The closed description, above the controls. */
-    about: ReactNode;
     custom: boolean;
     children: ReactNode;
 }
 
 /** The frame both tabs share round their levels. */
-function LevelGroup({ label, about, custom, children }: LevelGroupProps) {
+function LevelGroup({ label, custom, children }: LevelGroupProps) {
     return (
         <div className="field level-size-group" role="group" aria-label={label}>
             <div className="field-label-row">
                 <strong>{label}</strong>
                 {custom && <CustomMark />}
             </div>
-            {about}
             {children}
         </div>
     );

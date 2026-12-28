@@ -64,7 +64,7 @@ function NodeView({ node, types, onPick }: NodeProps) {
 }
 
 /** A lesson's overview page or a topic's page. */
-export function LessonPage({ onPick }: { onPick: () => void }) {
+export function LessonPage({ onPick, openMenu }: { onPick: () => void; openMenu: (open: boolean) => void }) {
     const dispatch = useAppDispatch();
     const selected = useAppSelector(selectSelectedPage);
     const loaded = useAppSelector((state) => (selected ? selectModuleEntry(state, selected.module.id) : undefined));
@@ -120,8 +120,18 @@ export function LessonPage({ onPick }: { onPick: () => void }) {
         }
     }, [ready, waiting, selected, selectedNodeId, navigationCount, restore, keptAt]);
 
+    // With no page to show, as after an old link, the list to pick from has to be there. It opens once for each such
+    // place, so the reader can still close it.
+    const nowhere = !selected;
+
+    useEffect(() => {
+        if (nowhere) {
+            openMenu(true);
+        }
+    }, [nowhere, navigationCount, openMenu]);
+
     if (!selected) {
-        return <StatusMessage>Pick a lesson from the list to start.</StatusMessage>;
+        return null;
     }
 
     const { id, module, lesson, topic } = selected;
