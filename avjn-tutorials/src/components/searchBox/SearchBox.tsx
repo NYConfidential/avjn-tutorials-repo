@@ -104,7 +104,24 @@ export function SearchBox(props: SearchBoxProps) {
                 disabled={!props.canStep || off}
                 onClick={() => use(act)}
             >
-                {glyph}
+                <svg
+                    width={glyph.length * 8 + 1}
+                    height="13"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                >
+                    {[...glyph].map((sign, i) => (
+                        <path
+                            key={i}
+                            transform={`translate(${i * 8 + 1.5} 1.5)`}
+                            d={sign === "‹" ? "M5 0 0 5 5 10" : "M0 0 5 5 0 10"}
+                        />
+                    ))}
+                </svg>
             </button>
         </Tag>
     );
@@ -170,7 +187,7 @@ export function SearchBox(props: SearchBoxProps) {
                         {compact && close}
                     </div>
                     <div className="searchbox-info">
-                        {paged ? arrow("FirstButton", "First match", "‹‹‹", paged.onFirst, paged.atFirst) : previous}
+                        {paged ? arrow("FirstButton", "First match", "‹‹", paged.onFirst, paged.atFirst) : previous}
                         <Tag name="Status">
                             <p className="searchbox-status" role="status">
                                 {short ? (
@@ -180,7 +197,8 @@ export function SearchBox(props: SearchBoxProps) {
                                 )}
                             </p>
                         </Tag>
-                        {paged ? arrow("LastButton", "Last match", "›››", paged.onLast, paged.atLast) : next}
+
+                        {paged ? arrow("LastButton", "Last match", "››", paged.onLast, paged.atLast) : next}
                         {paged && (
                             <>
                                 {previous}
