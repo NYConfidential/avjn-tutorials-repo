@@ -32,6 +32,16 @@ export type CodeLines = "auto" | "wrap" | "scroll";
 
 export const CODE_LINES: readonly CodeLines[] = ["auto", "wrap", "scroll"];
 export const FACTORY_CODE_LINES: CodeLines = "auto";
+/** The width in pixels of the app's borders and of its thicker accent lines, set in Options. */
+export const LINE_MAX = 5;
+/** What the borders are drawn at until moved. The accent lines have several widths, so theirs is 0: as they are. */
+export const FACTORY_BORDERS = 1;
+
+function normaliseLine(raw: unknown, usual: number): number {
+    const value = Math.round(Number(raw ?? usual));
+    return Number.isFinite(value) ? Math.min(LINE_MAX, Math.max(0, value)) : usual;
+}
+
 /** How tight the controls and spacing are; "auto" goes by touch or mouse. */
 export type Density = "auto" | "compact" | "comfortable" | "custom";
 
@@ -214,6 +224,9 @@ export interface FontChoices {
     codeLines: CodeLines;
     /** Tighter or roomier controls and spacing, on the Application tab alone. */
     density: Density;
+    borders: number;
+    /** The accent lines' width, or null while each keeps its own. */
+    emphasis: number | null;
     /** Used while density is "custom". */
     densityScale: number;
     /** The Full screen button on code examples, on the Code tab alone. */
@@ -351,6 +364,8 @@ export const SETTINGS: Settings = {
     itemSizes: { tab: "menu", read: (raw) => normaliseHeaderSizes(raw.itemSizes) },
     itemWeights: { tab: "menu", read: (raw) => normaliseLevelWeights(raw.itemWeights) },
     code: { tab: "code", read: (raw) => normaliseOverrides("code", raw.code as FontOverrides | undefined) },
+    borders: { tab: "app", read: (raw) => normaliseLine(raw.borders, FACTORY_BORDERS) },
+    emphasis: { tab: "app", read: (raw) => (raw.emphasis == null ? null : normaliseLine(raw.emphasis, 0)) },
     density: { tab: "app", read: (raw) => DENSITIES.find((value) => value === raw.density) ?? "auto" },
     densityScale: { tab: "app", read: (raw) => normaliseDensityScale(raw.densityScale) },
     codeLines: { tab: "code", read: (raw) => normaliseCodeLines(raw.codeLines) },
@@ -639,7 +654,7 @@ export function sameLayers(a: FontLayers, b: FontLayers): boolean {
 function copyChoices(layers: FontChoices): FontChoices {
     const copy = SETTING_KEYS.map((key) => {
         const value = layers[key];
-        return [key, typeof value === "object" ? { ...value } : value];
+        return [key, value && typeof value === "object" ? { ...value } : value];
     });
 
     return Object.fromEntries(copy) as unknown as FontChoices;
@@ -806,6 +821,12 @@ const fontSettingsSlice = createSlice({
                 state.current.itemWeights[level] = difference;
             }
         },
+        bordersChanged(state, action: PayloadAction<number>) {
+            state.current.borders = normaliseLine(action.payload, FACTORY_BORDERS);
+        },
+        emphasisChanged(state, action: PayloadAction<number | null>) {
+            state.current.emphasis = action.payload === null ? null : normaliseLine(action.payload, 0);
+        },
         densityChanged(state, action: PayloadAction<Density>) {
             state.current.density = action.payload;
             // Back on Automatic, the custom size starts over.
@@ -934,6 +955,8 @@ export const {
     itemWeightChanged,
     rowSpacingChanged,
     badgeSizeChanged,
+    bordersChanged,
+    emphasisChanged,
     densityChanged,
     densityScaleChanged,
     codeLinesChanged,

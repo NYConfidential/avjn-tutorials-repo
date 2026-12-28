@@ -54,6 +54,28 @@ export function useApplyFontSettings() {
 
     const { density, densityScale } = layers;
 
+    const { borders, emphasis } = layers;
+
+    // Unset, each line keeps the width the style sheets give it; lines.ts is loaded only once one is moved.
+    useEffect(() => {
+        const style = document.documentElement.style;
+        const line = borders === 1 ? null : borders;
+        for (const [name, value] of [
+            ["--line", line === null ? null : `${line}px`],
+            ["--grow", line === null ? null : `${2 * (line - 1)}px`],
+            ["--emphasis", emphasis === null ? null : `${emphasis}px`],
+        ] as const) {
+            if (value === null) {
+                style.removeProperty(name);
+            } else {
+                style.setProperty(name, value);
+            }
+        }
+        if (line !== null || emphasis !== null) {
+            void import("./lines").then(({ drawLines }) => drawLines());
+        }
+    }, [borders, emphasis]);
+
     // Automatic is the stylesheets as they are, so the other two are loaded only once chosen.
     useEffect(() => {
         document.documentElement.dataset.density = density;

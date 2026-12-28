@@ -120,6 +120,14 @@ function useEntries(scope: FontScopeId): Entry[] {
                     "Narrows the list of voices to one language. Refresh voices asks the browser for its voices again.",
                 ],
                 [
+                    "Borders",
+                    "How thick the lines round buttons, boxes and cards are, from 0 to 5 pixels; controls grow with them, so the room inside stays.",
+                ],
+                [
+                    "Emphasis",
+                    "How thick the colored accent lines are, such as the top edge of a box that opens. They are 2 to 4 pixels until you move the slider, which gives them all one width.",
+                ],
+                [
                     "Density",
                     "How tight buttons, boxes and menu rows are. Automatic sizes them for a finger on a touch screen and for a mouse elsewhere. Compact makes them smaller, Comfortable bigger. Custom shows a slider from 20% to 200%, where 100% is Automatic\u2019s size. Everything on the screen, this window too, takes each size as you move it; text and badges have their own sliders. Cancel, or choosing Automatic, sets it back; Automatic also returns the slider to 100%. Text keeps its size.",
                 ],

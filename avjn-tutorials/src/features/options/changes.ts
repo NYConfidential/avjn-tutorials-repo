@@ -81,6 +81,8 @@ export function settingChanges(before: FontLayers, after: FontLayers, voiceName:
     add("Show exercises", (l) => onOff(l.showExercises));
     add("Narration speed", (l) => `${Math.round(effectiveSpeechRate(l) * 100)}%`);
     add("Voice", (l) => voiceName(l.speechVoice));
+    add("Borders", (l) => `${l.borders} px`);
+    add("Emphasis", (l) => (l.emphasis === null ? "As designed" : `${l.emphasis} px`));
     add("Density", (l) => DENSITY_LABELS[l.density]);
     add("Custom density", (l) => `${l.densityScale}%`);
     add("Theme", (l) => THEME_LABELS[l.theme]);
