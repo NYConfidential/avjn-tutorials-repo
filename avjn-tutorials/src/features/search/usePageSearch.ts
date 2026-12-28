@@ -1,12 +1,13 @@
-import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { useAppDispatch, useAppSelector, useAppStore } from "../../app/hooks";
 import { SEARCH_STEP } from "../../app/screen";
 import { nodeInView } from "../curriculum/curriculumSlice";
 import { anchorElementId } from "../outline/deepLinks";
 import { buildMatcher } from "./matcher";
+import { keepFound, releaseFound } from "./keepFound";
 import { findInPage, inLookIn } from "./pageMatches";
 import { nothingPicked, startReached } from "./searchSlice";
 import { showInMenu, showMatch } from "./showMatch";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 /** How long typing has to pause before the page follows it. */
 const TYPING_MS = 200;
@@ -19,6 +20,8 @@ export function usePageSearch() {
     const typed = useAppSelector((state) => state.search.query);
     const options = useAppSelector((state) => state.search.options);
     const dispatch = useAppDispatch();
+    const store = useAppStore();
+    const reached = useRef<Range>(undefined);
     const start = useAppSelector((state) => state.search.start);
     const page = useAppSelector((state) => state.curriculum.selectedPageId);
     const [query, setQuery] = useState(typed);
@@ -117,6 +120,7 @@ export function usePageSearch() {
     // A browser without custom highlights still counts the matches and scrolls to them.
     useEffect(() => {
         const current = found.ranges[found.index];
+        reached.current = current;
 
         if (CSS.highlights && current) {
             CSS.highlights.set(HIT, new Highlight(...found.ranges));
@@ -130,6 +134,17 @@ export function usePageSearch() {
             CSS.highlights?.delete(CURRENT);
         };
     }, [found]);
+
+    // Closing the search leaves the reader at the match they had reached. This stands below the highlights' effect, so
+    // that on closing theirs are cleared first.
+    useEffect(() => {
+        releaseFound();
+        return () => {
+            if (!store.getState().search.open && reached.current) {
+                keepFound(reached.current);
+            }
+        };
+    }, [store]);
 
     useEffect(() => {
         const current = found.ranges[found.index];

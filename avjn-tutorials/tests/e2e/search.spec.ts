@@ -355,3 +355,40 @@ test("a match inside a type's code lands below everything pinned over it", async
         await page.getByRole("button", { name: "Next match" }).click();
     }
 });
+
+test("closing the search leaves its match in sight, highlighted until a tap", async ({ page }) => {
+    await openPlace(page, "1.1.1");
+
+    if ((page.viewportSize()?.width ?? 0) <= 800 && (await page.locator("#app-sidebar").isVisible())) {
+        await page.getByRole("button", { name: "Contents menu", exact: true }).click();
+    }
+
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.getByRole("searchbox", { name: "Search this page" }).fill("the");
+    await expect(page.getByRole("status").filter({ hasText: /^1 of \d+/ })).toBeVisible();
+
+    for (let step = 0; step < 3; step++) {
+        await page.getByRole("button", { name: "Next match" }).click();
+    }
+
+    await page.getByRole("button", { name: "Close search" }).click();
+
+    // Where the highlighted match stands, or -1 while something covers it or it is off the screen.
+    const at = () =>
+        page.evaluate(() => {
+            const match = [...(CSS.highlights.get("page-current") ?? [])][0] as Range | undefined;
+            const rect = match?.getClientRects()[0];
+            const over = rect && document.elementFromPoint(rect.left + 1, rect.top + rect.height / 2);
+            return over && over.contains(match!.startContainer) ? rect.top : -1;
+        });
+
+    await page.waitForTimeout(800);
+    const top = await at();
+    expect(top).toBeGreaterThan(0);
+    // Under the pinned headings, not somewhere down the screen.
+    expect(top).toBeLessThan(230);
+
+    const pane = (await page.locator(".app-main").boundingBox())!;
+    await page.mouse.click(pane.x + 20, (page.viewportSize()?.height ?? 600) - 40);
+    await expect.poll(() => page.evaluate(() => CSS.highlights.has("page-current"))).toBe(false);
+});

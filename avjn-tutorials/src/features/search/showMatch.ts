@@ -34,7 +34,10 @@ const LAYERS = 8;
 
 let again = 0;
 
-/** Scrolls the page until a match sits just under the pinned search box and any headers pinned below that. */
+/**
+ * Scrolls the page until a match sits just under the pinned search box, where one is open, and any headers pinned
+ * below that.
+ */
 export function showMatch(range: Range) {
     place(range);
     cancelAnimationFrame(again);
@@ -50,22 +53,25 @@ function place(range: Range) {
     const main = document.querySelector<HTMLElement>(".app-main");
     const box = document.querySelector<HTMLElement>(".page-search .searchbox-top");
 
-    if (!main || !box) {
+    if (!main) {
         return;
     }
 
     const zoom = uiZoom();
     const onPage = pageScrolls(main);
     const by = (delta: number) => (onPage ? window : main).scrollBy({ top: delta / zoom });
-    // Where the box's bottom is once it is pinned. On a phone its own "top" clears the update bar and the header.
-    const pinnedAt = onPage ? parseFloat(getComputedStyle(box).top) || 0 : 0;
-    const top = (onPage ? pinnedAt * zoom : main.getBoundingClientRect().top) + box.offsetHeight * zoom;
+    const pane = onPage ? 0 : main.getBoundingClientRect().top;
+    // Where an element stays once pinned. On a phone that clears the update bar and the header.
+    const pinnedAt = (element: Element) => (onPage ? (parseFloat(getComputedStyle(element).top) || 0) * zoom : pane);
+    // The box's bottom once it is pinned. With the search closed there is only the screen's or the pane's top, and
+    // what is pinned there is cleared below, header by header.
+    const top = box ? pinnedAt(box) + box.offsetHeight * zoom : pane;
 
     // A match in a pinned header itself doesn't move with the page while pinned: the part it heads is brought up.
     const header = pinned(range.startContainer.parentElement);
 
     if (header?.parentElement && header !== box && main.contains(header)) {
-        by(header.parentElement.getBoundingClientRect().top - top - GAP);
+        by(header.parentElement.getBoundingClientRect().top - (box ? top : pinnedAt(header)) - GAP);
         return;
     }
 
