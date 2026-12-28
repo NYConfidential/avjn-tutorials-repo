@@ -1,5 +1,4 @@
 import { useAppSelector } from "../../app/hooks";
-import { Description } from "../../components/Description";
 import { Tag } from "../../components/Tag";
 import { findFont } from "../settings/fonts";
 import {
@@ -13,7 +12,7 @@ import {
 } from "../settings/fontSettingsSlice";
 import { CODE_COMMENTS_LABELS, CODE_LINES_LABELS } from "./labels";
 import { listNames, ownNames, SCOPE_LABELS } from "./optionsTabs";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useId, useState } from "react";
 
 /** One line of a tab's help: a setting's name as it is on screen, and what it does. */
 type Entry = [name: string, text: ReactNode];
@@ -90,7 +89,11 @@ function useEntries(scope: FontScopeId): Entry[] {
     switch (scope) {
         case "app":
             return [
-                ["Wait for API", "How long to wait for the API to answer, in seconds."],
+                ["Wait for API", "How long to wait for the API to answer, in seconds: 60 unless you change it."],
+                [
+                    "Narration",
+                    "On shows the Play buttons that read a lesson aloud. It is off unless you turn it on; turning it off also stops the reading.",
+                ],
                 ["Font", "The base typeface for the whole app, the header and this window too."],
                 [
                     "Text",
@@ -187,21 +190,42 @@ function useEntries(scope: FontScopeId): Entry[] {
     }
 }
 
-/** The one drop-down of a tab of the Options window: what each thing on it does. */
+/** A tab's heading, with a Help button at its right that opens what each thing on the tab does. */
 export function OptionsHelp({ scope }: { scope: FontScopeId }) {
     const entries = useEntries(scope);
+    const [open, setOpen] = useState(false);
+    const id = useId();
 
     return (
         <Tag name="OptionsHelp">
-            <Description name={`${SCOPE_LABELS[scope].tab} Options Help`}>
-                <ul>
-                    {entries.map(([name, text]) => (
-                        <li key={name}>
-                            <strong>{name}:</strong> {text}
-                        </li>
-                    ))}
-                </ul>
-            </Description>
+            <>
+                <div className="options-head">
+                    <h4 className="font-group-heading">{SCOPE_LABELS[scope].heading}</h4>
+                    <button
+                        type="button"
+                        className="reset-button options-help-button"
+                        aria-expanded={open}
+                        aria-controls={open ? id : undefined}
+                        onClick={() => setOpen(!open)}
+                    >
+                        Help
+                        <span className="help-chevron" aria-hidden="true" />
+                    </button>
+                </div>
+                {open && (
+                    <div id={id} className="description options-help">
+                        <div className="description-text">
+                            <ul>
+                                {entries.map(([name, text]) => (
+                                    <li key={name}>
+                                        <strong>{name}:</strong> {text}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    </div>
+                )}
+            </>
         </Tag>
     );
 }

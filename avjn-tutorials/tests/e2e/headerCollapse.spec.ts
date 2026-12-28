@@ -80,3 +80,37 @@ test("a tap anywhere on a phone's bar but the menu button opens and closes the h
     await expect(page.locator("#app-sidebar")).toBeVisible();
     await expect(search).toBeHidden();
 });
+
+test("a phone's closed bar has a title no smaller than the subsections'", async ({ page }) => {
+    test.skip((page.viewportSize()?.width ?? 0) > 600, "wider screens keep the buttons beside the title");
+
+    for (const tutorial of ["csharp", "react"]) {
+        await openPlace(page, "1.1.1", tutorial);
+        await page.evaluate(() => window.scrollTo(0, 600));
+        await expect(page.getByRole("button", { name: "App buttons" })).toHaveAttribute("aria-expanded", "false");
+
+        // As shipped, and with subsection titles made bigger in Options.
+        for (const scale of ["1", "1.4"]) {
+            await page.evaluate((value) => document.documentElement.style.setProperty("--head-5", value), scale);
+
+            const size = (selector: string) =>
+                page
+                    .locator(selector)
+                    .first()
+                    .evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+
+            expect(await size(".app-header h1")).toBeGreaterThanOrEqual(await size(".subsection > header h4"));
+
+            // The bar holds the whole title.
+            const header = (await page.locator(".app-header").boundingBox())!;
+            const title = (await page.locator(".app-header h1").boundingBox())!;
+            expect(title.height).toBeLessThanOrEqual(header.height);
+
+            // As shipped it also fits between the two buttons.
+            if (scale === "1") {
+                const spill = await page.locator(".app-title").evaluate((e) => e.scrollWidth - e.clientWidth);
+                expect(spill).toBeLessThanOrEqual(0);
+            }
+        }
+    }
+});

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 describe("ScopeNote", () => {
     it("says when there are changes to apply", () => {
-        const { store } = renderApp(<ScopeNote scope="app" />, appStore());
+        const { store } = renderApp(<ScopeNote />, appStore());
         expect(screen.getByRole("status").textContent).toBe("");
         const other = store.getState().fontSettings.current.theme === "dark" ? "light" : "dark";
         act(() => void store.dispatch(themeChanged(other)));
