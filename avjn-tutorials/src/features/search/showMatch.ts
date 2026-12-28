@@ -1,5 +1,6 @@
 import { isStacked, pageScrolls } from "../../app/screen";
 import { uiZoom } from "../../app/uiZoom";
+import { openAtMatch } from "../lessons/oneRow";
 import { clearCard } from "./clearCard";
 
 /** The room left above a match, in the page's pixels. */
@@ -39,6 +40,7 @@ let again = 0;
  * below that.
  */
 export function showMatch(range: Range) {
+    openAtMatch(range);
     place(range);
     cancelAnimationFrame(again);
     // The scroll itself can move what is pinned, as a phone's header closes, so the place is checked once more.

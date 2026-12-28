@@ -19,6 +19,7 @@ import { levelLabel } from "../outline/levelLabels";
 import { Quiz } from "../quiz/Quiz";
 import { RefText } from "../refs/RefText";
 import { BackToTop } from "./BackToTop";
+import { toggleTitle } from "./oneRow";
 import { richText } from "./RichText";
 import { SkipButton } from "./SkipButton";
 import { visitType } from "./topicTypes";
@@ -122,9 +123,13 @@ export function SubsectionView({ node, topicTypes, onPick }: Props) {
                                         type="button"
                                         className="subsection-title"
                                         title="Back to the top of this subsection"
-                                        onClick={() => ref.current?.scrollIntoView({ block: "start" })}
+                                        onClick={(event) => {
+                                            if (!toggleTitle(event.currentTarget)) {
+                                                ref.current?.scrollIntoView({ block: "start" });
+                                            }
+                                        }}
                                     >
-                                        <span className="subsection-title-text" ref={titleRef}>
+                                        <span className="subsection-title-text one-row" ref={titleRef}>
                                             {breakable(node.title)}
                                         </span>
                                     </button>

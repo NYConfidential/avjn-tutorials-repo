@@ -11,6 +11,8 @@
 //     question needs a stable ID, a correct answer, an explanation, and relatedIds that exist in the module
 //   - a comment at the end of a line of code in an example that isn't C# (XML, shell, text): a comment that explains
 //     code goes on its own line above it. C# examples are checked by npm run format:csharp:check instead.
+//   - a practice (an ID ending in ".pN") that isn't a subsection, a subsection after a practice in its section, or two
+//     of a section's subsections and practices with the same number
 //   - a lesson without a goal, the one sentence that says what it is for
 //   - in a tutorial with topicPractice, a quiz or interview question whose topicId isn't a topic of the module, or a
 //     topic left without a quiz or questions in a module's file; in other tutorials, any topicId
@@ -79,6 +81,26 @@ function endOfLineComment(line, language) {
     const [, code, comment] = match;
     const openQuote = (code.match(/"/g) || []).length % 2 === 1 || (code.match(/'/g) || []).length % 2 === 1;
     return openQuote || code.includes("<!--") ? null : comment;
+}
+
+/** A practice's ID ends in "pN": advice from experience, after its section's subsections and numbered on from them. */
+const PRACTICE_ID = /\.p\d+$/;
+
+function checkPractices(file, section) {
+    const numbers = new Set();
+    let practice = false;
+
+    for (const child of section.children) {
+        const last = String(child?.id).split(".").pop();
+        const number = last.replace(/^p/, "");
+
+        if (!/^\d+$/.test(number)) errors.push(`${file}: ${child.id} should end in a number, or "p" and a number`);
+        if (numbers.has(number)) errors.push(`${file}: ${child.id} repeats the number ${number} in its section`);
+        numbers.add(number);
+
+        if (last.startsWith("p")) practice = true;
+        else if (practice) errors.push(`${file}: ${child.id} comes after a practice; practices go last in their section`);
+    }
 }
 
 function checkSubsection(file, node, quizIds) {
@@ -209,7 +231,8 @@ function checkPlaces(file, entries, nodes, perSubsection) {
     if (!perSubsection) return;
 
     for (const node of nodes.values()) {
-        if (node.level !== "subsection") continue;
+        // A practice needs no questions of its own.
+        if (node.level !== "subsection" || PRACTICE_ID.test(node.id)) continue;
 
         const count = entries.filter(({ question }) => question.relatedIds?.[0] === node.id).length;
 
@@ -488,6 +511,11 @@ function walkModuleFile(file, root) {
 
         if (parent && !node.id.startsWith(`${parent.id}.`))
             errors.push(`${file}: id ${node.id} should start with "${parent.id}."`);
+
+        if (expectedLevel === "section" && Array.isArray(node.children)) checkPractices(file, node);
+        if (expectedLevel !== "subsection" && PRACTICE_ID.test(node.id)) {
+            errors.push(`${file}: ${node.id} is a ${expectedLevel}; only a subsection can be a practice`);
+        }
 
         if (expectedLevel === "subsection") {
             checkSubsection(file, node, quizIds);

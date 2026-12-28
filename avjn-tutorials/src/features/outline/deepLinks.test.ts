@@ -62,3 +62,10 @@ describe("showDeepLinkTarget", () => {
         vi.useRealTimers();
     });
 });
+
+describe("links to practices", () => {
+    it("keeps the p of a practice", () => {
+        expect(parseDeepLink("#/13.2.2.1.p3")).toMatchObject({ nodeId: "13.2.2.1.p3" });
+        expect(parseDeepLink("#/13.2.2.1.p3-example-1")).toMatchObject({ nodeId: "13.2.2.1.p3" });
+    });
+});

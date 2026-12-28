@@ -21,3 +21,11 @@ describe("level labels", () => {
         expect(levelPathTitle("13.interview")).toBe("Module 13 › Interview Questions");
     });
 });
+
+describe("practices", () => {
+    it("number on from the subsections with a p", () => {
+        expect(levelLabel("13.2.2.1.p3")).toBe("p1.3");
+        expect(levelPath("13.2.2.1.p3")).toBe("M13.L2.T2.S1.p3");
+        expect(levelPathTitle("13.2.2.1.p3")).toBe("Module 13 › Lesson 2 › Topic 2 › Section 1 › In practice 3");
+    });
+});

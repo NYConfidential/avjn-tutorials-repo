@@ -235,13 +235,16 @@ export function visitType(declaration: TypeDeclaration, from: string, link: HTML
     listener(visit);
     window.requestAnimationFrame(() => {
         scrollToType(target, true);
-        // The first scroll of a page closes a phone's header, which moves the line the type stops at: once more.
-        window.requestAnimationFrame(() => window.requestAnimationFrame(() => scrollToType(target, true)));
-        target.removeAttribute("data-reopening");
 
-        if (member) {
-            highlightMember(target, member);
-        }
+        // The scroll can close a phone's header, which moves where a type's header sticks, so the place is taken again.
+        window.requestAnimationFrame(() => {
+            scrollToType(target, true);
+            target.removeAttribute("data-reopening");
+
+            if (member) {
+                highlightMember(target, member);
+            }
+        });
     });
 }
 
