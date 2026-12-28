@@ -13,6 +13,8 @@
 //     code goes on its own line above it. C# examples are checked by npm run format:csharp:check instead.
 //   - a practice (an ID ending in ".pN") that isn't a subsection, a subsection after a practice in its section, or two
 //     of a section's subsections and practices with the same number
+//   - in public/practices/<id>.json, a practice without a permanent ID, text or a subsection that exists, or a
+//     subject whose page isn't a topic
 //   - a lesson without a goal, the one sentence that says what it is for
 //   - in a tutorial with topicPractice, a quiz or interview question whose topicId isn't a topic of the module, or a
 //     topic left without a quiz or questions in a module's file; in other tutorials, any topicId
@@ -191,6 +193,8 @@ let missingAssessments = { quizFile: [], interviewFile: [] };
 let topicPractice = false;
 /** Whether all of its modules do; a single module can be marked topicPractice in curriculum.json instead. */
 let tutorialPractice = false;
+/** The topics that only list practices (public/practices/<id>.json): they need no quiz or questions. */
+let practicePages = [];
 
 /** Each entry names its topic, and every topic of the module has at least one; or no entry names a topic. */
 function checkTopicIds(file, entries, what, nodes) {
@@ -208,7 +212,7 @@ function checkTopicIds(file, entries, what, nodes) {
 
     if (!topicPractice) return;
 
-    for (const id of topics) {
+    for (const id of topics.filter((topic) => !practicePages.includes(topic))) {
         if (!entries.some((entry) => entry.topicId === id)) errors.push(`${file}: topic ${id} has no ${what}`);
     }
 }
@@ -450,6 +454,49 @@ function checkInterviewFile(file, data, mod, nodes) {
     checkSources(file, data.sources);
 }
 
+/** A tutorial's practices: each is written once, and names the subsections that show it. */
+function checkStore(file, subjects) {
+    const topics = new Set();
+    const subsections = new Set();
+    const ids = new Set();
+
+    function walk(node) {
+        if (node.level === "topic") topics.add(node.id);
+        if (node.level === "subsection") subsections.add(node.id);
+        (node.children ?? []).forEach(walk);
+    }
+
+    for (const name of fs.readdirSync(path.join(contentDir, "lessons"))) {
+        const root = readJson(path.join(contentDir, "lessons", name));
+        if (root) walk(root);
+    }
+
+    for (const { page, practices } of subjects) {
+        if (!topics.has(page)) errors.push(`${file}: ${page} is not a topic`);
+
+        for (const practice of practices ?? []) {
+            const where = `${file} ${practice.id}`;
+
+            if (!/^practice-\d+$/.test(practice.id)) errors.push(`${where}: the id should look like practice-1`);
+            if (ids.has(practice.id)) errors.push(`${where}: duplicate id`);
+            ids.add(practice.id);
+
+            if (!nonEmptyString(practice.title)) errors.push(`${where}: title is empty`);
+            if (!nonEmptyString(practice.explanation)) errors.push(`${where}: explanation is empty`);
+
+            for (const key of ["codeExamples", "pitfalls", "sources", "refs"]) {
+                if (!Array.isArray(practice[key])) errors.push(`${where}: ${key} must be an array`);
+            }
+
+            if (practice.refs?.length === 0) errors.push(`${where}: refs must name at least one subsection`);
+
+            for (const ref of practice.refs ?? []) {
+                if (!subsections.has(ref)) errors.push(`${where}: refs ${ref} is not a subsection`);
+            }
+        }
+    }
+}
+
 /** Reads and checks a module's quizFile and interviewFile, if it has them. */
 function checkAssessments(mod, nodes, referenced) {
     const kinds = [
@@ -657,7 +704,13 @@ for (const { id, topicPractice: perTopic } of tutorials) {
 
     const [firstError, firstWarning] = [errors.length, warnings.length];
 
+    const practicesName = `practices/${id}.json`;
+    const practicesFile = path.join(contentRoot, "..", practicesName);
+    const subjects = fs.existsSync(practicesFile) ? (readJson(practicesFile)?.subjects ?? []) : [];
+    practicePages = subjects.map((subject) => subject.page);
+
     main();
+    checkStore(practicesName, subjects);
 
     for (const [key, ids] of Object.entries(missingAssessments)) {
         if (ids.length > 0) warnings.push(`${ids.length} module(s) have no ${key} yet: ${ids.join(", ")}`);

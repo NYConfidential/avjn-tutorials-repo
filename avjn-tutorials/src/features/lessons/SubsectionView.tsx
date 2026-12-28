@@ -16,6 +16,7 @@ import { canSpeak } from "../narration/speech";
 import { exampleAnchorId } from "../outline/deepLinks";
 import { LevelLabel } from "../outline/LevelLabel";
 import { levelLabel } from "../outline/levelLabels";
+import { hasPractices } from "../practices/usePractices";
 import { Quiz } from "../quiz/Quiz";
 import { RefText } from "../refs/RefText";
 import { BackToTop } from "./BackToTop";
@@ -27,6 +28,10 @@ import { typeMentions } from "./typeMentions";
 import { useHeaderHeight } from "./useHeaderHeight";
 import { useStuckTitle } from "./useStuckTitle";
 import { lazy, type ReactNode, Suspense } from "react";
+
+const SubsectionPractices = lazy(async () => ({
+    default: (await import("../practices/SubsectionPractices")).SubsectionPractices,
+}));
 
 /** Loaded only for those who turn narration on. */
 const ListenButton = lazy(() => import("../narration/ListenButton").then((m) => ({ default: m.ListenButton })));
@@ -209,6 +214,12 @@ export function SubsectionView({ node, topicTypes, onPick }: Props) {
 
                 {/* A module with a quiz for each topic has no quick ones under its subsections. */}
                 {node.quiz.length > 0 && !practice && <Quiz questions={node.quiz} promptContext={promptContext} />}
+
+                {hasPractices && (
+                    <Suspense fallback={null}>
+                        <SubsectionPractices id={node.id} />
+                    </Suspense>
+                )}
 
                 <Sources sources={node.sources} />
                 <Tag name="End">
