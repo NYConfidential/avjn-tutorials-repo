@@ -4,7 +4,12 @@ import type { Theme } from "../settings/theme";
 /** The words for the choices of the Options window, shared with the list of changes shown before Apply. */
 export const THEME_LABELS: Record<Theme, string> = { system: "Same as device", light: "Light", dark: "Dark" };
 
-export const DENSITY_LABELS: Record<Density, string> = { auto: "Automatic", compact: "Compact", comfortable: "Comfortable" };
+export const DENSITY_LABELS: Record<Density, string> = {
+    auto: "Automatic",
+    compact: "Compact",
+    comfortable: "Comfortable",
+    custom: "Custom",
+};
 
 export const CODE_COMMENTS_LABELS: Record<CodeComments, { label: string; hint: string }> = {
     fit: {

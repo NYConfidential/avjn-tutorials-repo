@@ -16,12 +16,12 @@ function show() {
 describe("AppFields", () => {
     it("shows or hides examples and exercises, marking what differs from the default", () => {
         const { settings } = show();
-        expect(screen.queryByText("Custom")).not.toBeInTheDocument();
+        expect(screen.queryByText("Custom", { selector: ".custom" })).not.toBeInTheDocument();
         const before = [settings().showExamples, settings().showExercises];
         fireEvent.click(screen.getByRole("checkbox", { name: "Show examples" }));
         fireEvent.click(screen.getByRole("checkbox", { name: "Show exercises" }));
         expect([settings().showExamples, settings().showExercises]).toEqual(before.map((v) => !v));
-        expect(screen.getAllByText("Custom")).toHaveLength(2);
+        expect(screen.getAllByText("Custom", { selector: ".custom" })).toHaveLength(2);
     });
 
     it("changes the theme, the app's font and its size", () => {

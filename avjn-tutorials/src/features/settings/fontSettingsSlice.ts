@@ -33,9 +33,19 @@ export type CodeLines = "auto" | "wrap" | "scroll";
 export const CODE_LINES: readonly CodeLines[] = ["auto", "wrap", "scroll"];
 export const FACTORY_CODE_LINES: CodeLines = "auto";
 /** How tight the controls and spacing are; "auto" goes by touch or mouse. */
-export type Density = "auto" | "compact" | "comfortable";
+export type Density = "auto" | "compact" | "comfortable" | "custom";
 
-export const DENSITIES: readonly Density[] = ["auto", "compact", "comfortable"];
+export const DENSITIES: readonly Density[] = ["auto", "compact", "comfortable", "custom"];
+
+/** Custom density's size, as a percentage of Automatic's. */
+export const DENSITY_SCALE_MIN = 50;
+export const DENSITY_SCALE_MAX = 200;
+export const DENSITY_SCALE_STEP = 5;
+
+export function normaliseDensityScale(raw: unknown): number {
+    const value = Number(raw);
+    return Number.isFinite(value) && value > 0 ? Math.min(DENSITY_SCALE_MAX, Math.max(DENSITY_SCALE_MIN, value)) : 100;
+}
 
 /**
  * The line width, in characters, the C# examples are formatted for. The content holds them at 80; for any other width
@@ -204,6 +214,8 @@ export interface FontChoices {
     codeLines: CodeLines;
     /** Tighter or roomier controls and spacing, on the Application tab alone. */
     density: Density;
+    /** Used while density is "custom". */
+    densityScale: number;
     /** The Full screen button on code examples, on the Code tab alone. */
     codeFullScreen: boolean;
     /** Whether code examples start shown, on the Application tab alone. */
@@ -340,6 +352,7 @@ export const SETTINGS: Settings = {
     itemWeights: { tab: "menu", read: (raw) => normaliseLevelWeights(raw.itemWeights) },
     code: { tab: "code", read: (raw) => normaliseOverrides("code", raw.code as FontOverrides | undefined) },
     density: { tab: "app", read: (raw) => DENSITIES.find((value) => value === raw.density) ?? "auto" },
+    densityScale: { tab: "app", read: (raw) => normaliseDensityScale(raw.densityScale) },
     codeLines: { tab: "code", read: (raw) => normaliseCodeLines(raw.codeLines) },
     codeWidth: { tab: "code", read: (raw) => normaliseCodeWidth(raw.codeWidth) },
     outputComments: { tab: "code", read: (raw) => normaliseCodeComments(raw.outputComments) },
@@ -796,6 +809,9 @@ const fontSettingsSlice = createSlice({
         densityChanged(state, action: PayloadAction<Density>) {
             state.current.density = action.payload;
         },
+        densityScaleChanged(state, action: PayloadAction<number>) {
+            state.current.densityScale = normaliseDensityScale(action.payload);
+        },
         codeLinesChanged(state, action: PayloadAction<CodeLines>) {
             state.current.codeLines = normaliseCodeLines(action.payload);
         },
@@ -915,6 +931,7 @@ export const {
     rowSpacingChanged,
     badgeSizeChanged,
     densityChanged,
+    densityScaleChanged,
     codeLinesChanged,
     codeFullScreenChanged,
     showExamplesChanged,

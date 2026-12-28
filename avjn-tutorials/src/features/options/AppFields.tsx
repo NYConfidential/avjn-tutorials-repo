@@ -1,10 +1,15 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { tutorialUrl } from "../../app/tutorials";
+import { StepSlider } from "../../components/StepSlider";
 import { Tag } from "../../components/Tag";
 import { canSpeak } from "../narration/speech";
 import {
     DENSITIES,
+    DENSITY_SCALE_MAX,
+    DENSITY_SCALE_MIN,
+    DENSITY_SCALE_STEP,
     densityChanged,
+    densityScaleChanged,
     fontChanged,
     scaleChanged,
     showExamplesChanged,
@@ -26,7 +31,7 @@ import { ScopeNote } from "./ScopeNote";
 import { ShareButton } from "./ShareButton";
 import { SpeechRateField, SpeechVoiceField } from "./SpeechFields";
 import { type Viewer, VIEWER_TITLES } from "./viewers";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 export interface AppFieldsProps {
     onOpenViewer: (viewer: Viewer) => void;
@@ -98,16 +103,41 @@ function DensityField() {
     const density = useAppSelector((state) => state.fontSettings.current.density);
     const baseDensity = useAppSelector((state) => state.fontSettings.current.base.density);
 
+    const scale = useAppSelector((state) => state.fontSettings.current.densityScale);
+    const id = useId();
+
     return (
-        <ChoiceGroup
-            name="DensityField"
-            legend="Density"
-            values={DENSITIES}
-            value={density}
-            usual={baseDensity}
-            label={(value) => DENSITY_LABELS[value]}
-            onChange={(value) => dispatch(densityChanged(value))}
-        />
+        <>
+            <ChoiceGroup
+                name="DensityField"
+                legend="Density"
+                values={DENSITIES}
+                value={density}
+                usual={baseDensity}
+                label={(value) => DENSITY_LABELS[value]}
+                onChange={(value) => dispatch(densityChanged(value))}
+            />
+            {density === "custom" && (
+                <Tag name="DensityScaleField">
+                    <div className="field">
+                        <div className="field-label-row">
+                            <label htmlFor={id}>Custom size</label>
+                        </div>
+                        <StepSlider
+                            id={id}
+                            min={DENSITY_SCALE_MIN}
+                            max={DENSITY_SCALE_MAX}
+                            step={DENSITY_SCALE_STEP}
+                            value={scale}
+                            onChange={(value) => dispatch(densityScaleChanged(value))}
+                            lessLabel="Smaller controls"
+                            moreLabel="Bigger controls"
+                            shown={`${scale}%`}
+                        />
+                    </div>
+                </Tag>
+            )}
+        </>
     );
 }
 
