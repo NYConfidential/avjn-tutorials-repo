@@ -2,36 +2,34 @@ import { useAppSelector } from "../../app/hooks";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 /** How much bigger the current match stands. */
-const SCALE = 1.3;
-/** How far the magnified row may lie over the one below it. */
-const EDGE = 10;
+const SCALE = 1.15;
+/** A magnified row narrower than this, in the menu's pixels, takes room from the indent so that words stay whole. */
+const ROOMY = 240;
 
 /**
- * Magnifies a row where it stands, over the whole width of the menu and never past its edges. The row is first given the
- * width that fills the menu once magnified, so a deep row's title gets more room than it had and a top row's wraps
- * sooner. Its top stays where it was, and it lies over only the edge of the row below: a row that grows by more than
- * that moves the rows under it down.
+ * Magnifies a row where it stands: it starts and ends where it did, so the title wraps a little sooner, and the rows
+ * below move down to make room, so that it lies over none of them. Only a deep row on a narrow screen, with too little
+ * room for its title, reaches further to the left.
  */
-function enlarge(row: HTMLElement, tree: HTMLElement) {
-    const height = row.offsetHeight;
+function enlarge(row: HTMLElement) {
+    const width = row.offsetWidth;
 
     // Not laid out, as in a hidden menu.
-    if (!height || !tree.clientWidth) {
+    if (!row.offsetHeight || !width) {
         return;
     }
 
     // With a mouse the row's width would otherwise leave its padding out.
     row.style.boxSizing = "border-box";
-    row.style.width = `${Math.floor(tree.clientWidth / SCALE)}px`;
-    const slot = Math.max(height, row.offsetHeight * SCALE - EDGE);
-    row.style.marginBottom = `${slot - row.offsetHeight}px`;
-
     // Screen pixels to the menu's own, which differ when the app is zoomed.
-    const treeBox = tree.getBoundingClientRect();
-    const zoom = treeBox.width / tree.offsetWidth || 1;
-    const left = (row.getBoundingClientRect().left - treeBox.left) / zoom;
-
-    row.style.transform = `translateX(${-left}px) scale(${SCALE})`;
+    const tree = row.closest<HTMLElement>('[role="tree"]');
+    const treeBox = tree?.getBoundingClientRect();
+    const zoom = (treeBox && treeBox.width / tree!.offsetWidth) || 1;
+    const indent = treeBox ? Math.max(0, (row.getBoundingClientRect().left - treeBox.left) / zoom) : 0;
+    const wide = Math.floor(Math.max(width / SCALE, Math.min(ROOMY, (width + indent) / SCALE)));
+    row.style.width = `${wide}px`;
+    row.style.marginBottom = `${Math.ceil(row.offsetHeight * (SCALE - 1))}px`;
+    row.style.transform = `translateX(${-Math.max(0, wide * SCALE - width)}px) scale(${SCALE})`;
     row.setAttribute("data-enlarged", "");
 }
 
@@ -60,6 +58,13 @@ export function useEnlargeCurrent() {
     const update = useRef(() => {
         const row = document.querySelector<HTMLElement>(".app-sidebar .tree-row.hit-current");
         const tree = row?.closest<HTMLElement>('[role="tree"]');
+        // Once the magnification has ended, nothing has to be measured until it is wanted again.
+        if (rested.current && row && !enlarged.current?.hasAttribute("data-enlarged")) {
+            enlarged.current = row;
+            row.setAttribute("data-rested", "");
+            return;
+        }
+
         const held = enlarged.current?.closest<HTMLElement>('[role="tree"]') ?? tree;
 
         // The list keeps its height in between, so that a menu scrolled to its end stays there.
@@ -77,7 +82,7 @@ export function useEnlargeCurrent() {
         row?.toggleAttribute("data-rested", rested.current);
 
         if (row && tree && !rested.current) {
-            enlarge(row, tree);
+            enlarge(row);
         }
 
         if (held) {

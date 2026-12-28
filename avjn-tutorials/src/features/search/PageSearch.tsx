@@ -6,6 +6,7 @@ import { MIN_LENGTH } from "./matcher";
 import { useSearchOptions } from "./searchOptions";
 import { NOTHING_PICKED, nothingPicked, queryChanged, SEARCH_INPUT_ID, searchClosed } from "./searchSlice";
 import { usePageSearch } from "./usePageSearch";
+import { usePinnedBelow } from "./usePinnedBelow";
 
 /** The search above a lesson, which looks in the open page until "Elsewhere" takes it to the contents menu. */
 export function PageSearch({ onElsewhere }: { onElsewhere: () => void }) {
@@ -15,6 +16,7 @@ export function PageSearch({ onElsewhere }: { onElsewhere: () => void }) {
     const elsewhere = useAppSelector((state) => state.search.elsewhere);
     const nothing = useAppSelector((state) => nothingPicked(state.search.options));
     const { active, count, index, step, jump, error } = usePageSearch();
+    usePinnedBelow();
 
     function status(): string {
         if (error) {

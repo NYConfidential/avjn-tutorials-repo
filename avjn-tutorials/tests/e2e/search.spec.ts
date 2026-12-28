@@ -274,7 +274,7 @@ test("magnifies the current match inside the menu, and nothing on the card can b
 
     const row = page.locator(".app-sidebar .tree-row[data-enlarged]");
 
-    // A top row, then deeper ones: each stays between the menu's edges.
+    // A top row, then deeper ones: each stays in its place in the menu, spills nothing and covers no other row.
     for (let step = 0; step < 4; step++) {
         await expect(row).toHaveCount(1);
         await expect(row).toHaveClass(/hit-current/);
@@ -282,8 +282,20 @@ test("magnifies the current match inside the menu, and nothing on the card can b
             .poll(() =>
                 row.evaluate((element) => {
                     const box = element.getBoundingClientRect();
-                    const tree = element.closest('[role="tree"]')!.getBoundingClientRect();
-                    return box.left >= tree.left - 1 && box.right <= tree.right + 1 && box.width > tree.width * 0.95;
+                    const tree = element.closest('[role="tree"]')!;
+                    const menu = tree.getBoundingClientRect();
+                    const rows = [...tree.querySelectorAll(".tree-row")];
+                    const at = rows.indexOf(element);
+                    const above = rows[at - 1]?.getBoundingClientRect().bottom ?? box.top;
+                    const below = rows[at + 1]?.getBoundingClientRect().top ?? box.bottom;
+
+                    return (
+                        box.left >= menu.left - 1 &&
+                        box.right <= menu.right + 1 &&
+                        above <= box.top + 1 &&
+                        below >= box.bottom - 1 &&
+                        element.scrollWidth <= element.clientWidth + 1
+                    );
                 }),
             )
             .toBe(true);

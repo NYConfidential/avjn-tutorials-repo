@@ -13,7 +13,12 @@ export function stickyLine(type: Element): number {
 
     const main = type.closest("main");
     const pane = paneScroller(main);
-    const top = pane ? pane.getBoundingClientRect().top : (parseFloat(getComputedStyle(head).top) || 0) * uiZoom();
+    // While the page is searched, the pane's headers pin below the search box.
+    const searched = parseFloat(pane?.style.getPropertyValue("--search-top") ?? "") || 0;
+
+    const top = pane
+        ? pane.getBoundingClientRect().top + searched * uiZoom()
+        : (parseFloat(getComputedStyle(head).top) || 0) * uiZoom();
 
     return top + head.offsetHeight * uiZoom();
 }

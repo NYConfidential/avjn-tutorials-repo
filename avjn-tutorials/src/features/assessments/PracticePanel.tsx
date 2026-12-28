@@ -1,3 +1,4 @@
+import { useScrollLock } from "../../app/useScrollLock";
 import { BackBadge } from "../../components/BackBadge";
 import { Tag } from "../../components/Tag";
 import { UpdateBar } from "../../components/UpdateBar";
@@ -20,6 +21,8 @@ interface Props {
 export function PracticePanel({ open, title, onClose, children, fromTop = false }: Props) {
     const ref = useRef<HTMLDialogElement>(null);
     const titleId = useId();
+
+    useScrollLock(open);
 
     useEffect(() => {
         const dialog = ref.current;

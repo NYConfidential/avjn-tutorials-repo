@@ -1,5 +1,5 @@
 import { stubLayout } from "../../test/content";
-import { FakeObserver, stubObservers } from "../../test/hooks";
+import { stubObservers } from "../../test/hooks";
 import { SearchBox } from "./SearchBox";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { type ComponentProps, useState } from "react";
@@ -105,12 +105,8 @@ describe("SearchBox", () => {
         expect(screen.getByRole("alert")).toHaveTextContent("Nothing to search.");
     });
 
-    it("comes to the top from its header, and leaves its height for the page", () => {
+    it("comes to the top from its header", () => {
         show();
-        vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(120);
-        FakeObserver.made[0].callback([]);
-        const host = screen.getByRole("search").parentElement!;
-        expect(host.style.getPropertyValue("--search-height")).toBe("120px");
         fireEvent.click(button("Search: move to the top"));
         expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ block: "start" });
     });

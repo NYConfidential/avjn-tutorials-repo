@@ -2,6 +2,7 @@ import { Tag } from "../../components/Tag";
 import type { useMenuSearch } from "../search/useMenuSearch";
 import { MenuRow } from "./MenuRow";
 import type { MenuItem } from "./menuTree";
+import { memo } from "react";
 
 /** What every row of the menu needs to know about the whole of it. */
 export interface TreeState {
@@ -23,8 +24,29 @@ interface Props {
     tree: TreeState;
 }
 
+const MARKS = ["currentId", "tabStopId", "currentHit"] as const;
+
+/**
+ * Whether nothing a row or the rows under it show has changed. With a search open the menu is thousands of rows, and a
+ * pick changes only a few of them.
+ */
+function unchanged(before: Props, after: Props) {
+    const { item, tree } = after;
+    const inside = (id: string | null | undefined) => id === item.id || Boolean(id?.startsWith(`${item.id}.`));
+
+    return (
+        before.item === item &&
+        before.index === after.index &&
+        before.siblings === after.siblings &&
+        before.tree.expanded === tree.expanded &&
+        before.tree.search.byId === tree.search.byId &&
+        before.tree.search.matcher === tree.search.matcher &&
+        MARKS.every((mark) => before.tree[mark] === tree[mark] || (!inside(before.tree[mark]) && !inside(tree[mark])))
+    );
+}
+
 /** One row of the menu, with the rows under it while it is open. */
-export function TreeItem({ item, index, siblings, tree }: Props) {
+export const TreeItem = memo(function TreeItem({ item, index, siblings, tree }: Props) {
     const { currentId, tabStopId, expanded, search, currentHit, setOpen, select, setFocusedId } = tree;
     const open = item.expandable && Boolean(expanded[item.id]);
     const selected = item.id === currentId;
@@ -100,4 +122,4 @@ export function TreeItem({ item, index, siblings, tree }: Props) {
             </li>
         </Tag>
     );
-}
+}, unchanged);

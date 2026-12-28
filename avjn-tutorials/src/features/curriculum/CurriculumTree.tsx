@@ -3,10 +3,10 @@ import { tutorial } from "../../app/tutorials";
 import { Tag } from "../../components/Tag";
 import type { CurriculumModule } from "../../types/curriculum";
 import { leaveMenuStep } from "../navigation/history";
+import { clearCard } from "../search/clearCard";
 import type { Hit } from "../search/findHits";
 import { resultOpened, searchOpened } from "../search/searchSlice";
 import { SearchSlot } from "../search/SearchSlot";
-import { useElsewhereCount } from "../search/useElsewhereCount";
 import { useMenuSearch } from "../search/useMenuSearch";
 import { BulkActions } from "./BulkActions";
 import { anchorSelected, assessmentAnchorSelected, assessmentSelected, nodeSelected, practiceFromSet } from "./curriculumSlice";
@@ -16,10 +16,11 @@ import { TreeItem, type TreeState } from "./TreeItem";
 import { onTreeKeyDown } from "./treeKeys";
 import { useMenuOpenState } from "./useMenuOpenState";
 import { useMenuScroll } from "./useMenuScroll";
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 /** One empty list, so that what follows the hits sees no change while there is no search. */
 const NO_HITS: Hit[] = [];
+const NO_BY_ID = new Map<string, Hit>();
 
 interface Props {
     modules: CurriculumModule[];
@@ -52,11 +53,10 @@ export function CurriculumTree({ modules, onPick }: Props) {
     // Read at the pick only, so that new counts don't redraw the whole menu.
     const store = useAppStore();
     const menuSearch = useMenuSearch(items, modules);
-    useElsewhereCount(menuSearch.hits);
 
     const search = useMemo(
         () =>
-            showResults ? menuSearch : { ...menuSearch, active: false, key: "", matcher: null, hits: NO_HITS, byId: new Map() },
+            showResults ? menuSearch : { ...menuSearch, active: false, key: "", matcher: null, hits: NO_HITS, byId: NO_BY_ID },
         [showResults, menuSearch],
     );
 
@@ -122,8 +122,26 @@ export function CurriculumTree({ modules, onPick }: Props) {
 
     function focusItem(id: string) {
         setFocusedId(id);
-        treeRef.current?.querySelector<HTMLElement>(`[data-id="${id}"]`)?.focus();
+        const target = treeRef.current?.querySelector<HTMLElement>(`[data-id="${id}"]`);
+        const row = target?.querySelector<HTMLElement>(":scope > .tree-row");
+
+        if (row) {
+            clearCard(row);
+        }
+
+        target?.focus();
     }
+
+    // Rows that are not redrawn keep these, so they stay the same while calling what the latest render made.
+    const latest = useRef({ setOpen, select });
+    useLayoutEffect(() => {
+        latest.current = { setOpen, select };
+    });
+
+    const [actions] = useState(() => ({
+        setOpen: (item: MenuItem, open: boolean) => latest.current.setOpen(item, open),
+        select: (item: MenuItem) => latest.current.select(item),
+    }));
 
     const tree: TreeState = {
         currentId,
@@ -131,8 +149,7 @@ export function CurriculumTree({ modules, onPick }: Props) {
         expanded,
         search,
         currentHit: search.hits[search.index]?.id,
-        setOpen,
-        select,
+        ...actions,
         setFocusedId,
     };
 

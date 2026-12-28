@@ -1,5 +1,6 @@
 import { useAppSelector } from "../../app/hooks";
 import { isStacked } from "../../app/screen";
+import { useScrollLock } from "../../app/useScrollLock";
 import { Tag } from "../../components/Tag";
 import { UpdateBar } from "../../components/UpdateBar";
 import { DiscussWithClaude } from "../discuss/DiscussWithClaude";
@@ -34,6 +35,8 @@ export function CodeFullScreen({ label, title, discuss, kind = "example", opener
     const ref = useRef<HTMLDialogElement>(null);
     const codeLines = useAppSelector((state) => state.fontSettings.current.codeLines);
     const [wrap, setWrap] = useState(() => wrapsNow(codeLines));
+
+    useScrollLock(true);
 
     useEffect(() => {
         const dialog = ref.current;

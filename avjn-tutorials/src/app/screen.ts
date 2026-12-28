@@ -3,6 +3,9 @@
 /** The phone layout, where the contents menu sits above the lesson and the whole page scrolls. Matches App.css. */
 export const STACKED_QUERY = "(max-width: 800px)";
 
+/** Sent when a step of the page's search moves the page, so that the move isn't taken for the reader's own. */
+export const SEARCH_STEP = "search-step";
+
 /** A phone held upright, where the open menu hides the lesson. Matches App.css. */
 export const PHONE_QUERY = "(max-width: 600px)";
 

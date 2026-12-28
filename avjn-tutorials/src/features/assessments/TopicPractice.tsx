@@ -9,7 +9,6 @@ import type { CurriculumModule } from "../../types/curriculum";
 import { nodeSelected, practiceFromSet } from "../curriculum/curriculumSlice";
 import { closePanel } from "../navigation/history";
 import { FromFilesNote } from "./FromFilesNote";
-import { PracticePanel } from "./PracticePanel";
 import { formatScore } from "./scoring";
 import { Sources } from "./Sources";
 import { useTopicPractice } from "./useTopicPractice";
@@ -28,7 +27,8 @@ function count(n: number, word: string): string {
     return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
-// The questions load when a panel is first opened, to keep the first screen small.
+// The panel and its questions load when a panel is first opened, to keep the first screen small.
+const PracticePanel = lazy(async () => ({ default: (await import("./PracticePanel")).PracticePanel }));
 const QuizRunner = lazy(async () => ({ default: (await import("./QuizRunner")).QuizRunner }));
 const TopicInterview = lazy(async () => ({ default: (await import("./InterviewPage")).TopicInterview }));
 
@@ -161,23 +161,25 @@ export function TopicPractice({ module, topicId, topicTitle }: Props) {
                                 </h3>
                                 {(!written || rest.length > 0) && <p className="muted">{written ? rest.join(" · ") : text}</p>}
                                 {opened[kind] && (
-                                    <PracticePanel
-                                        open={openKind === kind}
-                                        title={`${NAMES[kind]}: ${topicTitle}`}
-                                        fromTop={selectedNodeId === id && !from}
-                                        onClose={() => {
-                                            if (openKind === kind) {
-                                                closePanel(topicId, dispatch);
-                                            }
-                                        }}
-                                    >
-                                        <ErrorBoundary fallback={<LoadFailed />}>
-                                            {files[kind]?.data?.fromFiles && <FromFilesNote />}
-                                            <Suspense fallback={<StatusMessage>Loading…</StatusMessage>}>
-                                                {panelBody(kind)}
-                                            </Suspense>
-                                        </ErrorBoundary>
-                                    </PracticePanel>
+                                    <Suspense>
+                                        <PracticePanel
+                                            open={openKind === kind}
+                                            title={`${NAMES[kind]}: ${topicTitle}`}
+                                            fromTop={selectedNodeId === id && !from}
+                                            onClose={() => {
+                                                if (openKind === kind) {
+                                                    closePanel(topicId, dispatch);
+                                                }
+                                            }}
+                                        >
+                                            <ErrorBoundary fallback={<LoadFailed />}>
+                                                {files[kind]?.data?.fromFiles && <FromFilesNote />}
+                                                <Suspense fallback={<StatusMessage>Loading…</StatusMessage>}>
+                                                    {panelBody(kind)}
+                                                </Suspense>
+                                            </ErrorBoundary>
+                                        </PracticePanel>
+                                    </Suspense>
                                 )}
                             </section>
                         </Tag>

@@ -8,8 +8,6 @@ beforeEach(() => {
     stubObservers();
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(40);
     vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(260);
-    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(260);
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ left: 0, width: 260 } as DOMRect);
     document.body.innerHTML = `
         <div class="app-sidebar">
             <div class="searchbox-card"><input></div>
@@ -28,11 +26,11 @@ const enlarged = () => row().hasAttribute("data-enlarged");
 const find = (selector: string) => document.querySelector(selector)!;
 
 describe("useEnlargeCurrent", () => {
-    it("magnifies the current match to fill the menu", () => {
+    it("magnifies the current match where it stands, covering no other row", () => {
         const { unmount } = renderStoreHook(useEnlargeCurrent);
-        expect(row().style.width).toBe("200px");
-        expect(row().style.transform).toContain("scale(1.3)");
-        expect(row().style.marginBottom).toBe("2px");
+        expect(row().style.width).toBe("226px");
+        expect(row().style.transform).toContain("scale(1.15)");
+        expect(row().style.marginBottom).toBe("6px");
         unmount();
         expect(enlarged()).toBe(false);
         expect(row().style.width).toBe("");

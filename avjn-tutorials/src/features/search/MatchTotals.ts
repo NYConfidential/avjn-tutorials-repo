@@ -1,7 +1,9 @@
 import { useAppDispatch } from "../../app/hooks";
 import { levelLabel } from "../outline/levelLabels";
+import { clearCard } from "./clearCard";
 import type { Hit } from "./findHits";
 import { matchesTotalled, type Totals } from "./searchSlice";
+import { useElsewhereCount } from "./useElsewhereCount";
 import { useEnlargeCurrent } from "./useEnlargeCurrent";
 import { useEffect, useRef } from "react";
 
@@ -21,7 +23,7 @@ function flushMatch() {
 /** Wider badges can wrap the titles above a match and push it down: this puts it back under the card. */
 function bringBack(row: HTMLElement) {
     window.requestAnimationFrame(() => {
-        row.style.scrollMarginTop = "var(--search-height, 0px)";
+        clearCard(row, 0);
         row.scrollIntoView({ block: "start" });
         row.style.scrollMarginTop = "";
     });
@@ -93,6 +95,7 @@ function useMatchTotals(hits: Hit[]) {
 /** Loaded with the search cards, after the first screen, which is at its limit. */
 export function MatchTotals({ hits }: { hits: Hit[] }) {
     useMatchTotals(hits);
+    useElsewhereCount(hits);
     useEnlargeCurrent();
     return null;
 }

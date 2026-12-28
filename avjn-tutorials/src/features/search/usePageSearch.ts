@@ -1,10 +1,11 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
-import { pageScrolls } from "../../app/screen";
-import { uiZoom } from "../../app/uiZoom";
+import { SEARCH_STEP } from "../../app/screen";
+import { nodeInView } from "../curriculum/curriculumSlice";
 import { anchorElementId } from "../outline/deepLinks";
 import { buildMatcher } from "./matcher";
 import { findInPage, inLookIn } from "./pageMatches";
 import { nothingPicked, startReached } from "./searchSlice";
+import { showInMenu, showMatch } from "./showMatch";
 import { useEffect, useMemo, useState } from "react";
 
 /** How long typing has to pause before the page follows it. */
@@ -12,33 +13,6 @@ const TYPING_MS = 200;
 
 const HIT = "page-hit";
 const CURRENT = "page-current";
-
-/** Brings a match into view, under the pinned search box. */
-function show(range: Range) {
-    const main = document.querySelector(".app-main");
-    const box = document.querySelector(".page-search .searchbox-top");
-
-    if (!main || !box) {
-        return;
-    }
-
-    const at = range.getBoundingClientRect();
-    const top = box.getBoundingClientRect().bottom;
-    const bottom = window.visualViewport?.height ?? window.innerHeight;
-
-    if (at.top >= top && at.bottom <= bottom - 20) {
-        return;
-    }
-
-    const delta = (at.top - top - 30) / uiZoom();
-
-    // On phones the whole page scrolls rather than the lesson pane.
-    if (pageScrolls(main)) {
-        window.scrollBy({ top: delta });
-    } else {
-        main.scrollBy({ top: delta });
-    }
-}
 
 /** The matches of what is typed in the open page, highlighted, with the one Previous and Next have reached. */
 export function usePageSearch() {
@@ -85,7 +59,16 @@ export function usePageSearch() {
             window.clearTimeout(timer);
             timer = window.setTimeout(() => {
                 const ranges = look();
-                setFound((at) => ({ ...at, ranges, index: Math.min(at.index, Math.max(0, ranges.length - 1)) }));
+                setFound((at) => {
+                    // The current match stays current when others come or go above it, as when a type closes.
+                    const held = at.ranges[at.index];
+
+                    const same = ranges.findIndex(
+                        (range) => range.startContainer === held?.startContainer && range.startOffset === held.startOffset,
+                    );
+
+                    return { ...at, ranges, index: same >= 0 ? same : Math.min(at.index, Math.max(0, ranges.length - 1)) };
+                });
             }, TYPING_MS);
         });
 
@@ -152,9 +135,22 @@ export function usePageSearch() {
         const current = found.ranges[found.index];
 
         // A page opened at an item waits for its first match there.
-        if (current && !start) {
-            show(current);
+        if (!current || start) {
+            return;
         }
+
+        // The menu marks the row holding the match, and the scroll that follows leaves that mark be.
+        const element = current.startContainer.parentElement;
+        const id = element?.closest(".node[id], .subsection[id]")?.id ?? page;
+        window.dispatchEvent(new Event(SEARCH_STEP));
+        showMatch(current);
+        if (id) {
+            dispatch(nodeInView(id));
+        }
+
+        // A moment for the menu to open the path to the row.
+        const timer = window.setTimeout(() => id && showInMenu(id), TYPING_MS);
+        return () => window.clearTimeout(timer);
         // Only a new search or a step moves the page, not a fresh look at the same matches.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [found.moves]);

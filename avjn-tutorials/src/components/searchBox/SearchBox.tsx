@@ -1,7 +1,7 @@
 import "./searchBox.css";
 import { isPhone, PHONE_QUERY } from "../../app/screen";
 import { Tag } from "../Tag";
-import { type ReactNode, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useId, useRef, useState, useSyncExternalStore } from "react";
 
 function onPhoneChange(listener: () => void) {
     const query = window.matchMedia(PHONE_QUERY);
@@ -50,8 +50,7 @@ interface SearchBoxProps {
 
 /**
  * A bordered search card: a header with Close, the box, ‹ and › with the status between them, the options bar and any
- * footer. All but the footer stays pinned while what is below scrolls; the pinned height is left in --search-height on
- * the card's parent, so the parent can scroll matches clear of it. A tap on the header brings the card to the top.
+ * footer. All but the footer stays pinned while what is below scrolls. A tap on the header brings the card to the top.
  *
  * On a phone, once there is enough typed to search, the card saves height: no header or footer, and Close goes beside
  * the box.
@@ -63,23 +62,6 @@ export function SearchBox(props: SearchBoxProps) {
     const phone = useSyncExternalStore(onPhoneChange, isPhone);
     const short = props.value.trim().length < props.minLength;
     const compact = phone && !short;
-
-    useLayoutEffect(() => {
-        const box = top.current;
-        const host = box?.parentElement;
-
-        if (!box || !host) {
-            return;
-        }
-
-        const observer = new ResizeObserver(() => host.style.setProperty("--search-height", `${box.offsetHeight}px`));
-        observer.observe(box);
-
-        return () => {
-            observer.disconnect();
-            host.style.removeProperty("--search-height");
-        };
-    }, []);
 
     const close = (
         <Tag name="CloseButton">

@@ -2,6 +2,7 @@ import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { isStacked, pageScrolls } from "../../app/screen";
 import { uiZoom } from "../../app/uiZoom";
 import { reloaded } from "../navigation/reload";
+import { clearCard } from "../search/clearCard";
 import { firstShown } from "../search/searchSlice";
 import type { useMenuSearch } from "../search/useMenuSearch";
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
@@ -243,11 +244,13 @@ export function useMenuScroll(props: Props) {
             // Behind a page's search, the menu moves only where it scrolls on its own: not the page being read.
             if (fresh && (searchOpen || toFirst)) {
                 // Flush under the card, without the room other steps leave above a match.
-                row.style.scrollMarginTop = "var(--search-height, 0px)";
+                clearCard(row, 0);
                 row.scrollIntoView({ block: "start" });
                 row.style.scrollMarginTop = "";
             } else if (!fresh || sidebar.scrollHeight > sidebar.clientHeight) {
+                clearCard(row);
                 row.scrollIntoView({ block: "nearest" });
+                row.style.scrollMarginTop = "";
             }
         };
 

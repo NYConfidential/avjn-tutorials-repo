@@ -1,5 +1,5 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
-import { paneScroller } from "../../app/screen";
+import { paneScroller, SEARCH_STEP } from "../../app/screen";
 import { uiZoom } from "../../app/uiZoom";
 import { nodeInView } from "../curriculum/curriculumSlice";
 import { type RefObject, useEffect } from "react";
@@ -53,7 +53,9 @@ export function useScrollSpy(
             const top = root ? root.getBoundingClientRect().top : 0;
             const height = root ? root.clientHeight * uiZoom() : window.innerHeight;
             const scrolled = root ? root.scrollTop > 0 : window.scrollY > 0;
-            const line = atBottom && scrolled ? top + height : top + height * LINE_RATIO;
+            // Under a pinned search box the line stays below what the box covers.
+            const under = (parseFloat(pane!.style.getPropertyValue("--search-top")) || 0) * uiZoom() + 40;
+            const line = atBottom && scrolled ? top + height : top + Math.max(height * LINE_RATIO, under);
             let current = pageId!;
 
             for (const node of nodes()) {
@@ -129,7 +131,14 @@ export function useScrollSpy(
             }
         }
 
+        // A search step sets the menu's row itself, until the reader scrolls by hand again.
+        function hold() {
+            paused = true;
+            last = null;
+        }
+
         observe();
+        window.addEventListener(SEARCH_STEP, hold);
         window.addEventListener("wheel", onScrollInput, { passive: true });
         window.addEventListener("touchmove", onScrollInput, { passive: true });
         pane.addEventListener("pointerdown", onScrollInput);
@@ -138,6 +147,7 @@ export function useScrollSpy(
 
         return () => {
             observers.forEach((o) => o.disconnect());
+            window.removeEventListener(SEARCH_STEP, hold);
             window.removeEventListener("wheel", onScrollInput);
             window.removeEventListener("touchmove", onScrollInput);
             pane.removeEventListener("pointerdown", onScrollInput);
