@@ -32,6 +32,7 @@ describe("inLookIn", () => {
     );
 
     const at = (selector: string) => element.querySelector(selector)!;
+
     const none = {
         ...DEFAULT_OPTIONS,
         titles: false,
