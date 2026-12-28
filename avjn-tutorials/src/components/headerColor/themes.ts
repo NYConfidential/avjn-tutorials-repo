@@ -148,45 +148,42 @@ export const BACK_GRADIENTS: readonly { name: string; value: string }[] = [
     ["Night", "linear,160,#0f1b30,#15384a"],
 ].map(([name, value]) => ({ name, value }));
 
-/** The rainbow of the solid swatches, red to blue: two hues to a named group, with no purple. */
+/** The hues of the solid swatches: two to a named group, the groups by name, with no purple. */
 const RAINBOW = [
-    ["Reds", 0, 14],
-    ["Oranges", 28, 40],
-    ["Yellows", 52, 70],
-    ["Greens", 100, 135],
-    ["Teals", 165, 188],
     ["Blues", 205, 225],
+    ["Greens", 100, 135],
+    ["Oranges", 28, 40],
+    ["Reds", 0, 14],
+    ["Teals", 165, 188],
+    ["Yellows", 52, 70],
 ] as const;
 
 const hexGrays = (values: number[]) => values.map((v) => `#${v.toString(16).padStart(2, "0").repeat(3)}`);
 
 /**
- * The solid colors of a theme by group, the grays first. In a group of four to a row, the left pair is one hue and the
- * right pair the next, each running from its palest to its deepest. The light theme's are pale and bright, the dark
- * theme's deep.
+ * The solid colors of a theme by group, the grays first, then by name. Every group runs from its palest to its deepest,
+ * the two hues of a lightness side by side. The light theme's are pale and bright, the dark theme's deep.
  */
 const palette = (grays: number[], levels: number[]) => [
     { name: "Grays", colors: hexGrays(grays) },
     ...RAINBOW.map(([name, ...hues]) => ({
         name: name as string,
-        colors: [0, 2, 4].flatMap((row) =>
-            hues.flatMap((hue) => levels.slice(row, row + 2).map((lightness) => hslToHex(hue, 0.8, lightness))),
-        ),
+        colors: levels.flatMap((lightness) => hues.map((hue) => hslToHex(hue, 0.8, lightness))),
     })),
 ];
 
 /**
- * The ready-made gradients of a theme, two to a row: from each hue toward others a step apart, light to dark. Where
- * that would run into purple, the steps go the other way.
+ * The ready-made gradients of a theme, all from the palest to the darkest: from each hue toward others a step apart.
+ * Where that would run into purple, the steps go the other way.
  */
 function gradients(count: 2 | 3, hues: number[], step: number, rows: number[]): readonly string[][] {
-    return hues.flatMap((hue) => {
-        const purple = [1, 2].slice(0, count - 1).some((k) => hue + step * k > 232 && hue + step * k < 325);
-        const way = purple ? -step : step;
-        return rows.map((lightness) =>
-            Array.from({ length: count }, (_, k) => hslToHex((hue + way * k + 360) % 360, 0.8, lightness - 0.05 * k)),
-        );
-    });
+    return rows.flatMap((lightness) =>
+        hues.map((hue) => {
+            const purple = [1, 2].slice(0, count - 1).some((k) => hue + step * k > 232 && hue + step * k < 325);
+            const way = purple ? -step : step;
+            return Array.from({ length: count }, (_, k) => hslToHex((hue + way * k + 360) % 360, 0.8, lightness - 0.05 * k));
+        }),
+    );
 }
 
 export const PALETTE = {
@@ -216,7 +213,7 @@ const GROUP_ENDS = [
     ["Blues", 360],
 ] as const;
 
-/** The ready-made gradients under the names of the solid color groups. */
+/** The ready-made gradients under the names of the solid color groups, by name. */
 export function gradientGroups(all: readonly string[][]) {
     return GROUP_ENDS.map(([name, end], i) => {
         const from = i === 0 ? 0 : GROUP_ENDS[i - 1][1];
@@ -227,7 +224,7 @@ export function gradientGroups(all: readonly string[][]) {
         });
 
         return { name, colors };
-    });
+    }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Twenty lightnesses, evenly from nearly white to nearly black. */

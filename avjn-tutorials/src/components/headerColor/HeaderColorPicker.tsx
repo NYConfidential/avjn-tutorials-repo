@@ -25,7 +25,7 @@ import {
     STANDARD,
     THEMES,
 } from "./themes";
-import { type CSSProperties, useId, useState } from "react";
+import { type CSSProperties, type ReactElement, useId, useState } from "react";
 
 type Scheme = "light" | "dark";
 
@@ -39,6 +39,9 @@ interface HeaderColorPickerProps {
 }
 
 const appScheme = (): Scheme => (document.documentElement.dataset.scheme === "dark" ? "dark" : "light");
+
+/** The app's own themes and the added ones as one list, A to Z. */
+const byName = (swatches: ReactElement<{ name: string }>[]) => swatches.sort((a, b) => a.props.name.localeCompare(b.props.name));
 
 /**
  * A window for the app's colors, set up separately for the light and the dark theme, each in two parts that don't touch
@@ -183,10 +186,10 @@ function HeaderChoices({ value, back, scheme, box, onChange }: ChoicesProps) {
                     set(picked && soft ? { strength: 100, fade: 0, ...change } : change);
                 }}
                 look={(colors) => `linear-gradient(90deg,${colors})`}
-                themes={(count, reversed) => (
-                    <>
-                        {/* The app's own themes first: they have their soft look, and a direction of their own. */}
-                        {THEMES.filter((theme) => {
+                themes={(count, reversed) =>
+                    byName([
+                        // The app's own themes have their soft look, and a direction of their own.
+                        ...THEMES.filter((theme) => {
                             const own = splitParts(theme.value);
                             return theme.value === "" ? count === 2 : own.kind !== "solid" && own.colors.length === count;
                         }).map((theme) => {
@@ -207,8 +210,8 @@ function HeaderChoices({ value, back, scheme, box, onChange }: ChoicesProps) {
                                     onClick={() => onChange(next)}
                                 />
                             );
-                        })}
-                        {PRESETS[scheme][count].map((preset) => {
+                        }),
+                        ...PRESETS[scheme][count].map((preset) => {
                             const colors = reversed ? preset.colors.toReversed() : preset.colors;
 
                             return (
@@ -225,9 +228,9 @@ function HeaderChoices({ value, back, scheme, box, onChange }: ChoicesProps) {
                                     }}
                                 />
                             );
-                        })}
-                    </>
-                )}
+                        }),
+                    ])
+                }
             >
                 <AmountField
                     label="Strength"
@@ -274,9 +277,9 @@ function BackgroundChoices({ value, back, scheme, box, onChange }: ChoicesProps)
                 }
                 onChange={(change) => onChange(joinBack({ ...paint, ...change }))}
                 look={(colors) => backStyle(joinBack({ ...paint, kind: "linear", colors }), true).image || colors[0]}
-                themes={(count, reversed) => (
-                    <>
-                        {BACK_GRADIENTS.filter((theme) => fits(theme) && splitBack(theme.value).colors.length === count).map(
+                themes={(count, reversed) =>
+                    byName([
+                        ...BACK_GRADIENTS.filter((theme) => fits(theme) && splitBack(theme.value).colors.length === count).map(
                             (theme) => {
                                 const own = splitBack(theme.value);
                                 const next = reversed ? joinBack({ ...own, colors: own.colors.toReversed() }) : theme.value;
@@ -292,8 +295,8 @@ function BackgroundChoices({ value, back, scheme, box, onChange }: ChoicesProps)
                                     />
                                 );
                             },
-                        )}
-                        {PRESETS[scheme][count].map((preset) => {
+                        ),
+                        ...PRESETS[scheme][count].map((preset) => {
                             const colors = reversed ? preset.colors.toReversed() : preset.colors;
                             const kind = paint.kind === "solid" ? "linear" : paint.kind;
                             const next = joinBack({ ...paint, kind, colors });
@@ -308,9 +311,9 @@ function BackgroundChoices({ value, back, scheme, box, onChange }: ChoicesProps)
                                     onClick={() => onChange(next)}
                                 />
                             );
-                        })}
-                    </>
-                )}
+                        }),
+                    ])
+                }
             />
         </Tag>
     );
