@@ -46,6 +46,15 @@ Buttons, drop-downs, text boxes, checkboxes, radios and tabs. The shared values 
 - One × size, always top right. Everything that opens has the same triangle.
 - Labels are above on phones and beside on tablet and desktop. Tablet and desktop keep their own sizes.
 
+## Spacing on phones
+
+Up to 600px wide. The shared value is `--space` (5px), in `avjn-tutorials/src/index.css`.
+
+- 5px padding inside bars, cards, boxes and badges, and a 5px gap between controls and between stacked boxes. Between buttons it is measured from their shaded frames.
+- Space things with `gap` on the container, not with margins.
+- Reading text, control sizes, the app header and menu rows keep their own spacing.
+- Tablet and desktop have their own spacing: don't change it with a phone change.
+
 ## Projects
 
 - `avjn-tutorials/`: React tutorials app
