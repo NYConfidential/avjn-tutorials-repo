@@ -14,6 +14,7 @@ import { restoreScroll } from "../navigation/scrollPosition";
 import { anchorElementId, showDeepLinkTarget } from "../outline/deepLinks";
 import { LevelLabel } from "../outline/LevelLabel";
 import { levelPath } from "../outline/levelLabels";
+import { usePractices } from "../practices/usePractices";
 import { LessonOverview, ModuleOverview } from "./LessonOverview";
 import { ModuleLoading } from "./ModuleLoading";
 import { SubsectionView } from "./SubsectionView";
@@ -25,6 +26,10 @@ import { lazy, Suspense, useDeferredValue, useEffect, useRef } from "react";
 
 // Loaded apart from the first screen's script, which is at its limit; it stands at the end of the page.
 const PageNav = lazy(async () => ({ default: (await import("./PageNav")).PageNav }));
+
+const SubjectPractices = lazy(async () => ({
+    default: (await import("../practices/SubjectPractices")).SubjectPractices,
+}));
 
 interface NodeProps {
     node: ContentNode;
@@ -77,6 +82,7 @@ export function LessonPage({ onPick, openMenu }: { onPick: () => void; openMenu:
     const restore = useAppSelector((state) => state.curriculum.restore);
     const keptAt = useAppSelector((state) => state.curriculum.keptAt);
     const pageRef = useRef<HTMLDivElement>(null);
+    const subjects = usePractices();
     // A module's page lists its lessons from the outline, so it needn't wait for the module's content.
     const ready = selected?.lesson === null || selected?.module.contentFile === null || entry?.status === "succeeded";
     const practice = useTopicPractice(selected?.topic && hasTopicPractice(selected.module) ? selected.module : null);
@@ -248,6 +254,8 @@ export function LessonPage({ onPick, openMenu }: { onPick: () => void; openMenu:
     }
 
     const types = topic ? topicTypes(node) : [];
+    // A subject's page lists its practices in place of sections of its own.
+    const subject = topic ? subjects.find(({ page }) => page === id) : undefined;
 
     return (
         <Tag name="LessonPage">
@@ -256,7 +264,11 @@ export function LessonPage({ onPick, openMenu }: { onPick: () => void; openMenu:
                 {entry.content.fromFiles && (
                     <StatusMessage tone="error">The API didn't answer, so this lesson is from the files.</StatusMessage>
                 )}
-                {topic ? (
+                {subject ? (
+                    <Suspense>
+                        <SubjectPractices practices={subject.practices} />
+                    </Suspense>
+                ) : topic ? (
                     <>
                         <SectionPractice id={id} />
                         <TopicTypes key={`types-${id}`} topic={node} />

@@ -102,8 +102,9 @@ export function buildMenuTree(
                       })
                     : [];
 
-                // They wait for the sections they follow.
-                const children = perTopic && !pending ? [...sections, ...practiceItems(module, topic.id, 3)] : sections;
+                // They wait for the sections they follow. A topic with none, such as a page that lists practices, has none.
+                const bare = content !== null && findNode(content, topic.id) !== null && sections.length === 0;
+                const children = perTopic && !pending && !bare ? [...sections, ...practiceItems(module, topic.id, 3)] : sections;
 
                 return {
                     ...base,

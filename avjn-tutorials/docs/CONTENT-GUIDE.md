@@ -16,13 +16,35 @@ A subsection that a senior engineer likely knows carries `"basic": true` beside 
 
 A lesson has an overview page listing its topics. Its `goal` (one plain sentence in the lesson's node of the module file) is required but not shown, and every topic has a page of its own with its sections and subsections.
 
-## In practice
+## Best practices
 
-In the Claude tutorial, a section may end with practices: advice from experience, shown with a **p** badge. A practice is a subsection with the usual fields, and:
+The Claude tutorial keeps its practices, advice from experience, in one file: `public/practices/claude.json`. Each is written once, and shows as an expander in every subsection it names and, in full, on its subject's page in M23.
 
-- Its ID's last part starts with `p` and takes the section's next free number: after `13.2.2.1.2` comes `13.2.2.1.p3`, badge **p1.3**. Refer to it as `M13.L2.T2.S1.p3`.
-- Practices go after all of their section's subsections. A subsection added later goes above them and takes the next free number, so existing IDs never change.
-- It gives a situation, the practice, why, and an example. It needs no quiz or interview questions; `codeExamples`, `exercise` and `sources` may be empty.
+```json
+{
+    "subjects": [
+        {
+            "page": "23.2.1",
+            "practices": [
+                {
+                    "id": "practice-1",
+                    "title": "…",
+                    "explanation": "…",
+                    "codeExamples": [],
+                    "pitfalls": [],
+                    "sources": [],
+                    "refs": ["3.1.2.1.1"]
+                }
+            ]
+        }
+    ]
+}
+```
+
+- A practice gives a situation, what to do, why, and an example. `refs` lists one or more subsection IDs; a subsection may be named by several practices.
+- IDs (`practice-1`) are permanent and never reused.
+- A subject's page is a topic of M23 with a node with empty `children` in its module file. It needs no quiz or interview questions.
+- The file stands outside `public/content/`, so the app always reads it from the file and the database sync leaves it alone.
 - Add one at a time, and only once its full text is approved. The site is public, so use neutral names.
 
 ## Per-topic quizzes and interview questions
