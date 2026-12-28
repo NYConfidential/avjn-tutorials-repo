@@ -42,4 +42,26 @@ describe("showMatch", () => {
 
         expect(main.scrollBy).toHaveBeenLastCalledWith({ top: -50 });
     });
+
+    it("clears every layer pinned over a match, and checks again once the page has settled", () => {
+        const { main, range } = page();
+        const header = document.querySelector("header")!;
+        header.getBoundingClientRect = () => ({ bottom: 150 }) as DOMRect;
+        range.getBoundingClientRect = () => at(108);
+        const under = vi.fn().mockReturnValue(header);
+        document.elementFromPoint = under;
+        let frame: FrameRequestCallback = () => {};
+        vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+            frame = callback;
+            return 1;
+        });
+
+        showMatch(range);
+        expect(under.mock.calls.length).toBeGreaterThanOrEqual(5);
+
+        vi.mocked(main.scrollBy).mockClear();
+        under.mockReturnValue(null);
+        frame(0);
+        expect(main.scrollBy).toHaveBeenCalledOnce();
+    });
 });
