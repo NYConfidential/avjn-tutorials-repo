@@ -19,7 +19,7 @@ function syncWarnings(behind: string[]): Warning[] {
                   id: "out-of-sync",
                   title: "JSON files are out of sync",
                   tutorials: behind,
-                  text: "The database is behind the files. In the repository's root folder, run:",
+                  text: "The database is behind the files. Run this in the avjn\u2011tutorials\u2011repo folder, not inside avjn\u2011tutorials:",
                   command: 'dotnet run database/sync/Sync.cs -- "avjn-tutorials-sql.database.windows.net"',
               },
           ];
