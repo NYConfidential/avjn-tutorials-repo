@@ -35,12 +35,14 @@ test("The Menu example stays pinned above the sliders and follows them", async (
     }
     expect((await badge.boundingBox())!.height).toBeLessThan(size);
 
+    const badgeHeight = (await badge.boundingBox())!.height;
     const rows = () => preview.evaluate((box) => box.scrollHeight);
     const before = await rows();
     for (let i = 0; i < 5; i++) {
         await dialog.getByRole("button", { name: "More space between menu rows" }).click();
     }
     expect(await rows()).toBeGreaterThan(before);
+    expect((await badge.boundingBox())!.height).toBe(badgeHeight);
 
     // Scrolled down to the sliders, the example is still just under the tabs.
     await dialog.locator(".dialog-body").evaluate((body) => body.scrollTo({ top: 250 }));
@@ -79,8 +81,8 @@ test("The Menu example is resized by its bar, and the item sizes size its rows",
     for (let i = 0; i < 4; i++) {
         await dialog.getByRole("button", { name: "Larger module size" }).click();
     }
-    expect(await size(module)).toBeCloseTo(sizes[0] * 1.2, 1);
-    expect(await size(lesson)).toBe(sizes[1]);
+    // The title grows alone: no badge does.
+    expect([await size(module), await size(lesson)]).toEqual(sizes);
     expect(await size(title)).toBeCloseTo(titleSize * 1.2, 1);
 
     await dialog.getByRole("tab", { name: "Contents" }).click();
