@@ -1,6 +1,7 @@
 import { loadedStore, renderApp } from "../../test/content";
+import { assessmentSelected } from "../curriculum/curriculumSlice";
 import { RefText } from "./RefText";
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 const follow = vi.hoisted(() => vi.fn((_path: string, _back: string, _link: HTMLElement, navigate: () => void) => navigate()));
@@ -39,6 +40,8 @@ describe("RefText links", () => {
             loadedStore(),
         );
 
+        // A quiz page, where no lesson is showing to name the way back after.
+        act(() => void store.dispatch(assessmentSelected({ moduleId: "1", kind: "quizzes" })));
         fireEvent.click(screen.getByRole("link"));
         expect(follow).toHaveBeenLastCalledWith("1.1", back, expect.anything(), expect.anything());
         expect(store.getState().curriculum.selectedNodeId).toBe("1.1");

@@ -30,7 +30,8 @@ describe("up badges", () => {
 
         await userEvent.click(screen.getByRole("button", { name: "Back to M1" }));
         expect(store.getState().curriculum.activeNodeId).toBe("1");
-        expect(store.getState().curriculum.selectedPageId).toBeNull();
+        // Still the first module's page, with nothing picked.
+        expect(store.getState().curriculum.selectedNodeId).toBeNull();
 
         await userEvent.click(screen.getByRole("button", { name: "Back to L1" }));
         expect(store.getState().curriculum.selectedPageId).toBe("1.1");

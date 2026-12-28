@@ -88,11 +88,12 @@ describe("App", () => {
         expect(search().open).toBe(false);
     });
 
-    it("searches everything when there is no page", () => {
+    it("starts on the first module's page, with Search still looking everywhere while the menu shows", () => {
         const { store } = open();
         if (menu().hidden) {
             fireEvent.click(toggle());
         }
+        expect(screen.getByRole("heading", { name: "Lessons" })).toBeInTheDocument();
         fireEvent.click(button("Search"));
         expect(store.getState().search).toMatchObject({ open: true, scope: "all" });
     });
