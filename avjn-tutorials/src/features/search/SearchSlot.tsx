@@ -1,6 +1,5 @@
-import type { MatchTotals } from "./MatchTotals";
 import type { PageSearch } from "./PageSearch";
-import type { SearchPanel } from "./SearchPanel";
+import type { MatchTotals, SearchPanel } from "./SearchPanel";
 import type { MenuSearch } from "./useMenuSearch";
 import { createElement, type ReactNode, useEffect, useState } from "react";
 
@@ -21,9 +20,9 @@ function useSearchCards() {
 
     useEffect(() => {
         if (!cards) {
-            Promise.all([import("./SearchPanel"), import("./PageSearch"), import("./MatchTotals")]).then(
-                ([panel, page, totals]) => {
-                    loaded = { SearchPanel: panel.SearchPanel, PageSearch: page.PageSearch, MatchTotals: totals.MatchTotals };
+            Promise.all([import("./SearchPanel"), import("./PageSearch")]).then(
+                ([panel, page]) => {
+                    loaded = { SearchPanel: panel.SearchPanel, PageSearch: page.PageSearch, MatchTotals: panel.MatchTotals };
                     setCards(loaded);
                 },
                 // Offline, or a new version replaced the files: the next visit tries again.

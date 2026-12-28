@@ -10,6 +10,8 @@ import { NOTHING_PICKED, nothingPicked, queryChanged, SEARCH_INPUT_ID, searchClo
 import type { MenuSearch } from "./useMenuSearch";
 import type { ReactNode } from "react";
 
+export { MatchTotals } from "./MatchTotals";
+
 /** The tutorial's search above the contents menu: what is typed, how it matches and where it looks. */
 export function SearchPanel({ search, footer }: { search: MenuSearch; footer?: ReactNode }) {
     const dispatch = useAppDispatch();

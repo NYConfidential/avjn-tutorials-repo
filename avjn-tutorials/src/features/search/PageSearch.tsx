@@ -14,7 +14,7 @@ export function PageSearch({ onElsewhere }: { onElsewhere: () => void }) {
     const options = useSearchOptions("page");
     const elsewhere = useAppSelector((state) => state.search.elsewhere);
     const nothing = useAppSelector((state) => nothingPicked(state.search.options));
-    const { active, count, index, step, error } = usePageSearch();
+    const { active, count, index, step, jump, error } = usePageSearch();
 
     function status(): string {
         if (error) {
@@ -45,12 +45,13 @@ export function PageSearch({ onElsewhere }: { onElsewhere: () => void }) {
                     onClose={() => dispatch(searchClosed())}
                     onStep={step}
                     canStep={count > 0}
-                    // The way out stands on the first match, and when the page has none.
-                    extra={
-                        index === 0 || !count
-                            ? { label: `Elsewhere${active ? ` (${elsewhere})` : ""}`, onClick: onElsewhere }
-                            : undefined
-                    }
+                    paged={{
+                        between: { label: `Elsewhere${active ? ` (${elsewhere})` : ""}`, onClick: onElsewhere },
+                        onFirst: () => jump("first"),
+                        onLast: () => jump("last"),
+                        atFirst: index === 0,
+                        atLast: index === count - 1,
+                    }}
                     status={status()}
                     warning={nothing ? NOTHING_PICKED : undefined}
                     options={options}

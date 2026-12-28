@@ -28,8 +28,11 @@ interface SearchBoxProps {
     /** The ‹ and › buttons and Enter step through the matches. Using a button closes the options. */
     onStep: (by: 1 | -1) => void;
     canStep: boolean;
-    /** A button under the steps, such as "Elsewhere (8)", shown only when given. */
-    extra?: SearchAction;
+    /**
+     * Gives the steps a second row: ‹‹‹ and ››› go to the first and last match beside the status, and ‹ › move under
+     * them with this button, such as "Elsewhere (8)", between.
+     */
+    paged?: { between: SearchAction; onFirst: () => void; onLast: () => void; atFirst: boolean; atLast: boolean };
     /** What stops the search from running, shown in a red box. */
     warning?: string;
     /** What stands between ‹ and ›, such as "2 of 9". */
@@ -91,19 +94,24 @@ export function SearchBox(props: SearchBoxProps) {
         act();
     }
 
-    const arrow = (tag: string, label: string, by: 1 | -1, glyph: string) => (
+    const arrow = (tag: string, label: string, glyph: string, act: () => void, off = false) => (
         <Tag name={tag}>
             <button
                 type="button"
                 className="searchbox-button searchbox-step"
                 aria-label={label}
-                disabled={!props.canStep}
-                onClick={() => use(() => props.onStep(by))}
+                title={label}
+                disabled={!props.canStep || off}
+                onClick={() => use(act)}
             >
                 {glyph}
             </button>
         </Tag>
     );
+
+    const { paged } = props;
+    const previous = arrow("PreviousButton", "Previous match", "‹", () => props.onStep(-1));
+    const next = arrow("NextButton", "Next match", "›", () => props.onStep(1));
 
     return (
         <>
@@ -162,7 +170,7 @@ export function SearchBox(props: SearchBoxProps) {
                         {compact && close}
                     </div>
                     <div className="searchbox-info">
-                        {arrow("PreviousButton", "Previous match", -1, "‹")}
+                        {paged ? arrow("FirstButton", "First match", "‹‹‹", paged.onFirst, paged.atFirst) : previous}
                         <Tag name="Status">
                             <p className="searchbox-status" role="status">
                                 {short ? (
@@ -172,18 +180,20 @@ export function SearchBox(props: SearchBoxProps) {
                                 )}
                             </p>
                         </Tag>
-                        {arrow("NextButton", "Next match", 1, "›")}
+                        {paged ? arrow("LastButton", "Last match", "›››", paged.onLast, paged.atLast) : next}
+                        {paged && (
+                            <>
+                                {previous}
+                                <Tag name="ElsewhereButton">
+                                    <button type="button" className="searchbox-action" onClick={() => use(paged.between.onClick)}>
+                                        {paged.between.label}
+                                    </button>
+                                </Tag>
+                                {next}
+                            </>
+                        )}
                     </div>
                     {props.notes}
-                    {props.extra && (
-                        <div className="searchbox-extra">
-                            <Tag name="ElsewhereButton">
-                                <button type="button" className="searchbox-action" onClick={() => use(props.extra!.onClick)}>
-                                    {props.extra.label}
-                                </button>
-                            </Tag>
-                        </div>
-                    )}
                     {props.warning && (
                         <p className="searchbox-warning" role="alert">
                             {props.warning}

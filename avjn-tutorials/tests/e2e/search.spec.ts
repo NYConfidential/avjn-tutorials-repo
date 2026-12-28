@@ -65,13 +65,18 @@ test("over a lesson it searches that page first, then elsewhere", async ({ page 
     await expect(hint).toBeHidden();
     await expect(options).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByRole("status").filter({ hasText: /^1 of \d+/ })).toBeVisible();
-    // Elsewhere stands under ‹ › on the first match only.
+    // Elsewhere stays between ‹ and ›, and ‹‹‹ › ››› go to the ends.
     const elsewhere = page.getByRole("button", { name: /^Elsewhere \(\d+\)/ });
     await expect(elsewhere).toBeVisible();
     await page.getByRole("button", { name: "Next match" }).click();
     await expect(page.getByRole("status").filter({ hasText: /^2 of \d+/ })).toBeVisible();
-    await expect(elsewhere).toBeHidden();
-    await page.getByRole("button", { name: "Previous match" }).click();
+    await expect(elsewhere).toBeVisible();
+    await page.getByRole("button", { name: "Last match" }).click();
+    await expect(page.getByRole("status").filter({ hasText: /^(\d+) of \1$/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Last match" })).toBeDisabled();
+    await page.getByRole("button", { name: "First match" }).click();
+    await expect(page.getByRole("status").filter({ hasText: /^1 of \d+/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "First match" })).toBeDisabled();
 
     await page.getByRole("button", { name: /^Elsewhere \(\d+\)/ }).click();
 

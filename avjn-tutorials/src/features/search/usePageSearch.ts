@@ -165,5 +165,11 @@ export function usePageSearch() {
         );
     }
 
-    return { active: matcher !== null, count: found.ranges.length, index: found.index, step, error };
+    function jump(to: "first" | "last") {
+        setFound((at) =>
+            at.ranges.length ? { ...at, index: to === "first" ? 0 : at.ranges.length - 1, moves: at.moves + 1 } : at,
+        );
+    }
+
+    return { active: matcher !== null, count: found.ranges.length, index: found.index, step, jump, error };
 }
