@@ -38,7 +38,7 @@ export type Density = "auto" | "compact" | "comfortable" | "custom";
 export const DENSITIES: readonly Density[] = ["auto", "compact", "comfortable", "custom"];
 
 /** Custom density's size, as a percentage of Automatic's. */
-export const DENSITY_SCALE_MIN = 50;
+export const DENSITY_SCALE_MIN = 20;
 export const DENSITY_SCALE_MAX = 200;
 export const DENSITY_SCALE_STEP = 5;
 

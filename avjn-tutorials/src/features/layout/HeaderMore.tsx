@@ -2,8 +2,12 @@ import { isPhone } from "../../app/screen";
 import { Tag } from "../../components/Tag";
 import { useEffect, useRef, useState } from "react";
 
-/** How much lower the header gets when it closes: --header-row twice, less --header-bar, in App.css. */
+/**
+ * How much lower the header gets when it closes: --header-row twice, less --header-bar, in App.css. Under a custom
+ * density the rows are taller or shorter, so it is measured; CLOSING is the usual, where nothing can be measured.
+ */
 const CLOSING = 68;
+const BAR = 29;
 
 /**
  * On phones the header is one bar at the top of the screen, with its buttons in a second row. The row is open when a
@@ -49,7 +53,11 @@ export default function HeaderMore() {
             const y = window.scrollY;
 
             // Going down, the page first scrolls by what closing takes off, so that the text does not jump.
-            if (!closed() && openedAt !== null && (y > Math.max(CLOSING, openedAt + 8) || y < openedAt - 8)) {
+            if (
+                !closed() &&
+                openedAt !== null &&
+                (y > Math.max(header!.offsetHeight - BAR || CLOSING, openedAt + 8) || y < openedAt - 8)
+            ) {
                 show(false);
             }
         }

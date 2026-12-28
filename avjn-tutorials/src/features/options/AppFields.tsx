@@ -125,8 +125,8 @@ function DensityField() {
                 <Tag name="DensityScaleField">
                     <div className="field" ref={sizeField}>
                         <div className="field-label-row">
-                            <label htmlFor={id}>Custom size</label>
-                            <DefaultToggle checked={scale === baseScale} onCheck={() => resize(baseScale)} />
+                            <label htmlFor={id}>Custom density</label>
+                            <DefaultToggle checked={scale === baseScale} onCheck={() => resize(baseScale)} unmarked />
                         </div>
                         <StepSlider
                             id={id}

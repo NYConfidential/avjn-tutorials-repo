@@ -130,11 +130,18 @@ function weightStyle(weight: { weight: number; stroke: string }): CSSProperties 
     return { fontWeight: weight.weight, WebkitTextStrokeWidth: weight.stroke };
 }
 
+interface ToggleProps {
+    checked: boolean;
+    onCheck: () => void;
+    /** Leaves out the "Custom" tag, where it would push the box about as a slider moves. */
+    unmarked?: boolean;
+}
+
 /** Ticked while a field shows its default; ticking it puts the default back. Changing the field unticks it. */
-export function DefaultToggle({ checked, onCheck }: { checked: boolean; onCheck: () => void }) {
+export function DefaultToggle({ checked, onCheck, unmarked }: ToggleProps) {
     return (
         <span className="field-source-row">
-            {!checked && <CustomMark />}
+            {!checked && !unmarked && <CustomMark />}
             <label className="inherit-toggle">
                 <input type="checkbox" checked={checked} disabled={checked} onChange={onCheck} />
                 Same as default

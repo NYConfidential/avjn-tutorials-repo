@@ -14,9 +14,9 @@ describe("density", () => {
         expect(state.applied.density).toBe("auto");
     });
 
-    it("keeps the custom size between 50% and 200%", () => {
+    it("keeps the custom size between 20% and 200%", () => {
         expect(readChoices().densityScale).toBe(100);
-        expect(readChoices({ densityScale: 20 }).densityScale).toBe(50);
+        expect(readChoices({ densityScale: 5 }).densityScale).toBe(20);
         expect(readChoices({ densityScale: 500 }).densityScale).toBe(200);
     });
 
