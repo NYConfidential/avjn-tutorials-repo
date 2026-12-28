@@ -35,7 +35,7 @@ async function load() {
 
 describe("a module's lessons with the switch on API", () => {
     beforeEach(() => {
-        localStorage.setItem("tutorial:source", "api");
+        localStorage.setItem("tutorial:data-source", "api");
         vi.spyOn(console, "warn").mockImplementation(() => {});
     });
     afterEach(() => {
@@ -90,6 +90,7 @@ describe("a module's lessons with the switch on API", () => {
 });
 
 describe("a module's lessons with the switch on Static", () => {
+    beforeEach(() => localStorage.setItem("tutorial:data-source", "static"));
     afterEach(() => vi.unstubAllGlobals());
 
     it("come from the file, without asking the API", async () => {

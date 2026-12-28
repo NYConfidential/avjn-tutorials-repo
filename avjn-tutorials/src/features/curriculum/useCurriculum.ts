@@ -9,10 +9,10 @@ interface SourceNote {
     text: string;
 }
 
-/** What the menu says about where it came from; nothing in the usual case, the files. */
+/** What the menu says about where it came from; nothing when it came from where the reader chose. */
 const SOURCE_NOTES: Record<CurriculumSource, SourceNote | null> = {
     files: null,
-    api: { tone: "info", text: "Modules from the database." },
+    api: null,
     "api-failed": { tone: "error", text: "The API didn't answer, so the modules are from the files." },
 };
 

@@ -7,6 +7,7 @@ import { LoadFailed } from "./components/LoadFailed";
 import { StatusMessage } from "./components/StatusMessage";
 import { Tag } from "./components/Tag";
 import { UpdateBar } from "./components/UpdateBar";
+import { HeaderSource } from "./features/content/HeaderSource";
 import { CurriculumTree } from "./features/curriculum/CurriculumTree";
 import { useCurriculum } from "./features/curriculum/useCurriculum";
 import { useSidebarOpen, useSidebarWidth } from "./features/layout/useSidebarWidth";
@@ -215,7 +216,7 @@ function App() {
                             </button>
                         </Tag>
                         <div className="app-brand">
-                            <h1>
+                            <h1 className={tutorial.title.length > 20 ? "long-title" : undefined}>
                                 <Tag name="TitleButton">
                                     <button
                                         type="button"
@@ -223,7 +224,7 @@ function App() {
                                         title="Back to the top, with the contents menu"
                                         onClick={goToTop}
                                     >
-                                        {tutorial.title}
+                                        {tutorial.title} <HeaderSource />
                                     </button>
                                 </Tag>
                             </h1>

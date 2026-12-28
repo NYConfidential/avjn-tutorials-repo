@@ -13,10 +13,9 @@ import { lazy, Suspense } from "react";
 const Warnings = lazy(async () => ({ default: (await import("../warnings/Warnings")).Warnings }));
 const CardWarning = lazy(async () => ({ default: (await import("../warnings/Warnings")).CardWarning }));
 
-/** What the page says about the list; nothing in the usual case, the files. */
-const SOURCE_NOTES: Record<Exclude<ListSource, "files">, string> = {
+/** What the page says about the list; nothing once it has arrived, from the files or the API. */
+const SOURCE_NOTES: Record<Exclude<ListSource, "files" | "api">, string> = {
     "asking-api": "Asking the API for this list. The files' list shows until it answers.",
-    api: "This list came from the database, through the API.",
     "api-failed": "The API didn't answer, so this list is from the files.",
 };
 
@@ -44,7 +43,7 @@ export function HomePage() {
                     </header>
                 </Tag>
                 <main className="home">
-                    {source !== "files" && (
+                    {source !== "files" && source !== "api" && (
                         <StatusMessage tone={source === "api-failed" ? "error" : "info"}>{SOURCE_NOTES[source]}</StatusMessage>
                     )}
                     <ul className="tutorial-list">

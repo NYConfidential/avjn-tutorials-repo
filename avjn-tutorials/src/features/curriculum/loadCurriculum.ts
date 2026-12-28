@@ -10,7 +10,7 @@ interface LoadedCurriculum {
     source: CurriculumSource;
 }
 
-/** From the API when the reader chose it, and from the files otherwise, or if the API doesn't answer. */
+/** From the API, or from the files when the reader chose static, or if the API doesn't answer. */
 export async function loadCurriculum(): Promise<LoadedCurriculum> {
     if (!apiChosen()) {
         return { curriculum: await loadCurriculumFromJson(), source: "files" };

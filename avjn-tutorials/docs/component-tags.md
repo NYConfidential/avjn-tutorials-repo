@@ -44,6 +44,7 @@ nests itself, such as `TreeItem`, appears once.
 | `features/code/CodeFullScreen.tsx`         | CodeFullScreen, WrapToggle, CloseButton                                                                                                                           |
 | `features/code/CodePanel.tsx`              | CodePanel, Caption, CollapseButton, Code, Output                                                                                                                  |
 | `features/code/FullScreenButton.tsx`       | FullScreenButton                                                                                                                                                  |
+| `features/content/HeaderSource.tsx`        | HeaderSource                                                                                                                                                      |
 | `features/curriculum/BulkActions.tsx`      | BulkActions, ExpandAllButton, CollapseAllButton                                                                                                                   |
 | `features/curriculum/CurriculumTree.tsx`   | CurriculumTree                                                                                                                                                    |
 | `features/curriculum/MenuRow.tsx`          | Title                                                                                                                                                             |

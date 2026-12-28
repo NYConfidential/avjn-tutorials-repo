@@ -9,6 +9,12 @@ export const test = base.extend<{ pageErrors: string[] }>({
         // The front page asks the API whether the database matches the files. An empty list raises no warning, and no
         // test wakes the database.
         await context.route("https://*.azurewebsites.net/api/**", (route) => route.fulfill({ json: [] }));
+        // The API is the app's default, and tests read the files. A test can still choose the API.
+        await context.addInitScript(() => {
+            if (!localStorage.getItem("tutorial:data-source")) {
+                localStorage.setItem("tutorial:data-source", "static");
+            }
+        });
         await provide(context);
     },
     pageErrors: [

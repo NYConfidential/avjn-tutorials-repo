@@ -5,7 +5,7 @@ import { apiChosen, chooseSource } from "../../app/data/source";
 import type { ListedTutorial } from "../../app/data/types";
 import { useEffect, useState } from "react";
 
-/** Where the list on screen came from: the files, or the API when the reader chose it. */
+/** Where the list on screen came from: the files, or the API. */
 export type ListSource = "files" | "asking-api" | "api" | "api-failed";
 
 interface TutorialList {
@@ -25,8 +25,6 @@ export function useTutorialList(): TutorialList {
     const [answer, setAnswer] = useState<ListedTutorial[] | "failed" | null>(null);
 
     useEffect(() => {
-        chooseSource(useApi);
-
         if (!useApi) {
             return;
         }
@@ -46,6 +44,7 @@ export function useTutorialList(): TutorialList {
     function choose(next: boolean) {
         if (next !== useApi) {
             askApiAgain();
+            chooseSource(next);
             setAnswer(null);
             setUseApi(next);
         }
