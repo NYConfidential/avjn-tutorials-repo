@@ -72,7 +72,12 @@ function useEntries(scope: FontScopeId): Entry[] {
 
     const font: Entry = ["Font", "The typeface. \u201cSame as default\u201d goes back to your saved font."];
     const apply: Entry = ["Apply", "Keeps your changes. Until then you only see them as a preview."];
-    const cancel: Entry = ["Cancel", "Takes back the changes on this tab that you haven\u2019t applied."];
+
+    const cancel: Entry = [
+        "Cancel",
+        "Takes back the changes on this tab that you haven\u2019t applied. If this tab has none, it takes back those on the other tabs.",
+    ];
+
     const setDefault: Entry = ["Set as default", "Saves this tab as your own starting point, and its sliders then read 100%."];
 
     // The buttons the Menu, Code and Contents tabs share.
