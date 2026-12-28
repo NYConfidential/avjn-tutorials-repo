@@ -2,8 +2,8 @@ import { loadedStore, renderApp, stubLayout, subsection } from "../../test/conte
 import { stubObservers } from "../../test/hooks";
 import type { BranchNode } from "../../types/lesson";
 import { nodeSelected } from "../curriculum/curriculumSlice";
-import { TopicTypes } from "./TopicTypes";
-import { visitType } from "./topicTypes";
+import { visitType } from "./topicTypes.ts";
+import { TopicTypes } from "./TopicTypes.tsx";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
