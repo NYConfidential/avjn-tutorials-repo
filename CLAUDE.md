@@ -44,6 +44,8 @@ Buttons, drop-downs, text boxes, checkboxes, radios and tabs. The shared values 
 - Phones: 27px high, 10px side padding, one text size that follows the phone's font setting (typing boxes keep 16px). Small controls (arrows, icon buttons) are 24px.
 - Phones: a button is as wide as its text. One alone on its row is centered at half width, or wider if needed; "Show answer" keeps the full width. A drop-down is as wide as its longest choice; in Options it fills its row.
 - Tabs are a tab control: a frame in the theme's color around their content, the open tab white and joined to it, the others shaded like the headers. 40px high (48px on tablet).
+- Sliders: one design everywhere (`components/Slider.tsx`): a thick bar, a small knob, a mark at the default, and a double tap on the knob goes back to it. Color sliders paint the bar.
+- Slider rows with − and +: the values stand in one column at the far right, left-aligned, and the bar takes all the width left. On phones a title sits on its slider, and a row on the next, one Vertical gap apart.
 - One × size, always top right. Everything that opens has the same triangle.
 - Labels are above on phones and beside on tablet and desktop. Tablet and desktop keep their own sizes.
 - A window's bottom buttons stay pinned to its bottom; only what is above them scrolls. On phones they stand side by side in pairs, stacking only when their text truly can't fit.
