@@ -79,6 +79,8 @@ export function PaintEditor(props: PaintEditorProps) {
     const gradient = gradientChosen ?? (unset || !solid);
     const stops = gradient && solid ? [color, color] : colors;
     const stop = Math.min(at, stops.length - 1);
+    // The gradient that Solid put away, for Gradient to bring back as it was left.
+    const [left, setLeft] = useState<Pick<Paint, "kind" | "colors" | "place" | "size"> & { at: number }>();
     const angleId = useId();
     const current = stops[stop];
     // Every ready-made gradient runs the other way while this is on, as does the one in use.
@@ -107,6 +109,10 @@ export function PaintEditor(props: PaintEditorProps) {
     }
 
     function toSolid() {
+        // One color twice is no gradient to bring back.
+        if (gradient) {
+            setLeft(solid ? undefined : { kind, colors: stops, place: paint.place, size: paint.size, at: stop });
+        }
         setGradientChosen(false);
         setAt(0);
         onChange({ kind: "solid", colors: [color] });
@@ -114,8 +120,11 @@ export function PaintEditor(props: PaintEditorProps) {
 
     function toGradient() {
         setGradientChosen(true);
-        setAt(1);
-        if (solid) {
+        setAt(left?.at ?? 1);
+        if (solid && left) {
+            const { kind, colors, place, size } = left;
+            onChange({ kind, colors, place, size });
+        } else if (solid) {
             // A second color a step away, so that the gradient shows at once.
             const [hue, saturation, lightness] = toNumbers(color, "hsl");
             // From the blues it steps back toward cyan, away from purple.
@@ -270,44 +279,53 @@ export function PaintEditor(props: PaintEditorProps) {
                         <Numbers value={stops[stop]} onChange={setColor} />
                         {children}
                     </ColorGroup>
-                    {([3, 2] as const).map((count) => (
-                        <Fragment key={count}>
-                            <SwatchGroup
-                                name={`Themes of ${count} Colors`}
-                                orderKey={`${orderKey} themes ${count}`}
-                                items={themes(count, reversed)}
-                                colors={stops}
-                                onSlide={onSlide}
-                                grid="head-wide head-titled"
-                                titled
-                                className="head-themed"
-                                startOpen={gradient && !unset && stops.length === count}
-                                fresh
-                            />
-                            {gradient && (
-                                <ColorGroup
-                                    name={`Shades of ${count} Colors`}
-                                    className="head-gradients"
-                                    tools={<ShadeSliders colors={stops} onChange={onSlide} />}
-                                    toTop
-                                >
-                                    <div className="head-themes head-mine" role="group" aria-label={`Shades of ${count} Colors`}>
-                                        {variationsOf(ofCount(stops, count)).map((each, i) => (
-                                            <Swatch
-                                                key={i}
-                                                name={`Shade ${i + 1} of ${count} Colors`}
-                                                pressed={each.join() === stops.join()}
-                                                color={look(each)}
-                                                onClick={() => onChange({ kind: solid ? "linear" : kind, colors: each })}
-                                            />
-                                        ))}
-                                    </div>
-                                </ColorGroup>
-                            )}
-                        </Fragment>
-                    ))}
                     {gradient && (
                         <>
+                            {([3, 2] as const).map((count) => (
+                                <Fragment key={count}>
+                                    <SwatchGroup
+                                        name={`Themes of ${count} Colors`}
+                                        orderKey={`${orderKey} themes ${count}`}
+                                        // A theme of one color, such as Blue, leaves this list where it is.
+                                        items={themes(count, reversed).map((each) => ({
+                                            ...each,
+                                            onPick: () => {
+                                                setGradientChosen(true);
+                                                each.onPick();
+                                            },
+                                        }))}
+                                        colors={stops}
+                                        onSlide={onSlide}
+                                        grid="head-wide head-titled"
+                                        titled
+                                        className="head-themed"
+                                        startOpen={!unset && stops.length === count}
+                                        fresh
+                                    />
+                                    <ColorGroup
+                                        name={`Shades of ${count} Colors`}
+                                        className="head-gradients"
+                                        tools={<ShadeSliders colors={stops} onChange={onSlide} />}
+                                        toTop
+                                    >
+                                        <div
+                                            className="head-themes head-mine"
+                                            role="group"
+                                            aria-label={`Shades of ${count} Colors`}
+                                        >
+                                            {variationsOf(ofCount(stops, count)).map((each, i) => (
+                                                <Swatch
+                                                    key={i}
+                                                    name={`Shade ${i + 1} of ${count} Colors`}
+                                                    pressed={each.join() === stops.join()}
+                                                    color={look(each)}
+                                                    onClick={() => onChange({ kind: solid ? "linear" : kind, colors: each })}
+                                                />
+                                            ))}
+                                        </div>
+                                    </ColorGroup>
+                                </Fragment>
+                            ))}
                             <ColorGroup
                                 key={stops.length}
                                 name={`Gradients of ${stops.length} Colors`}

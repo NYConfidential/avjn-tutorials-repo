@@ -62,6 +62,16 @@ describe("PaintEditor", () => {
         expect(now.paint.colors[1]).not.toBe(color);
     });
 
+    it("leaves the gradient choices out under Solid, and Gradient brings back the one it had", () => {
+        const now = open({ kind: "radial", colors: ["#111111", "#222222", "#333333"], place: "m", size: 70 });
+        press("Solid");
+        expect(screen.queryByText(/(Themes|Shades|Gradients) of/)).toBeNull();
+        expect(screen.queryByRole("button", { name: "Reverse", hidden: true })).toBeNull();
+        press("Gradient");
+        expect(now.paint).toMatchObject({ kind: "radial", colors: ["#111111", "#222222", "#333333"], place: "m", size: 70 });
+        expect(screen.getByText("Themes of 2 Colors")).toBeInTheDocument();
+    });
+
     it("sets the shape, the direction and the angle", () => {
         const now = open({ kind: "linear", colors: ["#111111", "#222222"] });
         press("Vertical");
