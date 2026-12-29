@@ -305,6 +305,42 @@ export function PaintEditor(props: PaintEditorProps) {
                                         startOpen={themed && stops.length === count}
                                         fresh
                                     />
+                                    {stops.length === count && (
+                                        <ColorGroup
+                                            key={stops.length}
+                                            name={`Gradients of ${stops.length} Colors`}
+                                            className="head-gradients"
+                                            startOpen={!themed}
+                                            fresh
+                                        >
+                                            {groups.map((group) => (
+                                                <SwatchGroup
+                                                    key={group.name}
+                                                    name={group.name}
+                                                    label={`${group.name} gradients`}
+                                                    orderKey={`${orderKey} ${stops.length} ${group.name} gradients`}
+                                                    items={group.colors.map((own) => {
+                                                        const each = mirrored(own);
+
+                                                        return {
+                                                            id: own.join(),
+                                                            name: each.join(" to "),
+                                                            look: look(each),
+                                                            colors: each,
+                                                            pressed: each.join() === stops.join(),
+                                                            onPick: () =>
+                                                                onChange({ kind: solid ? "linear" : kind, colors: each }),
+                                                        };
+                                                    })}
+                                                    colors={stops}
+                                                    onSlide={onSlide}
+                                                    grid="head-wide"
+                                                    className="head-group"
+                                                    startOpen={group.name === inUse}
+                                                />
+                                            ))}
+                                        </ColorGroup>
+                                    )}
                                     <ColorGroup
                                         name={`Shades of ${count} Colors`}
                                         className="head-gradients"
@@ -329,39 +365,6 @@ export function PaintEditor(props: PaintEditorProps) {
                                     </ColorGroup>
                                 </Fragment>
                             ))}
-                            <ColorGroup
-                                key={stops.length}
-                                name={`Gradients of ${stops.length} Colors`}
-                                className="head-gradients"
-                                startOpen={!themed}
-                                fresh
-                            >
-                                {groups.map((group) => (
-                                    <SwatchGroup
-                                        key={group.name}
-                                        name={group.name}
-                                        label={`${group.name} gradients`}
-                                        orderKey={`${orderKey} ${stops.length} ${group.name} gradients`}
-                                        items={group.colors.map((own) => {
-                                            const each = mirrored(own);
-
-                                            return {
-                                                id: own.join(),
-                                                name: each.join(" to "),
-                                                look: look(each),
-                                                colors: each,
-                                                pressed: each.join() === stops.join(),
-                                                onPick: () => onChange({ kind: solid ? "linear" : kind, colors: each }),
-                                            };
-                                        })}
-                                        colors={stops}
-                                        onSlide={onSlide}
-                                        grid="head-wide"
-                                        className="head-group"
-                                        startOpen={group.name === inUse}
-                                    />
-                                ))}
-                            </ColorGroup>
                         </>
                     )}
                     <div className="head-solids">

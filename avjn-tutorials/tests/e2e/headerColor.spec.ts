@@ -98,7 +98,8 @@ test("The background has a color of its own, which leaves the headings alone", a
     await solid("#e2f6ea");
     await expect.poll(painted).toEqual(["rgb(226, 246, 234)", "light", ""]);
     await picker.getByRole("button", { name: "Gradient" }).click();
-    // The themes come back with the gradient, the list of its number of colors open.
+    // The themes come back with the gradient. Opening their list closes Fine Tune.
+    await picker.locator("summary", { hasText: "Themes of 2 Colors" }).click();
     await picker.getByRole("button", { name: "Sea", exact: true }).click();
     await picker.getByRole("button", { name: "Vertical" }).click();
     await expect(picker.locator(".head-choices > summary")).toContainText("Gradient \u00b7 Vertical");
@@ -197,37 +198,46 @@ test("A swatch sets only the picked gradient color, under a Swatches title that 
     await expect(picker.locator(".head-solids .head-colors button")).toHaveCount(86);
 
     const hex = picker.getByRole("textbox", { name: "Hex" });
-    await tune();
-    // Each group of solid colors has a box of its own.
-    for (const name of ["Grays", "Pinks and Reds", "Greens", "Blues"]) {
-        await picker.locator(".head-solids .head-group > summary", { hasText: name }).click();
-    }
-    const swatches = picker.locator(".head-solids .head-colors").getByRole("button");
+    // Each group of solid colors has a box of its own, inside the one that opens in place of the gradients.
+    await picker.locator(".head-change > summary").click();
     const picked: string[] = [];
-    for (const [number, at] of [
-        [1, 9],
-        [2, 30],
-        [3, 39],
-    ]) {
+    for (const [number, group] of [
+        [1, "Grays"],
+        [2, "Greens"],
+        [3, "Blues"],
+    ] as const) {
         await picker.getByRole("button", { name: `Color ${number}` }).click();
-        picked.push((await swatches.nth(at).getAttribute("aria-label"))!);
-        await swatches.nth(at).click();
+        const title = picker.locator(".head-solids .head-group > summary", { hasText: group });
+        await title.click();
+        // One group at a time.
+        await expect(picker.locator(".head-solids .head-group[open]")).toHaveCount(1);
+        const swatch = picker.getByRole("group", { name: group }).getByRole("button").nth(3);
+        picked.push((await swatch.getAttribute("aria-label"))!);
+        await swatch.click();
     }
-    // The list opens with swatches showing, and closes and opens again at a tap on its title.
+
+    await expect(picker.locator(".head-solids .head-colors button")).toHaveCount(86);
+    // Fine Tune closes the colors, and every group inside them.
+    await tune();
+    await expect(picker.locator(".head-solids details[open]")).toHaveCount(0);
+    // The gradients open with every group closed, then one at a time.
     const list = picker.locator(".head-gradients > summary", { hasText: "Gradients of" });
     const shown = picker.locator(".head-gradients .head-group .head-themes button:visible");
+    await list.click();
+    await expect(shown).toHaveCount(0);
+    await expect(picker.locator(".head-tune[open]")).toHaveCount(0);
+    await picker.locator(".head-gradients .head-group > summary", { hasText: "Blues" }).click();
     await expect(shown.first()).toBeVisible();
-    // None of them is the gradient in use, so the first group is the open one.
-    await expect(picker.getByRole("group", { name: "Blues gradients" })).toBeVisible();
     await list.click();
     await expect(shown).toHaveCount(0);
     await list.click();
-    await expect(shown.first()).toBeVisible();
+    await expect(picker.locator(".head-gradients .head-group[open]")).toHaveCount(0);
 
     // Reverse mirrors the gradient in use and the ready-made ones.
     const first = await gradients.first().getAttribute("aria-label");
     await picker.getByRole("button", { name: "Reverse" }).click();
     await expect(gradients.first()).toHaveAttribute("aria-label", first!.split(" to ").reverse().join(" to "));
+    await tune();
     await picker.getByRole("button", { name: "Color 1" }).click();
     await expect(hex).toHaveValue(picked[2]);
     await picker.getByRole("button", { name: "Reverse" }).click();
