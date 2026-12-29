@@ -23,7 +23,7 @@ The rules for every project in this repository. This file is their single source
 ## Working
 
 - Add new items on the same topic to the active thread. Start a new thread only for a new topic.
-- Use Sonnet by default. Use Opus only for hard design or debugging work, and tell me why first. If a Sonnet thread gets stuck, tell me and restart it on Opus.
+- Always use Sonnet. Use Opus only when absolutely necessary: tell me why first and wait for my confirmation, also before restarting a stuck Sonnet thread on it. Switch back to Sonnet as soon as Opus isn't needed.
 - Give me terminal steps one at a time and wait for my confirmation.
 - Keep updates short and don't repeat what is already on my screen. Tell me when work is pushed and how to pull it (`npm run git:all:in` in `avjn-tutorials/`).
 - The company is spelled AVJN.
