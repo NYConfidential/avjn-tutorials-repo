@@ -5,7 +5,8 @@ import type { FontChoices } from "./fontSettingsSlice";
 document.head.append(Object.assign(document.createElement("style"), { textContent: densityCss }));
 
 /**
- * Options > Application > Density, Borders, Emphasis and the two gaps. Loaded only once one of them is changed.
+ * Options > Application > Density, Borders, Emphasis and the two gaps. Loaded after the first screen; the gaps are 5px
+ * until moved.
  * For the borders and gaps, rather than name the width in
  * every style sheet, which the first screen has no room for, this rewrites each border's width in the sheets the page
  * has loaded into a variable that falls back to the width it was, so nothing changes until a slider sets it.
@@ -25,8 +26,8 @@ const RINGS = /rgb\(255, 255, 255\)|#fff/i;
 /** The room between things: what a container puts between them, and the margins above and below a box. */
 const SPACES = /(^|;\s*)((?:row-|column-)?gap|margin(?:-top|-bottom|-block(?:-start|-end)?)?):([^;]*)/g;
 
-/** Reading text, code, the menu's rows and the app's header keep their own spacing. */
-const TEXT = /(^|[\s>+~(,])(p|li|ul|ol|pre|code|table|td|th|dl|dt|dd)(?![\w-])|\.tree|preview|app-header|explanation/;
+/** Reading text, code, the menu's rows, the app's header and the inside of a badge keep their own spacing. */
+const TEXT = /(^|[\s>+~(,])(p|li|ul|ol|pre|code|table|td|th|dl|dt|dd)(?![\w-])|\.tree|preview|app-header|explanation|level-label/;
 
 /** The values of a shorthand; a space inside brackets doesn't part two. */
 const values = (list: string) => list.match(/(?:[^\s()]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))+/g) ?? [];
@@ -161,7 +162,7 @@ export function drawSizes({ density, densityScale, sizes }: FontChoices) {
 
     const frames = (gap: string) => gap && `calc(2 * var(--frame-size) + ${gap})`;
     const line = px(sizes.borders, 5);
-    const [y, x] = [px(sizes.gapY, 20), px(sizes.gapX, 20)];
+    const [y, x] = [px(sizes.gapY ?? 5, 20), px(sizes.gapX ?? 5, 20)];
     root.dataset.density = density;
     root.style.setProperty("--density", String(densityScale / 100));
 
@@ -169,7 +170,7 @@ export function drawSizes({ density, densityScale, sizes }: FontChoices) {
     for (const [name, value] of [
         ["--line", line],
         ["--grow", line && `calc(2 * (${line} - 1px))`],
-        ["--emphasis", px(sizes.emphasis, 5)],
+        ["--emphasis", px(sizes.emphasis, 4)],
         ["--gap-y", y],
         ["--gap-x", x],
         ["--frames-y", frames(y)],

@@ -35,10 +35,10 @@ export const CODE_LINES_LABELS: Record<CodeLines, { label: string; hint: string 
     },
 };
 
-/** The sliders for lines and gaps. Unmoved, each stands where the style sheets mostly are, and says what they do. */
+/** The sliders for lines and gaps, each with the width it stands at until moved. */
 export const SIZE_FIELDS = [
-    { name: "borders", label: "Borders", max: 5, start: 1, unmoved: "1px", less: "Thinner", more: "Thicker" },
-    { name: "emphasis", label: "Emphasis", max: 5, start: 3, unmoved: "2\u20134px", less: "Thinner", more: "Thicker" },
-    { name: "gapY", label: "Vertical gap", max: 20, start: 5, unmoved: "As designed", less: "Smaller", more: "Bigger" },
-    { name: "gapX", label: "Horizontal gap", max: 20, start: 5, unmoved: "As designed", less: "Smaller", more: "Bigger" },
+    { name: "borders", label: "Borders", max: 5, start: 1, less: "Thinner", more: "Thicker" },
+    { name: "emphasis", label: "Emphasis", max: 4, start: 2, less: "Thinner", more: "Thicker" },
+    { name: "gapY", label: "Vertical gap", max: 20, start: 5, less: "Smaller", more: "Bigger" },
+    { name: "gapX", label: "Horizontal gap", max: 20, start: 5, less: "Smaller", more: "Bigger" },
 ] as const;

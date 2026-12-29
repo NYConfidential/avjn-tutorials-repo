@@ -110,13 +110,15 @@ function LineFields() {
     return (
         <Tag name="LineFields">
             <>
-                {SIZE_FIELDS.map(({ label, name, max, start, unmoved, less, more }) => {
-                    const value = sizes[name];
+                {SIZE_FIELDS.map(({ label, name, max, start, less, more }) => {
+                    const value = sizes[name] ?? start;
+                    const usual = base[name] ?? start;
 
-                    const set = (next: number | undefined) => {
+                    const set = (next: number) => {
                         const moved = { ...sizes, [name]: next };
 
-                        if (next === undefined) {
+                        // Where it stands until moved needs no saving.
+                        if (next === start) {
                             delete moved[name];
                         }
 
@@ -128,13 +130,13 @@ function LineFields() {
                             key={name}
                             label={label}
                             max={max}
-                            value={value ?? start}
-                            shown={value === undefined ? unmoved : `${value}px`}
+                            value={value}
+                            shown={`${value}px`}
                             less={less}
                             more={more}
                             onChange={set}
                         >
-                            <DefaultToggle checked={value === base[name]} onCheck={() => set(base[name])} unmarked />
+                            <DefaultToggle checked={value === usual} onCheck={() => set(usual)} unmarked />
                         </LineField>
                     );
                 })}

@@ -125,11 +125,11 @@ function useEntries(scope: FontScopeId): Entry[] {
                 ],
                 [
                     "Emphasis",
-                    "How thick the colored accent lines are, such as the top edge of a box that opens and the lines round the tabs of this window. They are 2 to 4 pixels until you move the slider, which gives them all one width.",
+                    "How thick the colored accent lines are, such as the top edge of a box that opens and the lines round the tabs of this window. From 0 to 4 pixels; 2 is the default.",
                 ],
                 [
                     "Vertical gap",
-                    "The room above and below neighbouring headers, boxes and controls, from 0 to 20 pixels. Until moved, the app is spaced as designed. Reading text, code, menu rows and the app header keep their own spacing.",
+                    "The room above and below neighbouring headers, boxes and controls, from 0 to 20 pixels; 5 is the default. Reading text, code, menu rows and the app header keep their own spacing.",
                 ],
                 ["Horizontal gap", "The same between things that stand side by side. A row can still spread them wider."],
                 [

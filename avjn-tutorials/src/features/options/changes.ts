@@ -81,8 +81,8 @@ export function settingChanges(before: FontLayers, after: FontLayers, voiceName:
     add("Show exercises", (l) => onOff(l.showExercises));
     add("Narration speed", (l) => `${Math.round(effectiveSpeechRate(l) * 100)}%`);
     add("Voice", (l) => voiceName(l.speechVoice));
-    for (const { label, name } of SIZE_FIELDS) {
-        add(label, (l) => (l.sizes[name] === undefined ? "As designed" : `${l.sizes[name]} px`));
+    for (const { label, name, start } of SIZE_FIELDS) {
+        add(label, (l) => `${l.sizes[name] ?? start} px`);
     }
 
     add("Density", (l) => DENSITY_LABELS[l.density]);

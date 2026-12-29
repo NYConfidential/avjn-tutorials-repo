@@ -52,12 +52,9 @@ export function useApplyFontSettings() {
 
     useEffect(() => applyTheme(theme), [theme]);
 
-    // Automatic and unmoved sliders are the stylesheets as they are, so lines.ts is loaded only once one is changed.
+    // Density, the lines and the gaps, which lines.ts draws once the first screen is up.
     useEffect(() => {
-        const { density, sizes } = layers;
-        if (density !== "auto" || Object.keys(sizes).length || document.documentElement.dataset.density) {
-            void import("./lines").then(({ drawSizes }) => drawSizes(layers));
-        }
+        void import("./lines").then(({ drawSizes }) => drawSizes(layers));
     }, [layers]);
 
     const { headColor, backColor, headDark, backDark } = layers;

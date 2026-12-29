@@ -29,7 +29,7 @@ test("an example's header comes to the top, stays pinned, and closes its box fro
     // The first tap goes back to the start of the box, the next one closes it.
     await label.click();
     await expect(label).toHaveAttribute("aria-expanded", "true");
-    await expect.poll(gap).toBeGreaterThanOrEqual(7);
+    await expect.poll(gap).toBeGreaterThanOrEqual(6);
     await label.click();
     await expect(label).toHaveAttribute("aria-expanded", "false");
 });
