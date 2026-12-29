@@ -1,6 +1,7 @@
-import { HOLD_MS } from "./useHold";
 import { type MouseEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 
+/** How long a finger rests on a swatch before it can be moved. */
+export const HOLD_MS = 300;
 /** How far a finger may stray while it rests, before the touch counts as a swipe. */
 const SLOP = 10;
 
@@ -55,7 +56,7 @@ export function useSortHold(order: string[], onOrder: (next: string[]) => void, 
         }
     }
 
-    const swatchAt = (target: Element | null) => target?.closest<HTMLElement>("[data-color]")?.dataset.color;
+    const swatchAt = (target: Element | null) => target?.closest<HTMLElement>("[data-item]")?.dataset.item;
 
     return {
         dragged,

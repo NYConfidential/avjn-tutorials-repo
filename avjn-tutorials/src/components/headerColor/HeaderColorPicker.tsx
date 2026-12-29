@@ -11,11 +11,11 @@ import {
 } from "../../features/settings/themePalette";
 import { Dialog } from "../Dialog";
 import { Tag } from "../Tag";
-import { HoldSlider } from "./HoldSlider";
 import { MyThemes } from "./MyThemes";
 import { type ChoiceBox, PaintEditor } from "./PaintEditor";
 import { PRESETS } from "./presets";
-import { Swatch } from "./Swatch";
+import { Slider } from "./Slider";
+import type { SwatchItem } from "./SwatchGroup";
 import {
     BACK_GRADIENTS,
     joinBack,
@@ -27,7 +27,7 @@ import {
     STANDARD,
     THEMES,
 } from "./themes";
-import { type CSSProperties, type ReactElement, useId, useState } from "react";
+import { type CSSProperties, useId, useState } from "react";
 
 type Scheme = "light" | "dark";
 
@@ -43,7 +43,7 @@ interface HeaderColorPickerProps {
 const appScheme = (): Scheme => (document.documentElement.dataset.scheme === "dark" ? "dark" : "light");
 
 /** The app's own themes and the added ones as one list, A to Z. */
-const byName = (swatches: ReactElement<{ name: string }>[]) => swatches.sort((a, b) => a.props.name.localeCompare(b.props.name));
+const byName = (items: SwatchItem[]) => items.sort((a, b) => a.name.localeCompare(b.name));
 
 /**
  * A window for the app's colors, set up separately for the light and the dark theme, each in two parts that don't touch
@@ -189,6 +189,9 @@ function HeaderChoices({ value, back, scheme, box, onChange, onDelete }: Choices
                 scheme={scheme}
                 box={box}
                 sample={<Sample value={value} back={back} scheme={scheme} />}
+                orderKey={`headers ${scheme}`}
+                applied={sampleGradient(value)}
+                onSlide={(colors) => set({ colors })}
                 notice={<MyThemes value={value} onApply={onChange} onDelete={onDelete} />}
                 onChange={(change) => {
                     // A color picked by hand shows as picked: a ready-made theme's soft, fading look is let go.
@@ -215,34 +218,30 @@ function HeaderChoices({ value, back, scheme, box, onChange, onDelete }: Choices
                                     ? joinParts({ ...own, colors: own.colors.toReversed() })
                                     : theme.value;
 
-                            return (
-                                <Swatch
-                                    key={theme.name}
-                                    name={theme.name}
-                                    titled
-                                    pressed={value.replace(/,s\d+$/, "") === next}
-                                    color={sampleGradient(next)}
-                                    onClick={() => onChange(next)}
-                                />
-                            );
+                            return {
+                                id: theme.name,
+                                name: theme.name,
+                                look: sampleGradient(next),
+                                colors: splitParts(next).colors,
+                                pressed: value.replace(/,s\d+$/, "") === next,
+                                onPick: () => onChange(next),
+                            };
                         }),
                         ...PRESETS[scheme][count].map((preset) => {
                             const colors = reversed ? preset.colors.toReversed() : preset.colors;
 
-                            return (
-                                <Swatch
-                                    key={preset.name}
-                                    name={preset.name}
-                                    titled
-                                    pressed={parts.colors.join() === colors.join()}
-                                    color={`linear-gradient(90deg,${colors})`}
-                                    onClick={() => {
-                                        // In full strength, and in the direction already chosen.
-                                        const kind = parts.kind === "solid" ? "linear" : parts.kind;
-                                        onChange(joinParts({ ...parts, kind, colors, strength: 100, fade: 0, vivid: 50 }));
-                                    }}
-                                />
-                            );
+                            return {
+                                id: preset.name,
+                                name: preset.name,
+                                look: `linear-gradient(90deg,${colors})`,
+                                colors,
+                                pressed: parts.colors.join() === colors.join(),
+                                onPick: () => {
+                                    // In full strength, and in the direction already chosen.
+                                    const kind = parts.kind === "solid" ? "linear" : parts.kind;
+                                    onChange(joinParts({ ...parts, kind, colors, strength: 100, fade: 0, vivid: 50 }));
+                                },
+                            };
                         }),
                     ])
                 }
@@ -283,6 +282,9 @@ function BackgroundChoices({ value, back, scheme, box, onChange }: ChoicesProps)
                 scheme={scheme}
                 box={box}
                 sample={<Sample value={value} back={back} scheme={scheme} />}
+                orderKey={`background ${scheme}`}
+                applied={backStyle(back || plain, true).image || paint.colors[0]}
+                onSlide={(colors) => onChange(joinBack({ ...paint, colors }))}
                 notice={
                     hardToRead(back, dark) && (
                         <p className="head-warning" role="status">
@@ -299,16 +301,14 @@ function BackgroundChoices({ value, back, scheme, box, onChange }: ChoicesProps)
                                 const own = splitBack(theme.value);
                                 const next = reversed ? joinBack({ ...own, colors: own.colors.toReversed() }) : theme.value;
 
-                                return (
-                                    <Swatch
-                                        key={theme.name}
-                                        name={theme.name}
-                                        titled
-                                        pressed={back === next}
-                                        color={backStyle(next, true).image || next}
-                                        onClick={() => onChange(next)}
-                                    />
-                                );
+                                return {
+                                    id: theme.name,
+                                    name: theme.name,
+                                    look: backStyle(next, true).image || next,
+                                    colors: splitBack(next).colors,
+                                    pressed: back === next,
+                                    onPick: () => onChange(next),
+                                };
                             },
                         ),
                         ...PRESETS[scheme][count].map((preset) => {
@@ -316,16 +316,14 @@ function BackgroundChoices({ value, back, scheme, box, onChange }: ChoicesProps)
                             const kind = paint.kind === "solid" ? "linear" : paint.kind;
                             const next = joinBack({ ...paint, kind, colors });
 
-                            return (
-                                <Swatch
-                                    key={preset.name}
-                                    name={preset.name}
-                                    titled
-                                    pressed={back === next}
-                                    color={backStyle(joinBack({ ...paint, kind: "linear", colors }), true).image || colors[0]}
-                                    onClick={() => onChange(next)}
-                                />
-                            );
+                            return {
+                                id: preset.name,
+                                name: preset.name,
+                                look: backStyle(joinBack({ ...paint, kind: "linear", colors }), true).image || colors[0],
+                                colors,
+                                pressed: back === next,
+                                onPick: () => onChange(next),
+                            };
                         }),
                     ])
                 }
@@ -380,7 +378,7 @@ function AmountField({ label, min, value, track, thumb, onChange }: AmountFieldP
                     <label htmlFor={id}>{label}</label>
                     <output htmlFor={id}>{value}%</output>
                 </div>
-                <HoldSlider
+                <Slider
                     id={id}
                     min={min}
                     max={100}

@@ -36,3 +36,15 @@ describe("ShadeArea", () => {
         expect(now.color).toBe("#00ff00");
     });
 });
+
+describe("ShadeArea under a finger", () => {
+    it("takes the color where it is touched, at once", () => {
+        const { now, square } = open();
+        const before = now.color;
+        square.setPointerCapture = () => {};
+        square.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+        // jsdom has no pointer events of its own.
+        fireEvent(square, new MouseEvent("pointerdown", { bubbles: true, clientX: 90, clientY: 10 }));
+        expect(now.color).not.toBe(before);
+    });
+});

@@ -2,6 +2,8 @@ import { Tag } from "../Tag";
 
 interface SwatchProps {
     name: string;
+    /** What a kept order knows it by, where it can be moved. */
+    id?: string;
     /** Whether the name is written under the color, not only read out and shown on hover. */
     titled?: boolean;
     pressed?: boolean;
@@ -11,7 +13,7 @@ interface SwatchProps {
     onClick: () => void;
 }
 
-export function Swatch({ name, titled, pressed, dragged, color, onClick }: SwatchProps) {
+export function Swatch({ id, name, titled, pressed, dragged, color, onClick }: SwatchProps) {
     return (
         <Tag name="Swatch">
             <button
@@ -20,7 +22,7 @@ export function Swatch({ name, titled, pressed, dragged, color, onClick }: Swatc
                 aria-label={name}
                 title={name}
                 aria-pressed={pressed}
-                data-color={color}
+                data-item={id}
                 data-dragged={dragged || undefined}
                 onClick={onClick}
             >

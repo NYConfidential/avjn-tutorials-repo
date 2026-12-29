@@ -111,7 +111,7 @@ test("The background has a color of its own, which leaves the headings alone", a
     await expect.poll(painted).toEqual([white, "light", ""]);
 });
 
-test("A finger scrolls past the color controls, and moves them only after a press and hold", async ({ page }) => {
+test("A finger slides every color control at once, and a swipe up still scrolls", async ({ page }) => {
     test.skip(page.viewportSize()!.width > 800, "A desktop has no touch screen.");
     await page.goto("/");
     await page.getByRole("button", { name: "Options" }).first().click();
@@ -137,53 +137,36 @@ test("A finger scrolls past the color controls, and moves them only after a pres
         const box = (await control.boundingBox())!;
         const [x, y] = [box.x + box.width * 0.25, box.y + box.height / 2];
         const state = () => Promise.all([code.inputValue(), picker.getByLabel("Strength").inputValue()]);
-        let before = await state();
+        const before = await state();
+        const still = await body.evaluate((element) => element.scrollTop);
 
-        // A tap changes nothing.
+        // Dragged at once, with no hold: the control follows and the window stays.
         await finger("touchStart", x, y);
-        await finger("touchEnd");
-        await page.waitForTimeout(400);
-        expect(await state()).toEqual(before);
-
-        // Two taps move the control there.
-        await page.waitForTimeout(400);
-        for (let tap = 0; tap < 2; tap++) {
-            await finger("touchStart", box.x + box.width * 0.6, y);
-            await finger("touchEnd");
-        }
-        await expect.poll(state).not.toEqual(before);
-        before = await state();
-
-        // A swipe scrolls the window: up, or down where it is already at the end.
-        const [top, end] = await body.evaluate((element) => [element.scrollTop, element.scrollHeight - element.clientHeight]);
-        const way = top < end ? -1 : 1;
-        // Spread over time, as a real swipe is; Chromium doesn't scroll for moves that all arrive at once.
-        await finger("touchStart", x, y);
-        for (let step = 1; step <= 10; step++) {
-            await finger("touchMove", x, y + way * step * 14);
+        for (let step = 1; step <= 5; step++) {
+            await finger("touchMove", x + step * 20, y);
             await page.waitForTimeout(16);
         }
         await finger("touchEnd");
-        // On a tall tablet everything fits, and there is nothing to scroll.
-        if (end > 0) {
-            await expect.poll(() => body.evaluate((element) => element.scrollTop)).not.toBe(top);
-        }
-        expect(await state()).toEqual(before);
-
-        // Held, then dragged: the control follows and the window stays.
-        await page.waitForTimeout(600);
-        await control.evaluate((element) => element.scrollIntoView({ block: "center" }));
-        const at = (await control.boundingBox())!;
-        const from = [at.x + at.width * 0.25, at.y + at.height / 2];
-        const still = await body.evaluate((element) => element.scrollTop);
-        await finger("touchStart", from[0], from[1]);
-        await page.waitForTimeout(450);
-        for (let step = 1; step <= 5; step++) {
-            await finger("touchMove", from[0] + step * 20, from[1] - step * 8);
-        }
-        await finger("touchEnd");
-        expect(await state()).not.toEqual(before);
+        await expect.poll(state).not.toEqual(before);
         expect(await body.evaluate((element) => element.scrollTop)).toBe(still);
+    }
+
+    // A swipe that starts on a slider scrolls the window.
+    const slider = picker.getByLabel("Strength");
+    await slider.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    const box = (await slider.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    const [top, end] = await body.evaluate((element) => [element.scrollTop, element.scrollHeight - element.clientHeight]);
+    const way = top < end ? -1 : 1;
+    await finger("touchStart", x, y);
+    for (let step = 1; step <= 10; step++) {
+        await finger("touchMove", x, y + way * step * 14);
+        await page.waitForTimeout(16);
+    }
+    await finger("touchEnd");
+    // On a tall tablet everything fits, and there is nothing to scroll.
+    if (end > 0) {
+        await expect.poll(() => body.evaluate((element) => element.scrollTop)).not.toBe(top);
     }
 });
 
@@ -195,7 +178,7 @@ test("A swatch sets only the picked gradient color, under a Swatches title that 
     const tune = () => picker.locator(".head-tune > summary").click();
     await picker.getByRole("button", { name: "Gradient" }).click();
     await picker.getByRole("button", { name: "Add a color" }).click();
-    const gradients = picker.locator(".head-gradients .head-group button");
+    const gradients = picker.locator(".head-gradients .head-group .head-themes button");
     await expect(gradients).toHaveCount(40);
     await expect(gradients.first()).toHaveAttribute("aria-label", /^#\w+ to #\w+ to #\w+$/);
     await expect(picker.locator(".head-solids .head-colors button")).toHaveCount(86);
@@ -219,7 +202,7 @@ test("A swatch sets only the picked gradient color, under a Swatches title that 
     }
     // The list opens with swatches showing, and closes and opens again at a tap on its title.
     const list = picker.locator(".head-gradients > summary", { hasText: "Gradients of" });
-    const shown = picker.locator(".head-gradients .head-group button:visible");
+    const shown = picker.locator(".head-gradients .head-group .head-themes button:visible");
     await expect(shown.first()).toBeVisible();
     // None of them is the gradient in use, so the first group is the open one.
     await expect(picker.getByRole("group", { name: "Blues gradients" })).toBeVisible();
