@@ -1,3 +1,4 @@
+import "./headerMore.css";
 import { isPhone } from "../../app/screen";
 import { Tag } from "../../components/Tag";
 import { useEffect, useRef, useState } from "react";
@@ -28,6 +29,14 @@ export default function HeaderMore() {
 
         // For the closed bar's height, which <html> needs too. Set once: the title stays while the page does.
         document.documentElement.classList.toggle("long-header", !!header.querySelector(".long-title"));
+
+        // For a tablet held upright, where the header is pinned whole (headerMore.css): what else is pinned stops
+        // under it.
+        const height = new ResizeObserver(() =>
+            document.documentElement.style.setProperty("--header-tall", `${header.offsetHeight}px`),
+        );
+
+        height.observe(header);
 
         // Where the page was when the row was opened: a scroll away from there closes it. Unknown for a moment after a
         // tap, while the browser moves the page to keep the text still.
@@ -87,6 +96,8 @@ export default function HeaderMore() {
             window.removeEventListener("scroll", onScroll);
             header.removeEventListener("click", onClick);
             cancelAnimationFrame(frame);
+            height.disconnect();
+            document.documentElement.style.removeProperty("--header-tall");
             header.classList.remove("header-closed");
         };
     }, []);

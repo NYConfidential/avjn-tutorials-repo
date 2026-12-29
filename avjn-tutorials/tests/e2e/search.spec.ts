@@ -209,8 +209,8 @@ test("the search over a short page goes to the top of a phone's screen", async (
 
     await page.getByRole("button", { name: "Search", exact: true }).click();
     const card = page.locator(".page-search .searchbox-card");
-    // On a phone the header's bar stays above the box.
-    const limit = (page.viewportSize()?.width ?? 0) <= 600 ? 41 : 12;
+    // The header stays above the box: its bar on a phone, all of it on an upright tablet.
+    const limit = (page.viewportSize()?.width ?? 0) <= 600 ? 41 : 68;
     await expect.poll(async () => (await card.boundingBox())?.y ?? 99).toBeLessThan(limit);
 });
 
