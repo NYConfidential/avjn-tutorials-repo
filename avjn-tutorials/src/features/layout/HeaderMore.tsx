@@ -13,10 +13,10 @@ const CLOSING = 68;
 const BAR = 29;
 
 /**
- * On phones the header is one bar at the top of the screen, with its buttons in a second row. The row is open when a
- * tutorial opens, closes on the first scroll and then stays closed, on every page and at its top, until the bar is
- * tapped anywhere but the menu button (the title and ▾ fill the rest of it). The browser's scroll anchoring keeps the text still as the row goes. Wider screens show no ▾, and the
- * class set here does nothing there.
+ * On phones the header is one bar at the top of the screen, with its buttons in a second row. The row is open while the
+ * page is at its very top and closes once the reader scrolls down. Lower down, a tap on the bar anywhere but the menu
+ * button opens it (the title and ▾ fill the rest of it) and the next scroll closes it. The browser's scroll anchoring
+ * keeps the text still as the row goes. Wider screens show no ▾, and the class set here does nothing there.
  */
 export default function HeaderMore() {
     const button = useRef<HTMLButtonElement>(null);
@@ -64,6 +64,11 @@ export default function HeaderMore() {
 
         function onScroll() {
             const y = window.scrollY;
+
+            // Back at the very top, the row opens. Not while typing: the keyboard coming up can move the page.
+            if (y <= 0 && closed() && isPhone() && !(document.activeElement instanceof HTMLInputElement)) {
+                show(true);
+            }
 
             // Going down, the page first scrolls by what closing takes off, so that the text does not jump.
             if (

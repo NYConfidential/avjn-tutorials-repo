@@ -1,7 +1,7 @@
-/** On a phone the header is one bar that stays at the top: its buttons close on the first scroll and only a tap brings them back. */
+/** On a phone the header is one bar that stays at the top: its buttons show at the top of a page, and close on scrolling down. */
 import { expect, openPlace, test } from "./fixtures.ts";
 
-test("a phone's header closes on the first scroll and stays closed until tapped", async ({ page }) => {
+test("a phone's header opens at the top of the page and closes on scrolling down", async ({ page }) => {
     test.skip((page.viewportSize()?.width ?? 0) > 600, "wider screens keep the buttons beside the title");
     await openPlace(page, "3.2.2");
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -21,9 +21,13 @@ test("a phone's header closes on the first scroll and stays closed until tapped"
     expect((await header.boundingBox())?.y).toBe(0);
     await expect.poll(async () => Math.abs((await at()) - (start - 200))).toBeLessThan(2);
 
-    // The top of the page leaves it closed.
-    await page.evaluate(() => window.scrollTo(0, 0));
+    // It stays closed on the way back, until the very top opens it again.
+    await page.evaluate(() => window.scrollTo(0, 100));
     await page.waitForTimeout(200);
+    await expect(search).toBeHidden();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(search).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 400));
     await expect(search).toBeHidden();
 
     await more.click();
@@ -81,7 +85,6 @@ test("a tap anywhere on a phone's bar but the menu button opens and closes the h
     await expect(page.locator("#app-sidebar")).toBeHidden();
     await page.touchscreen.tap(50, 14);
     await expect(page.locator("#app-sidebar")).toBeVisible();
-    await expect(search).toBeHidden();
 });
 
 test("a phone's closed bar has a title no smaller than the subsections'", async ({ page }) => {
