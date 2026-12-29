@@ -164,6 +164,7 @@ export function drawSizes({ density, densityScale, sizes }: FontChoices) {
     const line = px(sizes.borders, 5);
     const [y, x] = [px(sizes.gapY ?? 5, 20), px(sizes.gapX ?? 5, 20)];
     root.dataset.density = density;
+    root.toggleAttribute("data-denser", density === "custom" && densityScale > 100);
     root.style.setProperty("--density", String(densityScale / 100));
 
     // An empty value takes the variable away, so what it stands for is as the style sheets have it.
