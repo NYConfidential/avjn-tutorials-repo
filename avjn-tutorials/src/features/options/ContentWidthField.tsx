@@ -7,6 +7,7 @@ import {
     CONTENT_WIDTH_STEP,
     contentWidthChanged,
     effectiveWidth,
+    FACTORY_CONTENT_WIDTH,
     fitScreenChanged,
 } from "../settings/fontSettingsSlice";
 import { useId } from "react";
@@ -44,6 +45,7 @@ export function ContentWidthField() {
                     step={CONTENT_WIDTH_STEP}
                     value={width}
                     onChange={set}
+                    usual={FACTORY_CONTENT_WIDTH}
                     lessLabel="Narrower lesson column"
                     moreLabel="Wider lesson column"
                     less={"\u2192\u2190"}

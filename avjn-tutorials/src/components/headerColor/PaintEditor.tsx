@@ -1,9 +1,9 @@
+import { Slider } from "../Slider";
 import { Tag } from "../Tag";
 import { ColorGroup } from "./ColorGroup";
 import { COLOR_GROUPS } from "./colorGroups";
 import { ShadeArea } from "./ShadeArea";
 import { ShadeSliders } from "./ShadeSliders";
-import { Slider } from "./Slider";
 import { Swatch } from "./Swatch";
 import { SwatchGroup, type SwatchItem } from "./SwatchGroup";
 import { SwatchSection } from "./SwatchSection";
@@ -176,7 +176,7 @@ export function PaintEditor(props: PaintEditorProps) {
                                         </div>
                                         <Slider
                                             id={sizeId}
-                                            className="centered"
+                                            usual={50}
                                             min={10}
                                             max={90}
                                             step={5}
@@ -210,6 +210,7 @@ export function PaintEditor(props: PaintEditorProps) {
                                             max={360}
                                             step={5}
                                             value={angle}
+                                            usual={90}
                                             style={{ "--track": "var(--border)" } as CSSProperties}
                                             onChange={(next) => onChange({ kind: "linear", angle: next, colors: stops })}
                                         />

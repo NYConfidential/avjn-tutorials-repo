@@ -1,5 +1,5 @@
+import { Slider } from "../Slider";
 import { Tag } from "../Tag";
-import { Slider } from "./Slider";
 import { fromNumbers, toNumbers } from "./themes";
 import { type CSSProperties, useState } from "react";
 
@@ -59,7 +59,7 @@ export function ShadeSliders({ colors, onChange }: ShadeSlidersProps) {
                 <span aria-hidden="true">Lightness</span>
                 <Slider
                     label="Lightness"
-                    className="centered"
+                    usual={0}
                     min={-100}
                     max={100}
                     value={now.darkness}
@@ -74,7 +74,7 @@ export function ShadeSliders({ colors, onChange }: ShadeSlidersProps) {
                 <span aria-hidden="true">Saturation</span>
                 <Slider
                     label="Saturation"
-                    className="centered"
+                    usual={0}
                     min={-100}
                     max={100}
                     value={now.saturation}

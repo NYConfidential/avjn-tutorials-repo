@@ -13,7 +13,7 @@ import {
     type FontScopeId,
     fontsFor,
 } from "../settings/fontSettingsSlice";
-import { isDefault } from "../settings/isDefault";
+import { defaultScale, isDefault } from "../settings/isDefault";
 import { CustomMark } from "./CustomMark";
 import { RowSpacingField } from "./MenuSliderFields";
 import { type CSSProperties, useId } from "react";
@@ -76,6 +76,7 @@ export function FontFields({ scope, values, onFont, onScale, onWeight }: FontFie
                                 max={FONT_SCALE_MAX}
                                 step={FONT_SCALE_STEP}
                                 onSize={onScale}
+                                usualSize={defaultScale(layers, scope)}
                                 follows={isDefault(layers, textTarget)}
                                 onDefault={() => dispatch(defaultTicked(textTarget))}
                             />
