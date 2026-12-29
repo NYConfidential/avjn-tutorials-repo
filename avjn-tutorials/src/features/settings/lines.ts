@@ -1,5 +1,8 @@
-import "./density.css";
+import densityCss from "./density.css?inline";
 import type { FontChoices } from "./fontSettingsSlice";
+
+// Part of this file, so that the first screen names one file the fewer to load.
+document.head.append(Object.assign(document.createElement("style"), { textContent: densityCss }));
 
 /**
  * Options > Application > Density, Borders and Emphasis. Loaded only once one of them is changed. For the borders, rather than name the width in

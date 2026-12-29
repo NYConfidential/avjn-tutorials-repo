@@ -37,7 +37,7 @@ export const LINE_MAX = 5;
 /** What the borders are drawn at until moved, 1. The accent lines have several widths, so theirs is null: as they are. */
 
 function normaliseLine<T>(raw: unknown, usual: T): number | T {
-    const value = Math.round(Number(raw ?? -1));
+    const value = Math.round(parseFloat(raw as string));
     return value >= 0 && value < 6 ? value : usual;
 }
 
@@ -53,7 +53,7 @@ export const DENSITY_SCALE_STEP = 5;
 
 export function normaliseDensityScale(raw: unknown): number {
     const value = Number(raw);
-    return Number.isFinite(value) && value > 0 ? Math.min(DENSITY_SCALE_MAX, Math.max(DENSITY_SCALE_MIN, value)) : 100;
+    return value > 0 ? Math.min(DENSITY_SCALE_MAX, Math.max(DENSITY_SCALE_MIN, value)) : 100;
 }
 
 /**
@@ -115,7 +115,7 @@ export function normaliseHeadingScale(raw: unknown): number {
 
 export function normaliseRowSpacing(raw: unknown): number {
     const value = Number(raw);
-    return Number.isFinite(value) && value > 0 ? Math.min(ROW_SPACING_MAX, Math.max(ROW_SPACING_MIN, value)) : 100;
+    return value > 0 ? Math.min(ROW_SPACING_MAX, Math.max(ROW_SPACING_MIN, value)) : 100;
 }
 
 export const CONTENT_LEVELS: readonly ContentLevel[] = ["module", "lesson", "topic", "section", "subsection"];
