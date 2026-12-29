@@ -1,18 +1,16 @@
 import "./bookmark.css";
-import { useAppDispatch, useAppSelector } from "../../app/hooks";
-import { isStacked } from "../../app/screen";
+import { useAppSelector } from "../../app/hooks";
 import { Tag } from "../../components/Tag";
-import { menuLeft, nodeSelected } from "../curriculum/curriculumSlice";
-import { leaveMenuStep } from "../navigation/history";
 import { setBookmark, useBookmark } from "./bookmark";
 import { BookmarkLine } from "./BookmarkLine";
 import { spotOnScreen } from "./spotOnScreen";
+import { useOpenBookmark } from "./useOpenBookmark";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 /** The header's Bookmark drop-down: Open, Save and Delete Bookmark. */
 export default function BookmarkMenu() {
-    const dispatch = useAppDispatch();
+    const openBookmark = useOpenBookmark();
     const bookmark = useBookmark();
     // The page to keep where no section is at the top of the screen; a module's Quizzes and Interview pages have none.
     const page = useAppSelector(({ curriculum }) => (curriculum.selectedAssessment ? null : curriculum.selectedPageId));
@@ -51,16 +49,6 @@ export default function BookmarkMenu() {
     function pick(action: () => void) {
         setOpen(false);
         action();
-    }
-
-    function openBookmark(id: string) {
-        leaveMenuStep(id);
-        dispatch(nodeSelected(id));
-
-        // On phones the menu would stay in front of the lesson.
-        if (isStacked()) {
-            dispatch(menuLeft());
-        }
     }
 
     return (

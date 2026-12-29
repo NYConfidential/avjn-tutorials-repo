@@ -92,7 +92,7 @@ export default function HeaderMore() {
                 // The title's own handler, which goes back to the top, is for wider screens.
                 event.stopPropagation();
                 show(closed());
-            } else if (target.closest(".app-header-links > button, .bookmark-open")) {
+            } else if (target.closest(".app-header-links > button, .bookmark-open, .bookmark-link")) {
                 show(false);
             } else if (target.closest(".bookmark-list button")) {
                 // Save and Delete change the line under the buttons: the scroll that keeps the text still is not the
