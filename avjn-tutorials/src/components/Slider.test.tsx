@@ -8,10 +8,12 @@ function show(value: number) {
     render(<Slider label="Size" min={0} max={200} value={value} usual={100} onChange={onChange} />);
     const slider = screen.getByRole("slider", { name: "Size" });
     slider.getBoundingClientRect = () => ({ left: 0, width: 222 }) as DOMRect;
+
     const tap = (clientX: number) => {
         fireEvent.pointerDown(slider, { clientX });
         fireEvent.pointerUp(slider, { clientX });
     };
+
     return { slider, onChange, tap };
 }
 
