@@ -21,7 +21,10 @@ function open(start: Partial<Paint> = {}) {
                 box={{ open: true, onToggle, chosen: ["Light"], controls: null }}
                 sample={<p>Sample</p>}
                 look={(colors) => colors[0]}
-                themes={() => null}
+                themes={() => []}
+                applied="#fff"
+                orderKey="test"
+                onSlide={() => {}}
                 onChange={(change) => {
                     now.paint = { ...now.paint, ...change };
                     setPaint(now.paint);

@@ -1,8 +1,7 @@
 import { Tag } from "../Tag";
-import { HoldSlider } from "./HoldSlider";
+import { Slider } from "./Slider";
 import { hexToShade, HUE_MAX, hueOf, type Shade, shadeToHex } from "./themes";
-import { useHold } from "./useHold";
-import { type CSSProperties, type KeyboardEvent, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, useState } from "react";
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
@@ -19,7 +18,7 @@ interface ShadeAreaProps {
 }
 
 /**
- * A square to drag a finger across after a press and hold, paler to richer from left to right and darker toward black at the bottom, with a strip for
+ * A square to drag a finger across, paler to richer from left to right and darker toward black at the bottom, with a strip for
  * the hue under it.
  */
 export function ShadeArea({ value, onChange }: ShadeAreaProps) {
@@ -37,9 +36,10 @@ export function ShadeArea({ value, onChange }: ShadeAreaProps) {
 
     const share = (amount: number) => clamp(amount, 0, 1);
 
-    const hold = useHold<HTMLDivElement>((x, y, box) => {
+    function pick({ clientX: x, clientY: y, currentTarget }: PointerEvent<HTMLDivElement>) {
+        const box = currentTarget.getBoundingClientRect();
         set({ saturation: share((x - box.left) / box.width), brightness: share(1 - (y - box.top) / box.height) });
-    }, true);
+    }
 
     const pure = shadeToHex({ hue, saturation: 1, brightness: 1 });
 
@@ -63,7 +63,15 @@ export function ShadeArea({ value, onChange }: ShadeAreaProps) {
                     aria-valuenow={Math.round(saturation * 100)}
                     aria-valuetext={`Richness ${Math.round(saturation * 100)}%, brightness ${Math.round(brightness * 100)}%`}
                     style={{ "--hue": pure } as CSSProperties}
-                    {...hold}
+                    onPointerDown={(e) => {
+                        e.currentTarget.setPointerCapture?.(e.pointerId);
+                        pick(e);
+                    }}
+                    onPointerMove={(e) => {
+                        if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+                            pick(e);
+                        }
+                    }}
                     onKeyDown={onKeyDown}
                 >
                     <span
@@ -74,7 +82,7 @@ export function ShadeArea({ value, onChange }: ShadeAreaProps) {
                         }}
                     />
                 </div>
-                <HoldSlider
+                <Slider
                     className="shade-hue"
                     label="Hue"
                     min={0}

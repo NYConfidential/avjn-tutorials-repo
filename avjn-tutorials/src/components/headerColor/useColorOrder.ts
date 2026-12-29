@@ -19,12 +19,13 @@ function readAll(): Orders {
  * a new one goes to its end.
  */
 export function useColorOrder(group: string, colors: string[]) {
-    const [order, setOrder] = useState(() => {
+    const [chosen, setOrder] = useState(() => {
         const saved = readAll()[group];
-        const kept = Array.isArray(saved) ? saved.filter((color) => colors.includes(color)) : [];
-        return [...kept, ...colors.filter((color) => !kept.includes(color))];
+        return Array.isArray(saved) ? saved : [];
     });
 
+    const kept = chosen.filter((color) => colors.includes(color));
+    const order = [...kept, ...colors.filter((color) => !kept.includes(color))];
     const changed = order.join() !== colors.join();
 
     /** Keeps an order, or forgets it when it is the group's own. */

@@ -1,10 +1,10 @@
 import { Tag } from "../Tag";
-import { ColorChoices } from "./ColorChoices";
 import { ColorGroup } from "./ColorGroup";
 import { COLOR_GROUPS } from "./colorGroups";
-import { HoldSlider } from "./HoldSlider";
 import { ShadeArea } from "./ShadeArea";
+import { Slider } from "./Slider";
 import { Swatch } from "./Swatch";
+import { SwatchGroup, type SwatchItem } from "./SwatchGroup";
 import { SwatchSection } from "./SwatchSection";
 import { fromNumbers, GRADIENT_PALETTE, gradientGroups, halfway, type Paint, parseCode, toNumbers, variationsOf } from "./themes";
 import { type CSSProperties, Fragment, type ReactNode, useId, useState } from "react";
@@ -15,7 +15,13 @@ interface PaintEditorProps {
     scheme: "light" | "dark";
     onChange: (change: Partial<Paint>) => void;
     /** The ready-made gradients that have names, of as many colors as asked, mirrored when asked. */
-    themes: (count: 2 | 3, reversed: boolean) => ReactNode;
+    themes: (count: 2 | 3, reversed: boolean) => SwatchItem[];
+    /** The pick as the app paints it. */
+    applied: string;
+    /** Takes colors moved by a slider, which keeps the look they have. */
+    onSlide: (colors: string[]) => void;
+    /** Which part and theme is set up, so that each keeps its own order of swatches. */
+    orderKey: string;
     /** How a set of colors looks as a swatch. */
     look: (colors: string[]) => string;
     /** The box of choices: what is picked in it above the kind, and whether it is open. */
@@ -50,7 +56,9 @@ const DIRECTIONS = [
 ];
 
 /** A color picker for a single color or a gradient of two or three. */
-export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample, notice, children }: PaintEditorProps) {
+export function PaintEditor(props: PaintEditorProps) {
+    const { paint, scheme, onChange, themes, applied, onSlide, orderKey } = props;
+    const { look, box, sample, notice, children } = props;
     const { kind, angle, colors } = paint;
     const [at, setAt] = useState(0);
     const index = Math.min(at, colors.length - 1);
@@ -78,9 +86,6 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
         setReversed(!reversed);
         onChange({ kind: solid ? "linear" : kind, colors: [...stops].reverse() });
     }
-    // What the pinned strips show: the color being set, or the whole gradient.
-    const gradientLook = gradient && !stops.every((each) => each === current) ? look(stops) : current;
-
     // How the gradient runs, for the box's title.
     const way = kind === "radial" ? "Radial" : (DIRECTIONS.find((each) => each.angle === angle)?.name ?? `${angle}\u00b0`);
 
@@ -154,7 +159,7 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
                                         <label htmlFor={angleId}>Angle</label>
                                         <output htmlFor={angleId}>{angle}&deg;</output>
                                     </div>
-                                    <HoldSlider
+                                    <Slider
                                         id={angleId}
                                         min={0}
                                         max={360}
@@ -224,23 +229,21 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
                     </ColorGroup>
                     {([3, 2] as const).map((count) => (
                         <Fragment key={count}>
-                            <ColorGroup
+                            <SwatchGroup
                                 name={`Themes of ${count} Colors`}
-                                picked={gradientLook}
+                                orderKey={`${orderKey} themes ${count}`}
+                                items={themes(count, reversed)}
+                                sample={applied}
+                                colors={stops}
+                                onSlide={onSlide}
+                                grid="head-wide head-titled"
+                                titled
                                 className="head-themed"
                                 startOpen={gradient && stops.length === count}
                                 fresh
-                            >
-                                <div
-                                    className="head-themes head-wide head-titled"
-                                    role="group"
-                                    aria-label={`Themes of ${count} Colors`}
-                                >
-                                    {themes(count, reversed)}
-                                </div>
-                            </ColorGroup>
+                            />
                             {gradient && (
-                                <ColorGroup name={`Shades of ${count} Colors`} picked={gradientLook} className="head-gradients">
+                                <ColorGroup name={`Shades of ${count} Colors`} picked={applied} className="head-gradients">
                                     <div className="head-themes head-mine" role="group" aria-label={`Shades of ${count} Colors`}>
                                         {variationsOf(ofCount(stops, count)).map((each, i) => (
                                             <Swatch
@@ -266,28 +269,30 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
                                 fresh
                             >
                                 {groups.map((group) => (
-                                    <ColorGroup
+                                    <SwatchGroup
                                         key={group.name}
                                         name={group.name}
-                                        picked={gradientLook}
+                                        label={`${group.name} gradients`}
+                                        orderKey={`${orderKey} ${stops.length} ${group.name} gradients`}
+                                        items={group.colors.map((own) => {
+                                            const each = mirrored(own);
+
+                                            return {
+                                                id: own.join(),
+                                                name: each.join(" to "),
+                                                look: look(each),
+                                                colors: each,
+                                                pressed: each.join() === stops.join(),
+                                                onPick: () => onChange({ kind: solid ? "linear" : kind, colors: each }),
+                                            };
+                                        })}
+                                        sample={applied}
+                                        colors={stops}
+                                        onSlide={onSlide}
+                                        grid="head-wide"
+                                        className="head-group"
                                         startOpen={group.name === inUse}
-                                    >
-                                        <div
-                                            className="head-themes head-wide"
-                                            role="group"
-                                            aria-label={`${group.name} gradients`}
-                                        >
-                                            {group.colors.map(mirrored).map((each) => (
-                                                <Swatch
-                                                    key={each.join()}
-                                                    name={each.join(" to ")}
-                                                    pressed={each.join() === stops.join()}
-                                                    color={look(each)}
-                                                    onClick={() => onChange({ kind: solid ? "linear" : kind, colors: each })}
-                                                />
-                                            ))}
-                                        </div>
-                                    </ColorGroup>
+                                    />
                                 ))}
                             </ColorGroup>
                         </>
@@ -299,7 +304,24 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
                             startOpen
                         >
                             {COLOR_GROUPS.map((group) => (
-                                <ColorChoices key={group.name} {...group} current={current} onPick={setColor} />
+                                <SwatchGroup
+                                    key={group.name}
+                                    name={group.name}
+                                    items={group.colors.map((each) => ({
+                                        id: each,
+                                        name: each,
+                                        look: each,
+                                        colors: [each],
+                                        pressed: current === each,
+                                        onPick: () => setColor(each),
+                                    }))}
+                                    sample={current}
+                                    colors={[current]}
+                                    onSlide={([next]) => setColor(next)}
+                                    grid="head-colors"
+                                    className="head-group"
+                                    startOpen={group.colors.includes(current)}
+                                />
                             ))}
                         </ColorGroup>
                     </div>
