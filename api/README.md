@@ -74,10 +74,10 @@ application/json`, except for DELETE.
 
 ## Setup
 
-1. Make a long random secret. In PowerShell:
+1. Make a long random secret. In PowerShell, this puts one on the clipboard:
 
    ```powershell
-   [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+   $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b) | Set-Clipboard
    ```
 
 2. In the web app `avjn-tutorials-api`, under Environment variables, add it as `Themes__WriteSecret` (two
