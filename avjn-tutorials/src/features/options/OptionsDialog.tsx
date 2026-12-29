@@ -5,7 +5,15 @@ import { Dialog } from "../../components/Dialog";
 import { HeaderColorPicker } from "../../components/headerColor/HeaderColorPicker";
 import { Tag } from "../../components/Tag";
 import { SAMPLE_ID, stopIfSpeaking } from "../narration/speech";
-import { colorChanged, FONT_SCOPE_IDS, type FontScopeId, sameLayers } from "../settings/fontSettingsSlice";
+import {
+    COLOR_KEYS,
+    colorChanged,
+    colorsApplied,
+    colorsDiscarded,
+    FONT_SCOPE_IDS,
+    type FontScopeId,
+    sameLayers,
+} from "../settings/fontSettingsSlice";
 import { ApplyConfirmDialog, SetDefaultConfirmDialog } from "./ApplyConfirmDialog";
 import { keepDraft, type OptionsDraft } from "./draft";
 import { FontSettingsPanel } from "./FontSettingsPanel";
@@ -36,6 +44,7 @@ export function OptionsDialog({ open, onClose, start }: OptionsDialogProps) {
     const colors = useAppSelector((state) => state.fontSettings.current);
     const applied = useAppSelector((state) => state.fontSettings.applied);
     const dispatch = useAppDispatch();
+    const colorsPending = COLOR_KEYS.some((key) => colors[key] !== applied[key]);
 
     // Changes not applied yet outlive a Refresh.
     useEffect(() => {
@@ -97,6 +106,9 @@ export function OptionsDialog({ open, onClose, start }: OptionsDialogProps) {
                     open={open && picking}
                     colors={colors}
                     onChange={(key, value) => dispatch(colorChanged([key, value]))}
+                    pending={colorsPending}
+                    onApply={() => dispatch(colorsApplied())}
+                    onCancel={() => dispatch(colorsDiscarded())}
                     onClose={() => setPicking(false)}
                 />
                 <ApplyConfirmDialog

@@ -107,14 +107,14 @@ describe("SwatchGroup", () => {
         const { now } = show("#cc3333");
         slide("Lightness", 100);
         expect(now.color).toBe("#000000");
-        slide("Lightness", 50);
-        // The hue is still there after black.
+        slide("Lightness", 0);
+        // The middle is the color as picked, its hue still there after black.
         expect(now.color).toBe("#cc3333");
-        slide("Saturation", 0);
+        slide("Saturation", -100);
         expect(now.color).toBe("#808080");
 
         fireEvent.click(screen.getByRole("button", { name: "#999999" }));
-        slide("Lightness", 70);
+        slide("Lightness", 30);
         expect(screen.getByRole("button", { name: "#999999" })).toHaveAttribute("aria-pressed", "true");
     });
 });

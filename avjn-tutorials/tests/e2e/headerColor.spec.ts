@@ -18,12 +18,21 @@ test("A theme color shows at once, can be applied and is kept", async ({ page })
     const accent = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--level-badge-text"));
     expect(await accent()).toMatch(/^#/);
 
-    await picker.getByRole("button", { name: "Close", exact: true }).last().click();
+    // Apply keeps the colors and leaves the window open.
+    await picker.getByRole("button", { name: "Apply" }).click();
+    await expect(picker).toBeVisible();
+
+    // Cancel goes back to the colors last applied, and so does the ×.
+    await picker.getByRole("button", { name: "Reset to white" }).click();
+    await expect.poll(headBg).not.toContain("#0f8a83");
+    await picker.getByRole("button", { name: "Cancel" }).click();
+    await expect.poll(headBg).toContain("#0f8a83");
+    await picker.getByRole("button", { name: "Reset to white" }).click();
+    await picker.getByRole("button", { name: "Close", exact: true }).click();
     await expect(picker).toBeHidden();
     await expect(options).toBeVisible();
+    await expect.poll(headBg).toContain("#0f8a83");
 
-    await options.getByRole("button", { name: "Apply" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "OK" }).click();
     await page.reload();
     await expect.poll(headBg).toContain("#0f8a83");
 });
@@ -107,7 +116,7 @@ test("The background has a color of its own, which leaves the headings alone", a
     await page.emulateMedia({ colorScheme: "light" });
     await expect.poll(painted).toEqual(["rgb(226, 246, 234)", "light", ""]);
     await picker.getByRole("button", { name: "Light", exact: true }).click();
-    await picker.getByRole("button", { name: "Reset to White" }).click();
+    await picker.getByRole("button", { name: "Reset to white" }).click();
     await expect.poll(painted).toEqual([white, "light", ""]);
 });
 
