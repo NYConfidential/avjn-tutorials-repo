@@ -8,16 +8,15 @@ test("a section's title scrolls its header to the top", async ({ page }) => {
     const title = header.getByRole("button", { name: "Working with bits" });
     const top = () => header.evaluate((element) => element.getBoundingClientRect().top);
 
-    // Where the scrolling area starts: the screen's top, under the header's bar on a phone, or the lesson pane's on a
-    // wide screen.
-    const phone = (page.viewportSize()?.width ?? 0) <= 600;
+    // Where the scrolling area starts: the screen's top, under the header's bar on a phone or an upright tablet, or the
+    // lesson pane's on a wide screen.
+    const width = page.viewportSize()?.width ?? 0;
+    const whole = width > 600 && width <= 800;
+    const bar = whole ? (await page.locator(".app-header").boundingBox())!.height : width <= 600 ? 29 : 0;
 
     const start = await page
         .locator(".app-main")
-        .evaluate(
-            (main, bar) => (getComputedStyle(main).overflowY === "visible" ? bar : main.getBoundingClientRect().top),
-            phone ? 29 : 0,
-        );
+        .evaluate((main, bar) => (getComputedStyle(main).overflowY === "visible" ? bar : main.getBoundingClientRect().top), bar);
 
     await title.scrollIntoViewIfNeeded();
     expect((await top()) - start).toBeGreaterThan(60);
