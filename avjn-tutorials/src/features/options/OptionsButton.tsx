@@ -6,9 +6,9 @@ import { lazy, Suspense, useState } from "react";
 
 // The Options window and all its tabs load when first opened, not with the first screen.
 const OptionsDialog = lazy(async () => ({ default: (await import("./OptionsDialog")).OptionsDialog }));
-const ViewerDialog = lazy(async () => ({ default: (await import("./ViewerDialog")).ViewerDialog }));
+const AfterRefresh = lazy(async () => ({ default: (await import("./AfterRefresh")).AfterRefresh }));
 
-/** The header's Options button and the window it opens. After the update bar's Refresh, the update history shows first. */
+/** The header's Options button and the window it opens. After the update bar's Refresh, AfterRefresh shows first. */
 export function OptionsButton() {
     const [open, setOpen] = useState(false);
     const [used, setUsed] = useState(false);
@@ -40,7 +40,7 @@ export function OptionsButton() {
                 {history && (
                     <ErrorBoundary fallback={<LoadFailed floating />}>
                         <Suspense>
-                            <ViewerDialog viewer="history" onClose={() => setHistory(false)} />
+                            <AfterRefresh onClose={() => setHistory(false)} />
                         </Suspense>
                     </ErrorBoundary>
                 )}
