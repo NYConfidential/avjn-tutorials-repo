@@ -135,8 +135,8 @@ A publish can't tell a rename from a new table, so list it in `AvjnTutorials.ref
 
 `.github/workflows/database.yml` publishes the tables to Azure SQL when `database/` changes on `dev`. It changes tables only. SqlPackage stops a publish that could lose data.
 
-`.github/workflows/sync.yml` writes the content: by itself on a push to `dev` that changes the tutorials' JSON files,
-and from the site's "Sync now" button (see `api/README.md`).
+`.github/workflows/sync.yml` writes the content, only when started: from the site's "Sync now" button (see
+`api/README.md`) or "Run workflow" on the Actions tab. A push writes nothing.
 
 It signs in without a password, as a managed identity that trusts this repository's `dev` branch. It needs:
 

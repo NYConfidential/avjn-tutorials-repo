@@ -54,15 +54,15 @@ The password expires after a year; `az ad sp credential reset --id $APP_ID` make
 
 The "Sync now" button in the front page's warning window brings the database up to date with the JSON files.
 `src/functions/sync.js` answers only the owner, signed in with GitHub, and starts `.github/workflows/sync.yml`,
-which runs `database/sync/Sync.cs`. The same workflow runs by itself on a push to `dev` that changes the tutorials'
-JSON files, so the button is for when that didn't work. `dotnet run database/sync/Sync.cs` still works as before.
+which runs `database/sync/Sync.cs`. A push doesn't start it, so press the button after pushing changes to the
+tutorials' JSON files. `dotnet run database/sync/Sync.cs` still works as before.
 
 ## Setup
 
 1. On GitHub, under Settings > Developer settings > Fine-grained tokens, create a token for this repository only,
    with the **Actions: Read and write** permission.
 2. In the Static Web App `avjn-tutorials`, under Environment variables, add it as `GITHUB_SYNC_TOKEN`.
-3. The automatic sync needs only this step. Let the workflow's identity, `avjn-tutorials-github`, restart the API: give it **Website Contributor** on the web
+3. The workflow itself needs only this step. Let the workflow's identity, `avjn-tutorials-github`, restart the API: give it **Website Contributor** on the web
    app `avjn-tutorials-api`.
 
 # Saved themes
