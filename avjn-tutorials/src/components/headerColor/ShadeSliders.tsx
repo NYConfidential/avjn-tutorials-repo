@@ -18,13 +18,15 @@ interface ShadeSlidersProps {
     /** One color, or the colors of a gradient, which move together. */
     colors: string[];
     onChange: (colors: string[]) => void;
+    /** Writes the names out on a phone too, where a group's sliders are named by one letter. */
+    full?: boolean;
 }
 
 /**
  * Lightness, from lighter to darker, and saturation, from muted to vivid. The middle of each is the color as picked, and
  * picking another one puts both back there.
  */
-export function ShadeSliders({ colors, onChange }: ShadeSlidersProps) {
+export function ShadeSliders({ colors, onChange, full }: ShadeSlidersProps) {
     // Kept beside the colors: black and white have lost their hue, so the way back starts from the color as picked.
     const [kept, setKept] = useState(() => start(colors));
     const now = kept.key === colors.join() ? kept : start(colors);
@@ -56,7 +58,7 @@ export function ShadeSliders({ colors, onChange }: ShadeSlidersProps) {
     return (
         <Tag name="ShadeSliders">
             <div className="head-shade">
-                <span aria-hidden="true">Lightness</span>
+                <SliderName name="Lightness" full={full} />
                 <Slider
                     label="Lightness"
                     usual={0}
@@ -71,7 +73,7 @@ export function ShadeSliders({ colors, onChange }: ShadeSlidersProps) {
                     }
                     onChange={(darkness) => set(now.saturation, darkness)}
                 />
-                <span aria-hidden="true">Saturation</span>
+                <SliderName name="Saturation" full={full} />
                 <Slider
                     label="Saturation"
                     usual={0}
@@ -88,5 +90,21 @@ export function ShadeSliders({ colors, onChange }: ShadeSlidersProps) {
                 />
             </div>
         </Tag>
+    );
+}
+
+/** A slider's name, for the eye only: the slider says it to a screen reader. */
+function SliderName({ name, full }: { name: string; full?: boolean }) {
+    return (
+        <span aria-hidden="true">
+            {full ? (
+                name
+            ) : (
+                <>
+                    <span className="head-long">{name}</span>
+                    <span className="head-short">{name[0]}</span>
+                </>
+            )}
+        </span>
     );
 }

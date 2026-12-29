@@ -134,8 +134,17 @@ export function ColorGroup({
                 <summary ref={title} onClick={(e) => (open ? settle(e.currentTarget) : reveal(e.currentTarget, toTop))}>
                     {name}
                 </summary>
-                {pinned && <div className="head-picked">{tools}</div>}
-                <Level value={{ name: inside, shown: open, auto: open && !closed }}>{(open || !fresh) && children}</Level>
+                <Level value={{ name: inside, shown: open, auto: open && !closed }}>
+                    {pinned ? (
+                        // The sliders and what they move, as one box: a phone draws a line round it.
+                        <div className="head-box">
+                            <div className="head-picked">{tools}</div>
+                            {(open || !fresh) && children}
+                        </div>
+                    ) : (
+                        (open || !fresh) && children
+                    )}
+                </Level>
             </details>
         </Tag>
     );

@@ -395,41 +395,44 @@ export function PaintEditor(props: PaintEditorProps) {
                         </ColorGroup>
                     </div>
                     <ColorGroup name="Fine Tune" className="head-tune">
-                        <ShadeArea
-                            key={stop}
-                            value={stops[stop]}
-                            onChange={(next) => {
-                                tuning.touch();
-                                setColor(next);
-                            }}
-                        />
-                        <Numbers
-                            value={stops[stop]}
-                            onChange={(next) => {
-                                tuning.touch();
-                                setColor(next);
-                            }}
-                        />
-                        {children?.(tuning.touch)}
-                        <ShadeSliders
-                            key={`shade ${stop}`}
-                            colors={[stops[stop]]}
-                            onChange={([next]) => {
-                                tuning.touch();
-                                setColor(next);
-                            }}
-                        />
-                        <button
-                            type="button"
-                            className="reset-button head-revert"
-                            disabled={tuning.before === undefined}
-                            onClick={() => {
-                                onRevert(tuning.before!);
-                                tuning.forget();
-                            }}
-                        >
-                            Revert
-                        </button>
+                        <div className="head-box">
+                            <ShadeArea
+                                key={stop}
+                                value={stops[stop]}
+                                onChange={(next) => {
+                                    tuning.touch();
+                                    setColor(next);
+                                }}
+                            />
+                            <Numbers
+                                value={stops[stop]}
+                                onChange={(next) => {
+                                    tuning.touch();
+                                    setColor(next);
+                                }}
+                            />
+                            {children?.(tuning.touch)}
+                            <ShadeSliders
+                                key={`shade ${stop}`}
+                                full
+                                colors={[stops[stop]]}
+                                onChange={([next]) => {
+                                    tuning.touch();
+                                    setColor(next);
+                                }}
+                            />
+                            <button
+                                type="button"
+                                className="reset-button head-revert"
+                                disabled={tuning.before === undefined}
+                                onClick={() => {
+                                    onRevert(tuning.before!);
+                                    tuning.forget();
+                                }}
+                            >
+                                Revert
+                            </button>
+                        </div>
                     </ColorGroup>
                 </SwatchSection>
             </>

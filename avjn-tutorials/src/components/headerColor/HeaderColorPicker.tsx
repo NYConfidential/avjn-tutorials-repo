@@ -1,4 +1,5 @@
 import "./headerColor.css";
+import { ResetConfirmDialog } from "../../features/options/ApplyConfirmDialog";
 import type { ColorKey, FontChoices } from "../../features/settings/fontSettingsSlice";
 import {
     backLook,
@@ -61,6 +62,9 @@ export function HeaderColorPicker({ open, colors, onChange, pending, onApply, on
     // The theme being set up; it starts with the one in use.
     const [scheme, setScheme] = useState<Scheme>(appScheme);
     const [boxOpen, setBoxOpen] = useState(true);
+    // The reset being asked about, and kept while its window closes so that its words don't change.
+    const [asked, setAsked] = useState<"global" | "white">("white");
+    const [asking, setAsking] = useState(false);
     // The themes every device shows, read again each time the window opens.
     const [shared, setShared] = useState<Shared>(cached);
     const globalTheme = shared.themes.find((theme) => theme.id === shared.global);
@@ -108,10 +112,16 @@ export function HeaderColorPicker({ open, colors, onChange, pending, onApply, on
         }
     }
 
-    /** "Reset to default": the "G" theme on the usual background. */
-    function resetToDefault(value: string) {
+    /** "Reset to Global": the "G" theme's headings on the usual background, in both themes. */
+    function resetToGlobal(value: string) {
         allWhite();
-        takeGlobal(value);
+        onChange("headColor", value);
+        onChange("headDark", value);
+    }
+
+    function ask(which: "global" | "white") {
+        setAsked(which);
+        setAsking(true);
     }
 
     // What the window keeps also says whether this device follows the "G" theme from now on.
@@ -165,63 +175,79 @@ export function HeaderColorPicker({ open, colors, onChange, pending, onApply, on
 
     return (
         <Tag name="HeaderColorPicker">
-            <Dialog
-                open={open}
-                title="Theme color"
-                onClose={close}
-                className="options header-color"
-                footer={
-                    <>
-                        {globalTheme && (
-                            <button type="button" className="reset-button" onClick={() => resetToDefault(globalTheme.value)}>
-                                Reset to default
+            <>
+                <Dialog
+                    open={open}
+                    title="Theme Builder"
+                    onClose={close}
+                    className="options header-color"
+                    footer={
+                        <>
+                            {globalTheme && (
+                                <button type="button" className="reset-button" onClick={() => ask("global")}>
+                                    Reset to Global
+                                </button>
+                            )}
+                            <button type="button" className="reset-button" onClick={() => ask("white")}>
+                                Reset to White
                             </button>
-                        )}
-                        <button type="button" className="reset-button" onClick={allWhite}>
-                            Reset to white
-                        </button>
-                        <button type="button" className="reset-button" onClick={onCancel}>
-                            Cancel
-                        </button>
-                        <button type="button" className="reset-button" onClick={close}>
-                            Close
-                        </button>
-                        {pending && (
-                            <button type="button" className="reset-button primary apply-row" onClick={apply}>
-                                Apply
-                            </button>
-                        )}
-                    </>
-                }
-            >
-                {open && (
-                    <div data-scheme={scheme}>
-                        {headers ? (
-                            <HeaderChoices
-                                key={scheme}
-                                value={value}
-                                back={back}
-                                scheme={scheme}
-                                box={box}
-                                onChange={(next) => set("head", next)}
-                                onDelete={allWhite}
-                                shared={shared}
-                                onShared={setShared}
-                                onGlobal={takeGlobal}
-                            />
-                        ) : (
-                            <BackgroundChoices
-                                key={scheme}
-                                value={value}
-                                back={back}
-                                scheme={scheme}
-                                box={box}
-                                onChange={(next) => set("back", next)}
-                            />
-                        )}
-                    </div>
-                )}
-            </Dialog>
+                            {pending ? (
+                                <>
+                                    <button type="button" className="reset-button bottom-left" onClick={onCancel}>
+                                        Cancel
+                                    </button>
+                                    <button type="button" className="reset-button primary bottom-right" onClick={apply}>
+                                        Apply
+                                    </button>
+                                </>
+                            ) : (
+                                <button type="button" className="reset-button bottom-right" onClick={close}>
+                                    Close
+                                </button>
+                            )}
+                        </>
+                    }
+                >
+                    {open && (
+                        <div data-scheme={scheme}>
+                            {headers ? (
+                                <HeaderChoices
+                                    key={scheme}
+                                    value={value}
+                                    back={back}
+                                    scheme={scheme}
+                                    box={box}
+                                    onChange={(next) => set("head", next)}
+                                    onDelete={allWhite}
+                                    shared={shared}
+                                    onShared={setShared}
+                                    onGlobal={takeGlobal}
+                                />
+                            ) : (
+                                <BackgroundChoices
+                                    key={scheme}
+                                    value={value}
+                                    back={back}
+                                    scheme={scheme}
+                                    box={box}
+                                    onChange={(next) => set("back", next)}
+                                />
+                            )}
+                        </div>
+                    )}
+                </Dialog>
+                <ResetConfirmDialog
+                    open={open && asking}
+                    title={asked === "global" ? "Reset to Global?" : "Reset to White?"}
+                    text={
+                        asked === "global"
+                            ? "Headings go back to the G theme and the background to white, in light and dark. Nothing is saved until you tap Apply."
+                            : "Everything turns white, in light and dark. Nothing is saved until you tap Apply."
+                    }
+                    onReset={() => (asked === "global" && globalTheme ? resetToGlobal(globalTheme.value) : allWhite())}
+                    onClose={() => setAsking(false)}
+                />
+            </>
         </Tag>
     );
 }
@@ -311,7 +337,7 @@ function HeaderChoices({ value, back, scheme, box, onChange, ...themes }: Choice
                 {(touch) => (
                     <>
                         <AmountField
-                            label="Fade to the end"
+                            label="Fade to end"
                             min={0}
                             usual={0}
                             // White, with nothing picked, has nothing to fade: it starts at none.

@@ -48,7 +48,7 @@ describe("OptionsDialog", () => {
 
     it("opens the color picker and the other windows beside it", () => {
         open();
-        press("Theme color");
+        press("Theme Builder");
         press("Pick");
         press("Done");
         expect(screen.queryByText("Pick")).not.toBeInTheDocument();

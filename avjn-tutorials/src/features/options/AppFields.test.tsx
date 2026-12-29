@@ -39,7 +39,7 @@ describe("AppFields", () => {
 
     it("opens the color picker and each window", () => {
         const { onPickColor, onOpenViewer } = show();
-        fireEvent.click(screen.getByRole("button", { name: "Theme color" }));
+        fireEvent.click(screen.getByRole("button", { name: "Theme Builder" }));
         expect(onPickColor).toHaveBeenCalled();
         const actions = document.querySelector<HTMLElement>(".app-actions")!;
         fireEvent.click(within(actions).getAllByRole("button")[0]);

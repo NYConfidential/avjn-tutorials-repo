@@ -286,7 +286,7 @@ function HeadColorField({ onPick }: { onPick: () => void }) {
                     </div>
                 )}
                 <button type="button" className="reset-button head-color-button" aria-haspopup="dialog" onClick={onPick}>
-                    Theme color
+                    Theme Builder
                 </button>
             </div>
         </Tag>

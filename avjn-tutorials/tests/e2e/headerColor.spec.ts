@@ -1,12 +1,19 @@
 import { expect, test } from "./fixtures";
+import type { Page } from "@playwright/test";
+
+/** Reset to White, and yes to its question. */
+async function resetToWhite(page: Page) {
+    await page.getByRole("dialog", { name: "Theme Builder" }).getByRole("button", { name: "Reset to White" }).click();
+    await page.getByRole("dialog", { name: "Reset to White?" }).getByRole("button", { name: "Reset" }).click();
+}
 
 test("A theme color shows at once, can be applied and is kept", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Options" }).first().click();
     const options = page.getByRole("dialog", { name: "Options" });
-    await options.getByRole("button", { name: "Theme color" }).click();
+    await options.getByRole("button", { name: "Theme Builder" }).click();
 
-    const picker = page.getByRole("dialog", { name: "Theme color" });
+    const picker = page.getByRole("dialog", { name: "Theme Builder" });
     await picker.getByRole("button", { name: "Gradient" }).click();
     await picker.locator("summary", { hasText: "Themes of 2 Colors" }).click();
     await picker.getByRole("button", { name: "Lagoon", exact: true }).click();
@@ -23,11 +30,11 @@ test("A theme color shows at once, can be applied and is kept", async ({ page })
     await expect(picker).toBeVisible();
 
     // Cancel goes back to the colors last applied, and so does the ×.
-    await picker.getByRole("button", { name: "Reset to white" }).click();
+    await resetToWhite(page);
     await expect.poll(headBg).not.toContain("#0f8a83");
     await picker.getByRole("button", { name: "Cancel" }).click();
     await expect.poll(headBg).toContain("#0f8a83");
-    await picker.getByRole("button", { name: "Reset to white" }).click();
+    await resetToWhite(page);
     await picker.getByRole("button", { name: "Close", exact: true }).last().click();
     await expect(picker).toBeHidden();
     await expect(options).toBeVisible();
@@ -40,8 +47,8 @@ test("A theme color shows at once, can be applied and is kept", async ({ page })
 test("Dragging on the shade square changes the color while the sample bars stay in view", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Options" }).first().click();
-    await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme color" }).click();
-    const picker = page.getByRole("dialog", { name: "Theme color" });
+    await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme Builder" }).click();
+    const picker = page.getByRole("dialog", { name: "Theme Builder" });
     // White opens as a gradient; one color is asked for here.
     await picker.getByRole("button", { name: "Solid" }).click();
     await picker.locator(".head-tune > summary").click();
@@ -71,8 +78,8 @@ test("Dragging on the shade square changes the color while the sample bars stay 
 test("The background has a color of its own, which leaves the headings alone", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Options" }).first().click();
-    await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme color" }).click();
-    const picker = page.getByRole("dialog", { name: "Theme color" });
+    await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme Builder" }).click();
+    const picker = page.getByRole("dialog", { name: "Theme Builder" });
     const tune = () => picker.locator(".head-tune > summary").click();
 
     const painted = () =>
@@ -121,7 +128,7 @@ test("The background has a color of its own, which leaves the headings alone", a
     await page.emulateMedia({ colorScheme: "light" });
     await expect.poll(painted).toEqual(["rgb(226, 246, 234)", "light", ""]);
     await picker.getByRole("button", { name: "Light", exact: true }).click();
-    await picker.getByRole("button", { name: "Reset to white" }).click();
+    await resetToWhite(page);
     await expect.poll(painted).toEqual([white, "light", ""]);
 });
 
@@ -129,8 +136,8 @@ test("A finger slides every color control at once, and a swipe up still scrolls"
     test.skip(page.viewportSize()!.width > 800, "A desktop has no touch screen.");
     await page.goto("/");
     await page.getByRole("button", { name: "Options" }).first().click();
-    await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme color" }).click();
-    const picker = page.getByRole("dialog", { name: "Theme color" });
+    await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme Builder" }).click();
+    const picker = page.getByRole("dialog", { name: "Theme Builder" });
     await picker.locator(".head-tune > summary").click();
     const body = picker.locator(".dialog-body");
     const code = picker.getByRole("textbox", { name: "Hex" });
@@ -187,8 +194,8 @@ test("A finger slides every color control at once, and a swipe up still scrolls"
 test("A swatch sets only the picked gradient color, under a Swatches title that stays in view", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Options" }).first().click();
-    await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme color" }).click();
-    const picker = page.getByRole("dialog", { name: "Theme color" });
+    await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme Builder" }).click();
+    const picker = page.getByRole("dialog", { name: "Theme Builder" });
     const tune = () => picker.locator(".head-tune > summary").click();
     await picker.getByRole("button", { name: "Gradient" }).click();
     await picker.getByRole("button", { name: "Add a color" }).click();
@@ -259,8 +266,8 @@ test("A swatch sets only the picked gradient color, under a Swatches title that 
 test("A theme of three colors keeps all three color buttons", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Options" }).first().click();
-    await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme color" }).click();
-    const picker = page.getByRole("dialog", { name: "Theme color" });
+    await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme Builder" }).click();
+    const picker = page.getByRole("dialog", { name: "Theme Builder" });
     await picker.locator("summary", { hasText: "Themes of 3 Colors" }).click();
     await picker.getByRole("button", { name: "Rainbow" }).click();
     await expect(picker.getByRole("button", { name: "Color 3" })).toBeVisible();
@@ -274,8 +281,8 @@ test("A theme of three colors keeps all three color buttons", async ({ page }) =
 test("A box opened near the bottom moves up to show what is inside", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Options" }).first().click();
-    await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme color" }).click();
-    const picker = page.getByRole("dialog", { name: "Theme color" });
+    await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme Builder" }).click();
+    const picker = page.getByRole("dialog", { name: "Theme Builder" });
     const title = picker.locator("summary", { hasText: "Themes of 3 Colors" });
     await title.evaluate((element) => element.scrollIntoView({ block: "end" }));
     await title.click();
@@ -290,8 +297,8 @@ test("A box opened near the bottom moves up to show what is inside", async ({ pa
 test("One open box title at a time is held under the color buttons", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Options" }).first().click();
-    await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme color" }).click();
-    const picker = page.getByRole("dialog", { name: "Theme color" });
+    await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme Builder" }).click();
+    const picker = page.getByRole("dialog", { name: "Theme Builder" });
     await picker.getByRole("button", { name: "Gradient" }).click();
     const list = picker.locator("summary", { hasText: "Gradients of 2 Colors" });
     // None of the gradients is the one in use, so the list's first group is open.

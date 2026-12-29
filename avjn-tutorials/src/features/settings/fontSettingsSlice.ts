@@ -776,13 +776,13 @@ const fontSettingsSlice = createSlice({
         colorChanged(state, { payload: [key, value] }: PayloadAction<[ColorKey, string]>) {
             state.current[key] = key.startsWith("head") ? normaliseHeadColor(value) : normaliseBackColor(value, "");
         },
-        /** The Theme color window's Apply: keeps its colors, and leaves every other change waiting. */
+        /** The Theme Builder's Apply: keeps its colors, and leaves every other change waiting. */
         colorsApplied(state) {
             for (const saved of [state.applied, state.defaults]) {
                 copyKeys(state.current, saved, COLOR_KEYS);
             }
         },
-        /** The Theme color window's Cancel and ×: back to the colors last applied. */
+        /** The Theme Builder's Cancel and ×: back to the colors last applied. */
         colorsDiscarded(state) {
             copyKeys(state.applied, state.current, COLOR_KEYS);
         },

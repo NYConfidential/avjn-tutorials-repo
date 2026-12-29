@@ -12,7 +12,7 @@ type Colors = Pick<FontChoices, ColorKey>;
 const APP: Colors = { headColor: "", backColor: "", headDark: "auto", backDark: "auto" };
 
 /** The picker over colors that a change really changes. */
-function open(start: Partial<Colors> = {}) {
+function open(start: Partial<Colors> = {}, pending = false) {
     const onClose = vi.fn();
     const onApply = vi.fn();
     const onCancel = vi.fn();
@@ -24,7 +24,7 @@ function open(start: Partial<Colors> = {}) {
             <HeaderColorPicker
                 open
                 colors={colors}
-                pending={false}
+                pending={pending}
                 onApply={onApply}
                 onCancel={onCancel}
                 onClose={onClose}
@@ -42,6 +42,12 @@ function open(start: Partial<Colors> = {}) {
 
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const group = (name: string) => within(screen.getByRole("group", { name, hidden: true }));
+/** A reset, and yes to its question. */
+function reset(name: string) {
+    press(name);
+    press("Reset");
+}
+
 /** A box's swatches, opening it first: a closed one makes none. */
 function swatches(name: string) {
     const details = screen.getByText(name, { selector: "summary" }).closest("details")!;
@@ -57,20 +63,50 @@ function swatches(name: string) {
 }
 
 describe("HeaderColorPicker", () => {
-    it("has Reset to white, Cancel and Close at the bottom, and Close and the × take back what wasn't applied", () => {
+    it("has Reset to White and Close at the bottom while there is nothing to apply", () => {
         const { onCancel, onClose } = open();
         expect(screen.getByRole("button", { name: "Light" })).toHaveAttribute("aria-pressed", "true");
-        expect(screen.getByRole("button", { name: "Reset to white" })).toBeEnabled();
-        // Nothing to apply, so no Apply.
         expect(screen.queryByRole("button", { name: "Apply" })).not.toBeInTheDocument();
-        expect(onCancel).not.toHaveBeenCalled();
-        press("Cancel");
-        expect(onCancel).toHaveBeenCalledTimes(1);
-        expect(onClose).not.toHaveBeenCalled();
+        expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+        // No theme is marked "G" here.
+        expect(screen.queryByRole("button", { name: "Reset to Global" })).not.toBeInTheDocument();
         // Both the × and Close.
         screen.getAllByRole("button", { name: "Close" }).forEach((button) => fireEvent.click(button));
-        expect(onCancel).toHaveBeenCalledTimes(3);
+        expect(onCancel).toHaveBeenCalledTimes(2);
         expect(onClose).toHaveBeenCalled();
+    });
+
+    it("has Cancel and Apply in place of Close while there is something to apply", () => {
+        const { onCancel, onApply, onClose } = open({}, true);
+        // Only the × is left to close with.
+        expect(screen.getAllByRole("button", { name: "Close" })).toHaveLength(1);
+        press("Cancel");
+        press("Apply");
+        expect(onCancel).toHaveBeenCalledTimes(1);
+        expect(onApply).toHaveBeenCalledTimes(1);
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("asks before a reset, and No changes nothing", () => {
+        const { now } = open({ headColor: "#1d5fd6,#22aa88,100,0,90" });
+        press("Reset to White");
+        expect(screen.getByText(/Everything turns white, in light and dark/)).toBeInTheDocument();
+        press("Cancel");
+        expect(now.colors.headColor).toBe("#1d5fd6,#22aa88,100,0,90");
+    });
+
+    it("resets to the G theme on white, also from a dark background of its own", () => {
+        const global = { id: 1, name: "Sky", value: "#1a73e8,#00bcd4,100,0,90" };
+        localStorage.setItem("shared-themes", JSON.stringify({ themes: [global], global: 1 }));
+        const { now } = open({ headColor: "", backColor: "#eeeeff", headDark: "", backDark: "auto" });
+        reset("Reset to Global");
+        expect(now.colors).toEqual({
+            headColor: global.value,
+            headDark: global.value,
+            backColor: "",
+            backDark: "auto",
+        });
+        localStorage.clear();
     });
 
     it("opens the white default as a gradient, and keeps where a radial one starts and its size", () => {
@@ -89,7 +125,7 @@ describe("HeaderColorPicker", () => {
         expect(now.colors.headColor).not.toBe("");
         expect(now.colors.headDark).toBe("");
         expect(now.colors.backDark).not.toBe("auto");
-        press("Reset to white");
+        reset("Reset to White");
         expect(now.colors.headColor).toBe("");
     });
 
@@ -124,7 +160,7 @@ describe("HeaderColorPicker", () => {
         fireEvent.click(swatches("Themes of 3 Colors").at(-1)!);
         const picked = now.colors.headColor;
         fireEvent.change(screen.getByRole("slider", { name: "Strength" }), { target: { value: "80" } });
-        fireEvent.change(screen.getByRole("slider", { name: "Fade to the end" }), { target: { value: "40" } });
+        fireEvent.change(screen.getByRole("slider", { name: "Fade to end" }), { target: { value: "40" } });
         expect(now.colors.headColor).not.toBe(picked);
         expect(screen.getByText("80%")).toBeInTheDocument();
     });
@@ -150,7 +186,7 @@ describe("HeaderColorPicker", () => {
         press("Reverse");
         expect(revert).toBeDisabled();
         const reversed = now.colors.headColor;
-        slide("Fade to the end", "30");
+        slide("Fade to end", "30");
         fireEvent.click(revert);
         expect(now.colors.headColor).toBe(reversed);
     });
@@ -170,12 +206,12 @@ describe("HeaderColorPicker", () => {
         expect(now.colors.backColor).not.toBe("");
         press("Reverse");
         fireEvent.click(swatches("Themes of 3 Colors")[0]);
-        press("Reset to white");
+        reset("Reset to White");
         expect(now.colors.backColor).toBe("");
         press("Dark");
         fireEvent.click(swatches("Themes of 2 Colors").at(-1)!);
         expect(now.colors.backDark).not.toBe("auto");
-        press("Reset to white");
+        reset("Reset to White");
         expect(now.colors.backDark).toBe("auto");
     });
 
