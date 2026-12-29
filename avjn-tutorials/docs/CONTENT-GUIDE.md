@@ -8,6 +8,10 @@ Every topic of every module, in all three tutorials, has its own quiz and interv
 
 The working rules are in the repository's root `CLAUDE.md` (every project) and in `tutorial-rules.json` here (tutorials only). Options > Application > Instructions shows both.
 
+## ChatGPT tutorial writing conventions
+
+The ChatGPT tutorial follows the existing `tutorial-rules.json` text format: short paragraphs, `- ` lists for related concepts, `1. ` lists for genuine ordered procedures, and bold key terms. Introduce a concept in a short definition or context paragraph, group supporting facts under a meaningful bold label when helpful, and distinguish engineering implications, checks and failure modes. Use lists for related items rather than long walls of prose. Do not reduce technical depth to achieve brevity, repeat the same generic headings unnecessarily, or replace examples, pitfalls, exercises and assessments with summaries. Preserve permanent IDs and existing cross-reference conventions. For future ChatGPT modules, use authoritative OpenAI documentation and independently verify version-sensitive product and API claims. Examples of generated output must be labeled illustrative rather than guaranteed.
+
 ## Basic subsections
 
 A subsection that a senior engineer likely knows carries `"basic": true` beside its `level`. The page shows a "Skip if you know this" button on every subsection, tagged or not; the topic's quiz is the reader's check.
