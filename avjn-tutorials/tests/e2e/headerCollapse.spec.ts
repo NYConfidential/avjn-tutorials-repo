@@ -73,15 +73,9 @@ test("a tap anywhere on a phone's bar but the menu button opens and closes the h
     // The space beside the buttons does nothing.
     await page.touchscreen.tap(width - 2, 3);
     await expect(search).toBeVisible();
-    // Where the four buttons fill their row, as on narrow phones or with a wide font, there is no such space. A tap
-    // within a finger of a button is the button's.
-    const first = (await header.getByRole("link", { name: "Home" }).boundingBox())!;
-
-    if (first.x > 32) {
-        await page.touchscreen.tap(2, 70);
-        await page.touchscreen.tap(width - 2, 70);
-        await expect(search).toBeVisible();
-    }
+    // Clicked on the row itself: with a wide font the four buttons fill it, so a tap near its edge would land on one.
+    await header.locator(".app-header-links").dispatchEvent("click");
+    await expect(search).toBeVisible();
     await page.touchscreen.tap(width - 2, 3);
 
     // Well to the right of its icon, the menu button still has the tap.
