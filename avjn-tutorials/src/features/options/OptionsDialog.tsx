@@ -5,7 +5,14 @@ import { Dialog } from "../../components/Dialog";
 import { HeaderColorPicker } from "../../components/headerColor/HeaderColorPicker";
 import { Tag } from "../../components/Tag";
 import { SAMPLE_ID, stopIfSpeaking } from "../narration/speech";
-import { colorChanged, FONT_SCOPE_IDS, type FontScopeId } from "../settings/fontSettingsSlice";
+import {
+    COLOR_KEYS,
+    colorChanged,
+    colorsApplied,
+    colorsDiscarded,
+    FONT_SCOPE_IDS,
+    type FontScopeId,
+} from "../settings/fontSettingsSlice";
 import { ApplyConfirmDialog, SetDefaultConfirmDialog } from "./ApplyConfirmDialog";
 import { FontSettingsPanel } from "./FontSettingsPanel";
 import { FontDefaultsButtons } from "./FooterButtons";
@@ -29,6 +36,8 @@ export function OptionsDialog({ open, onClose }: OptionsDialogProps) {
     const [tabsSlot, setTabsSlot] = useState<HTMLDivElement | null>(null);
     const colors = useAppSelector((state) => state.fontSettings.current);
     const dispatch = useAppDispatch();
+    const applied = useAppSelector((state) => state.fontSettings.applied);
+    const colorsPending = COLOR_KEYS.some((key) => colors[key] !== applied[key]);
 
     // A voice sample doesn't outlast the window.
     useEffect(() => {
@@ -70,6 +79,9 @@ export function OptionsDialog({ open, onClose }: OptionsDialogProps) {
                     open={open && picking}
                     colors={colors}
                     onChange={(key, value) => dispatch(colorChanged([key, value]))}
+                    pending={colorsPending}
+                    onApply={() => dispatch(colorsApplied())}
+                    onCancel={() => dispatch(colorsDiscarded())}
                     onClose={() => setPicking(false)}
                 />
                 <ApplyConfirmDialog

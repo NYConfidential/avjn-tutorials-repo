@@ -686,6 +686,8 @@ function copyKeys(from: FontChoices, to: FontChoices, keys: readonly (keyof Font
     Object.assign(to, Object.fromEntries(keys.map((key) => [key, source[key]])));
 }
 
+export const COLOR_KEYS: readonly ColorKey[] = ["headColor", "backColor", "headDark", "backDark"];
+
 /** Whether a tab shows anything other than its saved defaults, so "Set as default" would change something. */
 export function differsFromBase(layers: FontLayers, tab: FontScopeId): boolean {
     const merged = { ...copyChoices(layers) };
@@ -753,6 +755,16 @@ const fontSettingsSlice = createSlice({
         },
         colorChanged(state, { payload: [key, value] }: PayloadAction<[ColorKey, string]>) {
             state.current[key] = key.startsWith("head") ? normaliseHeadColor(value) : normaliseBackColor(value, "");
+        },
+        /** The Theme color window's Apply: keeps its colors, and leaves every other change waiting. */
+        colorsApplied(state) {
+            for (const saved of [state.applied, state.defaults]) {
+                copyKeys(state.current, saved, COLOR_KEYS);
+            }
+        },
+        /** The Theme color window's Cancel and ×: back to the colors last applied. */
+        colorsDiscarded(state) {
+            copyKeys(state.applied, state.current, COLOR_KEYS);
         },
         // The new font simulates the chosen weight if it lacks it, so the weight is kept.
         fontChanged(state, action: PayloadAction<ScopePayload<string>>) {
@@ -936,6 +948,8 @@ const fontSettingsSlice = createSlice({
 export const {
     themeChanged,
     colorChanged,
+    colorsApplied,
+    colorsDiscarded,
     fontChanged,
     scaleChanged,
     systemRestored,

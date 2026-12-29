@@ -2,6 +2,7 @@ import { Tag } from "../Tag";
 import { ColorGroup } from "./ColorGroup";
 import { COLOR_GROUPS } from "./colorGroups";
 import { ShadeArea } from "./ShadeArea";
+import { ShadeSliders } from "./ShadeSliders";
 import { Slider } from "./Slider";
 import { Swatch } from "./Swatch";
 import { SwatchGroup, type SwatchItem } from "./SwatchGroup";
@@ -243,7 +244,13 @@ export function PaintEditor(props: PaintEditorProps) {
                                 fresh
                             />
                             {gradient && (
-                                <ColorGroup name={`Shades of ${count} Colors`} picked={applied} className="head-gradients">
+                                <ColorGroup
+                                    name={`Shades of ${count} Colors`}
+                                    picked={applied}
+                                    className="head-gradients"
+                                    tools={<ShadeSliders colors={stops} onChange={onSlide} />}
+                                    toTop
+                                >
                                     <div className="head-themes head-mine" role="group" aria-label={`Shades of ${count} Colors`}>
                                         {variationsOf(ofCount(stops, count)).map((each, i) => (
                                             <Swatch

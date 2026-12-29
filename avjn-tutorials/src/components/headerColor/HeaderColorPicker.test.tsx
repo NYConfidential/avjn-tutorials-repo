@@ -14,6 +14,8 @@ const APP: Colors = { headColor: "", backColor: "", headDark: "auto", backDark: 
 /** The picker over colors that a change really changes. */
 function open(start: Partial<Colors> = {}) {
     const onClose = vi.fn();
+    const onApply = vi.fn();
+    const onCancel = vi.fn();
     const now: { colors: Colors } = { colors: { ...APP, ...start } };
 
     function Picker() {
@@ -22,6 +24,9 @@ function open(start: Partial<Colors> = {}) {
             <HeaderColorPicker
                 open
                 colors={colors}
+                pending={false}
+                onApply={onApply}
+                onCancel={onCancel}
                 onClose={onClose}
                 onChange={(key, value) => {
                     now.colors = { ...now.colors, [key]: value };
@@ -32,7 +37,7 @@ function open(start: Partial<Colors> = {}) {
     }
 
     render(<Picker />);
-    return { now, onClose };
+    return { now, onApply, onCancel, onClose };
 }
 
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
@@ -52,11 +57,18 @@ function swatches(name: string) {
 }
 
 describe("HeaderColorPicker", () => {
-    it("starts on the light headings in the app's own blue, with nothing to reset", () => {
-        const { onClose } = open();
+    it("has Reset to white, Cancel and Apply at the bottom, and the × takes back what wasn't applied", () => {
+        const { onApply, onCancel, onClose } = open();
         expect(screen.getByRole("button", { name: "Light" })).toHaveAttribute("aria-pressed", "true");
-        expect(screen.getByRole("button", { name: "Reset to White" })).toBeDisabled();
-        fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
+        expect(screen.getByRole("button", { name: "Reset to white" })).toBeEnabled();
+        press("Apply");
+        expect(onApply).toHaveBeenCalled();
+        expect(onCancel).not.toHaveBeenCalled();
+        press("Cancel");
+        expect(onCancel).toHaveBeenCalledTimes(1);
+        expect(onClose).not.toHaveBeenCalled();
+        press("Close");
+        expect(onCancel).toHaveBeenCalledTimes(2);
         expect(onClose).toHaveBeenCalled();
     });
 
@@ -66,8 +78,20 @@ describe("HeaderColorPicker", () => {
         expect(now.colors.headColor).not.toBe("");
         expect(now.colors.headDark).toBe("");
         expect(now.colors.backDark).not.toBe("auto");
-        press("Reset to White");
+        press("Reset to white");
         expect(now.colors.headColor).toBe("");
+    });
+
+    it("has sliders in the shades too, which leave a gradient one at their ends", () => {
+        const { now } = open({ headColor: "#ffb347,#c8ec6a,100,0,90" });
+        swatches("Shades of 2 Colors");
+        const box = screen.getByText("Shades of 2 Colors", { selector: "summary" }).closest("details")!;
+        const lightness = within(box).getByRole("slider", { name: "Lightness", hidden: true });
+        fireEvent.change(lightness, { target: { value: "-100" } });
+        const [from, to] = now.colors.headColor.split(",");
+        expect(from).not.toBe(to);
+        fireEvent.change(lightness, { target: { value: "0" } });
+        expect(now.colors.headColor).toMatch(/^#ffb347,#c8ec6a,/);
     });
 
     it("sets up the dark theme apart from the light one", () => {
@@ -101,21 +125,21 @@ describe("HeaderColorPicker", () => {
         expect(now.colors.headColor).toMatch(/,100,0,/);
     });
 
-    it("paints the background, resetting to White in the light theme and Black in the dark", () => {
+    it("paints the background, and resets both themes to white", () => {
         const { now } = open();
         press("Background");
-        expect(screen.getByRole("button", { name: "Reset to White" })).toBeDisabled();
         fireEvent.click(swatches("Themes of 2 Colors")[0]);
         fireEvent.click(swatches("Themes of 2 Colors").at(-1)!);
         expect(now.colors.backColor).not.toBe("");
         press("Reverse");
         fireEvent.click(swatches("Themes of 3 Colors")[0]);
-        press("Reset to White");
+        press("Reset to white");
         expect(now.colors.backColor).toBe("");
         press("Dark");
-        expect(screen.getByRole("button", { name: "Reset to Black" })).toBeInTheDocument();
         fireEvent.click(swatches("Themes of 2 Colors").at(-1)!);
         expect(now.colors.backDark).not.toBe("auto");
+        press("Reset to white");
+        expect(now.colors.backDark).toBe("auto");
     });
 
     it("warns when text would be hard to read on the background", () => {
