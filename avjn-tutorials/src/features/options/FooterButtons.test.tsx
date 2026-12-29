@@ -82,4 +82,14 @@ describe("FontDefaultsButtons", () => {
         fireEvent.click(button("Reset to defaults"));
         expect(store.getState().fontSettings.current.codeWidth).toBe(80);
     });
+
+    it("brings back the G theme, not white, with Reset to defaults on the Application tab", () => {
+        const value = "#c9dcff,#f0fdff,100,0,90";
+        localStorage.setItem("shared-themes", JSON.stringify({ themes: [{ id: 1, name: "Blue", value }], global: 1 }));
+        const { store } = show("app");
+        fireEvent.click(button("Reset to defaults"));
+        expect(store.getState().fontSettings.current.headColor).toBe(value);
+        expect(store.getState().fontSettings.current.headDark).toBe(value);
+        localStorage.clear();
+    });
 });

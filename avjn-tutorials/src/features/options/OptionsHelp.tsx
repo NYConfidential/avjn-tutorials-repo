@@ -151,7 +151,7 @@ function useEntries(scope: FontScopeId): Entry[] {
                 apply,
                 cancel,
                 ["Set as default", "Makes this tab\u2019s settings the starting point for every tab, shown as 100%."],
-                ["Reset to defaults", "Shows your defaults on every tab. Apply keeps them."],
+                ["Reset to defaults", "Shows your defaults on every tab, with your G theme if you marked one. Apply keeps them."],
             ];
         case "menu":
             return [

@@ -176,6 +176,26 @@ export async function markGlobal(id: number): Promise<void> {
     keep({ ...cached(), global: id });
 }
 
+/** The "G" theme's heading colors, as this device last read them. */
+export function globalValue(): string | undefined {
+    const { themes, global } = cached();
+    return themes.find((theme) => theme.id === global)?.value;
+}
+
+/**
+ * Called as heading colors are applied: the "G" theme's own make this device follow it, other new ones make the colors
+ * its own.
+ */
+export function rememberChoice(headColor: string, headDark: string, changed: boolean) {
+    const value = globalValue();
+
+    if (value && headColor === value && (headDark === value || headDark === "auto")) {
+        chooseColors("global");
+    } else if (changed) {
+        chooseColors("local");
+    }
+}
+
 /** Whether this device's colors follow the "G" theme ("global") or were picked on it ("local"). */
 export function chooseColors(choice: "global" | "local") {
     store(CHOICE_KEY, choice);

@@ -1,9 +1,11 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { globalValue } from "../../components/headerColor/sharedThemes";
 import { Tag } from "../../components/Tag";
 import {
     appDefaultRestored,
     baseRestored,
     changesDiscarded,
+    colorChanged,
     differsFromBase,
     FONT_SCOPE_IDS,
     type FontScopeId,
@@ -43,6 +45,21 @@ export function FontDefaultsButtons({ tab, onSetDefault, onApply, onClose }: Fon
         (own ? [found] : FONT_SCOPE_IDS).forEach((id) => dispatch(changesDiscarded(id)));
     }
 
+    /** The default theme of the headings is the "G" theme, where there is one; it is set with the Application's. */
+    function resetToDefaults() {
+        dispatch(reset);
+        const value = scope === "app" ? globalValue() : undefined;
+
+        if (value) {
+            dispatch(colorChanged(["headColor", value]));
+
+            // A dark theme already following the light one has nothing to change.
+            if (!(applied.headColor === value && applied.headDark === "auto")) {
+                dispatch(colorChanged(["headDark", value]));
+            }
+        }
+    }
+
     // With nothing of its own to save there is nothing to ask about, and saving would apply what still waits.
     function setDefault() {
         if (differsFromBase(current, scope)) {
@@ -63,7 +80,7 @@ export function FontDefaultsButtons({ tab, onSetDefault, onApply, onClose }: Fon
                                     ? "Shows your defaults on every tab. Apply keeps them."
                                     : "Goes back to this tab’s own saved default. Apply keeps it."
                             }
-                            onClick={() => dispatch(reset)}
+                            onClick={resetToDefaults}
                         >
                             Reset to defaults
                         </button>

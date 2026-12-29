@@ -15,7 +15,7 @@ import { Tag } from "../Tag";
 import { MyThemes, type MyThemesProps } from "./MyThemes";
 import { type ChoiceBox, PaintEditor } from "./PaintEditor";
 import { PRESETS } from "./presets";
-import { cached, chooseColors, loadShared, type Shared } from "./sharedThemes";
+import { cached, loadShared, rememberChoice, type Shared } from "./sharedThemes";
 import type { SwatchItem } from "./SwatchGroup";
 import {
     BACK_GRADIENTS,
@@ -116,15 +116,7 @@ export function HeaderColorPicker({ open, colors, onChange, pending, onApply, on
 
     // What the window keeps also says whether this device follows the "G" theme from now on.
     function apply() {
-        const { themes, global } = cached();
-        const value = themes.find((theme) => theme.id === global)?.value;
-
-        if (value && headColor === value && (headDark === value || headDark === "auto")) {
-            chooseColors("global");
-        } else if (pending) {
-            chooseColors("local");
-        }
-
+        rememberChoice(headColor, headDark, pending);
         onApply();
     }
 

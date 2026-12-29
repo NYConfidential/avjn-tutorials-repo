@@ -1,5 +1,6 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { Dialog } from "../../components/Dialog";
+import { rememberChoice } from "../../components/headerColor/sharedThemes";
 import { Tag } from "../../components/Tag";
 import { getVoiceList } from "../narration/speech";
 import { baseSaved, changesApplied, changesDiscarded, type FontScopeId } from "../settings/fontSettingsSlice";
@@ -38,6 +39,11 @@ export function ApplyConfirmDialog({ open, tab, onClose }: ApplyConfirmDialogPro
                             type="button"
                             className="reset-button primary footer-push"
                             onClick={() => {
+                                rememberChoice(
+                                    current.headColor,
+                                    current.headDark,
+                                    current.headColor !== applied.headColor || current.headDark !== applied.headDark,
+                                );
                                 dispatch(changesApplied());
                                 onClose();
                             }}
