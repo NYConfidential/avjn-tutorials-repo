@@ -50,7 +50,7 @@ describe("settingChanges", () => {
 
         expect(rows).toEqual([
             { name: "Font", from: "System default", to: "Inter" },
-            { name: "Header color", from: "Blue (default)", to: "Forest" },
+            { name: "Header color", from: "White (default)", to: "Forest" },
             { name: "Content font size", from: "Same as default", to: "120%" },
         ]);
     });

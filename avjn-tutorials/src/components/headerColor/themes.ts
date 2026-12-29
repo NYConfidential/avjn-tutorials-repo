@@ -44,7 +44,7 @@ export interface HeadParts extends Paint {
     vivid?: number;
 }
 
-export const STANDARD: HeadParts = { kind: "solid", angle: 90, colors: ["#1d5fd6"], strength: 55, fade: 70 };
+export const STANDARD: HeadParts = { kind: "solid", angle: 90, colors: ["#ffffff"], strength: 55, fade: 70 };
 
 export function joinParts({ kind, angle, colors, strength, fade, vivid = 50 }: HeadParts): string {
     const [from, ...rest] = colors;
@@ -87,9 +87,9 @@ const theme = (name: string, from: string, to: string = from) => ({
     value: [from, to, STANDARD.strength, STANDARD.fade, STANDARD.angle].join(","),
 });
 
-/** Ready-made colors. The first is the app's own blue. */
+/** Ready-made colors. The first is the app's own white. */
 export const THEMES: readonly { name: string; value: string }[] = [
-    { name: "Blue (default)", value: "" },
+    { name: "White (default)", value: "" },
     theme("Crimson", "#c62f3b"),
     theme("Rose", "#d0453f", "#f08aa0"),
     theme("Sunset", "#e0701a", "#d0453f"),
@@ -105,6 +105,7 @@ export const THEMES: readonly { name: string; value: string }[] = [
     theme("Sky", "#0e8fc4"),
     theme("Slate", "#4f5d73"),
     theme("Ink", "#111827", "#4f5d73"),
+    theme("Blue", "#1d5fd6"),
 ];
 
 export function headColorName(value: string): string {
@@ -232,21 +233,19 @@ export function backColorName(value: string): string {
     return [...BACKGROUNDS, ...BACK_GRADIENTS].find((entry) => entry.value === value)?.name ?? "Custom";
 }
 
-/** The app's own blue as index.css draws it, written so that both themes can be shown at once. */
-const BLUE =
-    "linear-gradient(90deg,light-dark(color-mix(in srgb,#eef4ff,#bcd3fb 30%),color-mix(in srgb,#1f2a40,#3d5a8f 30%))," +
-    "light-dark(color-mix(in srgb,#eef4ff,#fff 60%),color-mix(in srgb,#1f2a40,#16171d 60%)))";
+/** The app's own white as index.css draws it, written so that both themes can be shown at once. */
+const WHITE = "linear-gradient(90deg,light-dark(#eaecef,#2d3038),light-dark(#fbfbfc,#1c1d23))";
 
 /** The badge on a sample heading; badges are white in both themes. */
 export function sampleBadge(value: string) {
     if (value === "") {
-        return { color: "#1650c7", borderColor: "#8ab4f5" };
+        return { color: "#303744", borderColor: "#c5cad3" };
     }
     const main = value.slice(0, 7);
     return { color: readable(main, "#ffffff", 7), borderColor: `color-mix(in srgb,${main} 50%,#fff)` };
 }
 
-export const sampleGradient = (value: string) => (value === "" ? BLUE : headGradient(value));
+export const sampleGradient = (value: string) => (value === "" ? WHITE : headGradient(value));
 
 /** Where a color sits on the hue slider; one beyond its ends sits at the nearer end. */
 export function hueOf(hex: string): number {

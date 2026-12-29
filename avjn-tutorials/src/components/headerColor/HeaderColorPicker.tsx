@@ -12,6 +12,7 @@ import {
 import { Dialog } from "../Dialog";
 import { Tag } from "../Tag";
 import { HoldSlider } from "./HoldSlider";
+import { MyThemes } from "./MyThemes";
 import { type ChoiceBox, PaintEditor } from "./PaintEditor";
 import { PRESETS } from "./presets";
 import { Swatch } from "./Swatch";
@@ -70,6 +71,14 @@ export function HeaderColorPicker({ open, colors, onChange, onClose }: HeaderCol
         onChange(which === "head" ? (dark ? "headDark" : "headColor") : dark ? "backDark" : "backColor", next);
     }
 
+    /** Everything white again, in both themes. */
+    function allWhite() {
+        onChange("headColor", "");
+        onChange("backColor", "");
+        onChange("headDark", "auto");
+        onChange("backDark", "auto");
+    }
+
     const box = {
         open: boxOpen,
         onToggle: setBoxOpen,
@@ -122,7 +131,7 @@ export function HeaderColorPicker({ open, colors, onChange, onClose }: HeaderCol
                             disabled={(headers ? value : back) === ""}
                             onClick={() => set(headers ? "head" : "back", "")}
                         >
-                            {headers ? "Reset to Blue" : dark ? "Reset to Black" : "Reset to White"}
+                            {headers ? "Reset to White" : dark ? "Reset to Black" : "Reset to White"}
                         </button>
                         <button type="button" className="reset-button" onClick={onClose}>
                             Close
@@ -140,6 +149,7 @@ export function HeaderColorPicker({ open, colors, onChange, onClose }: HeaderCol
                                 scheme={scheme}
                                 box={box}
                                 onChange={(next) => set("head", next)}
+                                onDelete={allWhite}
                             />
                         ) : (
                             <BackgroundChoices
@@ -166,7 +176,7 @@ interface ChoicesProps {
     onChange: (value: string) => void;
 }
 
-function HeaderChoices({ value, back, scheme, box, onChange }: ChoicesProps) {
+function HeaderChoices({ value, back, scheme, box, onChange, onDelete }: ChoicesProps & { onDelete: () => void }) {
     const parts = splitParts(value);
     const set = (change: Partial<typeof parts>) => onChange(joinParts({ ...parts, ...change }));
     const [first] = parts.colors;
@@ -179,6 +189,7 @@ function HeaderChoices({ value, back, scheme, box, onChange }: ChoicesProps) {
                 scheme={scheme}
                 box={box}
                 sample={<Sample value={value} back={back} scheme={scheme} />}
+                notice={<MyThemes value={value} onApply={onChange} onDelete={onDelete} />}
                 onChange={(change) => {
                     // A color picked by hand shows as picked: a ready-made theme's soft, fading look is let go.
                     // The same colors the other way round (Reverse) are no new pick.
@@ -192,7 +203,10 @@ function HeaderChoices({ value, back, scheme, box, onChange }: ChoicesProps) {
                         // The app's own themes have their soft look, and a direction of their own.
                         ...THEMES.filter((theme) => {
                             const own = splitParts(theme.value);
-                            return theme.value === "" ? count === 2 : own.kind !== "solid" && own.colors.length === count;
+                            // The default and the plain blue stand with the themes of two.
+                            return theme.value === "" || theme.name === "Blue"
+                                ? count === 2
+                                : own.kind !== "solid" && own.colors.length === count;
                         }).map((theme) => {
                             const own = splitParts(theme.value);
 

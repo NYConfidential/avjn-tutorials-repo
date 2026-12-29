@@ -1,5 +1,5 @@
 /**
- * Every color of the app that is blue out of the box, worked out from a chosen theme color. It loads only when a color
+ * Every color of the app that is neutral out of the box, worked out from a chosen theme color. It loads only when a color
  * is chosen, so it costs the first screen nothing.
  */
 
@@ -137,8 +137,8 @@ export function themeVariables(value: string): Record<string, string> {
     };
 }
 
-/** The app's own blue written as a chosen color. */
-export const STANDARD_COLOR = "#1d5fd6,#1d5fd6,55,70,90";
+/** The app's own white written as a chosen color. */
+export const STANDARD_COLOR = "#ffffff,#ffffff,55,70,90";
 
 const toHex = (values: number[]) => `#${values.map((value) => Math.round(value).toString(16).padStart(2, "0")).join("")}`;
 

@@ -1,7 +1,7 @@
 /**
  * The theme color and the shape of the headings' gradient, stored as "from,to,strength,fade,angle", such as
  * "#0f8a83,#0f8a83,55,70,90", with ",r" added for a radial gradient, ",#rrggbb" for a third color and ",s80" for a Strength other than 50. "" is the app's
- * own blue, which index.css draws; themePalette.ts draws any other. The page background is a color such as "#fff4d6",
+ * own white, which index.css draws; themePalette.ts draws any other. The page background is a color such as "#fff4d6",
  * or a gradient such as "linear,160,#cdeffd,#fff1d6", with "" for the usual white, or near black.
  */
 const HEAD = /^(#[0-9a-f]{6}),#[0-9a-f]{6},\d{1,3},\d{1,3},\d{1,3}(,r)?(,#[0-9a-f]{6})?(,s\d{1,3})?/;

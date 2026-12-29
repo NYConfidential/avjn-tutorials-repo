@@ -55,7 +55,7 @@ describe("HeaderColorPicker", () => {
     it("starts on the light headings in the app's own blue, with nothing to reset", () => {
         const { onClose } = open();
         expect(screen.getByRole("button", { name: "Light" })).toHaveAttribute("aria-pressed", "true");
-        expect(screen.getByRole("button", { name: "Reset to Blue" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Reset to White" })).toBeDisabled();
         fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
         expect(onClose).toHaveBeenCalled();
     });
@@ -66,7 +66,7 @@ describe("HeaderColorPicker", () => {
         expect(now.colors.headColor).not.toBe("");
         expect(now.colors.headDark).toBe("");
         expect(now.colors.backDark).not.toBe("auto");
-        press("Reset to Blue");
+        press("Reset to White");
         expect(now.colors.headColor).toBe("");
     });
 
