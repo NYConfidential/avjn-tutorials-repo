@@ -1,6 +1,8 @@
 import { isPhone } from "../../app/screen";
 import { Tag } from "../../components/Tag";
+import BookmarkMenu from "../bookmark/BookmarkMenu";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * How much lower the header gets when it closes: --header-row twice, less --header-bar, in App.css. Under a custom
@@ -18,6 +20,8 @@ const BAR = 29;
 export default function HeaderMore() {
     const button = useRef<HTMLButtonElement>(null);
     const [open, setOpen] = useState(true);
+    // Bookmark comes with this script, apart from the first screen's, and joins the header's buttons.
+    const [links, setLinks] = useState<Element | null>(null);
 
     useEffect(() => {
         const header = button.current?.closest("header");
@@ -74,8 +78,12 @@ export default function HeaderMore() {
                 // The title's own handler, which goes back to the top, is for wider screens.
                 event.stopPropagation();
                 show(closed());
-            } else if (target.closest(".app-header-links > button")) {
+            } else if (target.closest(".app-header-links > button, .bookmark-open")) {
                 show(false);
+            } else if (target.closest(".bookmark-list button")) {
+                // Save and Delete change the line under the buttons: the scroll that keeps the text still is not the
+                // reader's, so it must not close the header.
+                show(true);
             }
         }
 
@@ -93,9 +101,21 @@ export default function HeaderMore() {
 
     return (
         <Tag name="HeaderMore">
-            <button ref={button} type="button" className="header-more" aria-expanded={open} aria-label="App buttons">
-                {open ? "▴" : "▾"}
-            </button>
+            <>
+                <button
+                    ref={(element) => {
+                        button.current = element;
+                        setLinks(element?.closest("header")?.querySelector(".app-header-links") ?? null);
+                    }}
+                    type="button"
+                    className="header-more"
+                    aria-expanded={open}
+                    aria-label="App buttons"
+                >
+                    {open ? "▴" : "▾"}
+                </button>
+                {links && createPortal(<BookmarkMenu />, links)}
+            </>
         </Tag>
     );
 }

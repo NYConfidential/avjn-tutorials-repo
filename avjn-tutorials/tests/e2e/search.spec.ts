@@ -214,7 +214,7 @@ test("the search over a short page goes to the top of a phone's screen", async (
     await expect.poll(async () => (await card.boundingBox())?.y ?? 99).toBeLessThan(limit);
 });
 
-test("selected text offers Search in app, which searches for it", async ({ page }) => {
+test("selected text offers Search in App, which searches for it", async ({ page }) => {
     await openPlace(page, "1.1.1");
 
     // Selects the first "runtime" in the lesson's text, as a long press or a double click would.
@@ -237,7 +237,7 @@ test("selected text offers Search in app, which searches for it", async ({ page 
         }
     });
 
-    const chip = page.getByRole("button", { name: "Search in app" });
+    const chip = page.getByRole("button", { name: "Search in App" });
     await expect(chip).toBeInViewport();
     await chip.click();
 
