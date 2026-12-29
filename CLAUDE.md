@@ -46,6 +46,9 @@ Buttons, drop-downs, text boxes, checkboxes, radios and tabs. The shared values 
 - Tabs are a tab control: a frame in the theme's color around their content, the open tab white and joined to it, the others shaded like the headers. 40px high (48px on tablet).
 - One × size, always top right. Everything that opens has the same triangle.
 - Labels are above on phones and beside on tablet and desktop. Tablet and desktop keep their own sizes.
+- A window's bottom buttons stay pinned to its bottom; only what is above them scrolls. On phones they stand side by side in pairs, stacking only when their text truly can't fit.
+- Spacing between buttons, and between their rows, follows the Vertical and Horizontal gap settings (5px by default).
+- A new button or drop-down lines up with those around it.
 - Sizes above are Density "Automatic", which goes by touch or mouse, not by the window's width. Compact and Comfortable (`features/settings/density.css`) change only the shared values.
 - A part arranges itself by the width it gets (a container query), not by naming devices.
 
