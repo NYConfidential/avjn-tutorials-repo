@@ -222,7 +222,7 @@ test("A swatch sets only the picked gradient color, under a Swatches title that 
     const shown = picker.locator(".head-gradients .head-group button:visible");
     await expect(shown.first()).toBeVisible();
     // None of them is the gradient in use, so the first group is the open one.
-    await expect(picker.getByRole("group", { name: "Reds gradients" })).toBeVisible();
+    await expect(picker.getByRole("group", { name: "Blues gradients" })).toBeVisible();
     await list.click();
     await expect(shown).toHaveCount(0);
     await list.click();
@@ -289,8 +289,8 @@ test("One open box title at a time is held under the color buttons", async ({ pa
     await picker.getByRole("button", { name: "Gradient" }).click();
     const list = picker.locator("summary", { hasText: "Gradients of 2 colors" });
     // None of the gradients is the one in use, so the list's first group is open.
-    const group = picker.locator("summary", { hasText: "Reds" }).first();
-    const shown = picker.getByRole("group", { name: "Reds gradients" });
+    const group = picker.locator("summary", { hasText: "Blues" }).first();
+    const shown = picker.getByRole("group", { name: "Blues gradients" });
     const held = picker.locator(".head-swatches-title");
 
     const under = async (title: typeof list, above: typeof list) => {

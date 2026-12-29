@@ -62,7 +62,7 @@ describe("HeaderColorPicker", () => {
 
     it("keeps the dark theme as it was at the first change to the light one", () => {
         const { now } = open();
-        fireEvent.click(swatches("Themes of 2 colors")[1]);
+        fireEvent.click(swatches("Themes of 2 colors")[0]);
         expect(now.colors.headColor).not.toBe("");
         expect(now.colors.headDark).toBe("");
         expect(now.colors.backDark).not.toBe("auto");
