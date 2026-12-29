@@ -1,20 +1,12 @@
 import { Tag } from "../Tag";
+import { ColorChoices } from "./ColorChoices";
 import { ColorGroup } from "./ColorGroup";
+import { COLOR_GROUPS } from "./colorGroups";
 import { HoldSlider } from "./HoldSlider";
 import { ShadeArea } from "./ShadeArea";
+import { Swatch } from "./Swatch";
 import { SwatchSection } from "./SwatchSection";
-import {
-    fromNumbers,
-    GRADIENT_PALETTE,
-    gradientGroups,
-    halfway,
-    type Paint,
-    PALETTE,
-    parseCode,
-    shadesOf,
-    toNumbers,
-    variationsOf,
-} from "./themes";
+import { fromNumbers, GRADIENT_PALETTE, gradientGroups, halfway, type Paint, parseCode, toNumbers, variationsOf } from "./themes";
 import { type CSSProperties, Fragment, type ReactNode, useId, useState } from "react";
 
 interface PaintEditorProps {
@@ -88,7 +80,6 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
     }
     // What the pinned strips show: the color being set, or the whole gradient.
     const gradientLook = gradient && !stops.every((each) => each === current) ? look(stops) : current;
-    const number = gradient ? ` ${stop + 1}` : "";
 
     // How the gradient runs, for the box's title.
     const way = kind === "radial" ? "Radial" : (DIRECTIONS.find((each) => each.angle === angle)?.name ?? `${angle}\u00b0`);
@@ -303,71 +294,18 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
                     )}
                     <div className="head-solids">
                         <ColorGroup
-                            name={gradient ? `Change Color${number}` : "Change Your Color"}
+                            name={gradient ? `Change Color ${stop + 1}` : "Change Your Color"}
                             className="head-change"
                             startOpen
                         >
-                            {PALETTE[scheme].map((group) => (
-                                <ColorGroup
-                                    key={group.name}
-                                    name={group.name}
-                                    picked={current}
-                                    startOpen={group.colors.includes(current)}
-                                >
-                                    <div className="head-themes" role="group" aria-label={group.name}>
-                                        {group.colors.map((each) => (
-                                            <Swatch
-                                                key={each}
-                                                name={each}
-                                                pressed={current === each}
-                                                color={each}
-                                                onClick={() => setColor(each)}
-                                            />
-                                        ))}
-                                    </div>
-                                </ColorGroup>
+                            {COLOR_GROUPS.map((group) => (
+                                <ColorChoices key={group.name} {...group} current={current} onPick={setColor} />
                             ))}
-                        </ColorGroup>
-                        <ColorGroup
-                            name={gradient ? `Shades of Color${number}` : "Shades of Your Color"}
-                            picked={current}
-                            className="head-change"
-                            startOpen
-                        >
-                            <div className="head-themes head-mine" role="group" aria-label="Your shades">
-                                {shadesOf(current).map((each, i) => (
-                                    <Swatch
-                                        key={i}
-                                        name={`Shade ${i + 1}`}
-                                        pressed={each === current}
-                                        color={each}
-                                        onClick={() => setColor(each)}
-                                    />
-                                ))}
-                            </div>
                         </ColorGroup>
                     </div>
                 </SwatchSection>
             </>
         </Tag>
-    );
-}
-
-interface SwatchProps {
-    name: string;
-    /** Whether the name is written under the color, not only read out and shown on hover. */
-    titled?: boolean;
-    pressed?: boolean;
-    color: string;
-    onClick: () => void;
-}
-
-export function Swatch({ name, titled, pressed, color, onClick }: SwatchProps) {
-    return (
-        <button type="button" className="reset-button" aria-label={name} title={name} aria-pressed={pressed} onClick={onClick}>
-            <span aria-hidden="true" style={{ background: color }} />
-            {titled && name}
-        </button>
     );
 }
 

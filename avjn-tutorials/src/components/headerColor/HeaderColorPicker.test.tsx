@@ -97,7 +97,7 @@ describe("HeaderColorPicker", () => {
     it("shows a hand-picked color at full strength", () => {
         const { now } = open();
         press("Solid");
-        fireEvent.click(group("Your shades").getAllByRole("button", { hidden: true })[0]);
+        fireEvent.click(swatches("Grays")[0]);
         expect(now.colors.headColor).toMatch(/,100,0,/);
     });
 

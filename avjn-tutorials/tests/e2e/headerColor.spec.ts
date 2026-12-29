@@ -198,20 +198,20 @@ test("A swatch sets only the picked gradient color, under a Swatches title that 
     const gradients = picker.locator(".head-gradients .head-group button");
     await expect(gradients).toHaveCount(40);
     await expect(gradients.first()).toHaveAttribute("aria-label", /^#\w+ to #\w+ to #\w+$/);
-    await expect(picker.locator(".head-solids .head-group button")).toHaveCount(80);
+    await expect(picker.locator(".head-solids .head-colors button")).toHaveCount(86);
 
     const hex = picker.getByRole("textbox", { name: "Hex" });
     await tune();
     // Each group of solid colors has a box of its own.
-    for (const name of ["Grays", "Reds", "Greens", "Blues"]) {
+    for (const name of ["Grays", "Pinks and Reds", "Greens", "Blues"]) {
         await picker.locator(".head-solids .head-group > summary", { hasText: name }).click();
     }
-    const swatches = picker.locator(".head-solids .head-group").getByRole("button");
+    const swatches = picker.locator(".head-solids .head-colors").getByRole("button");
     const picked: string[] = [];
     for (const [number, at] of [
         [1, 9],
         [2, 30],
-        [3, 40],
+        [3, 39],
     ]) {
         await picker.getByRole("button", { name: `Color ${number}` }).click();
         picked.push((await swatches.nth(at).getAttribute("aria-label"))!);

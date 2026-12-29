@@ -148,30 +148,6 @@ export const BACK_GRADIENTS: readonly { name: string; value: string }[] = [
     ["Night", "linear,160,#0f1b30,#15384a"],
 ].map(([name, value]) => ({ name, value }));
 
-/** The hues of the solid swatches: two to a named group, the groups by name, with no purple. */
-const RAINBOW = [
-    ["Blues", 205, 225],
-    ["Greens", 100, 135],
-    ["Oranges", 28, 40],
-    ["Reds", 0, 14],
-    ["Teals", 165, 188],
-    ["Yellows", 52, 70],
-] as const;
-
-const hexGrays = (values: number[]) => values.map((v) => `#${v.toString(16).padStart(2, "0").repeat(3)}`);
-
-/**
- * The solid colors of a theme by group, the grays first, then by name. Every group runs from its palest to its deepest,
- * the two hues of a lightness side by side. The light theme's are pale and bright, the dark theme's deep.
- */
-const palette = (grays: number[], levels: number[]) => [
-    { name: "Grays", colors: hexGrays(grays) },
-    ...RAINBOW.map(([name, ...hues]) => ({
-        name: name as string,
-        colors: levels.flatMap((lightness) => hues.map((hue) => hslToHex(hue, 0.8, lightness))),
-    })),
-];
-
 /**
  * The ready-made gradients of a theme, all from the palest to the darkest: from each hue toward others a step apart.
  * Where that would run into purple, the steps go the other way.
@@ -185,11 +161,6 @@ function gradients(count: 2 | 3, hues: number[], step: number, rows: number[]): 
         }),
     );
 }
-
-export const PALETTE = {
-    light: palette([255, 245, 232, 217, 199, 179, 158, 133], [0.93, 0.85, 0.76, 0.67, 0.58, 0.49]),
-    dark: palette([82, 68, 56, 46, 36, 26, 14, 0], [0.38, 0.31, 0.25, 0.19, 0.13, 0.08]),
-};
 
 // The two themes start from different hues and take different steps, so that neither repeats the other.
 const LIGHT_HUES = [0, 16, 30, 45, 65, 95, 140, 175, 195, 220];
@@ -232,14 +203,6 @@ const LEVELS = Array.from({ length: 20 }, (_, i) => 0.97 - (i * 0.89) / 19);
 
 const nearest = (lightness: number) =>
     LEVELS.reduce((best, level, i) => (Math.abs(level - lightness) < Math.abs(LEVELS[best] - lightness) ? i : best), 0);
-
-/** The color at hand among its shades, from nearly white to nearly black; it stands where the closest shade would. */
-export function shadesOf(color: string): string[] {
-    const [hue, saturation, own] = hexToHsl(color);
-    const shades = LEVELS.map((lightness) => hslToHex(hue, saturation, lightness));
-    shades[nearest(own)] = color;
-    return shades;
-}
 
 /** The color midway between two. */
 export function halfway(first: string, second: string): string {

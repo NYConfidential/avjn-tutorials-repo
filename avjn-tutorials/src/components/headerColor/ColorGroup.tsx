@@ -10,6 +10,10 @@ interface ColorGroupProps {
     fresh?: boolean;
     /** The pick in use, as a background: shown as a wide strip that stays under the title while the swatches scroll. */
     picked?: string;
+    /** Controls held with the strip. */
+    tools?: ReactNode;
+    /** Whether opening it always brings its title up, so that all inside fits under it. */
+    toTop?: boolean;
     children: ReactNode;
 }
 
@@ -22,11 +26,13 @@ function heldAt(view: Element) {
 }
 
 /** Once the box has opened: brings its title up, under the sample and the color buttons, if it stands low. */
-function reveal(title: HTMLElement) {
+function reveal(title: HTMLElement, always: boolean) {
     const view = title.closest(".dialog-body");
 
     requestAnimationFrame(() => {
-        if (view && title.getBoundingClientRect().bottom > view.getBoundingClientRect().top + view.clientHeight * 0.6) {
+        const low = () => title.getBoundingClientRect().bottom > view!.getBoundingClientRect().top + view!.clientHeight * 0.6;
+
+        if (view && (always || low())) {
             view.scrollBy({ top: title.getBoundingClientRect().top - heldAt(view) - 4 });
         }
     });
@@ -57,6 +63,8 @@ export function ColorGroup({
     className = "head-group",
     fresh = false,
     picked,
+    tools,
+    toTop = false,
     children,
 }: ColorGroupProps) {
     const [open, setOpen] = useState(startOpen);
@@ -82,12 +90,13 @@ export function ColorGroup({
         <Tag name="ColorGroup">
             <details className={`description ${className}`} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
                 {/* Opened by hand near the bottom, it moves up so that what is inside is seen. */}
-                <summary ref={title} onClick={(e) => (open ? settle : reveal)(e.currentTarget)}>
+                <summary ref={title} onClick={(e) => (open ? settle(e.currentTarget) : reveal(e.currentTarget, toTop))}>
                     {name}
                 </summary>
                 {pinned && (
-                    <div className="head-picked" role="img" aria-label="Your pick">
-                        <span style={{ background: picked }} />
+                    <div className="head-picked">
+                        <span role="img" aria-label="Your pick" style={{ background: picked }} />
+                        {tools}
                     </div>
                 )}
                 {(open || !fresh) && children}

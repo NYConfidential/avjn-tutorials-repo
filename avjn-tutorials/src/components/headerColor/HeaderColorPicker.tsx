@@ -12,8 +12,9 @@ import {
 import { Dialog } from "../Dialog";
 import { Tag } from "../Tag";
 import { HoldSlider } from "./HoldSlider";
-import { type ChoiceBox, PaintEditor, Swatch } from "./PaintEditor";
+import { type ChoiceBox, PaintEditor } from "./PaintEditor";
 import { PRESETS } from "./presets";
+import { Swatch } from "./Swatch";
 import {
     BACK_GRADIENTS,
     joinBack,

@@ -91,7 +91,7 @@ describe("PaintEditor", () => {
         fireEvent.click(first("Shades of 3 Colors"));
         expect(now.paint.colors).toHaveLength(3);
         press("Color 2");
-        fireEvent.click(first("Your shades"));
+        fireEvent.click(first("Grays"));
         fireEvent.click(first(/ gradients$/));
         press("Reverse");
         fireEvent.click(first(/ gradients$/));

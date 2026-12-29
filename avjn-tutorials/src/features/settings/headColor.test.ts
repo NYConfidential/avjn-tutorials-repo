@@ -5,9 +5,7 @@ import {
     hexToShade,
     joinBack,
     joinParts,
-    PALETTE,
     parseCode,
-    shadesOf,
     shadeToHex,
     splitBack,
     splitParts,
@@ -142,15 +140,7 @@ describe("header color", () => {
         paintTheme("", "");
     });
 
-    it("offers shades from white to dark of the color at hand", () => {
-        const all = (scheme: "light" | "dark") => PALETTE[scheme].flatMap((group) => group.colors);
-        expect(all("light")).toContain("#ffffff");
-        expect(all("dark")).toContain("#000000");
-        expect(all("dark")).not.toContain("#ffffff");
-        const shades = shadesOf("#0f8a83");
-        expect(contrast(shades[0], "#ffffff")).toBeLessThan(1.2);
-        expect(contrast(shades[shades.length - 1], "#000000")).toBeLessThan(1.5);
-        expect(shades).toContain("#0f8a83");
+    it("keeps the gradient in use among its lighter and darker ones", () => {
         expect(variationsOf(["#cdeffd", "#d7f7e4"])).toContainEqual(["#cdeffd", "#d7f7e4"]);
     });
 
