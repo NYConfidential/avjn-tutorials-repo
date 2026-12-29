@@ -1,3 +1,4 @@
+import { Slider } from "./Slider";
 import type { ReactNode } from "react";
 
 interface Props {
@@ -18,28 +19,33 @@ interface Props {
     shown: string;
     /** The value as a screen reader says it, when that is more than what is written. */
     valueText?: string;
+    /** The default, marked on the slider; a double tap on the knob puts it back. */
+    usual?: number;
+    /** Puts the default back, where that takes more than setting `usual`. */
+    onReset?: () => void;
 }
 
 /** A slider with a button at each end that moves it one step, and its value written after it. */
 export function StepSlider(props: Props) {
     const { id, label, min, max, step, value, onChange, lessLabel, moreLabel, shown, valueText = shown } = props;
-    const { less = "\u2212", more = "+" } = props;
+    const { less = "\u2212", more = "+", usual, onReset } = props;
 
     return (
         <div className="size-control">
             <button type="button" aria-label={lessLabel} disabled={value <= min} onClick={() => onChange(value - step)}>
                 <span aria-hidden="true">{less}</span>
             </button>
-            <input
+            <Slider
                 id={id}
-                type="range"
-                aria-label={label}
+                label={label}
                 min={min}
                 max={max}
                 step={step}
                 value={value}
                 aria-valuetext={valueText}
-                onChange={(e) => onChange(Number(e.target.value))}
+                usual={usual}
+                onReset={onReset}
+                onChange={onChange}
             />
             <button type="button" aria-label={moreLabel} disabled={value >= max} onClick={() => onChange(value + step)}>
                 <span aria-hidden="true">{more}</span>

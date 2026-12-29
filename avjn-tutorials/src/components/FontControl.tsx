@@ -18,6 +18,8 @@ interface FontControlProps {
     max: number;
     step: number;
     onSize: (size: number) => void;
+    /** The default size, marked on the slider. 100% where not given. */
+    usualSize?: number;
     /** A second slider, for the badge's size apart from the text's. */
     badgeSize?: { value: number; onChange: (size: number) => void; sign: string };
     /** Whether its size and weight are the default ones. Left out where there is no default to show. */
@@ -35,7 +37,7 @@ const TITLE_EM = 0.88;
  */
 export function FontControl(props: FontControlProps) {
     const { title, badge, font, weight, onWeight, size, min, max, step, onSize, follows, onDefault } = props;
-    const { badgeSize } = props;
+    const { badgeSize, usualSize = 100 } = props;
     const id = useId();
     const shown = resolveWeight(font, weight);
     const look = { fontFamily: font.stack, fontWeight: shown.weight, WebkitTextStrokeWidth: shown.stroke };
@@ -84,6 +86,9 @@ export function FontControl(props: FontControlProps) {
                     step={step}
                     value={size}
                     onChange={onSize}
+                    usual={usualSize}
+                    // As the "Same as default" box does, where there is one: the weight goes back too.
+                    onReset={follows === undefined ? undefined : () => follows || onDefault?.()}
                     lessLabel={`Smaller ${title.toLowerCase()} size`}
                     moreLabel={`Larger ${title.toLowerCase()} size`}
                     less={"A\u2212"}
@@ -99,6 +104,7 @@ export function FontControl(props: FontControlProps) {
                         step={step}
                         value={badgeSize.value}
                         onChange={badgeSize.onChange}
+                        usual={100}
                         lessLabel={`Smaller ${title.toLowerCase()} badge size`}
                         moreLabel={`Larger ${title.toLowerCase()} badge size`}
                         less={<span className="badge-sign">{`${badgeSize.sign}\u2212`}</span>}

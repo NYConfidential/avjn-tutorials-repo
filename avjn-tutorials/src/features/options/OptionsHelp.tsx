@@ -78,7 +78,7 @@ function useEntries(scope: FontScopeId): Entry[] {
         "Takes back the changes on this tab that you haven\u2019t applied. If this tab has none, it takes back those on the other tabs.",
     ];
 
-    const setDefault: Entry = ["Set as default", "Saves this tab as your own starting point, and its sliders then read 100%."];
+    const setDefault: Entry = ["Set as default", "Saves this tab as your own starting point, and its sliders then read 100%. The mark on a slider is its default: tap the knob twice to go back to it."];
 
     // The buttons the Menu, Code and Contents tabs share.
     const buttons: Entry[] = [

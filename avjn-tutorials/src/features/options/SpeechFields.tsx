@@ -53,6 +53,7 @@ export function SpeechRateField() {
                     step={SPEECH_RATE_STEP}
                     value={rate}
                     onChange={set}
+                    usual={FACTORY_SPEECH_RATE}
                     lessLabel="Slower narration"
                     moreLabel="Faster narration"
                     shown={shown}
