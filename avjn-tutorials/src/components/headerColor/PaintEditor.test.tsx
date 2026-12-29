@@ -17,6 +17,8 @@ function open(start: Partial<Paint> = {}) {
         return (
             <PaintEditor
                 paint={paint}
+                value={paint.colors.join()}
+                onRevert={() => {}}
                 unset={false}
                 scheme="light"
                 box={{ open: true, onToggle, chosen: ["Light"], controls: null }}
