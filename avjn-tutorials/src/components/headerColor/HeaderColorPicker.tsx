@@ -146,6 +146,9 @@ export function HeaderColorPicker({ open, colors, onChange, pending, onApply, on
                         <button type="button" className={pending ? "reset-button primary" : "reset-button"} onClick={onApply}>
                             Apply
                         </button>
+                        <button type="button" className="reset-button" onClick={close}>
+                            Close
+                        </button>
                     </>
                 }
             >
@@ -201,7 +204,6 @@ function HeaderChoices({ value, back, scheme, box, onChange, onDelete }: Choices
                 box={box}
                 sample={<Sample value={value} back={back} scheme={scheme} />}
                 orderKey={`headers ${scheme}`}
-                applied={sampleGradient(value)}
                 onSlide={(colors) => set({ colors })}
                 notice={<MyThemes value={value} onApply={onChange} onDelete={onDelete} />}
                 onChange={(change) => {
@@ -295,7 +297,6 @@ function BackgroundChoices({ value, back, scheme, box, onChange }: ChoicesProps)
                 box={box}
                 sample={<Sample value={value} back={back} scheme={scheme} />}
                 orderKey={`background ${scheme}`}
-                applied={backStyle(back || plain, true).image || paint.colors[0]}
                 onSlide={(colors) => onChange(joinBack({ ...paint, colors }))}
                 notice={
                     hardToRead(back, dark) && (

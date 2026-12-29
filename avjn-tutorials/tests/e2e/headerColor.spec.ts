@@ -28,7 +28,7 @@ test("A theme color shows at once, can be applied and is kept", async ({ page })
     await picker.getByRole("button", { name: "Cancel" }).click();
     await expect.poll(headBg).toContain("#0f8a83");
     await picker.getByRole("button", { name: "Reset to white" }).click();
-    await picker.getByRole("button", { name: "Close", exact: true }).click();
+    await picker.getByRole("button", { name: "Close", exact: true }).last().click();
     await expect(picker).toBeHidden();
     await expect(options).toBeVisible();
     await expect.poll(headBg).toContain("#0f8a83");

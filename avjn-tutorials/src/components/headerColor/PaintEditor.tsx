@@ -19,8 +19,6 @@ interface PaintEditorProps {
     onChange: (change: Partial<Paint>) => void;
     /** The ready-made gradients that have names, of as many colors as asked, mirrored when asked. */
     themes: (count: 2 | 3, reversed: boolean) => SwatchItem[];
-    /** The pick as the app paints it. */
-    applied: string;
     /** Takes colors moved by a slider, which keeps the look they have. */
     onSlide: (colors: string[]) => void;
     /** Which part and theme is set up, so that each keeps its own order of swatches. */
@@ -67,7 +65,7 @@ const DIRECTIONS = [
 
 /** A color picker for a single color or a gradient of two or three. */
 export function PaintEditor(props: PaintEditorProps) {
-    const { paint, scheme, onChange, themes, applied, onSlide, orderKey } = props;
+    const { paint, scheme, onChange, themes, onSlide, orderKey } = props;
     const { unset, look, box, sample, notice, children } = props;
     const { place = "", size = 50 } = paint;
     const sizeId = useId();
@@ -277,7 +275,6 @@ export function PaintEditor(props: PaintEditorProps) {
                                 name={`Themes of ${count} Colors`}
                                 orderKey={`${orderKey} themes ${count}`}
                                 items={themes(count, reversed)}
-                                sample={applied}
                                 colors={stops}
                                 onSlide={onSlide}
                                 grid="head-wide head-titled"
@@ -289,7 +286,6 @@ export function PaintEditor(props: PaintEditorProps) {
                             {gradient && (
                                 <ColorGroup
                                     name={`Shades of ${count} Colors`}
-                                    picked={applied}
                                     className="head-gradients"
                                     tools={<ShadeSliders colors={stops} onChange={onSlide} />}
                                     toTop
@@ -336,7 +332,6 @@ export function PaintEditor(props: PaintEditorProps) {
                                                 onPick: () => onChange({ kind: solid ? "linear" : kind, colors: each }),
                                             };
                                         })}
-                                        sample={applied}
                                         colors={stops}
                                         onSlide={onSlide}
                                         grid="head-wide"
@@ -365,7 +360,6 @@ export function PaintEditor(props: PaintEditorProps) {
                                         pressed: current === each,
                                         onPick: () => setColor(each),
                                     }))}
-                                    sample={current}
                                     colors={[current]}
                                     onSlide={([next]) => setColor(next)}
                                     grid="head-colors"

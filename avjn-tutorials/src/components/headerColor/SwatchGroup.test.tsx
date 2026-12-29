@@ -40,7 +40,6 @@ function show(start = "#999999") {
                     pressed: color === each,
                     onPick: () => pick(each),
                 }))}
-                sample={color}
                 colors={[color]}
                 onSlide={([next]) => pick(next)}
                 grid="head-colors"

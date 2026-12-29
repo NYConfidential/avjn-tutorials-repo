@@ -23,7 +23,6 @@ function open(start: Partial<Paint> = {}) {
                 sample={<p>Sample</p>}
                 look={(colors) => colors[0]}
                 themes={() => []}
-                applied="#fff"
                 orderKey="test"
                 onSlide={() => {}}
                 onChange={(change) => {

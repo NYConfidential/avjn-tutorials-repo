@@ -57,7 +57,7 @@ function swatches(name: string) {
 }
 
 describe("HeaderColorPicker", () => {
-    it("has Reset to white, Cancel and Apply at the bottom, and the × takes back what wasn't applied", () => {
+    it("has Reset to white, Cancel, Apply and Close at the bottom, and Close and the × take back what wasn't applied", () => {
         const { onApply, onCancel, onClose } = open();
         expect(screen.getByRole("button", { name: "Light" })).toHaveAttribute("aria-pressed", "true");
         expect(screen.getByRole("button", { name: "Reset to white" })).toBeEnabled();
@@ -67,8 +67,9 @@ describe("HeaderColorPicker", () => {
         press("Cancel");
         expect(onCancel).toHaveBeenCalledTimes(1);
         expect(onClose).not.toHaveBeenCalled();
-        press("Close");
-        expect(onCancel).toHaveBeenCalledTimes(2);
+        // Both the × and Close.
+        screen.getAllByRole("button", { name: "Close" }).forEach((button) => fireEvent.click(button));
+        expect(onCancel).toHaveBeenCalledTimes(3);
         expect(onClose).toHaveBeenCalled();
     });
 
