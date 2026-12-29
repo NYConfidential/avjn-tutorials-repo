@@ -128,6 +128,11 @@ function useEntries(scope: FontScopeId): Entry[] {
                     "How thick the colored accent lines are, such as the top edge of a box that opens and the lines round the tabs of this window. They are 2 to 4 pixels until you move the slider, which gives them all one width.",
                 ],
                 [
+                    "Vertical gap",
+                    "The room above and below neighbouring headers, boxes and controls, from 0 to 20 pixels. Until moved, the app is spaced as designed. Reading text, code, menu rows and the app header keep their own spacing.",
+                ],
+                ["Horizontal gap", "The same between things that stand side by side. A row can still spread them wider."],
+                [
                     "Density",
                     "How tight buttons, boxes and menu rows are. Automatic sizes them for a finger on a touch screen and for a mouse elsewhere. Compact makes them smaller, Comfortable bigger. Custom shows a slider from 20% to 200%, where 100% is Automatic\u2019s size. It grows or shrinks everything on the screen, text, badges and this window included, as you move it; only the slider\u2019s own row keeps its size. The text sliders still work on top of it. Cancel, or choosing Automatic, sets it back; Automatic also returns the slider to 100%.",
                 ],

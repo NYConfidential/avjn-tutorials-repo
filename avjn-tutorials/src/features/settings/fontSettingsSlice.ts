@@ -32,13 +32,15 @@ export type CodeLines = "auto" | "wrap" | "scroll";
 
 export const CODE_LINES: readonly CodeLines[] = ["auto", "wrap", "scroll"];
 export const FACTORY_CODE_LINES: CodeLines = "auto";
-/** The width in pixels of the app's borders and of its thicker accent lines, set in Options. */
-export const LINE_MAX = 5;
-/** What the borders are drawn at until moved, 1. The accent lines have several widths, so theirs is null: as they are. */
-
-function normaliseLine<T>(raw: unknown, usual: T): number | T {
-    const value = Math.round(parseFloat(raw as string));
-    return value >= 0 && value < 6 ? value : usual;
+/**
+ * The widths in pixels set by Options > Application's Borders, Emphasis, Vertical gap and Horizontal gap sliders. One
+ * not moved is absent, and the style sheets are as they are; features/settings/lines.ts draws the rest.
+ */
+export interface Sizes {
+    borders?: number;
+    emphasis?: number;
+    gapY?: number;
+    gapX?: number;
 }
 
 /** How tight the controls and spacing are; "auto" goes by touch or mouse. */
@@ -223,9 +225,7 @@ export interface FontChoices {
     codeLines: CodeLines;
     /** Tighter or roomier controls and spacing, on the Application tab alone. */
     density: Density;
-    borders: number;
-    /** The accent lines' width, or null while each keeps its own. */
-    emphasis: number | null;
+    sizes: Sizes;
     /** Used while density is "custom". */
     densityScale: number;
     /** The Full screen button on code examples, on the Code tab alone. */
@@ -363,8 +363,7 @@ export const SETTINGS: Settings = {
     itemSizes: { tab: "menu", read: (raw) => normaliseHeaderSizes(raw.itemSizes) },
     itemWeights: { tab: "menu", read: (raw) => normaliseLevelWeights(raw.itemWeights) },
     code: { tab: "code", read: (raw) => normaliseOverrides("code", raw.code as FontOverrides | undefined) },
-    borders: { tab: "app", read: (raw) => normaliseLine(raw.borders, 1) },
-    emphasis: { tab: "app", read: (raw) => normaliseLine(raw.emphasis, null) },
+    sizes: { tab: "app", read: (raw) => ({ ...(raw.sizes as Sizes) }) },
     density: { tab: "app", read: (raw) => DENSITIES.find((value) => value === raw.density) ?? "auto" },
     densityScale: { tab: "app", read: (raw) => normaliseDensityScale(raw.densityScale) },
     codeLines: { tab: "code", read: (raw) => normaliseCodeLines(raw.codeLines) },
@@ -821,7 +820,7 @@ const fontSettingsSlice = createSlice({
             }
         },
         // Each slider holds to its own range, and what is saved is read through the normalise functions.
-        sizesChanged(state, action: PayloadAction<Partial<Pick<FontChoices, "borders" | "emphasis" | "densityScale">>>) {
+        sizesChanged(state, action: PayloadAction<Partial<Pick<FontChoices, "sizes" | "densityScale">>>) {
             Object.assign(state.current, action.payload);
         },
         densityChanged(state, action: PayloadAction<Density>) {

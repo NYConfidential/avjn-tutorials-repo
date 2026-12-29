@@ -23,7 +23,7 @@ import {
     type HeaderLevel,
     resolveGroup,
 } from "../settings/fontSettingsSlice";
-import { CODE_COMMENTS_LABELS, CODE_LINES_LABELS, DENSITY_LABELS, THEME_LABELS } from "./labels";
+import { CODE_COMMENTS_LABELS, CODE_LINES_LABELS, DENSITY_LABELS, SIZE_FIELDS, THEME_LABELS } from "./labels";
 
 export interface SettingChange {
     name: string;
@@ -81,8 +81,10 @@ export function settingChanges(before: FontLayers, after: FontLayers, voiceName:
     add("Show exercises", (l) => onOff(l.showExercises));
     add("Narration speed", (l) => `${Math.round(effectiveSpeechRate(l) * 100)}%`);
     add("Voice", (l) => voiceName(l.speechVoice));
-    add("Borders", (l) => `${l.borders} px`);
-    add("Emphasis", (l) => (l.emphasis === null ? "As designed" : `${l.emphasis} px`));
+    for (const { label, name } of SIZE_FIELDS) {
+        add(label, (l) => (l.sizes[name] === undefined ? "As designed" : `${l.sizes[name]} px`));
+    }
+
     add("Density", (l) => DENSITY_LABELS[l.density]);
     add("Custom density", (l) => `${l.densityScale}%`);
     add("Theme", (l) => THEME_LABELS[l.theme]);

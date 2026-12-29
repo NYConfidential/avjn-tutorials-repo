@@ -52,10 +52,10 @@ export function useApplyFontSettings() {
 
     useEffect(() => applyTheme(theme), [theme]);
 
-    // Automatic and unmoved lines are the stylesheets as they are, so lines.ts is loaded only once one is changed.
+    // Automatic and unmoved sliders are the stylesheets as they are, so lines.ts is loaded only once one is changed.
     useEffect(() => {
-        const { density, borders, emphasis } = layers;
-        if (density !== "auto" || borders !== 1 || emphasis !== null || document.documentElement.dataset.density) {
+        const { density, sizes } = layers;
+        if (density !== "auto" || Object.keys(sizes).length || document.documentElement.dataset.density) {
             void import("./lines").then(({ drawSizes }) => drawSizes(layers));
         }
     }, [layers]);

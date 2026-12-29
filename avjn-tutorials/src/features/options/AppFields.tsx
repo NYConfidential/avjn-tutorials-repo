@@ -10,7 +10,6 @@ import {
     DENSITY_SCALE_STEP,
     densityChanged,
     fontChanged,
-    LINE_MAX,
     scaleChanged,
     showExamplesChanged,
     showExercisesChanged,
@@ -25,7 +24,7 @@ import { ApiWaitField } from "./ApiWaitField";
 import { ChoiceGroup } from "./ChoiceGroup";
 import { CustomMark } from "./CustomMark";
 import { DefaultToggle, FontFields } from "./FontFields";
-import { DENSITY_LABELS, THEME_LABELS } from "./labels";
+import { DENSITY_LABELS, SIZE_FIELDS, THEME_LABELS } from "./labels";
 import { NarrationField } from "./NarrationField";
 import { OptionsHelp } from "./OptionsHelp";
 import { ScopeNote } from "./ScopeNote";
@@ -102,41 +101,43 @@ function ShowFields() {
     );
 }
 
-/** The width of the borders, and of the thicker accent lines. Only the Application tab has them. */
+/** The widths of lines and gaps. Only the Application tab has them: they are for the whole app. */
 function LineFields() {
     const dispatch = useAppDispatch();
-    const { borders, emphasis, base } = useAppSelector((state) => state.fontSettings.current);
-
-    const fields = [
-        {
-            label: "Borders",
-            value: borders,
-            usual: base.borders,
-            shown: `${borders}px`,
-            change: (value: number) => dispatch(sizesChanged({ borders: value })),
-            reset: () => dispatch(sizesChanged({ borders: base.borders })),
-            same: borders === base.borders,
-        },
-        {
-            label: "Emphasis",
-            // Untouched, the accent lines are 2 to 4 pixels: the slider stands in the middle of them.
-            value: emphasis ?? 3,
-            usual: base.emphasis,
-            shown: emphasis === null ? "2\u20134px" : `${emphasis}px`,
-            change: (value: number) => dispatch(sizesChanged({ emphasis: value })),
-            reset: () => dispatch(sizesChanged({ emphasis: base.emphasis })),
-            same: emphasis === base.emphasis,
-        },
-    ];
+    const sizes = useAppSelector((state) => state.fontSettings.current.sizes);
+    const base = useAppSelector((state) => state.fontSettings.current.base.sizes);
 
     return (
         <Tag name="LineFields">
             <>
-                {fields.map(({ label, value, shown, change, reset, same }) => (
-                    <LineField key={label} label={label} value={value} shown={shown} onChange={change}>
-                        <DefaultToggle checked={same} onCheck={reset} unmarked />
-                    </LineField>
-                ))}
+                {SIZE_FIELDS.map(({ label, name, max, start, unmoved, less, more }) => {
+                    const value = sizes[name];
+
+                    const set = (next: number | undefined) => {
+                        const moved = { ...sizes, [name]: next };
+
+                        if (next === undefined) {
+                            delete moved[name];
+                        }
+
+                        dispatch(sizesChanged({ sizes: moved }));
+                    };
+
+                    return (
+                        <LineField
+                            key={name}
+                            label={label}
+                            max={max}
+                            value={value ?? start}
+                            shown={value === undefined ? unmoved : `${value}px`}
+                            less={less}
+                            more={more}
+                            onChange={set}
+                        >
+                            <DefaultToggle checked={value === base[name]} onCheck={() => set(base[name])} unmarked />
+                        </LineField>
+                    );
+                })}
             </>
         </Tag>
     );
@@ -144,13 +145,16 @@ function LineFields() {
 
 interface LineFieldProps {
     label: string;
+    max: number;
+    less: string;
+    more: string;
     value: number;
     shown: string;
     onChange: (value: number) => void;
     children: ReactNode;
 }
 
-function LineField({ label, value, shown, onChange, children }: LineFieldProps) {
+function LineField({ label, max, less, more, value, shown, onChange, children }: LineFieldProps) {
     const id = useId();
 
     return (
@@ -162,12 +166,12 @@ function LineField({ label, value, shown, onChange, children }: LineFieldProps) 
             <StepSlider
                 id={id}
                 min={0}
-                max={LINE_MAX}
+                max={max}
                 step={1}
                 value={value}
                 onChange={onChange}
-                lessLabel={`Thinner ${label.toLowerCase()}`}
-                moreLabel={`Thicker ${label.toLowerCase()}`}
+                lessLabel={`${less} ${label.toLowerCase()}`}
+                moreLabel={`${more} ${label.toLowerCase()}`}
                 shown={shown}
             />
         </div>

@@ -1,4 +1,4 @@
-import { rewriteDeclarations } from "./lines";
+import { declare, rewriteDeclarations, rewriteSpaces } from "./lines";
 import { describe, expect, it } from "vitest";
 
 describe("rewriteDeclarations", () => {
@@ -20,5 +20,35 @@ describe("rewriteDeclarations", () => {
         const once = rewriteDeclarations("--control-height: 27px;");
         expect(once).toBe("--control-height: calc(27px + var(--grow, 0px));");
         expect(rewriteDeclarations(once)).toBe(once);
+    });
+});
+
+describe("rewriteSpaces", () => {
+    it("points gaps at the slider of their direction", () => {
+        expect(rewriteSpaces("gap: 6px 12px;")).toBe("gap: var(--gap-y, 6px) var(--gap-x, 12px);");
+        expect(rewriteSpaces("gap: var(--button-gap);")).toBe(
+            "gap: var(--frames-y, var(--button-gap)) var(--frames-x, var(--button-gap));",
+        );
+        expect(rewriteSpaces("column-gap: var(--space);")).toBe("column-gap: var(--gap-x, 5px);");
+    });
+
+    it("replaces the margins above and below a box, and only those", () => {
+        expect(rewriteSpaces("margin: 14px 0px 4px;")).toBe("margin: var(--gap-y, 14px) 0px var(--gap-y, 4px);");
+        expect(rewriteSpaces("margin-top: -1px; margin-left: auto;")).toBe("margin-top: -1px; margin-left: auto;");
+    });
+
+    it("leaves reading text alone, and does its work once", () => {
+        expect(rewriteSpaces("margin-bottom: 8px;", ".lesson-page p")).toBe("margin-bottom: 8px;");
+        const once = rewriteSpaces("gap: 8px;");
+        expect(rewriteSpaces(once)).toBe(once);
+    });
+});
+
+describe("declare", () => {
+    it("sets only what changed, leaving the rest of the rule alone", () => {
+        const set: string[][] = [];
+        const style = { setProperty: (name: string, value: string) => set.push([name, value]) };
+        declare(style as unknown as CSSStyleDeclaration, "font: inherit; gap: 8px;", "font: inherit; gap: var(--gap-y, 8px);");
+        expect(set).toEqual([["gap", "var(--gap-y, 8px)"]]);
     });
 });
