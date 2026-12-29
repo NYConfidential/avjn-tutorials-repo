@@ -748,6 +748,10 @@ const fontSettingsSlice = createSlice({
     name: "fontSettings",
     initialState: initialFontSettings,
     reducers: {
+        /** Changes that waited for Apply when the page was refreshed, back as they were (options/draft.ts). */
+        draftRestored(state, action: PayloadAction<FontLayers>) {
+            state.current = action.payload;
+        },
         themeChanged(state, action: PayloadAction<Theme>) {
             state.current.theme = action.payload;
         },
@@ -935,6 +939,7 @@ const fontSettingsSlice = createSlice({
 
 export const {
     themeChanged,
+    draftRestored,
     colorChanged,
     fontChanged,
     scaleChanged,

@@ -90,3 +90,29 @@ test("Close turns into Apply after a change, and back after OK or Cancel", async
     await footer.getByRole("button", { name: "Close" }).click();
     await expect(options).toBeHidden();
 });
+
+test("Refresh keeps the changes that wait for Apply, with Options open where it was", async ({ page }) => {
+    await openPlace(page, "2.1.1");
+    const header = page.getByRole("button", { name: "Options" }).first();
+
+    if (!(await header.isVisible())) {
+        await page.getByRole("button", { name: "App buttons" }).click();
+    }
+
+    await header.click();
+    const options = page.getByRole("dialog", { name: "Options" });
+    await options.getByRole("tab", { name: "Code" }).click();
+    await options.getByRole("tab", { name: "Application" }).click();
+    await options.getByRole("button", { name: "Smaller text size" }).click();
+    await deploy(page);
+    // A phone's window covers the page, so it has a copy of the bar; elsewhere the page's own stays in reach.
+    await page.getByRole("button", { name: "Refresh", exact: true }).last().click();
+
+    const size = options.getByLabel("Text font size", { exact: true });
+    await expect(size).toHaveValue("95");
+    await expect(page.getByRole("dialog", { name: "Update history" })).toHaveCount(0);
+
+    // Still only a preview: Cancel drops it.
+    await options.getByRole("button", { name: "Cancel" }).click();
+    await expect(size).toHaveValue("100");
+});
