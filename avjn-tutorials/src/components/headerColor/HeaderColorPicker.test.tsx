@@ -57,12 +57,12 @@ function swatches(name: string) {
 }
 
 describe("HeaderColorPicker", () => {
-    it("has Reset to white, Cancel, Apply and Close at the bottom, and Close and the × take back what wasn't applied", () => {
-        const { onApply, onCancel, onClose } = open();
+    it("has Reset to white, Cancel and Close at the bottom, and Close and the × take back what wasn't applied", () => {
+        const { onCancel, onClose } = open();
         expect(screen.getByRole("button", { name: "Light" })).toHaveAttribute("aria-pressed", "true");
         expect(screen.getByRole("button", { name: "Reset to white" })).toBeEnabled();
-        press("Apply");
-        expect(onApply).toHaveBeenCalled();
+        // Nothing to apply, so no Apply.
+        expect(screen.queryByRole("button", { name: "Apply" })).not.toBeInTheDocument();
         expect(onCancel).not.toHaveBeenCalled();
         press("Cancel");
         expect(onCancel).toHaveBeenCalledTimes(1);

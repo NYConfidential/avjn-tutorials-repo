@@ -183,12 +183,14 @@ export function HeaderColorPicker({ open, colors, onChange, pending, onApply, on
                         <button type="button" className="reset-button" onClick={onCancel}>
                             Cancel
                         </button>
-                        <button type="button" className={pending ? "reset-button primary" : "reset-button"} onClick={apply}>
-                            Apply
-                        </button>
                         <button type="button" className="reset-button" onClick={close}>
                             Close
                         </button>
+                        {pending && (
+                            <button type="button" className="reset-button primary apply-row" onClick={apply}>
+                                Apply
+                            </button>
+                        )}
                     </>
                 }
             >

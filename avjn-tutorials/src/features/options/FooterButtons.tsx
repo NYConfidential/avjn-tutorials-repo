@@ -24,7 +24,7 @@ interface FontDefaultsButtonsProps {
 
 /**
  * The bottom buttons of the Options window: two on top, and under them the rest, ending in Close, which turns into
- * Cancel and Apply once something changes. None is ever greyed out: one with nothing to do changes nothing. Cancel takes
+ * Cancel and Apply once something changes, Apply on a row of its own. None is ever greyed out: one with nothing to do changes nothing. Cancel takes
  * back the changes on the tab on screen, or every unapplied change where that tab has none. There are three levels of
  * defaults: the device's (Reset to system default, on the Application tab), the Application's (its Set as default) and
  * each part's own (its tab's Set as default). Reset to defaults goes back to the tab's own level and Reset to app
@@ -118,14 +118,27 @@ export function FontDefaultsButtons({ tab, onSetDefault, onApply, onClose }: Fon
                         Cancel
                     </button>
                 )}
-                <button
-                    type="button"
-                    className={pending ? "reset-button primary" : "reset-button"}
-                    title={pending ? "Keeps these settings, also the next time you open the app" : "Closes the Options window"}
-                    onClick={pending ? onApply : onClose}
-                >
-                    {pending ? "Apply" : "Close"}
-                </button>
+                {pending ? (
+                    <button
+                        key="apply"
+                        type="button"
+                        className="reset-button primary apply-row"
+                        title="Keeps these settings, also the next time you open the app"
+                        onClick={onApply}
+                    >
+                        Apply
+                    </button>
+                ) : (
+                    <button
+                        key="close"
+                        type="button"
+                        className="reset-button"
+                        title="Closes the Options window"
+                        onClick={onClose}
+                    >
+                        Close
+                    </button>
+                )}
             </>
         </Tag>
     );

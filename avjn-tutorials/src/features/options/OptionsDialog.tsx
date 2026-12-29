@@ -19,6 +19,7 @@ import { keepDraft, type OptionsDraft } from "./draft";
 import { FontSettingsPanel } from "./FontSettingsPanel";
 import { FontDefaultsButtons } from "./FooterButtons";
 import type { OptionsTab } from "./optionsTabs";
+import { useValueColumn } from "./useValueColumn";
 import { ViewerDialog } from "./ViewerDialog";
 import type { Viewer } from "./viewers";
 import { useEffect, useState } from "react";
@@ -45,6 +46,7 @@ export function OptionsDialog({ open, onClose, start }: OptionsDialogProps) {
     const applied = useAppSelector((state) => state.fontSettings.applied);
     const dispatch = useAppDispatch();
     const colorsPending = COLOR_KEYS.some((key) => colors[key] !== applied[key]);
+    useValueColumn(bodyOf(tabsSlot));
 
     // Changes not applied yet outlive a Refresh.
     useEffect(() => {
