@@ -2,6 +2,7 @@ import { Tag } from "../Tag";
 import { ColorGroup } from "./ColorGroup";
 import { COLOR_GROUPS } from "./colorGroups";
 import { ShadeArea } from "./ShadeArea";
+import { ShadeSliders } from "./ShadeSliders";
 import { Slider } from "./Slider";
 import { Swatch } from "./Swatch";
 import { SwatchGroup, type SwatchItem } from "./SwatchGroup";
@@ -11,13 +12,13 @@ import { type CSSProperties, Fragment, type ReactNode, useId, useState } from "r
 
 interface PaintEditorProps {
     paint: Paint;
+    /** Nothing is picked: the app's own white, which opens as a gradient. */
+    unset: boolean;
     /** The theme being set up, whose standard swatches are offered. */
     scheme: "light" | "dark";
     onChange: (change: Partial<Paint>) => void;
     /** The ready-made gradients that have names, of as many colors as asked, mirrored when asked. */
     themes: (count: 2 | 3, reversed: boolean) => SwatchItem[];
-    /** The pick as the app paints it. */
-    applied: string;
     /** Takes colors moved by a slider, which keeps the look they have. */
     onSlide: (colors: string[]) => void;
     /** Which part and theme is set up, so that each keeps its own order of swatches. */
@@ -43,6 +44,13 @@ export interface ChoiceBox {
     controls: ReactNode;
 }
 
+/** Where a radial gradient starts; the left one is the usual. */
+const STARTS = [
+    { place: "", label: "Left" },
+    { place: "m", label: "Middle" },
+    { place: "r", label: "Right" },
+] as const;
+
 const SHAPES = [
     { kind: "linear", label: "Linear" },
     { kind: "radial", label: "Radial" },
@@ -57,16 +65,18 @@ const DIRECTIONS = [
 
 /** A color picker for a single color or a gradient of two or three. */
 export function PaintEditor(props: PaintEditorProps) {
-    const { paint, scheme, onChange, themes, applied, onSlide, orderKey } = props;
-    const { look, box, sample, notice, children } = props;
+    const { paint, scheme, onChange, themes, onSlide, orderKey } = props;
+    const { unset, look, box, sample, notice, children } = props;
+    const { place = "", size = 50 } = paint;
+    const sizeId = useId();
     const { kind, angle, colors } = paint;
     const [at, setAt] = useState(0);
     const index = Math.min(at, colors.length - 1);
     const color = colors[index];
     const solid = kind === "solid";
     // Picking the same color twice leaves a gradient that stores as solid, so the choice of tab is kept here.
-    const [gradientChosen, setGradientChosen] = useState(!solid);
-    const gradient = gradientChosen || !solid;
+    const [gradientChosen, setGradientChosen] = useState<boolean>();
+    const gradient = gradientChosen ?? (unset || !solid);
     const stops = gradient && solid ? [color, color] : colors;
     const stop = Math.min(at, stops.length - 1);
     const angleId = useId();
@@ -91,6 +101,7 @@ export function PaintEditor(props: PaintEditorProps) {
 
     function setColor(next: string) {
         const all = stops.map((each, i) => (i === stop ? next : each));
+        setGradientChosen(gradient);
         // Headings of one color have no shape to keep; a second color gives them one.
         onChange({ kind: gradient && solid ? "linear" : kind, colors: gradient ? all : [next] });
     }
@@ -127,8 +138,8 @@ export function PaintEditor(props: PaintEditorProps) {
                     </summary>
                     {box.controls}
                     <div className="head-parts" role="group" aria-label="Kind">
-                        <Choice label="Solid" pressed={!gradient} onClick={toSolid} />
                         <Choice label="Gradient" pressed={gradient} onClick={toGradient} />
+                        <Choice label="Solid" pressed={!gradient} onClick={toSolid} />
                     </div>
                     {gradient && (
                         <>
@@ -142,33 +153,64 @@ export function PaintEditor(props: PaintEditorProps) {
                                     />
                                 ))}
                             </div>
-                            <div className="head-parts head-ways" role="group" aria-label="Direction">
-                                {DIRECTIONS.map((each) => (
-                                    <Choice
-                                        key={each.angle}
-                                        label={each.label}
-                                        name={each.name}
-                                        pressed={kind !== "radial" && angle === each.angle}
-                                        onClick={() => onChange({ kind: "linear", angle: each.angle, colors: stops })}
-                                    />
-                                ))}
-                            </div>
-                            {kind !== "radial" && (
-                                <div className="head-field">
-                                    <div className="head-label">
-                                        <label htmlFor={angleId}>Angle</label>
-                                        <output htmlFor={angleId}>{angle}&deg;</output>
+                            {kind === "radial" ? (
+                                <>
+                                    <div className="head-parts" role="group" aria-label="Start">
+                                        {STARTS.map((each) => (
+                                            <Choice
+                                                key={each.label}
+                                                label={each.label}
+                                                pressed={place === each.place}
+                                                onClick={() => onChange({ place: each.place, colors: stops })}
+                                            />
+                                        ))}
                                     </div>
-                                    <Slider
-                                        id={angleId}
-                                        min={0}
-                                        max={360}
-                                        step={5}
-                                        value={angle}
-                                        style={{ "--track": "var(--border)" } as CSSProperties}
-                                        onChange={(next) => onChange({ kind: "linear", angle: next, colors: stops })}
-                                    />
-                                </div>
+                                    <div className="head-field">
+                                        <div className="head-label">
+                                            <label htmlFor={sizeId}>Size</label>
+                                            <output htmlFor={sizeId}>{size}%</output>
+                                        </div>
+                                        <Slider
+                                            id={sizeId}
+                                            className="centered"
+                                            min={10}
+                                            max={90}
+                                            step={5}
+                                            value={size}
+                                            style={{ "--track": "var(--border)" } as CSSProperties}
+                                            onChange={(next) => onChange({ size: next, colors: stops })}
+                                        />
+                                    </div>
+                                </>
+                            ) : (
+                                <>
+                                    <div className="head-parts head-ways" role="group" aria-label="Direction">
+                                        {DIRECTIONS.map((each) => (
+                                            <Choice
+                                                key={each.angle}
+                                                label={each.label}
+                                                name={each.name}
+                                                pressed={angle === each.angle}
+                                                onClick={() => onChange({ kind: "linear", angle: each.angle, colors: stops })}
+                                            />
+                                        ))}
+                                    </div>
+                                    <div className="head-field">
+                                        <div className="head-label">
+                                            <label htmlFor={angleId}>Angle</label>
+                                            <output htmlFor={angleId}>{angle}&deg;</output>
+                                        </div>
+                                        <Slider
+                                            id={angleId}
+                                            min={0}
+                                            max={360}
+                                            step={5}
+                                            value={angle}
+                                            style={{ "--track": "var(--border)" } as CSSProperties}
+                                            onChange={(next) => onChange({ kind: "linear", angle: next, colors: stops })}
+                                        />
+                                    </div>
+                                </>
                             )}
                         </>
                     )}
@@ -233,17 +275,21 @@ export function PaintEditor(props: PaintEditorProps) {
                                 name={`Themes of ${count} Colors`}
                                 orderKey={`${orderKey} themes ${count}`}
                                 items={themes(count, reversed)}
-                                sample={applied}
                                 colors={stops}
                                 onSlide={onSlide}
                                 grid="head-wide head-titled"
                                 titled
                                 className="head-themed"
-                                startOpen={gradient && stops.length === count}
+                                startOpen={gradient && !unset && stops.length === count}
                                 fresh
                             />
                             {gradient && (
-                                <ColorGroup name={`Shades of ${count} Colors`} picked={applied} className="head-gradients">
+                                <ColorGroup
+                                    name={`Shades of ${count} Colors`}
+                                    className="head-gradients"
+                                    tools={<ShadeSliders colors={stops} onChange={onSlide} />}
+                                    toTop
+                                >
                                     <div className="head-themes head-mine" role="group" aria-label={`Shades of ${count} Colors`}>
                                         {variationsOf(ofCount(stops, count)).map((each, i) => (
                                             <Swatch
@@ -286,7 +332,6 @@ export function PaintEditor(props: PaintEditorProps) {
                                                 onPick: () => onChange({ kind: solid ? "linear" : kind, colors: each }),
                                             };
                                         })}
-                                        sample={applied}
                                         colors={stops}
                                         onSlide={onSlide}
                                         grid="head-wide"
@@ -315,7 +360,6 @@ export function PaintEditor(props: PaintEditorProps) {
                                         pressed: current === each,
                                         onPick: () => setColor(each),
                                     }))}
-                                    sample={current}
                                     colors={[current]}
                                     onSlide={([next]) => setColor(next)}
                                     grid="head-colors"

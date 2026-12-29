@@ -8,9 +8,7 @@ interface ColorGroupProps {
     className?: string;
     /** Makes what is inside anew at each opening, so that the groups in it start by what is in use then. */
     fresh?: boolean;
-    /** The pick in use, as a background: shown as a wide strip that stays under the title while the swatches scroll. */
-    picked?: string;
-    /** Controls held with the strip. */
+    /** Controls that stay under the title while the swatches scroll. */
     tools?: ReactNode;
     /** Whether opening it always brings its title up, so that all inside fits under it. */
     toTop?: boolean;
@@ -62,16 +60,15 @@ export function ColorGroup({
     startOpen = false,
     className = "head-group",
     fresh = false,
-    picked,
     tools,
     toTop = false,
     children,
 }: ColorGroupProps) {
     const [open, setOpen] = useState(startOpen);
     const title = useRef<HTMLElement>(null);
-    const pinned = picked !== undefined;
+    const pinned = tools !== undefined;
 
-    // The strip is held right under the title, whatever its height.
+    // The controls are held right under the title, whatever its height.
     useEffect(() => {
         const summary = title.current;
         if (!pinned || !summary) {
@@ -93,12 +90,7 @@ export function ColorGroup({
                 <summary ref={title} onClick={(e) => (open ? settle(e.currentTarget) : reveal(e.currentTarget, toTop))}>
                     {name}
                 </summary>
-                {pinned && (
-                    <div className="head-picked">
-                        <span role="img" aria-label="Your pick" style={{ background: picked }} />
-                        {tools}
-                    </div>
-                )}
+                {pinned && <div className="head-picked">{tools}</div>}
                 {(open || !fresh) && children}
             </details>
         </Tag>

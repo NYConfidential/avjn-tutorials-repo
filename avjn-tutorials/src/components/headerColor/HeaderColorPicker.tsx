@@ -37,6 +37,12 @@ interface HeaderColorPickerProps {
     colors: Pick<FontChoices, ColorKey>;
     /** Called at every change, so the page shows it at once. */
     onChange: (key: ColorKey, value: string) => void;
+    /** Whether the colors on screen differ from those last applied. */
+    pending: boolean;
+    /** Keeps the colors on screen. */
+    onApply: () => void;
+    /** Puts the colors last applied back. */
+    onCancel: () => void;
     onClose: () => void;
 }
 
@@ -49,7 +55,7 @@ const byName = (items: SwatchItem[]) => items.sort((a, b) => a.name.localeCompar
  * A window for the app's colors, set up separately for the light and the dark theme, each in two parts that don't touch
  * each other: the headings, with the accents that follow them, and the page background behind everything.
  */
-export function HeaderColorPicker({ open, colors, onChange, onClose }: HeaderColorPickerProps) {
+export function HeaderColorPicker({ open, colors, onChange, pending, onApply, onCancel, onClose }: HeaderColorPickerProps) {
     const [part, setPart] = useState<"headers" | "background">("headers");
     // The theme being set up; it starts with the one in use.
     const [scheme, setScheme] = useState<Scheme>(appScheme);
@@ -77,6 +83,12 @@ export function HeaderColorPicker({ open, colors, onChange, onClose }: HeaderCol
         onChange("backColor", "");
         onChange("headDark", "auto");
         onChange("backDark", "auto");
+    }
+
+    // What wasn't applied doesn't outlast the window.
+    function close() {
+        onCancel();
+        onClose();
     }
 
     const box = {
@@ -121,19 +133,20 @@ export function HeaderColorPicker({ open, colors, onChange, onClose }: HeaderCol
             <Dialog
                 open={open}
                 title="Theme color"
-                onClose={onClose}
+                onClose={close}
                 className="options header-color"
                 footer={
                     <>
-                        <button
-                            type="button"
-                            className="reset-button"
-                            disabled={(headers ? value : back) === ""}
-                            onClick={() => set(headers ? "head" : "back", "")}
-                        >
-                            {headers ? "Reset to White" : dark ? "Reset to Black" : "Reset to White"}
+                        <button type="button" className="reset-button" onClick={allWhite}>
+                            Reset to white
                         </button>
-                        <button type="button" className="reset-button" onClick={onClose}>
+                        <button type="button" className="reset-button" onClick={onCancel}>
+                            Cancel
+                        </button>
+                        <button type="button" className={pending ? "reset-button primary" : "reset-button"} onClick={onApply}>
+                            Apply
+                        </button>
+                        <button type="button" className="reset-button" onClick={close}>
                             Close
                         </button>
                     </>
@@ -186,11 +199,11 @@ function HeaderChoices({ value, back, scheme, box, onChange, onDelete }: Choices
         <Tag name="HeaderChoices">
             <PaintEditor
                 paint={parts}
+                unset={!value}
                 scheme={scheme}
                 box={box}
                 sample={<Sample value={value} back={back} scheme={scheme} />}
                 orderKey={`headers ${scheme}`}
-                applied={sampleGradient(value)}
                 onSlide={(colors) => set({ colors })}
                 notice={<MyThemes value={value} onApply={onChange} onDelete={onDelete} />}
                 onChange={(change) => {
@@ -279,11 +292,11 @@ function BackgroundChoices({ value, back, scheme, box, onChange }: ChoicesProps)
         <Tag name="BackgroundChoices">
             <PaintEditor
                 paint={paint}
+                unset={!back}
                 scheme={scheme}
                 box={box}
                 sample={<Sample value={value} back={back} scheme={scheme} />}
                 orderKey={`background ${scheme}`}
-                applied={backStyle(back || plain, true).image || paint.colors[0]}
                 onSlide={(colors) => onChange(joinBack({ ...paint, colors }))}
                 notice={
                     hardToRead(back, dark) && (
