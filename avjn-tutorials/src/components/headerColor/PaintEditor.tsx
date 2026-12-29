@@ -1,8 +1,9 @@
+import { Slider } from "../Slider";
 import { Tag } from "../Tag";
 import { ColorGroup } from "./ColorGroup";
 import { COLOR_GROUPS } from "./colorGroups";
 import { ShadeArea } from "./ShadeArea";
-import { Slider } from "./Slider";
+import { ShadeSliders } from "./ShadeSliders";
 import { Swatch } from "./Swatch";
 import { SwatchGroup, type SwatchItem } from "./SwatchGroup";
 import { SwatchSection } from "./SwatchSection";
@@ -11,13 +12,16 @@ import { type CSSProperties, Fragment, type ReactNode, useId, useState } from "r
 
 interface PaintEditorProps {
     paint: Paint;
+    /** The stored value, which Revert puts back. */
+    value: string;
+    onRevert: (value: string) => void;
+    /** Nothing is picked: the app's own white, which opens as a gradient. */
+    unset: boolean;
     /** The theme being set up, whose standard swatches are offered. */
     scheme: "light" | "dark";
     onChange: (change: Partial<Paint>) => void;
     /** The ready-made gradients that have names, of as many colors as asked, mirrored when asked. */
     themes: (count: 2 | 3, reversed: boolean) => SwatchItem[];
-    /** The pick as the app paints it. */
-    applied: string;
     /** Takes colors moved by a slider, which keeps the look they have. */
     onSlide: (colors: string[]) => void;
     /** Which part and theme is set up, so that each keeps its own order of swatches. */
@@ -30,8 +34,8 @@ interface PaintEditorProps {
     sample: ReactNode;
     /** A warning about this part, under the sample. */
     notice?: ReactNode;
-    /** Controls of this part alone, in the fine tuning at the end. */
-    children?: ReactNode;
+    /** Sliders of this part alone, first among those of Fine Tune. Each calls touch before it changes anything. */
+    children?: (touch: () => void) => ReactNode;
 }
 
 /** The collapsible box at the top, which holds every choice but the colors themselves. */
@@ -42,6 +46,13 @@ export interface ChoiceBox {
     chosen: string[];
     controls: ReactNode;
 }
+
+/** Where a radial gradient starts; the left one is the usual. */
+const STARTS = [
+    { place: "", label: "Left" },
+    { place: "m", label: "Middle" },
+    { place: "r", label: "Right" },
+] as const;
 
 const SHAPES = [
     { kind: "linear", label: "Linear" },
@@ -57,18 +68,23 @@ const DIRECTIONS = [
 
 /** A color picker for a single color or a gradient of two or three. */
 export function PaintEditor(props: PaintEditorProps) {
-    const { paint, scheme, onChange, themes, applied, onSlide, orderKey } = props;
-    const { look, box, sample, notice, children } = props;
+    const { paint, scheme, onChange, themes, onSlide, orderKey } = props;
+    const { unset, look, box, sample, notice, children, value, onRevert } = props;
+    const tuning = useTuning(value);
+    const { place = "", size = 50 } = paint;
+    const sizeId = useId();
     const { kind, angle, colors } = paint;
     const [at, setAt] = useState(0);
     const index = Math.min(at, colors.length - 1);
     const color = colors[index];
     const solid = kind === "solid";
     // Picking the same color twice leaves a gradient that stores as solid, so the choice of tab is kept here.
-    const [gradientChosen, setGradientChosen] = useState(!solid);
-    const gradient = gradientChosen || !solid;
+    const [gradientChosen, setGradientChosen] = useState<boolean>();
+    const gradient = gradientChosen ?? (unset || !solid);
     const stops = gradient && solid ? [color, color] : colors;
     const stop = Math.min(at, stops.length - 1);
+    // The gradient that Solid put away, for Gradient to bring back as it was left.
+    const [left, setLeft] = useState<Pick<Paint, "kind" | "colors" | "place" | "size"> & { at: number }>();
     const angleId = useId();
     const current = stops[stop];
     // Every ready-made gradient runs the other way while this is on, as does the one in use.
@@ -82,6 +98,10 @@ export function PaintEditor(props: PaintEditorProps) {
     const inUse =
         groups.find((group) => group.colors.some((each) => mirrored(each).join() === stops.join()))?.name ?? groups[0].name;
 
+    // One box is open at a time. At first it is the one holding what is in use: its list of themes, or else the
+    // gradients, or for a single color the colors.
+    const themed = gradient && !unset && themes(stops.length === 3 ? 3 : 2, reversed).some((each) => each.pressed);
+
     function reverse() {
         setReversed(!reversed);
         onChange({ kind: solid ? "linear" : kind, colors: [...stops].reverse() });
@@ -91,11 +111,16 @@ export function PaintEditor(props: PaintEditorProps) {
 
     function setColor(next: string) {
         const all = stops.map((each, i) => (i === stop ? next : each));
+        setGradientChosen(gradient);
         // Headings of one color have no shape to keep; a second color gives them one.
         onChange({ kind: gradient && solid ? "linear" : kind, colors: gradient ? all : [next] });
     }
 
     function toSolid() {
+        // One color twice is no gradient to bring back.
+        if (gradient) {
+            setLeft(solid ? undefined : { kind, colors: stops, place: paint.place, size: paint.size, at: stop });
+        }
         setGradientChosen(false);
         setAt(0);
         onChange({ kind: "solid", colors: [color] });
@@ -103,8 +128,11 @@ export function PaintEditor(props: PaintEditorProps) {
 
     function toGradient() {
         setGradientChosen(true);
-        setAt(1);
-        if (solid) {
+        setAt(left?.at ?? 1);
+        if (solid && left) {
+            const { kind, colors, place, size } = left;
+            onChange({ kind, colors, place, size });
+        } else if (solid) {
             // A second color a step away, so that the gradient shows at once.
             const [hue, saturation, lightness] = toNumbers(color, "hsl");
             // From the blues it steps back toward cyan, away from purple.
@@ -127,8 +155,8 @@ export function PaintEditor(props: PaintEditorProps) {
                     </summary>
                     {box.controls}
                     <div className="head-parts" role="group" aria-label="Kind">
-                        <Choice label="Solid" pressed={!gradient} onClick={toSolid} />
                         <Choice label="Gradient" pressed={gradient} onClick={toGradient} />
+                        <Choice label="Solid" pressed={!gradient} onClick={toSolid} />
                     </div>
                     {gradient && (
                         <>
@@ -142,33 +170,65 @@ export function PaintEditor(props: PaintEditorProps) {
                                     />
                                 ))}
                             </div>
-                            <div className="head-parts head-ways" role="group" aria-label="Direction">
-                                {DIRECTIONS.map((each) => (
-                                    <Choice
-                                        key={each.angle}
-                                        label={each.label}
-                                        name={each.name}
-                                        pressed={kind !== "radial" && angle === each.angle}
-                                        onClick={() => onChange({ kind: "linear", angle: each.angle, colors: stops })}
-                                    />
-                                ))}
-                            </div>
-                            {kind !== "radial" && (
-                                <div className="head-field">
-                                    <div className="head-label">
-                                        <label htmlFor={angleId}>Angle</label>
-                                        <output htmlFor={angleId}>{angle}&deg;</output>
+                            {kind === "radial" ? (
+                                <>
+                                    <div className="head-parts" role="group" aria-label="Start">
+                                        {STARTS.map((each) => (
+                                            <Choice
+                                                key={each.label}
+                                                label={each.label}
+                                                pressed={place === each.place}
+                                                onClick={() => onChange({ place: each.place, colors: stops })}
+                                            />
+                                        ))}
                                     </div>
-                                    <Slider
-                                        id={angleId}
-                                        min={0}
-                                        max={360}
-                                        step={5}
-                                        value={angle}
-                                        style={{ "--track": "var(--border)" } as CSSProperties}
-                                        onChange={(next) => onChange({ kind: "linear", angle: next, colors: stops })}
-                                    />
-                                </div>
+                                    <div className="head-field">
+                                        <div className="head-label">
+                                            <label htmlFor={sizeId}>Size</label>
+                                            <output htmlFor={sizeId}>{size}%</output>
+                                        </div>
+                                        <Slider
+                                            id={sizeId}
+                                            usual={50}
+                                            min={10}
+                                            max={90}
+                                            step={5}
+                                            value={size}
+                                            style={{ "--track": "var(--border)" } as CSSProperties}
+                                            onChange={(next) => onChange({ size: next, colors: stops })}
+                                        />
+                                    </div>
+                                </>
+                            ) : (
+                                <>
+                                    <div className="head-parts head-ways" role="group" aria-label="Direction">
+                                        {DIRECTIONS.map((each) => (
+                                            <Choice
+                                                key={each.angle}
+                                                label={each.label}
+                                                name={each.name}
+                                                pressed={angle === each.angle}
+                                                onClick={() => onChange({ kind: "linear", angle: each.angle, colors: stops })}
+                                            />
+                                        ))}
+                                    </div>
+                                    <div className="head-field">
+                                        <div className="head-label">
+                                            <label htmlFor={angleId}>Angle</label>
+                                            <output htmlFor={angleId}>{angle}&deg;</output>
+                                        </div>
+                                        <Slider
+                                            id={angleId}
+                                            min={0}
+                                            max={360}
+                                            step={5}
+                                            value={angle}
+                                            usual={90}
+                                            style={{ "--track": "var(--border)" } as CSSProperties}
+                                            onChange={(next) => onChange({ kind: "linear", angle: next, colors: stops })}
+                                        />
+                                    </div>
+                                </>
                             )}
                         </>
                     )}
@@ -222,86 +282,96 @@ export function PaintEditor(props: PaintEditorProps) {
                         )
                     }
                 >
-                    <ColorGroup name="Fine Tune" className="head-tune">
-                        <ShadeArea key={stop} value={stops[stop]} onChange={setColor} />
-                        <Numbers value={stops[stop]} onChange={setColor} />
-                        {children}
-                    </ColorGroup>
-                    {([3, 2] as const).map((count) => (
-                        <Fragment key={count}>
-                            <SwatchGroup
-                                name={`Themes of ${count} Colors`}
-                                orderKey={`${orderKey} themes ${count}`}
-                                items={themes(count, reversed)}
-                                sample={applied}
-                                colors={stops}
-                                onSlide={onSlide}
-                                grid="head-wide head-titled"
-                                titled
-                                className="head-themed"
-                                startOpen={gradient && stops.length === count}
-                                fresh
-                            />
-                            {gradient && (
-                                <ColorGroup name={`Shades of ${count} Colors`} picked={applied} className="head-gradients">
-                                    <div className="head-themes head-mine" role="group" aria-label={`Shades of ${count} Colors`}>
-                                        {variationsOf(ofCount(stops, count)).map((each, i) => (
-                                            <Swatch
-                                                key={i}
-                                                name={`Shade ${i + 1} of ${count} Colors`}
-                                                pressed={each.join() === stops.join()}
-                                                color={look(each)}
-                                                onClick={() => onChange({ kind: solid ? "linear" : kind, colors: each })}
-                                            />
-                                        ))}
-                                    </div>
-                                </ColorGroup>
-                            )}
-                        </Fragment>
-                    ))}
                     {gradient && (
                         <>
-                            <ColorGroup
-                                key={stops.length}
-                                name={`Gradients of ${stops.length} Colors`}
-                                className="head-gradients"
-                                startOpen
-                                fresh
-                            >
-                                {groups.map((group) => (
+                            {([3, 2] as const).map((count) => (
+                                <Fragment key={count}>
                                     <SwatchGroup
-                                        key={group.name}
-                                        name={group.name}
-                                        label={`${group.name} gradients`}
-                                        orderKey={`${orderKey} ${stops.length} ${group.name} gradients`}
-                                        items={group.colors.map((own) => {
-                                            const each = mirrored(own);
-
-                                            return {
-                                                id: own.join(),
-                                                name: each.join(" to "),
-                                                look: look(each),
-                                                colors: each,
-                                                pressed: each.join() === stops.join(),
-                                                onPick: () => onChange({ kind: solid ? "linear" : kind, colors: each }),
-                                            };
-                                        })}
-                                        sample={applied}
+                                        name={`Themes of ${count} Colors`}
+                                        orderKey={`${orderKey} themes ${count}`}
+                                        // A theme of one color, such as Blue, leaves this list where it is.
+                                        items={themes(count, reversed).map((each) => ({
+                                            ...each,
+                                            onPick: () => {
+                                                setGradientChosen(true);
+                                                each.onPick();
+                                            },
+                                        }))}
                                         colors={stops}
                                         onSlide={onSlide}
-                                        grid="head-wide"
-                                        className="head-group"
-                                        startOpen={group.name === inUse}
+                                        grid="head-wide head-titled"
+                                        titled
+                                        className="head-themed"
+                                        startOpen={themed && stops.length === count}
+                                        fresh
                                     />
-                                ))}
-                            </ColorGroup>
+                                    {stops.length === count && (
+                                        <ColorGroup
+                                            key={stops.length}
+                                            name={`Gradients of ${stops.length} Colors`}
+                                            className="head-gradients"
+                                            startOpen={!themed}
+                                            fresh
+                                        >
+                                            {groups.map((group) => (
+                                                <SwatchGroup
+                                                    key={group.name}
+                                                    name={group.name}
+                                                    label={`${group.name} gradients`}
+                                                    orderKey={`${orderKey} ${stops.length} ${group.name} gradients`}
+                                                    items={group.colors.map((own) => {
+                                                        const each = mirrored(own);
+
+                                                        return {
+                                                            id: own.join(),
+                                                            name: each.join(" to "),
+                                                            look: look(each),
+                                                            colors: each,
+                                                            pressed: each.join() === stops.join(),
+                                                            onPick: () =>
+                                                                onChange({ kind: solid ? "linear" : kind, colors: each }),
+                                                        };
+                                                    })}
+                                                    colors={stops}
+                                                    onSlide={onSlide}
+                                                    grid="head-wide"
+                                                    className="head-group"
+                                                    startOpen={group.name === inUse}
+                                                />
+                                            ))}
+                                        </ColorGroup>
+                                    )}
+                                    <ColorGroup
+                                        name={`Shades of ${count} Colors`}
+                                        className="head-gradients"
+                                        tools={<ShadeSliders colors={stops} onChange={onSlide} />}
+                                        toTop
+                                    >
+                                        <div
+                                            className="head-themes head-mine"
+                                            role="group"
+                                            aria-label={`Shades of ${count} Colors`}
+                                        >
+                                            {variationsOf(ofCount(stops, count)).map((each, i) => (
+                                                <Swatch
+                                                    key={i}
+                                                    name={`Shade ${i + 1} of ${count} Colors`}
+                                                    pressed={each.join() === stops.join()}
+                                                    color={look(each)}
+                                                    onClick={() => onChange({ kind: solid ? "linear" : kind, colors: each })}
+                                                />
+                                            ))}
+                                        </div>
+                                    </ColorGroup>
+                                </Fragment>
+                            ))}
                         </>
                     )}
                     <div className="head-solids">
                         <ColorGroup
                             name={gradient ? `Change Color ${stop + 1}` : "Change Your Color"}
                             className="head-change"
-                            startOpen
+                            startOpen={!gradient}
                         >
                             {COLOR_GROUPS.map((group) => (
                                 <SwatchGroup
@@ -315,7 +385,6 @@ export function PaintEditor(props: PaintEditorProps) {
                                         pressed: current === each,
                                         onPick: () => setColor(each),
                                     }))}
-                                    sample={current}
                                     colors={[current]}
                                     onSlide={([next]) => setColor(next)}
                                     grid="head-colors"
@@ -325,10 +394,72 @@ export function PaintEditor(props: PaintEditorProps) {
                             ))}
                         </ColorGroup>
                     </div>
+                    <ColorGroup name="Fine Tune" className="head-tune">
+                        <div className="head-box">
+                            <ShadeArea
+                                key={stop}
+                                value={stops[stop]}
+                                onChange={(next) => {
+                                    tuning.touch();
+                                    setColor(next);
+                                }}
+                            />
+                            <Numbers
+                                value={stops[stop]}
+                                onChange={(next) => {
+                                    tuning.touch();
+                                    setColor(next);
+                                }}
+                            />
+                            {children?.(tuning.touch)}
+                            <ShadeSliders
+                                key={`shade ${stop}`}
+                                full
+                                colors={[stops[stop]]}
+                                onChange={([next]) => {
+                                    tuning.touch();
+                                    setColor(next);
+                                }}
+                            />
+                            <button
+                                type="button"
+                                className="reset-button head-revert"
+                                disabled={tuning.before === undefined}
+                                onClick={() => {
+                                    onRevert(tuning.before!);
+                                    tuning.forget();
+                                }}
+                            >
+                                Revert
+                            </button>
+                        </div>
+                    </ColorGroup>
                 </SwatchSection>
             </>
         </Tag>
     );
+}
+
+/**
+ * What the value was before Fine Tune changed it, for as long as it stays as Fine Tune left it: a pick made anywhere
+ * else starts over.
+ */
+function useTuning(value: string) {
+    const [kept, setKept] = useState<{ before: string; from: string; after?: string }>();
+
+    // What a change gives is known only once it has been made.
+    if (kept && kept.after === undefined && value !== kept.from) {
+        setKept({ ...kept, after: value });
+    }
+
+    const current = kept && (kept.after === undefined || kept.after === value);
+    const before = current && kept.before !== value ? kept.before : undefined;
+
+    return {
+        before,
+        touch: () => setKept({ before: current ? kept.before : value, from: value }),
+        forget: () => setKept(undefined),
+    };
 }
 
 interface ChoiceProps {

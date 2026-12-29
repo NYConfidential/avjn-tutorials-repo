@@ -1,4 +1,8 @@
+import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { Tag } from "../../components/Tag";
+import { lazy, Suspense } from "react";
+
+const GoToBookmark = lazy(() => import("../bookmark/GoToBookmark"));
 
 interface Props {
     place: "top" | "bottom";
@@ -22,6 +26,13 @@ export function BulkActions({ place, onSetAll }: Props) {
                         Collapse all
                     </button>
                 </Tag>
+                {place === "top" && (
+                    <ErrorBoundary>
+                        <Suspense>
+                            <GoToBookmark />
+                        </Suspense>
+                    </ErrorBoundary>
+                )}
             </div>
         </Tag>
     );

@@ -33,12 +33,13 @@ export type CodeLines = "auto" | "wrap" | "scroll";
 export const CODE_LINES: readonly CodeLines[] = ["auto", "wrap", "scroll"];
 export const FACTORY_CODE_LINES: CodeLines = "auto";
 /**
- * The widths in pixels set by Options > Application's Borders, Emphasis, Vertical gap and Horizontal gap sliders. One
+ * The widths in pixels set by Options > Application's Borders, Emphasis, Shade, Vertical gap and Horizontal gap sliders. One
  * not moved is absent, and the style sheets are as they are; features/settings/lines.ts draws the rest.
  */
 export interface Sizes {
     borders?: number;
     emphasis?: number;
+    shade?: number;
     gapY?: number;
     gapX?: number;
 }
@@ -259,7 +260,7 @@ export interface FontChoices {
  */
 export interface FontLayers extends FontChoices {
     /**
-     * What "Set as default" saved and "Reset to defaults" goes back to; the factory settings until then. Its slider
+     * What the sliders' 100% stands for: the factory settings, or the device's size. Its slider
      * values are the real sizes that 100% stands for.
      */
     base: FontChoices;
@@ -574,8 +575,8 @@ export type DefaultTarget =
     { scope: FontScopeId; fields: readonly FontField[] } | { sizes: "headerSizes" | "itemSizes"; level: HeaderLevel };
 
 /**
- * Puts the target back to its default: what the tab's own "Set as default" saved, or the Application's value where the
- * tab saved none.
+ * Puts the target back to its default: what `base` holds, or the Application's value where it
+ * holds none.
  */
 function toDefault(layers: FontLayers, target: DefaultTarget) {
     if ("level" in target) {
@@ -686,16 +687,33 @@ function copyKeys(from: FontChoices, to: FontChoices, keys: readonly (keyof Font
     Object.assign(to, Object.fromEntries(keys.map((key) => [key, source[key]])));
 }
 
-/** Whether a tab shows anything other than its saved defaults, so "Set as default" would change something. */
+/**
+ * The parts once had defaults of their own. Their sizes become real ones, so that everything looks as it did, and the
+ * only thing a part's tab goes back to is the Application's.
+ */
+export function foldTabDefaults(layers: FontLayers): FontLayers {
+    const folded = copyLayers(layers);
+    const { base } = layers;
+    for (const key of ["headerSizes", "headerBadgeSizes", "itemSizes", "itemBadgeSizes"] as const) {
+        for (const level of HEADER_LEVELS) {
+            folded[key][level] = scaled(base[key][level], layers[key][level]);
+        }
+    }
+    folded.contentWidth = scaled(base.contentWidth, layers.contentWidth);
+    folded.rowSpacing = scaled(base.rowSpacing, layers.rowSpacing);
+    for (const tab of FONT_GROUP_IDS) {
+        copyKeys(factoryFontLayers, folded.base, TAB_KEYS[tab]);
+    }
+    return folded;
+}
+
+export const COLOR_KEYS: readonly ColorKey[] = ["headColor", "backColor", "headDark", "backDark"];
+
+/** Whether a tab shows anything other than what it resets to, so that its "Reset to Default" is lit. */
 export function differsFromBase(layers: FontLayers, tab: FontScopeId): boolean {
     const merged = { ...copyChoices(layers) };
     copyKeys(fromBase(layers.base), merged, TAB_KEYS[tab]);
     return !sameChoices(layers, merged);
-}
-
-/** Whether Reset to defaults would change anything. */
-export function sameAsBase(layers: FontLayers): boolean {
-    return sameChoices(layers, fromBase(layers.base));
 }
 
 interface ScopePayload<T> {
@@ -748,11 +766,25 @@ const fontSettingsSlice = createSlice({
     name: "fontSettings",
     initialState: initialFontSettings,
     reducers: {
+        /** Changes that waited for Apply when the page was refreshed, back as they were (options/draft.ts). */
+        draftRestored(state, action: PayloadAction<FontLayers>) {
+            state.current = action.payload;
+        },
         themeChanged(state, action: PayloadAction<Theme>) {
             state.current.theme = action.payload;
         },
         colorChanged(state, { payload: [key, value] }: PayloadAction<[ColorKey, string]>) {
             state.current[key] = key.startsWith("head") ? normaliseHeadColor(value) : normaliseBackColor(value, "");
+        },
+        /** The Theme Builder's Apply: keeps its colors, and leaves every other change waiting. */
+        colorsApplied(state) {
+            for (const saved of [state.applied, state.defaults]) {
+                copyKeys(state.current, saved, COLOR_KEYS);
+            }
+        },
+        /** The Theme Builder's Cancel and ×: back to the colors last applied. */
+        colorsDiscarded(state) {
+            copyKeys(state.applied, state.current, COLOR_KEYS);
         },
         // The new font simulates the chosen weight if it lacks it, so the weight is kept.
         fontChanged(state, action: PayloadAction<ScopePayload<string>>) {
@@ -875,70 +907,37 @@ const fontSettingsSlice = createSlice({
             copyKeys(state.applied, state.current, keys);
             copyKeys(state.applied.base, state.current.base, keys);
         },
-        /**
-         * "Set as default": what the tab shows becomes its default, and its sliders for sizes of its own read 100% from
-         * now on. It is saved at once, for that tab alone: the parts keep their differences from the Application.
-         */
-        baseSaved(state, action: PayloadAction<FontScopeId>) {
-            const tab = action.payload;
-            const current = state.current;
-            const next = copyChoices(current);
-            if (tab === "app") {
-                next.app.scale = effectiveScale(current, "app");
-                next.speechRate = effectiveSpeechRate(current);
-                // A size changed by hand is the user's own from now on, not the device's.
-                if (current.app.scale !== 100) {
-                    next.followSystemSize = false;
-                    current.followSystemSize = false;
-                }
-            }
-            if (tab === "menu") {
-                next.rowSpacing = effectiveRowSpacing(current);
-                for (const level of CONTENT_LEVELS) {
-                    next.itemSizes[level] = effectiveItemSize(current, level);
-                    next.itemBadgeSizes[level] = effectiveBadgeSize(current, "itemSizes", level);
-                }
-            }
-            if (tab === "content") {
-                next.contentWidth = effectiveWidth(current);
-                for (const level of HEADER_LEVELS) {
-                    next.headerSizes[level] = effectiveHeaderSize(current, level);
-                    next.headerBadgeSizes[level] = effectiveBadgeSize(current, "headerSizes", level);
-                }
-            }
-            copyKeys(next, current.base, TAB_KEYS[tab]);
-            copyKeys(fromBase(current.base), current, TAB_KEYS[tab]);
-            for (const saved of [state.applied, state.defaults]) {
-                copyKeys(current, saved, TAB_KEYS[tab]);
-                copyKeys(current.base, saved.base, TAB_KEYS[tab]);
-            }
-        },
-        /** "Reset to defaults" on a part's tab: back to what the tab's own "Set as default" saved, else Application. */
+        /** "Reset to Default" on a part's tab: everything on it follows the Application again. It waits for Apply. */
         tabBaseRestored(state, action: PayloadAction<FontGroupId>) {
-            copyKeys(fromBase(state.current.base), state.current, TAB_KEYS[action.payload]);
-        },
-        /**
-         * "Reset to app default", on a part's tab: everything on the tab follows the Application again, and the tab's own
-         * defaults are forgotten. Like any change, it waits for Apply.
-         */
-        appDefaultRestored(state, action: PayloadAction<FontGroupId>) {
             const keys = TAB_KEYS[action.payload];
             copyKeys(factoryFontLayers, state.current, keys);
             copyKeys(factoryFontLayers, state.current.base, keys);
         },
-        /** Shows the user's defaults on every tab. Like any change, it waits for Apply. */
-        baseRestored(state) {
-            restore(state, state.current.base);
+        /**
+         * "Reset to Global Default": every setting as built in, under the shared theme's heading color. Saved at once,
+         * so the screen asks first.
+         */
+        globalRestored(state, action: PayloadAction<string>) {
+            const global = copyChoices(factoryFontLayers);
+            global.headColor = normaliseHeadColor(action.payload);
+            global.headDark = action.payload ? global.headColor : "auto";
+            restore(state, global);
+            state.applied = copyLayers(state.current);
+            state.defaults = copyLayers(state.current);
         },
     },
 });
 
 export const {
     themeChanged,
+    draftRestored,
     colorChanged,
+    colorsApplied,
+    colorsDiscarded,
     fontChanged,
     scaleChanged,
     systemRestored,
+    globalRestored,
     weightChanged,
     contentWidthChanged,
     fitScreenChanged,
@@ -963,9 +962,6 @@ export const {
     defaultTicked,
     changesApplied,
     changesDiscarded,
-    baseSaved,
-    baseRestored,
-    appDefaultRestored,
     tabBaseRestored,
 } = fontSettingsSlice.actions;
 export default fontSettingsSlice.reducer;

@@ -1,6 +1,6 @@
 import { appStore, renderApp, stubLayout } from "../../test/content";
-import { showExamplesChanged } from "../settings/fontSettingsSlice";
-import { ApplyConfirmDialog, SetDefaultConfirmDialog } from "./ApplyConfirmDialog";
+import { codeWidthChanged, showExamplesChanged } from "../settings/fontSettingsSlice";
+import { ApplyConfirmDialog, ResetConfirmDialog } from "./ApplyConfirmDialog";
 import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -16,42 +16,49 @@ describe("ApplyConfirmDialog", () => {
     it.each([
         ["OK", true],
         ["Cancel", false],
-    ])("lists what will change; %s keeps or undoes it", (name, kept) => {
-        const store = changed();
-        const value = store.getState().fontSettings.current.showExamples;
+    ])("lists what will change on a part's tab; %s keeps or undoes it", (name, kept) => {
+        const store = appStore();
+        store.dispatch(codeWidthChanged(88));
         const onClose = vi.fn();
-        renderApp(<ApplyConfirmDialog open tab="app" onClose={onClose} />, store);
-        expect(screen.getByRole("listitem")).toHaveTextContent("Show examples:");
+        renderApp(<ApplyConfirmDialog open tab="code" onClose={onClose} />, store);
+        expect(screen.getByRole("listitem")).toHaveTextContent("Format code for:");
         fireEvent.click(screen.getByRole("button", { name }));
         expect(onClose).toHaveBeenCalled();
         const { current, applied } = store.getState().fontSettings;
-        expect(current.showExamples).toBe(kept ? value : !value);
-        expect(applied.showExamples).toBe(current.showExamples);
+        expect(current.codeWidth).toBe(kept ? 88 : 80);
+        expect(applied.codeWidth).toBe(current.codeWidth);
     });
 
-    it("says when only the defaults changed", () => {
-        renderApp(<ApplyConfirmDialog open tab="app" onClose={() => {}} />, appStore());
-        expect(screen.getByText(/Only your saved defaults/)).toBeInTheDocument();
+    it.each([
+        ["Apply", true],
+        ["Cancel", false],
+    ])("says on the Application tab that the whole app changes; %s", (name, saved) => {
+        const store = changed();
+        const value = store.getState().fontSettings.current.showExamples;
+        renderApp(<ApplyConfirmDialog open tab="app" onClose={() => {}} />, store);
+        expect(screen.getByRole("dialog", { name: "Apply to the Whole App?" })).toHaveTextContent("keep their own font");
+        fireEvent.click(screen.getByRole("button", { name }));
+        const { current, applied } = store.getState().fontSettings;
+        // Cancel only closes the question; the change still waits.
+        expect(current.showExamples).toBe(value);
+        expect(applied.showExamples).toBe(saved ? value : !value);
     });
 });
 
-describe("SetDefaultConfirmDialog", () => {
-    it("saves the tab's settings on OK", () => {
-        const store = changed();
-        const value = store.getState().fontSettings.current.showExamples;
+describe("ResetConfirmDialog", () => {
+    it.each([
+        ["Reset", 1],
+        ["Cancel", 0],
+    ])("asks first; %s", (name, times) => {
+        const onReset = vi.fn();
         const onClose = vi.fn();
-        renderApp(<SetDefaultConfirmDialog tab="app" onClose={onClose} />, store);
-        expect(screen.getByText(/keep their own font/)).toBeInTheDocument();
-        fireEvent.click(screen.getByRole("button", { name: "OK" }));
-        expect(store.getState().fontSettings.current.base.showExamples).toBe(value);
+        renderApp(
+            <ResetConfirmDialog open title="Reset to Default?" text="It all goes." onReset={onReset} onClose={onClose} />,
+            appStore(),
+        );
+        expect(screen.getByRole("dialog", { name: "Reset to Default?" })).toHaveTextContent("It all goes.");
+        fireEvent.click(screen.getByRole("button", { name }));
+        expect(onReset).toHaveBeenCalledTimes(times);
         expect(onClose).toHaveBeenCalled();
-    });
-
-    it("saves nothing on Cancel", () => {
-        const store = changed();
-        const base = store.getState().fontSettings.current.base;
-        renderApp(<SetDefaultConfirmDialog tab="menu" onClose={() => {}} />, store);
-        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-        expect(store.getState().fontSettings.current.base).toBe(base);
     });
 });

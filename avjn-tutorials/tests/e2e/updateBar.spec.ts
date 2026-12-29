@@ -35,7 +35,7 @@ test("the update bar stays above the Quiz window", async ({ page }) => {
     await expectBarAbove(page, ".practice-panel");
 });
 
-test("Set as default asks first", async ({ page }) => {
+test("a reset asks first", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Options" }).first().click();
     const options = page.getByRole("dialog", { name: "Options" });
@@ -44,13 +44,13 @@ test("Set as default asks first", async ({ page }) => {
     const size = options.getByLabel("Text font size", { exact: true });
     await expect(size).toHaveValue("95");
 
-    const question = page.getByRole("dialog", { name: "Set as default?" });
-    await options.getByRole("button", { name: "Set as default", exact: true }).click();
+    const question = page.getByRole("dialog", { name: "Reset to System Settings?" });
+    await options.getByRole("button", { name: "Reset to System Settings" }).click();
     await question.getByRole("button", { name: "Cancel" }).click();
     await expect(size).toHaveValue("95");
 
-    await options.getByRole("button", { name: "Set as default", exact: true }).click();
-    await question.getByRole("button", { name: "OK" }).click();
+    await options.getByRole("button", { name: "Reset to System Settings" }).click();
+    await question.getByRole("button", { name: "Reset" }).click();
     await expect(size).toHaveValue("100");
 });
 
@@ -65,22 +65,26 @@ test("Refresh opens the update history, which closes back to the page", async ({
     await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("Close turns into Apply after a change, and back after OK or Cancel", async ({ page }) => {
+test("Close turns into Apply after a change, and back after Apply or Cancel", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Options" }).first().click();
     const options = page.getByRole("dialog", { name: "Options" });
     const footer = options.locator(".dialog-footer");
-    const question = page.getByRole("dialog", { name: "Apply these settings?" });
+    const question = page.getByRole("dialog", { name: "Apply to the Whole App?" });
     const size = options.getByLabel("Text font size", { exact: true });
 
-    for (const answer of ["Cancel", "OK"]) {
-        await expect(footer.getByRole("button", { name: "Close" })).toBeVisible();
-        await options.getByRole("button", { name: "Smaller text size" }).click();
-        await expect(footer.getByRole("button", { name: "Cancel" })).toBeEnabled();
-        await footer.getByRole("button", { name: "Apply" }).click();
-        await question.getByRole("button", { name: answer }).click();
-        await expect(size).toHaveValue(answer === "OK" ? "95" : "100");
-    }
+    await expect(footer.getByRole("button", { name: "Close" })).toBeVisible();
+    await options.getByRole("button", { name: "Smaller text size" }).click();
+    await expect(footer.getByRole("button", { name: "Cancel" })).toBeEnabled();
+
+    // Cancel on the question only closes it; the change still waits.
+    await footer.getByRole("button", { name: "Apply" }).click();
+    await question.getByRole("button", { name: "Cancel" }).click();
+    await expect(size).toHaveValue("95");
+    await footer.getByRole("button", { name: "Apply" }).click();
+    await question.getByRole("button", { name: "Apply" }).click();
+    await expect(footer.getByRole("button", { name: "Close" })).toBeVisible();
+    await expect(size).toHaveValue("95");
 
     // Cancel in the bottom bar takes the change back without asking, and the window stays open.
     await options.getByRole("button", { name: "Smaller text size" }).click();
@@ -89,4 +93,30 @@ test("Close turns into Apply after a change, and back after OK or Cancel", async
 
     await footer.getByRole("button", { name: "Close" }).click();
     await expect(options).toBeHidden();
+});
+
+test("Refresh keeps the changes that wait for Apply, with Options open where it was", async ({ page }) => {
+    await openPlace(page, "2.1.1");
+    const header = page.getByRole("button", { name: "Options" }).first();
+
+    if (!(await header.isVisible())) {
+        await page.getByRole("button", { name: "App buttons" }).click();
+    }
+
+    await header.click();
+    const options = page.getByRole("dialog", { name: "Options" });
+    await options.getByRole("tab", { name: "Code" }).click();
+    await options.getByRole("tab", { name: "Application" }).click();
+    await options.getByRole("button", { name: "Smaller text size" }).click();
+    await deploy(page);
+    // A phone's window covers the page, so it has a copy of the bar; elsewhere the page's own stays in reach.
+    await page.getByRole("button", { name: "Refresh", exact: true }).last().click();
+
+    const size = options.getByLabel("Text font size", { exact: true });
+    await expect(size).toHaveValue("95");
+    await expect(page.getByRole("dialog", { name: "Update history" })).toHaveCount(0);
+
+    // Still only a preview: Cancel drops it.
+    await options.getByRole("button", { name: "Cancel" }).click();
+    await expect(size).toHaveValue("100");
 });

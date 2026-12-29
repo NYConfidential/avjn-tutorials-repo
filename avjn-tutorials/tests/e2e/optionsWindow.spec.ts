@@ -127,7 +127,8 @@ test("The Options window's own text grows with the Application font size", async
         dialog.getByRole("heading", { name: "Application", exact: true }),
         dialog.getByRole("tab", { name: "Menu" }),
         dialog.getByRole("button", { name: "Help" }),
-        dialog.getByRole("button", { name: "Reset to defaults" }),
+        // Close, or Cancel once there is something to apply.
+        dialog.locator(".dialog-footer").getByRole("button").first(),
     ];
 
     const size = () => Promise.all(texts.map((text) => text.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))));

@@ -40,9 +40,19 @@ const mix = (color: string, percent: number, base: string) => `color-mix(in srgb
 /** One value for the light theme and one for the dark; light-dark() picks by the color scheme where it is used. */
 const both = (light: string, dark: string) => `light-dark(${light},${dark})`;
 
-/** A gradient of either shape; a radial one spreads from near the top, or for a heading from its near end. */
-export const gradient = (radial: boolean, angle: string | number, stops: string[], from = "50% 20%") =>
-    radial ? `radial-gradient(circle at ${from},${stops})` : `linear-gradient(${angle}deg,${stops})`;
+/**
+ * A gradient of either shape. A radial one is told where it starts, "" for the left, "m" or "r", and then its size
+ * where that isn't 50, which spreads the colors just to the far corner.
+ */
+export function gradient(radial: string | undefined, angle: string | number, stops: string[], y: string) {
+    if (radial === undefined) {
+        return `linear-gradient(${angle}deg,${stops})`;
+    }
+    const [, place, size] = /^([mr]?)(\d*)/.exec(radial)!;
+    const spread = size ? stops.map((stop, i) => `${stop} ${(Number(size) * 2 * i) / (stops.length - 1)}%`) : stops;
+
+    return `radial-gradient(circle at ${place === "m" ? 50 : place ? 100 : 0}% ${y},${spread})`;
+}
 
 /** The ready-made themes' strength. */
 const SOFT_STRENGTH = 55;
@@ -71,6 +81,13 @@ export function saturate(color: string, vivid: number): string {
  * set above 50 deepens a soft, fading look too, up to the whole color at 100.
  */
 export function headGradient(value: string): string {
+    const { extra, angle, stops } = headStops(value);
+
+    return gradient(extra.find((part) => part[0] === "r")?.slice(1), angle, stops, "50%");
+}
+
+/** The gradient's colors, from its start to its end. */
+function headStops(value: string) {
     const [from, to, strength, fade, angle, ...extra] = value.split(",");
     const third = extra.find((part) => part.startsWith("#"));
     const vivid = vividOf(value);
@@ -101,7 +118,7 @@ export function headGradient(value: string): string {
         );
     });
 
-    return gradient(extra.includes("r"), angle, stops, "0% 50%");
+    return { extra, angle: angle!, stops };
 }
 
 /** The CSS variables a theme color replaces. The main color is the first of the value; see headColor.ts. */
@@ -113,9 +130,12 @@ export function themeVariables(value: string): Record<string, string> {
     const darkText = readable(main, DARK_PAGE, 10);
     const see = (light: number, dark: number) => both(mix(accent, light, "transparent"), mix(darkAccent, dark, "transparent"));
     const tint = (light: number, dark: number) => both(mix(main, light, "#fff"), mix(main, dark, DARK_PAGE));
+    const { stops } = headStops(value);
 
     return {
         "--head-bg": headGradient(value),
+        "--shade-from": stops[0]!,
+        "--shade-to": stops[stops.length - 1]!,
         "--accent": both(accent, darkAccent),
         "--accent-bg": see(10, 15),
         "--accent-border": see(45, 50),
@@ -206,7 +226,7 @@ export function backStyle(back: string, asPicked = false): { color: string; imag
     const stops = stopsOf(back).map((stop) => inBothThemes(stop, look));
     return {
         color: inBothThemes(pageColor(back), look),
-        image: stops.length > 1 ? gradient(kind === "radial", angle, stops) : "",
+        image: stops.length > 1 ? gradient(kind[0] === "r" ? kind.slice(6) : undefined, angle, stops, "20%") : "",
     };
 }
 

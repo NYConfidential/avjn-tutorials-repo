@@ -13,7 +13,7 @@ import {
     type FontScopeId,
     fontsFor,
 } from "../settings/fontSettingsSlice";
-import { isDefault } from "../settings/isDefault";
+import { defaultScale, isDefault } from "../settings/isDefault";
 import { CustomMark } from "./CustomMark";
 import { RowSpacingField } from "./MenuSliderFields";
 import { type CSSProperties, useId } from "react";
@@ -76,6 +76,7 @@ export function FontFields({ scope, values, onFont, onScale, onWeight }: FontFie
                                 max={FONT_SCALE_MAX}
                                 step={FONT_SCALE_STEP}
                                 onSize={onScale}
+                                usualSize={defaultScale(layers, scope)}
                                 follows={isDefault(layers, textTarget)}
                                 onDefault={() => dispatch(defaultTicked(textTarget))}
                             />
@@ -103,7 +104,7 @@ function FontPreview({ scope, values }: { scope: FontScopeId; values: FontGroupS
                         <div className="font-preview-heading" style={strong}>
                             Example
                         </div>
-                        <p>The quick brown fox jumps over the lazy dog. 0123456789</p>
+                        <p>This is the preview of the text affected by your settings.</p>
                     </div>
                 )}
                 {scope === "code" && (
@@ -117,7 +118,7 @@ function FontPreview({ scope, values }: { scope: FontScopeId; values: FontGroupS
                 )}
                 {scope === "content" && (
                     <div style={{ ...previewStyle, fontSize: `calc(16px * ${size})` }}>
-                        <p>Variables hold values your program works with. 0123456789</p>
+                        <p>This is the preview of the text affected by your settings.</p>
                     </div>
                 )}
             </div>

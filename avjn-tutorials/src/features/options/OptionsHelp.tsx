@@ -70,7 +70,7 @@ function useEntries(scope: FontScopeId): Entry[] {
     const fontNote = useCodeFontNote();
     const codeWidth = useAppSelector((state) => state.fontSettings.current.codeWidth);
 
-    const font: Entry = ["Font", "The typeface. \u201cSame as default\u201d goes back to your saved font."];
+    const font: Entry = ["Font", "The typeface. \u201cSame as default\u201d follows Application again."];
     const apply: Entry = ["Apply", "Keeps your changes. Until then you only see them as a preview."];
 
     const cancel: Entry = [
@@ -78,15 +78,14 @@ function useEntries(scope: FontScopeId): Entry[] {
         "Takes back the changes on this tab that you haven\u2019t applied. If this tab has none, it takes back those on the other tabs.",
     ];
 
-    const setDefault: Entry = ["Set as default", "Saves this tab as your own starting point, and its sliders then read 100%."];
-
     // The buttons the Menu, Code and Contents tabs share.
     const buttons: Entry[] = [
         apply,
         cancel,
-        setDefault,
-        ["Reset to defaults", "Goes back to that starting point."],
-        ["Reset to app default", "Makes the whole tab follow the Application tab again."],
+        [
+            "Reset to Default",
+            "Makes the whole tab the same as Application again; Apply keeps it. It is lit while the tab differs. The mark on a slider is its default: tap the knob twice to go back to it.",
+        ],
     ];
 
     const follows: Entry = ["Application tab", "Anything you haven\u2019t changed here follows it."];
@@ -128,6 +127,10 @@ function useEntries(scope: FontScopeId): Entry[] {
                     "How thick the colored accent lines are, such as the top edge of a box that opens and the lines round the tabs of this window. From 0 to 4 pixels; 2 is the default.",
                 ],
                 [
+                    "Shade",
+                    "How wide the shaded frame round every control is, from 0, none, to 8 pixels; 4 is the default. The gaps below are measured from its edge.",
+                ],
+                [
                     "Vertical gap",
                     "The room above and below neighbouring headers, boxes and controls, from 0 to 20 pixels; 5 is the default. Reading text, code, menu rows and the app header keep their own spacing.",
                 ],
@@ -137,22 +140,21 @@ function useEntries(scope: FontScopeId): Entry[] {
                     "How tight buttons, boxes and menu rows are. Automatic sizes them for a finger on a touch screen and for a mouse elsewhere. Compact makes them smaller, Comfortable bigger. Custom shows a slider from 20% to 200%, where 100% is Automatic\u2019s size. It grows or shrinks everything on the screen, text, badges and this window included, as you move it; only the slider\u2019s own row keeps its size. The text sliders still work on top of it. Cancel, or choosing Automatic, sets it back; Automatic also returns the slider to 100%.",
                 ],
                 ["Theme", "Light, dark, or the same as your device."],
-                ["Theme color", "The color of the headings and buttons."],
+                ["Theme Builder", "The color of the headings and buttons."],
                 ["Instructions", "The rules Claude follows for this app."],
                 ["Update history", "What changed in the app, newest first."],
                 ["Share app", "Sends the app\u2019s address."],
                 [
-                    "Reset to system default",
-                    "Puts every setting on every tab back to follow this device. It asks first. Set as default then saves your own starting point for the whole app.",
+                    "Reset to Global Default",
+                    "Goes back to the shared theme, with every other setting as built in. It asks first.",
                 ],
+                ["Reset to System Settings", "Removes every customization, so that the app follows this device. It asks first."],
                 apply,
                 cancel,
-                ["Set as default", "Makes this tab\u2019s settings the starting point for every tab, shown as 100%."],
-                ["Reset to defaults", "Shows your defaults on every tab. Apply keeps them."],
             ];
         case "menu":
             return [
-                ["Font", "The typeface of the menu. \u201cSame as default\u201d goes back to your saved font."],
+                ["Font", "The typeface of the menu. \u201cSame as default\u201d follows Application again."],
                 ["Row spacing", "The space between menu rows. Text and badges keep their size."],
                 [
                     "Title size, badge size and weight",
@@ -166,7 +168,7 @@ function useEntries(scope: FontScopeId): Entry[] {
                 [
                     "Font",
                     <Fragment key="text">
-                        The typeface of code, monospace only. {"\u201c"}Same as default{"\u201d"} goes back to your saved font.
+                        The typeface of code, monospace only. {"\u201c"}Same as default{"\u201d"} follows Application again.
                         {fontNote}
                     </Fragment>,
                 ],

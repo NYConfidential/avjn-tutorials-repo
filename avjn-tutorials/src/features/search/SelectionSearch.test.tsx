@@ -1,5 +1,6 @@
+import { OUTLINE, renderWithOutline } from "../../test/render";
 import { SelectionSearch } from "./SelectionSearch";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 let rect = { top: 200, bottom: 220, left: 100, width: 40 };
@@ -30,7 +31,7 @@ function select(text: string) {
 
 function show() {
     const onSearch = vi.fn();
-    render(
+    renderWithOutline(
         <>
             <main className="app-main">
                 <p>a value type</p>
@@ -46,11 +47,12 @@ function show() {
             <p>elsewhere on the page</p>
             <SelectionSearch onSearch={onSearch} />
         </>,
+        OUTLINE,
     );
     return onSearch;
 }
 
-const chip = () => screen.queryByRole("button", { name: "Search in app" });
+const chip = () => screen.queryByRole("button", { name: "Search in App" });
 
 describe("SelectionSearch", () => {
     it.each([
@@ -59,7 +61,7 @@ describe("SelectionSearch", () => {
     ])("searches for %j, saying whether it came from the menu", (text, fromMenu) => {
         const onSearch = show();
         select(text);
-        expect(chip()).toHaveStyle({ top: "226px" });
+        expect(chip()!.parentElement).toHaveStyle({ top: "226px" });
         fireEvent.pointerDown(chip()!);
         fireEvent.click(chip()!);
         expect(onSearch).toHaveBeenCalledWith(text, fromMenu);
@@ -92,6 +94,13 @@ describe("SelectionSearch", () => {
         rect = { top, bottom: top + 20, left: 100, width: 40 };
         show();
         select("a value type");
-        expect(chip()).toHaveStyle({ top: at });
+        expect(chip()!.parentElement).toHaveStyle({ top: at });
+    });
+
+    it("offers to bookmark what holds a selection in the lesson, and says so", () => {
+        show();
+        select("x");
+        fireEvent.click(screen.getByRole("button", { name: "Bookmark Subsection" }));
+        expect(screen.getByRole("status")).toHaveTextContent("Bookmarked M1");
     });
 });

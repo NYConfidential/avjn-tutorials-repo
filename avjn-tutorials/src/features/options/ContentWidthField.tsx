@@ -7,13 +7,14 @@ import {
     CONTENT_WIDTH_STEP,
     contentWidthChanged,
     effectiveWidth,
+    FACTORY_CONTENT_WIDTH,
     fitScreenChanged,
 } from "../settings/fontSettingsSlice";
 import { useId } from "react";
 
 /**
  * The width of the lesson column: text, headings, code boxes, quizzes and the Quizzes and Interview Questions pages.
- * Only the Contents tab has it, so it has no "Same as Application" switch; Reset to defaults on the Application tab takes it back to the saved default.
+ * Only the Contents tab has it, so it has no "Same as Application" switch; Reset to Default on its tab takes it back to the saved default.
  */
 export function ContentWidthField() {
     const dispatch = useAppDispatch();
@@ -44,6 +45,7 @@ export function ContentWidthField() {
                     step={CONTENT_WIDTH_STEP}
                     value={width}
                     onChange={set}
+                    usual={FACTORY_CONTENT_WIDTH}
                     lessLabel="Narrower lesson column"
                     moreLabel="Wider lesson column"
                     less={"\u2192\u2190"}
@@ -51,9 +53,7 @@ export function ContentWidthField() {
                     shown={`${width}%`}
                 />
                 <div className={`width-sample${fitScreen ? " fit" : ""}`} aria-label="Width preview" role="group">
-                    <p style={{ width: `${realWidth}%` }}>
-                        Variables hold values your program works with. Each one has a type, a name and a value.
-                    </p>
+                    <p style={{ width: `${realWidth}%` }}>This is the preview of the text affected by your settings.</p>
                 </div>
             </div>
         </Tag>

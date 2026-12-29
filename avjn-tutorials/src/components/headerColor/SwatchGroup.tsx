@@ -23,8 +23,6 @@ interface SwatchGroupProps {
     /** What its order is kept under. */
     orderKey?: string;
     items: SwatchItem[];
-    /** The pick as it is painted, shown on top. */
-    sample: string;
     /** The colors the sliders move. */
     colors: string[];
     onSlide: (colors: string[]) => void;
@@ -38,14 +36,13 @@ interface SwatchGroupProps {
 }
 
 /**
- * The one control of every group of colors and of themes: the pick on top with its Lightness and Saturation sliders,
+ * The one control of every group of colors and of themes: Lightness and Saturation sliders on top,
  * then the swatches, which a press and hold moves to another place, and Reset order.
  */
 export function SwatchGroup({
     name,
     orderKey = name,
     items,
-    sample,
     colors,
     onSlide,
     grid,
@@ -68,7 +65,6 @@ export function SwatchGroup({
             <ColorGroup
                 name={name}
                 className={className}
-                picked={sample}
                 startOpen={startOpen}
                 fresh={fresh}
                 toTop

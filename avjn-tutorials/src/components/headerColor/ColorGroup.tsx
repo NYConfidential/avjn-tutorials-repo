@@ -1,21 +1,25 @@
 import { Tag } from "../Tag";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 interface ColorGroupProps {
     name: string;
-    /** Whether it starts open: the group that holds what is in use. After that it opens and closes by hand alone. */
+    /** Whether it starts open: the group that holds what is in use, unless the box around it has been closed since. */
     startOpen?: boolean;
     className?: string;
     /** Makes what is inside anew at each opening, so that the groups in it start by what is in use then. */
     fresh?: boolean;
-    /** The pick in use, as a background: shown as a wide strip that stays under the title while the swatches scroll. */
-    picked?: string;
-    /** Controls held with the strip. */
+    /** Controls that stay under the title while the swatches scroll. */
     tools?: ReactNode;
     /** Whether opening it always brings its title up, so that all inside fits under it. */
     toTop?: boolean;
     children: ReactNode;
 }
+
+/**
+ * The level a box is drawn at. Boxes of one name open one at a time. A closed box closes every box inside it, and once
+ * it has been closed none of them opens by itself again.
+ */
+const Level = createContext({ name: "theme-color", shown: true, auto: true });
 
 /** Where a box's title is held: under the sample and the color buttons. */
 function heldAt(view: Element) {
@@ -25,15 +29,24 @@ function heldAt(view: Element) {
     );
 }
 
-/** Once the box has opened: brings its title up, under the sample and the color buttons, if it stands low. */
+/**
+ * Once the box has opened: brings its title up, under the sample and the color buttons, if it stands low, or if the box
+ * closing above it has carried it out of sight.
+ */
 function reveal(title: HTMLElement, always: boolean) {
     const view = title.closest(".dialog-body");
 
     requestAnimationFrame(() => {
-        const low = () => title.getBoundingClientRect().bottom > view!.getBoundingClientRect().top + view!.clientHeight * 0.6;
+        if (!view) {
+            return;
+        }
 
-        if (view && (always || low())) {
-            view.scrollBy({ top: title.getBoundingClientRect().top - heldAt(view) - 4 });
+        // The box, not its title, which is held in place while the box is scrolled through.
+        const from = title.parentElement!.getBoundingClientRect().top - heldAt(view);
+        const low = title.getBoundingClientRect().bottom > view.getBoundingClientRect().top + view.clientHeight * 0.6;
+
+        if (always || low || from < 0) {
+            view.scrollBy({ top: from - 4 });
         }
     });
 }
@@ -62,16 +75,33 @@ export function ColorGroup({
     startOpen = false,
     className = "head-group",
     fresh = false,
-    picked,
     tools,
     toTop = false,
     children,
 }: ColorGroupProps) {
-    const [open, setOpen] = useState(startOpen);
+    const level = useContext(Level);
+    const [open, setOpen] = useState(startOpen && level.auto);
+    const [closed, setClosed] = useState(!open);
     const title = useRef<HTMLElement>(null);
-    const pinned = picked !== undefined;
+    const [atStart] = useState(open);
 
-    // The strip is held right under the title, whatever its height.
+    // A box that takes another's place, as the gradients do when a color is added, was still inside its level with the
+    // old one, so the browser closed it: it opens again, unless a box of its level is open by now.
+    useLayoutEffect(() => {
+        const box = title.current!.parentElement as HTMLDetailsElement;
+
+        if (atStart && !box.ownerDocument.querySelector(`details[name="${level.name}"][open]`)) {
+            box.open = true;
+        }
+    }, [atStart, level.name]);
+    const pinned = tools !== undefined;
+    const inside = useId();
+
+    if (open && !level.shown) {
+        setOpen(false);
+    }
+
+    // The controls are held right under the title, whatever its height.
     useEffect(() => {
         const summary = title.current;
         if (!pinned || !summary) {
@@ -88,18 +118,33 @@ export function ColorGroup({
 
     return (
         <Tag name="ColorGroup">
-            <details className={`description ${className}`} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+            <details
+                className={`description ${className}`}
+                name={level.name}
+                open={open}
+                onToggle={(e) => {
+                    const now = e.currentTarget.open;
+                    setOpen(now);
+                    if (!now) {
+                        setClosed(true);
+                    }
+                }}
+            >
                 {/* Opened by hand near the bottom, it moves up so that what is inside is seen. */}
                 <summary ref={title} onClick={(e) => (open ? settle(e.currentTarget) : reveal(e.currentTarget, toTop))}>
                     {name}
                 </summary>
-                {pinned && (
-                    <div className="head-picked">
-                        <span role="img" aria-label="Your pick" style={{ background: picked }} />
-                        {tools}
-                    </div>
-                )}
-                {(open || !fresh) && children}
+                <Level value={{ name: inside, shown: open, auto: open && !closed }}>
+                    {pinned ? (
+                        // The sliders and what they move, as one box: a phone draws a line round it.
+                        <div className="head-box">
+                            <div className="head-picked">{tools}</div>
+                            {(open || !fresh) && children}
+                        </div>
+                    ) : (
+                        (open || !fresh) && children
+                    )}
+                </Level>
             </details>
         </Tag>
     );

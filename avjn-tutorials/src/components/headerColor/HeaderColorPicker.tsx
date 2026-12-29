@@ -1,4 +1,5 @@
 import "./headerColor.css";
+import { ResetConfirmDialog } from "../../features/options/ApplyConfirmDialog";
 import type { ColorKey, FontChoices } from "../../features/settings/fontSettingsSlice";
 import {
     backLook,
@@ -10,11 +11,12 @@ import {
     saturate,
 } from "../../features/settings/themePalette";
 import { Dialog } from "../Dialog";
+import { Slider } from "../Slider";
 import { Tag } from "../Tag";
-import { MyThemes } from "./MyThemes";
+import { MyThemes, type MyThemesProps } from "./MyThemes";
 import { type ChoiceBox, PaintEditor } from "./PaintEditor";
 import { PRESETS } from "./presets";
-import { Slider } from "./Slider";
+import { cached, loadShared, rememberChoice, type Shared } from "./sharedThemes";
 import type { SwatchItem } from "./SwatchGroup";
 import {
     BACK_GRADIENTS,
@@ -27,7 +29,7 @@ import {
     STANDARD,
     THEMES,
 } from "./themes";
-import { type CSSProperties, useId, useState } from "react";
+import { type CSSProperties, useEffect, useId, useState } from "react";
 
 type Scheme = "light" | "dark";
 
@@ -37,6 +39,12 @@ interface HeaderColorPickerProps {
     colors: Pick<FontChoices, ColorKey>;
     /** Called at every change, so the page shows it at once. */
     onChange: (key: ColorKey, value: string) => void;
+    /** Whether the colors on screen differ from those last applied. */
+    pending: boolean;
+    /** Keeps the colors on screen. */
+    onApply: () => void;
+    /** Puts the colors last applied back. */
+    onCancel: () => void;
     onClose: () => void;
 }
 
@@ -49,11 +57,17 @@ const byName = (items: SwatchItem[]) => items.sort((a, b) => a.name.localeCompar
  * A window for the app's colors, set up separately for the light and the dark theme, each in two parts that don't touch
  * each other: the headings, with the accents that follow them, and the page background behind everything.
  */
-export function HeaderColorPicker({ open, colors, onChange, onClose }: HeaderColorPickerProps) {
+export function HeaderColorPicker({ open, colors, onChange, pending, onApply, onCancel, onClose }: HeaderColorPickerProps) {
     const [part, setPart] = useState<"headers" | "background">("headers");
     // The theme being set up; it starts with the one in use.
     const [scheme, setScheme] = useState<Scheme>(appScheme);
     const [boxOpen, setBoxOpen] = useState(true);
+    // The reset being asked about, and kept while its window closes so that its words don't change.
+    const [asked, setAsked] = useState<"global" | "white">("white");
+    const [asking, setAsking] = useState(false);
+    // The themes every device shows, read again each time the window opens.
+    const [shared, setShared] = useState<Shared>(cached);
+    const globalTheme = shared.themes.find((theme) => theme.id === shared.global);
     const headers = part === "headers";
     const dark = scheme === "dark";
     const { headColor, backColor, headDark, backDark } = colors;
@@ -77,6 +91,49 @@ export function HeaderColorPicker({ open, colors, onChange, onClose }: HeaderCol
         onChange("backColor", "");
         onChange("headDark", "auto");
         onChange("backDark", "auto");
+    }
+
+    useEffect(() => {
+        if (!open) return;
+        let current = true;
+        void loadShared().then((next) => current && setShared(next));
+        return () => {
+            current = false;
+        };
+    }, [open]);
+
+    /** The "G" theme's headings, in both the light and the dark theme. */
+    function takeGlobal(value: string) {
+        onChange("headColor", value);
+        onChange("headDark", value);
+        // The dark theme keeps the background it showed.
+        if (backDark === "auto") {
+            onChange("backDark", darkPartner(backColor));
+        }
+    }
+
+    /** "Reset to Global": the "G" theme's headings on the usual background, in both themes. */
+    function resetToGlobal(value: string) {
+        allWhite();
+        onChange("headColor", value);
+        onChange("headDark", value);
+    }
+
+    function ask(which: "global" | "white") {
+        setAsked(which);
+        setAsking(true);
+    }
+
+    // What the window keeps also says whether this device follows the "G" theme from now on.
+    function apply() {
+        rememberChoice(headColor, headDark, pending);
+        onApply();
+    }
+
+    // What wasn't applied doesn't outlast the window.
+    function close() {
+        onCancel();
+        onClose();
     }
 
     const box = {
@@ -118,52 +175,79 @@ export function HeaderColorPicker({ open, colors, onChange, onClose }: HeaderCol
 
     return (
         <Tag name="HeaderColorPicker">
-            <Dialog
-                open={open}
-                title="Theme color"
-                onClose={onClose}
-                className="options header-color"
-                footer={
-                    <>
-                        <button
-                            type="button"
-                            className="reset-button"
-                            disabled={(headers ? value : back) === ""}
-                            onClick={() => set(headers ? "head" : "back", "")}
-                        >
-                            {headers ? "Reset to White" : dark ? "Reset to Black" : "Reset to White"}
-                        </button>
-                        <button type="button" className="reset-button" onClick={onClose}>
-                            Close
-                        </button>
-                    </>
-                }
-            >
-                {open && (
-                    <div data-scheme={scheme}>
-                        {headers ? (
-                            <HeaderChoices
-                                key={scheme}
-                                value={value}
-                                back={back}
-                                scheme={scheme}
-                                box={box}
-                                onChange={(next) => set("head", next)}
-                                onDelete={allWhite}
-                            />
-                        ) : (
-                            <BackgroundChoices
-                                key={scheme}
-                                value={value}
-                                back={back}
-                                scheme={scheme}
-                                box={box}
-                                onChange={(next) => set("back", next)}
-                            />
-                        )}
-                    </div>
-                )}
-            </Dialog>
+            <>
+                <Dialog
+                    open={open}
+                    title="Theme Builder"
+                    onClose={close}
+                    className="options header-color"
+                    footer={
+                        <>
+                            {globalTheme && (
+                                <button type="button" className="reset-button" onClick={() => ask("global")}>
+                                    Reset to Global
+                                </button>
+                            )}
+                            <button type="button" className="reset-button" onClick={() => ask("white")}>
+                                Reset to White
+                            </button>
+                            {pending ? (
+                                <>
+                                    <button type="button" className="reset-button bottom-left" onClick={onCancel}>
+                                        Cancel
+                                    </button>
+                                    <button type="button" className="reset-button primary bottom-right" onClick={apply}>
+                                        Apply
+                                    </button>
+                                </>
+                            ) : (
+                                <button type="button" className="reset-button bottom-right" onClick={close}>
+                                    Close
+                                </button>
+                            )}
+                        </>
+                    }
+                >
+                    {open && (
+                        <div data-scheme={scheme}>
+                            {headers ? (
+                                <HeaderChoices
+                                    key={scheme}
+                                    value={value}
+                                    back={back}
+                                    scheme={scheme}
+                                    box={box}
+                                    onChange={(next) => set("head", next)}
+                                    onDelete={allWhite}
+                                    shared={shared}
+                                    onShared={setShared}
+                                    onGlobal={takeGlobal}
+                                />
+                            ) : (
+                                <BackgroundChoices
+                                    key={scheme}
+                                    value={value}
+                                    back={back}
+                                    scheme={scheme}
+                                    box={box}
+                                    onChange={(next) => set("back", next)}
+                                />
+                            )}
+                        </div>
+                    )}
+                </Dialog>
+                <ResetConfirmDialog
+                    open={open && asking}
+                    title={asked === "global" ? "Reset to Global?" : "Reset to White?"}
+                    text={
+                        asked === "global"
+                            ? "Headings go back to the G theme and the background to white, in light and dark. Nothing is saved until you tap Apply."
+                            : "Everything turns white, in light and dark. Nothing is saved until you tap Apply."
+                    }
+                    onReset={() => (asked === "global" && globalTheme ? resetToGlobal(globalTheme.value) : allWhite())}
+                    onClose={() => setAsking(false)}
+                />
+            </>
         </Tag>
     );
 }
@@ -176,7 +260,9 @@ interface ChoicesProps {
     onChange: (value: string) => void;
 }
 
-function HeaderChoices({ value, back, scheme, box, onChange, onDelete }: ChoicesProps & { onDelete: () => void }) {
+type ThemesProps = Pick<MyThemesProps, "onDelete" | "shared" | "onShared" | "onGlobal">;
+
+function HeaderChoices({ value, back, scheme, box, onChange, ...themes }: ChoicesProps & ThemesProps) {
     const parts = splitParts(value);
     const set = (change: Partial<typeof parts>) => onChange(joinParts({ ...parts, ...change }));
     const [first] = parts.colors;
@@ -186,13 +272,15 @@ function HeaderChoices({ value, back, scheme, box, onChange, onDelete }: Choices
         <Tag name="HeaderChoices">
             <PaintEditor
                 paint={parts}
+                value={value}
+                onRevert={onChange}
+                unset={!value}
                 scheme={scheme}
                 box={box}
                 sample={<Sample value={value} back={back} scheme={scheme} />}
                 orderKey={`headers ${scheme}`}
-                applied={sampleGradient(value)}
                 onSlide={(colors) => set({ colors })}
-                notice={<MyThemes value={value} onApply={onChange} onDelete={onDelete} />}
+                notice={<MyThemes value={value} onApply={onChange} {...themes} />}
                 onChange={(change) => {
                     // A color picked by hand shows as picked: a ready-made theme's soft, fading look is let go.
                     // The same colors the other way round (Reverse) are no new pick.
@@ -246,22 +334,35 @@ function HeaderChoices({ value, back, scheme, box, onChange, onDelete }: Choices
                     ])
                 }
             >
-                <AmountField
-                    label="Strength"
-                    min={0}
-                    value={parts.vivid ?? 50}
-                    track={`linear-gradient(90deg, ${[0, 50, 100].map((vivid) => saturate(first, vivid))})`}
-                    thumb={saturate(first, parts.vivid ?? 50)}
-                    onChange={(vivid) => set({ vivid })}
-                />
-                <AmountField
-                    label="Fade to the end"
-                    min={0}
-                    value={parts.fade}
-                    track={`linear-gradient(90deg, ${last}, var(--bg))`}
-                    thumb={last}
-                    onChange={(fade) => set({ fade })}
-                />
+                {(touch) => (
+                    <>
+                        <AmountField
+                            label="Fade to end"
+                            min={0}
+                            usual={0}
+                            // White, with nothing picked, has nothing to fade: it starts at none.
+                            value={value ? parts.fade : 0}
+                            track={`linear-gradient(90deg, ${last}, var(--bg))`}
+                            thumb={last}
+                            onChange={(fade) => {
+                                touch();
+                                set({ fade });
+                            }}
+                        />
+                        <AmountField
+                            label="Strength"
+                            min={0}
+                            usual={50}
+                            value={parts.vivid ?? 50}
+                            track={`linear-gradient(90deg, ${[0, 50, 100].map((vivid) => saturate(first, vivid))})`}
+                            thumb={saturate(first, parts.vivid ?? 50)}
+                            onChange={(vivid) => {
+                                touch();
+                                set({ vivid });
+                            }}
+                        />
+                    </>
+                )}
             </PaintEditor>
         </Tag>
     );
@@ -279,11 +380,13 @@ function BackgroundChoices({ value, back, scheme, box, onChange }: ChoicesProps)
         <Tag name="BackgroundChoices">
             <PaintEditor
                 paint={paint}
+                value={back}
+                onRevert={onChange}
+                unset={!back}
                 scheme={scheme}
                 box={box}
                 sample={<Sample value={value} back={back} scheme={scheme} />}
                 orderKey={`background ${scheme}`}
-                applied={backStyle(back || plain, true).image || paint.colors[0]}
                 onSlide={(colors) => onChange(joinBack({ ...paint, colors }))}
                 notice={
                     hardToRead(back, dark) && (
@@ -362,13 +465,14 @@ function Sample({ value, back, scheme }: { value: string; back: string; scheme: 
 interface AmountFieldProps {
     label: string;
     min: number;
+    usual: number;
     value: number;
     track: string;
     thumb: string;
     onChange: (value: number) => void;
 }
 
-function AmountField({ label, min, value, track, thumb, onChange }: AmountFieldProps) {
+function AmountField({ label, min, usual, value, track, thumb, onChange }: AmountFieldProps) {
     const id = useId();
 
     return (
@@ -384,6 +488,7 @@ function AmountField({ label, min, value, track, thumb, onChange }: AmountFieldP
                     max={100}
                     step={5}
                     value={value}
+                    usual={usual}
                     style={{ "--track": track, "--thumb": thumb } as CSSProperties}
                     onChange={onChange}
                 />

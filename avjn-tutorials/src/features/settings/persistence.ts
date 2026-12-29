@@ -4,6 +4,7 @@ import {
     effectiveScale,
     everyLevel,
     factoryFontLayers,
+    foldTabDefaults,
     FONT_FIELDS,
     FONT_GROUP_IDS,
     type FontChoices,
@@ -94,11 +95,11 @@ function parseLayers(raw: StoredLayers | undefined): FontLayers {
     }
     const layers = { ...choices, base };
     if (!raw?.differences) {
-        return toDifferences(foldMenuText(layers));
+        return foldTabDefaults(toDifferences(foldMenuText(layers)));
     }
     readDifferences(layers, raw);
     readDifferences(layers.base, raw.base);
-    return layers;
+    return foldTabDefaults(layers);
 }
 
 /** Saved differences as they are: they may be below zero, and aren't sizes or weights to be snapped to a slider. */

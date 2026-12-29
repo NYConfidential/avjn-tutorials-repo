@@ -1,5 +1,5 @@
 import {
-    baseSaved,
+    changesApplied,
     defaultTicked,
     effectiveBadgeSize,
     effectiveHeaderSize,
@@ -58,7 +58,7 @@ describe("levels cascade from the Application settings", () => {
             headerScaleChanged({ level: "module", value: 120 }),
         );
 
-        const moved = [scaleChanged({ scope: "app", value: 110 }), weightChanged({ scope: "app", value: 500 }), baseSaved("app")];
+        const moved = [scaleChanged({ scope: "app", value: 110 }), weightChanged({ scope: "app", value: 500 }), changesApplied()];
         const { current } = moved.reduce(reducer, changed);
 
         expect(effectiveScale(current, "code")).toBe(130);
@@ -76,8 +76,8 @@ describe("levels cascade from the Application settings", () => {
         expect(effectiveHeaderWeight(back.current, "topic")).toBe(700);
     });
 
-    it("makes every level follow again on Reset to system default", () => {
-        const state = run(itemScaleChanged({ level: "section", value: 80 }), baseSaved("menu"), systemRestored(100));
+    it("makes every level follow again on Reset to System Settings", () => {
+        const state = run(itemScaleChanged({ level: "section", value: 80 }), systemRestored(100));
 
         expect(itemFollows(state.current, "section")).toBe(true);
     });
@@ -129,9 +129,9 @@ describe("the one badge size saved before each level had its own", () => {
 });
 
 describe("Same as default", () => {
-    it("is unticked by a different value, and ticking it goes back to the tab's own default", () => {
+    it("is unticked by a different value, and ticking it goes back to the Application's", () => {
         const target = { scope: "content", fields: ["scale", "weight"] } as const;
-        const saved = run(scaleChanged({ scope: "content", value: 80 }), baseSaved("content"));
+        const saved = run(scaleChanged({ scope: "app", value: 80 }), changesApplied());
         expect(isDefault(saved.current, target)).toBe(true);
 
         const changed = reducer(saved, scaleChanged({ scope: "content", value: 120 }));

@@ -39,25 +39,16 @@ describe("OptionsDialog", () => {
         const { store } = open();
         fireEvent.click(screen.getByRole("checkbox", { name: "Show examples" }));
         press("Apply");
-        const confirm = screen.getByRole("dialog", { name: "Apply these settings?" });
-        fireEvent.click(within(confirm).getByRole("button", { name: "OK" }));
+        const confirm = screen.getByRole("dialog", { name: "Apply to the Whole App?" });
+        fireEvent.click(within(confirm).getByRole("button", { name: "Apply" }));
         const { current, applied } = store.getState().fontSettings;
         expect(applied.showExamples).toBe(current.showExamples);
-        expect(screen.queryByRole("dialog", { name: "Apply these settings?" })).not.toBeInTheDocument();
-    });
-
-    it("asks before Set as default", () => {
-        open();
-        fireEvent.click(screen.getByRole("checkbox", { name: "Show examples" }));
-        press("Set as default");
-        const confirm = screen.getByRole("dialog", { name: "Set as default?" });
-        fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
-        expect(screen.queryByRole("dialog", { name: "Set as default?" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("dialog", { name: "Apply to the Whole App?" })).not.toBeInTheDocument();
     });
 
     it("opens the color picker and the other windows beside it", () => {
         open();
-        press("Theme color");
+        press("Theme Builder");
         press("Pick");
         press("Done");
         expect(screen.queryByText("Pick")).not.toBeInTheDocument();
