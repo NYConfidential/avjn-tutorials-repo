@@ -17,6 +17,9 @@ watchForUpdate();
 // Before the first render, so a chosen theme doesn't show the other one first.
 applyTheme(store.getState().fontSettings.current.theme)();
 
+// The owner's default colors, for a device that picked none of its own; after the first screen, as the frames are.
+void import("./components/headerColor/sharedThemes").then((themes) => themes.followGlobal(store));
+
 // The frames around buttons are decoration, so they load after the first screen's own styles.
 void import("./components/buttonFrames.css");
 

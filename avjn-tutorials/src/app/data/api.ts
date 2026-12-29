@@ -4,7 +4,7 @@ import { tutorial } from "../tutorials";
 import { startWaiting, usingStatic } from "./apiWait";
 import type { ListedTutorial } from "./types";
 
-const API_URL = "https://avjn-tutorials-api-fsa9c5ckbdgmeeez.centralus-01.azurewebsites.net/api";
+export const API_URL = "https://avjn-tutorials-api-fsa9c5ckbdgmeeez.centralus-01.azurewebsites.net/api";
 /** The free web app and database both sleep when unused, and waking them can take over a minute. */
 const PATIENT_TIMEOUT_MS = 120_000;
 /** After no answer, a server error or "too many calls", the files are used for this long without asking. */
