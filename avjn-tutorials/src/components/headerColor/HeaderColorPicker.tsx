@@ -10,11 +10,11 @@ import {
     saturate,
 } from "../../features/settings/themePalette";
 import { Dialog } from "../Dialog";
+import { Slider } from "../Slider";
 import { Tag } from "../Tag";
 import { MyThemes } from "./MyThemes";
 import { type ChoiceBox, PaintEditor } from "./PaintEditor";
 import { PRESETS } from "./presets";
-import { Slider } from "./Slider";
 import type { SwatchItem } from "./SwatchGroup";
 import {
     BACK_GRADIENTS,
@@ -262,6 +262,7 @@ function HeaderChoices({ value, back, scheme, box, onChange, onDelete }: Choices
                 <AmountField
                     label="Strength"
                     min={0}
+                    usual={50}
                     value={parts.vivid ?? 50}
                     track={`linear-gradient(90deg, ${[0, 50, 100].map((vivid) => saturate(first, vivid))})`}
                     thumb={saturate(first, parts.vivid ?? 50)}
@@ -270,6 +271,7 @@ function HeaderChoices({ value, back, scheme, box, onChange, onDelete }: Choices
                 <AmountField
                     label="Fade to the end"
                     min={0}
+                    usual={0}
                     value={parts.fade}
                     track={`linear-gradient(90deg, ${last}, var(--bg))`}
                     thumb={last}
@@ -375,13 +377,14 @@ function Sample({ value, back, scheme }: { value: string; back: string; scheme: 
 interface AmountFieldProps {
     label: string;
     min: number;
+    usual: number;
     value: number;
     track: string;
     thumb: string;
     onChange: (value: number) => void;
 }
 
-function AmountField({ label, min, value, track, thumb, onChange }: AmountFieldProps) {
+function AmountField({ label, min, usual, value, track, thumb, onChange }: AmountFieldProps) {
     const id = useId();
 
     return (
@@ -397,6 +400,7 @@ function AmountField({ label, min, value, track, thumb, onChange }: AmountFieldP
                     max={100}
                     step={5}
                     value={value}
+                    usual={usual}
                     style={{ "--track": track, "--thumb": thumb } as CSSProperties}
                     onChange={onChange}
                 />

@@ -44,6 +44,7 @@ export function CodeWidthField() {
                     step={CODE_WIDTH_STEP}
                     value={width}
                     onChange={set}
+                    usual={baseWidth}
                     lessLabel="Format code for fewer characters a line"
                     moreLabel="Format code for more characters a line"
                     shown={`${percent}%`}

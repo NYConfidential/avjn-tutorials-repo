@@ -13,6 +13,7 @@ import fontSettingsReducer, {
     effectiveScale,
     type FontField,
     type FontLayers,
+    type FontScopeId,
     type HeaderLevel,
     resolveGroup,
 } from "./fontSettingsSlice";
@@ -43,6 +44,13 @@ export function isDefault(layers: FontLayers, target: DefaultTarget): boolean {
     };
 
     return fields.every((field) => shown(layers, field) === shown(reset, field));
+}
+
+/** Where a tab's text size slider stands by default. */
+export function defaultScale(layers: FontLayers, scope: FontScopeId): number {
+    const state = { current: layers, applied: layers, defaults: layers };
+    const reset = fontSettingsReducer(state, defaultTicked({ scope, fields: ["scale"] })).current;
+    return scope === "app" ? reset.app.scale : resolveGroup(reset, scope).scale;
 }
 
 export function headerFollows(layers: FontLayers, level: HeaderLevel): boolean {

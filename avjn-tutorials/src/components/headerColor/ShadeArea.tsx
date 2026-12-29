@@ -1,5 +1,5 @@
+import { Slider } from "../Slider";
 import { Tag } from "../Tag";
-import { Slider } from "./Slider";
 import { hexToShade, HUE_MAX, hueOf, type Shade, shadeToHex } from "./themes";
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useState } from "react";
 

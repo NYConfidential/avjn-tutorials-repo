@@ -134,6 +134,7 @@ function LineFields() {
                             shown={`${value}px`}
                             less={less}
                             more={more}
+                            usual={usual}
                             onChange={set}
                         >
                             <DefaultToggle checked={value === usual} onCheck={() => set(usual)} unmarked />
@@ -151,12 +152,13 @@ interface LineFieldProps {
     less: string;
     more: string;
     value: number;
+    usual: number;
     shown: string;
     onChange: (value: number) => void;
     children: ReactNode;
 }
 
-function LineField({ label, max, less, more, value, shown, onChange, children }: LineFieldProps) {
+function LineField({ label, max, less, more, value, usual, shown, onChange, children }: LineFieldProps) {
     const id = useId();
 
     return (
@@ -171,6 +173,7 @@ function LineField({ label, max, less, more, value, shown, onChange, children }:
                 max={max}
                 step={1}
                 value={value}
+                usual={usual}
                 onChange={onChange}
                 lessLabel={`${less} ${label.toLowerCase()}`}
                 moreLabel={`${more} ${label.toLowerCase()}`}
@@ -220,6 +223,7 @@ function DensityField() {
                             step={DENSITY_SCALE_STEP}
                             value={scale}
                             onChange={resize}
+                            usual={baseScale}
                             lessLabel="Smaller everything"
                             moreLabel="Bigger everything"
                             shown={`${scale}%`}
