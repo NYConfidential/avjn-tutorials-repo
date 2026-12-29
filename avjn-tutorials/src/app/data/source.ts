@@ -1,4 +1,5 @@
 import { readStored, store } from "../storage";
+import { TUTORIALS } from "../tutorials";
 
 /**
  * Where content comes from: the API, which reads the database (the default), or the site's JSON files (static). The front
@@ -14,7 +15,12 @@ const STORAGE_KEY = "tutorial:data-source";
 const PARAM = "source";
 
 export function apiChosen(): boolean {
-    const asked = new URLSearchParams(window.location.search).get(PARAM);
+    const params = new URLSearchParams(window.location.search);
+    if (TUTORIALS.some((entry) => entry.staticOnly && entry.id === params.get("tutorial"))) {
+        return false;
+    }
+
+    const asked = params.get(PARAM);
 
     if (asked === "api" || asked === "static") {
         store(STORAGE_KEY, asked);

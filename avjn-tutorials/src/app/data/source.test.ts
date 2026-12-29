@@ -16,6 +16,15 @@ describe("the content's source", () => {
         expect(apiChosen()).toBe(true);
     });
 
+    it("keeps the JSON-only tutorial independent of the saved API choice", () => {
+        localStorage.setItem("tutorial:data-source", "api");
+        window.history.replaceState(null, "", "/?tutorial=chatgpt&source=api");
+        expect(apiChosen()).toBe(false);
+        expect(localStorage.getItem("tutorial:data-source")).toBe("api");
+        window.history.replaceState(null, "", "/");
+        expect(apiChosen()).toBe(true);
+    });
+
     it("lets the address win, and keeps what it says", () => {
         window.history.replaceState(null, "", "/?source=static");
         expect(apiChosen()).toBe(false);

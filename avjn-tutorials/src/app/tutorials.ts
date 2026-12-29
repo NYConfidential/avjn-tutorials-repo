@@ -16,6 +16,8 @@ export interface Tutorial {
     codeLanguage: string;
     /** Each topic has its own quiz and interview questions, in place of the module's Quizzes and Interview pages. */
     topicPractice?: boolean;
+    /** Published as JSON without a corresponding database tutorial. */
+    staticOnly?: boolean;
     /** Wording for the "Discuss with Claude" prompts. */
     prompts: {
         /** Who the reader is and what they are studying. */

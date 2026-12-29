@@ -3,6 +3,7 @@ import { askApiAgain } from "../../app/data/apiWait";
 import { tutorialListFromJson } from "../../app/data/json";
 import { apiChosen, chooseSource } from "../../app/data/source";
 import type { ListedTutorial } from "../../app/data/types";
+import { TUTORIALS } from "../../app/tutorials";
 import { useEffect, useState } from "react";
 
 /** Where the list on screen came from: the files, or the API. */
@@ -54,7 +55,10 @@ export function useTutorialList(): TutorialList {
     const waiting = answer === "failed" ? "api-failed" : "asking-api";
 
     return {
-        tutorials: fromApi ? answer : tutorialListFromJson,
+        tutorials: fromApi
+            ? [...answer.filter((entry) => !TUTORIALS.some((local) => local.staticOnly && local.id === entry.id)),
+                  ...TUTORIALS.filter((entry) => entry.staticOnly)]
+            : tutorialListFromJson,
         source: !useApi ? "files" : fromApi ? "api" : waiting,
         useApi,
         setUseApi: choose,

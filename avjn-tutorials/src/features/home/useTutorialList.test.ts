@@ -29,7 +29,8 @@ describe("useTutorialList", () => {
         expect(result.current.tutorials.length).toBeGreaterThan(1);
 
         await waitFor(() => expect(result.current.source).toBe("api"));
-        expect(result.current.tutorials).toEqual(listed);
+        expect(result.current.tutorials.map((entry) => entry.id)).toEqual(["csharp", "chatgpt"]);
+        expect(result.current.tutorials[0]).toEqual(listed[0]);
     });
 
     it("stays with the files' list when the API fails", async () => {

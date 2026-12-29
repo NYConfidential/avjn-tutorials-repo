@@ -1,4 +1,5 @@
 import { loadTutorialListPatiently } from "../../app/data/api";
+import { TUTORIALS } from "../../app/tutorials";
 
 /** The last answer, kept so the API isn't asked on every visit: asking wakes the free database. */
 const STORAGE_KEY = "tutorial:sync-check:2";
@@ -59,6 +60,7 @@ async function ask(): Promise<SyncAnswer> {
     // An API that sends no fingerprints at all can't tell, which is not the same as being behind.
     const behind = listed.some((t) => t.contentHash !== undefined)
         ? Object.entries(__CONTENT_HASHES__)
+              .filter(([id]) => !TUTORIALS.some((entry) => entry.id === id && entry.staticOnly))
               .filter(([id, hash]) => listed.find((t) => t.id === id)?.contentHash !== hash)
               .map(([id]) => id)
         : [];
