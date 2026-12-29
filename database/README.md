@@ -102,6 +102,10 @@ After a sync writes to Azure, it restarts the API (`avjn-tutorials-api`), which 
 az webapp restart --resource-group avjn-tutorials_group --name avjn-tutorials-api
 ```
 
+## The API's rights
+
+The API's user, `avjn-tutorials-api`, reads the `content` tables. `migrations/005-api-theme-rights.sql` lets it read and save in the theme tables of `reader`.
+
 ## History
 
 Every content table is a **temporal table**. When a row is changed or removed, SQL Server copies the old version to its history table, named with `_HIST` at the end, such as `content.Node_HIST`. Queries on `content.Node` see only today's rows.
