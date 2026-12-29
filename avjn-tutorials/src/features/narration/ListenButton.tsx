@@ -13,9 +13,9 @@ import { useEffect, useSyncExternalStore } from "react";
 const reading = (node: SubsectionNode): Reading => ({ id: node.id, chunks: subsectionSpeech(node) });
 
 const ICONS = {
-    play: <path d="M7 5l12 7-12 7z" />,
-    pause: <path d="M7 5h4v14H7zM13 5h4v14h-4z" />,
-    stop: <path d="M6 6h12v12H6z" />,
+    play: <path d="M6 3l15 9-15 9z" />,
+    pause: <path d="M5 4h5v16H5zM14 4h5v16h-5z" />,
+    stop: <path d="M5 5h14v14H5z" />,
 };
 
 interface ControlProps {
