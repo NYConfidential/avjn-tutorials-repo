@@ -129,6 +129,32 @@ describe("HeaderColorPicker", () => {
         expect(screen.getByText("80%")).toBeInTheDocument();
     });
 
+    it("reverts Fine Tune to the color as it was before it", () => {
+        const { now } = open({ headColor: "#1d5fd6,#22aa88,100,0,90" });
+        const box = within(screen.getByText("Fine Tune", { selector: "summary" }).closest("details")!);
+        const revert = box.getByRole("button", { name: "Revert", hidden: true });
+
+        const slide = (name: string, value: string) =>
+            fireEvent.change(box.getByRole("slider", { name, hidden: true }), { target: { value } });
+
+        expect(revert).toBeDisabled();
+        slide("Strength", "80");
+        slide("Lightness", "40");
+        expect(now.colors.headColor).not.toBe("#1d5fd6,#22aa88,100,0,90");
+        fireEvent.click(revert);
+        expect(now.colors.headColor).toBe("#1d5fd6,#22aa88,100,0,90");
+        expect(revert).toBeDisabled();
+
+        // A pick made outside Fine Tune is where the next Revert goes back to.
+        slide("Strength", "20");
+        press("Reverse");
+        expect(revert).toBeDisabled();
+        const reversed = now.colors.headColor;
+        slide("Fade to the end", "30");
+        fireEvent.click(revert);
+        expect(now.colors.headColor).toBe(reversed);
+    });
+
     it("shows a hand-picked color at full strength", () => {
         const { now } = open();
         press("Solid");
