@@ -234,7 +234,7 @@ export function backColorName(value: string): string {
 }
 
 /** The app's own white as index.css draws it, written so that both themes can be shown at once. */
-const WHITE = "linear-gradient(90deg,light-dark(#eaecef,#2d3038),light-dark(#fbfbfc,#1c1d23))";
+const WHITE = "linear-gradient(light-dark(#fff,#16171d),light-dark(#fff,#16171d))";
 
 /** The badge on a sample heading; badges are white in both themes. */
 export function sampleBadge(value: string) {
