@@ -81,6 +81,13 @@ export function saturate(color: string, vivid: number): string {
  * set above 50 deepens a soft, fading look too, up to the whole color at 100.
  */
 export function headGradient(value: string): string {
+    const { extra, angle, stops } = headStops(value);
+
+    return gradient(extra.find((part) => part[0] === "r")?.slice(1), angle, stops, "50%");
+}
+
+/** The gradient's colors, from its start to its end. */
+function headStops(value: string) {
     const [from, to, strength, fade, angle, ...extra] = value.split(",");
     const third = extra.find((part) => part.startsWith("#"));
     const vivid = vividOf(value);
@@ -111,7 +118,7 @@ export function headGradient(value: string): string {
         );
     });
 
-    return gradient(extra.find((part) => part[0] === "r")?.slice(1), angle, stops, "50%");
+    return { extra, angle: angle!, stops };
 }
 
 /** The CSS variables a theme color replaces. The main color is the first of the value; see headColor.ts. */
@@ -123,9 +130,12 @@ export function themeVariables(value: string): Record<string, string> {
     const darkText = readable(main, DARK_PAGE, 10);
     const see = (light: number, dark: number) => both(mix(accent, light, "transparent"), mix(darkAccent, dark, "transparent"));
     const tint = (light: number, dark: number) => both(mix(main, light, "#fff"), mix(main, dark, DARK_PAGE));
+    const { stops } = headStops(value);
 
     return {
         "--head-bg": headGradient(value),
+        "--shade-from": stops[0]!,
+        "--shade-to": stops[stops.length - 1]!,
         "--accent": both(accent, darkAccent),
         "--accent-bg": see(10, 15),
         "--accent-border": see(45, 50),

@@ -131,6 +131,10 @@ function useEntries(scope: FontScopeId): Entry[] {
                     "How thick the colored accent lines are, such as the top edge of a box that opens and the lines round the tabs of this window. From 0 to 4 pixels; 2 is the default.",
                 ],
                 [
+                    "Shade",
+                    "How wide the shaded frame round every control is, from 0, none, to 8 pixels; 4 is the default. The gaps below are measured from its edge.",
+                ],
+                [
                     "Vertical gap",
                     "The room above and below neighbouring headers, boxes and controls, from 0 to 20 pixels; 5 is the default. Reading text, code, menu rows and the app header keep their own spacing.",
                 ],

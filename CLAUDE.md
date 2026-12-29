@@ -40,7 +40,7 @@ The rules for every project in this repository. This file is their single source
 
 Buttons, drop-downs, text boxes, checkboxes, radios and tabs. The shared values are at the top of `avjn-tutorials/src/forms.css`.
 
-- One family: the same sharp line in the theme's color and 10px corners. Only buttons get the shaded frame. Selected is filled (except the open tab), unavailable is pale.
+- One family: the same sharp line in the theme's color and 10px corners. Every control has the shaded frame (tabs have their own shading): `--frame-size`, set by Options > Application > Shade, 0 to 8px, default 4px. Selected is filled (except the open tab), unavailable is pale.
 - Phones: 27px high, 10px side padding, one text size that follows the phone's font setting (typing boxes keep 16px). Small controls (arrows, icon buttons) are 24px.
 - Phones: a button is as wide as its text. One alone on its row is centered at half width, or wider if needed; "Show answer" keeps the full width. A drop-down is as wide as its longest choice; in Options it fills its row.
 - Tabs are a tab control: a frame in the theme's color around their content, the open tab white and joined to it, the others shaded like the headers. 40px high (48px on tablet).
@@ -48,8 +48,8 @@ Buttons, drop-downs, text boxes, checkboxes, radios and tabs. The shared values 
 - Slider rows with − and +: the values stand in one column at the far right, left-aligned, and the bar takes all the width left. On phones a title sits on its slider, and a row on the next, one Vertical gap apart.
 - One × size, always top right. Everything that opens has the same triangle.
 - Labels are above on phones and beside on tablet and desktop. Tablet and desktop keep their own sizes.
-- A window's bottom buttons stay pinned to its bottom; only what is above them scrolls. On phones they stand side by side in pairs, stacking only when their text truly can't fit.
-- Spacing between buttons, and between their rows, follows the Vertical and Horizontal gap settings (5px by default).
+- A window's bottom buttons stay pinned to its bottom; only what is above them scrolls. On phones they stand two to a row, one left over centred; a label too long for its half takes a second line.
+- Spacing between controls, and between their rows, follows the Vertical and Horizontal gap settings (5px by default), counted from the edge of the shade: in Options, two shades and a gap between controls, one shade and a gap between a control and words or a line. The bottom buttons' gaps also grow with Density (double at Comfortable, faster above Custom 100% on wide screens), and the buttons narrow to make room.
 - A new button or drop-down lines up with those around it.
 - Sizes above are Density "Automatic", which goes by touch or mouse, not by the window's width. Compact and Comfortable (`features/settings/density.css`) change only the shared values.
 - A part arranges itself by the width it gets (a container query), not by naming devices.

@@ -33,12 +33,13 @@ export type CodeLines = "auto" | "wrap" | "scroll";
 export const CODE_LINES: readonly CodeLines[] = ["auto", "wrap", "scroll"];
 export const FACTORY_CODE_LINES: CodeLines = "auto";
 /**
- * The widths in pixels set by Options > Application's Borders, Emphasis, Vertical gap and Horizontal gap sliders. One
+ * The widths in pixels set by Options > Application's Borders, Emphasis, Shade, Vertical gap and Horizontal gap sliders. One
  * not moved is absent, and the style sheets are as they are; features/settings/lines.ts draws the rest.
  */
 export interface Sizes {
     borders?: number;
     emphasis?: number;
+    shade?: number;
     gapY?: number;
     gapX?: number;
 }

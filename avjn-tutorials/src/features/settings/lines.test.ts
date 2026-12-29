@@ -1,4 +1,5 @@
-import { declare, rewriteDeclarations, rewriteSpaces } from "./lines";
+import type { FontChoices } from "./fontSettingsSlice";
+import { declare, drawSizes, rewriteDeclarations, rewriteSpaces } from "./lines";
 import { describe, expect, it } from "vitest";
 
 describe("rewriteDeclarations", () => {
@@ -50,5 +51,19 @@ describe("declare", () => {
         const style = { setProperty: (name: string, value: string) => set.push([name, value]) };
         declare(style as unknown as CSSStyleDeclaration, "font: inherit; gap: 8px;", "font: inherit; gap: var(--gap-y, 8px);");
         expect(set).toEqual([["gap", "var(--gap-y, 8px)"]]);
+    });
+});
+
+describe("drawSizes", () => {
+    it("sets the shade's width from its slider, and leaves the style sheets' own until moved", () => {
+        const { style } = document.documentElement;
+        const draw = (shade?: number) => drawSizes({ density: "auto", densityScale: 100, sizes: { shade } } as FontChoices);
+
+        draw(0);
+        expect(style.getPropertyValue("--frame-size")).toBe("0px");
+        draw(20);
+        expect(style.getPropertyValue("--frame-size")).toBe("8px");
+        draw();
+        expect(style.getPropertyValue("--frame-size")).toBe("");
     });
 });

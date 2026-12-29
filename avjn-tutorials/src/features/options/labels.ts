@@ -35,10 +35,11 @@ export const CODE_LINES_LABELS: Record<CodeLines, { label: string; hint: string 
     },
 };
 
-/** The sliders for lines and gaps, each with the width it stands at until moved. */
+/** The sliders for lines, shade and gaps, each with the width it stands at until moved. */
 export const SIZE_FIELDS = [
     { name: "borders", label: "Borders", max: 5, start: 1, less: "Thinner", more: "Thicker" },
     { name: "emphasis", label: "Emphasis", max: 4, start: 2, less: "Thinner", more: "Thicker" },
+    { name: "shade", label: "Shade", max: 8, start: 4, less: "Thinner", more: "Thicker" },
     { name: "gapY", label: "Vertical gap", max: 20, start: 5, less: "Smaller", more: "Bigger" },
     { name: "gapX", label: "Horizontal gap", max: 20, start: 5, less: "Smaller", more: "Bigger" },
 ] as const;
