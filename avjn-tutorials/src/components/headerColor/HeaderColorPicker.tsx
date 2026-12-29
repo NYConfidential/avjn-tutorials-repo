@@ -199,6 +199,8 @@ function HeaderChoices({ value, back, scheme, box, onChange, onDelete }: Choices
         <Tag name="HeaderChoices">
             <PaintEditor
                 paint={parts}
+                value={value}
+                onRevert={onChange}
                 unset={!value}
                 scheme={scheme}
                 box={box}
@@ -259,22 +261,33 @@ function HeaderChoices({ value, back, scheme, box, onChange, onDelete }: Choices
                     ])
                 }
             >
-                <AmountField
-                    label="Strength"
-                    min={0}
-                    value={parts.vivid ?? 50}
-                    track={`linear-gradient(90deg, ${[0, 50, 100].map((vivid) => saturate(first, vivid))})`}
-                    thumb={saturate(first, parts.vivid ?? 50)}
-                    onChange={(vivid) => set({ vivid })}
-                />
-                <AmountField
-                    label="Fade to the end"
-                    min={0}
-                    value={parts.fade}
-                    track={`linear-gradient(90deg, ${last}, var(--bg))`}
-                    thumb={last}
-                    onChange={(fade) => set({ fade })}
-                />
+                {(touch) => (
+                    <>
+                        <AmountField
+                            label="Fade to the end"
+                            min={0}
+                            // White, with nothing picked, has nothing to fade: it starts at none.
+                            value={value ? parts.fade : 0}
+                            track={`linear-gradient(90deg, ${last}, var(--bg))`}
+                            thumb={last}
+                            onChange={(fade) => {
+                                touch();
+                                set({ fade });
+                            }}
+                        />
+                        <AmountField
+                            label="Strength"
+                            min={0}
+                            value={parts.vivid ?? 50}
+                            track={`linear-gradient(90deg, ${[0, 50, 100].map((vivid) => saturate(first, vivid))})`}
+                            thumb={saturate(first, parts.vivid ?? 50)}
+                            onChange={(vivid) => {
+                                touch();
+                                set({ vivid });
+                            }}
+                        />
+                    </>
+                )}
             </PaintEditor>
         </Tag>
     );
@@ -292,6 +305,8 @@ function BackgroundChoices({ value, back, scheme, box, onChange }: ChoicesProps)
         <Tag name="BackgroundChoices">
             <PaintEditor
                 paint={paint}
+                value={back}
+                onRevert={onChange}
                 unset={!back}
                 scheme={scheme}
                 box={box}

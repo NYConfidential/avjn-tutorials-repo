@@ -12,6 +12,9 @@ import { type CSSProperties, Fragment, type ReactNode, useId, useState } from "r
 
 interface PaintEditorProps {
     paint: Paint;
+    /** The stored value, which Revert puts back. */
+    value: string;
+    onRevert: (value: string) => void;
     /** Nothing is picked: the app's own white, which opens as a gradient. */
     unset: boolean;
     /** The theme being set up, whose standard swatches are offered. */
@@ -31,8 +34,8 @@ interface PaintEditorProps {
     sample: ReactNode;
     /** A warning about this part, under the sample. */
     notice?: ReactNode;
-    /** Controls of this part alone, in the fine tuning at the end. */
-    children?: ReactNode;
+    /** Sliders of this part alone, first among those of Fine Tune. Each calls touch before it changes anything. */
+    children?: (touch: () => void) => ReactNode;
 }
 
 /** The collapsible box at the top, which holds every choice but the colors themselves. */
@@ -66,7 +69,8 @@ const DIRECTIONS = [
 /** A color picker for a single color or a gradient of two or three. */
 export function PaintEditor(props: PaintEditorProps) {
     const { paint, scheme, onChange, themes, onSlide, orderKey } = props;
-    const { unset, look, box, sample, notice, children } = props;
+    const { unset, look, box, sample, notice, children, value, onRevert } = props;
+    const tuning = useTuning(value);
     const { place = "", size = 50 } = paint;
     const sizeId = useId();
     const { kind, angle, colors } = paint;
@@ -264,11 +268,6 @@ export function PaintEditor(props: PaintEditorProps) {
                         )
                     }
                 >
-                    <ColorGroup name="Fine Tune" className="head-tune">
-                        <ShadeArea key={stop} value={stops[stop]} onChange={setColor} />
-                        <Numbers value={stops[stop]} onChange={setColor} />
-                        {children}
-                    </ColorGroup>
                     {([3, 2] as const).map((count) => (
                         <Fragment key={count}>
                             <SwatchGroup
@@ -369,10 +368,69 @@ export function PaintEditor(props: PaintEditorProps) {
                             ))}
                         </ColorGroup>
                     </div>
+                    <ColorGroup name="Fine Tune" className="head-tune">
+                        <ShadeArea
+                            key={stop}
+                            value={stops[stop]}
+                            onChange={(next) => {
+                                tuning.touch();
+                                setColor(next);
+                            }}
+                        />
+                        <Numbers
+                            value={stops[stop]}
+                            onChange={(next) => {
+                                tuning.touch();
+                                setColor(next);
+                            }}
+                        />
+                        {children?.(tuning.touch)}
+                        <ShadeSliders
+                            key={`shade ${stop}`}
+                            colors={[stops[stop]]}
+                            onChange={([next]) => {
+                                tuning.touch();
+                                setColor(next);
+                            }}
+                        />
+                        <button
+                            type="button"
+                            className="reset-button head-revert"
+                            disabled={tuning.before === undefined}
+                            onClick={() => {
+                                onRevert(tuning.before!);
+                                tuning.forget();
+                            }}
+                        >
+                            Revert
+                        </button>
+                    </ColorGroup>
                 </SwatchSection>
             </>
         </Tag>
     );
+}
+
+/**
+ * What the value was before Fine Tune changed it, for as long as it stays as Fine Tune left it: a pick made anywhere
+ * else starts over.
+ */
+function useTuning(value: string) {
+    const [kept, setKept] = useState<{ before: string; from: string; after?: string }>();
+
+    // What a change gives is known only once it has been made.
+    if (kept && kept.after === undefined && value !== kept.from) {
+        setKept({ ...kept, after: value });
+    }
+
+    const current = kept && (kept.after === undefined || kept.after === value);
+    const before = current && kept.before !== value ? kept.before : undefined;
+
+    return {
+        before,
+        touch: () => setKept({ before: current ? kept.before : value, from: value }),
+        forget: () => setKept(undefined),
+    };
 }
 
 interface ChoiceProps {
