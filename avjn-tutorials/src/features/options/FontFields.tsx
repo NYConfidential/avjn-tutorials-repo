@@ -104,7 +104,7 @@ function FontPreview({ scope, values }: { scope: FontScopeId; values: FontGroupS
                         <div className="font-preview-heading" style={strong}>
                             Example
                         </div>
-                        <p>The quick brown fox jumps over the lazy dog. 0123456789</p>
+                        <p>This is the preview of the text affected by your settings.</p>
                     </div>
                 )}
                 {scope === "code" && (
@@ -118,7 +118,7 @@ function FontPreview({ scope, values }: { scope: FontScopeId; values: FontGroupS
                 )}
                 {scope === "content" && (
                     <div style={{ ...previewStyle, fontSize: `calc(16px * ${size})` }}>
-                        <p>Variables hold values your program works with. 0123456789</p>
+                        <p>This is the preview of the text affected by your settings.</p>
                     </div>
                 )}
             </div>

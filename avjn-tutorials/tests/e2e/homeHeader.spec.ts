@@ -24,7 +24,7 @@ for (const textSize of [16, 21, 24]) {
             const session = await page.context().newCDPSession(page);
             await session.send("Page.enable");
             await session.send("Page.setFontSizes", { fontSizes: { standard: textSize } });
-            // As "Reset to system default" in Options leaves it.
+            // As "Reset to System Settings" in Options leaves it.
             await page.addInitScript(() =>
                 localStorage.setItem("csharp-tutorial:font-settings:v4", JSON.stringify({ followSystemSize: true })),
             );

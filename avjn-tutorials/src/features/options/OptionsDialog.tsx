@@ -10,11 +10,13 @@ import {
     colorChanged,
     colorsApplied,
     colorsDiscarded,
+    FONT_GROUP_IDS,
     FONT_SCOPE_IDS,
-    type FontScopeId,
+    type FontGroupId,
     sameLayers,
+    tabBaseRestored,
 } from "../settings/fontSettingsSlice";
-import { ApplyConfirmDialog, SetDefaultConfirmDialog } from "./ApplyConfirmDialog";
+import { ApplyConfirmDialog, ResetConfirmDialog } from "./ApplyConfirmDialog";
 import { keepDraft, type OptionsDraft } from "./draft";
 import { FontSettingsPanel } from "./FontSettingsPanel";
 import { FontDefaultsButtons } from "./FooterButtons";
@@ -37,7 +39,7 @@ const bodyOf = (tabs: HTMLElement | null) => tabs?.closest(".dialog")?.querySele
 export function OptionsDialog({ open, onClose, start }: OptionsDialogProps) {
     const [active, setActive] = useState<OptionsTab>(start?.tab ?? "app");
     const [confirming, setConfirming] = useState(false);
-    const [defaulting, setDefaulting] = useState<FontScopeId | null>(null);
+    const [resetting, setResetting] = useState<FontGroupId | null>(null);
     const [viewer, setViewer] = useState<Viewer | null>(null);
     const [picking, setPicking] = useState(false);
     // The tabs stand above the scrolling settings, which they frame.
@@ -88,7 +90,7 @@ export function OptionsDialog({ open, onClose, start }: OptionsDialogProps) {
                     footer={
                         <FontDefaultsButtons
                             tab={active}
-                            onSetDefault={setDefaulting}
+                            onReset={() => setResetting(FONT_GROUP_IDS.find((id) => id === active) ?? null)}
                             onApply={() => setConfirming(true)}
                             onClose={onClose}
                         />
@@ -118,7 +120,13 @@ export function OptionsDialog({ open, onClose, start }: OptionsDialogProps) {
                     tab={FONT_SCOPE_IDS.find((id) => id === active) ?? "app"}
                     onClose={() => setConfirming(false)}
                 />
-                <SetDefaultConfirmDialog tab={open ? defaulting : null} onClose={() => setDefaulting(null)} />
+                <ResetConfirmDialog
+                    open={open && resetting !== null}
+                    title="Reset to Default?"
+                    text="Everything on this tab goes back to the same as Application."
+                    onReset={() => resetting && dispatch(tabBaseRestored(resetting))}
+                    onClose={() => setResetting(null)}
+                />
             </>
         </Tag>
     );

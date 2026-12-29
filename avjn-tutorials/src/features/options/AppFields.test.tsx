@@ -47,19 +47,17 @@ describe("AppFields", () => {
         expect(screen.getByRole("button", { name: "Share app" })).toBeInTheDocument();
     });
 
-    it("asks before resetting to the system default", () => {
+    it.each(["Reset to Global Default", "Reset to System Settings"])("asks before: %s", (name) => {
         const { settings } = show();
         const usual = settings().showExamples;
         fireEvent.click(screen.getByRole("checkbox", { name: "Show examples" }));
 
-        fireEvent.click(screen.getByRole("button", { name: "Reset to system default" }));
-        expect(screen.getByRole("alertdialog")).toHaveTextContent("can’t be undone");
-        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        fireEvent.click(screen.getByRole("button", { name }));
+        fireEvent.click(within(screen.getByRole("dialog", { name: `${name}?` })).getByRole("button", { name: "Cancel" }));
         expect(settings().showExamples).toBe(!usual);
 
-        fireEvent.click(screen.getByRole("button", { name: "Reset to system default" }));
-        fireEvent.click(screen.getByRole("button", { name: "OK" }));
+        fireEvent.click(screen.getByRole("button", { name }));
+        fireEvent.click(within(screen.getByRole("dialog", { name: `${name}?` })).getByRole("button", { name: "Reset" }));
         expect(settings().showExamples).toBe(usual);
-        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
 });

@@ -20,7 +20,7 @@ import { useId } from "react";
 
 /**
  * The width the C# examples are formatted for, from 40 to 120 characters, shown as 50% to 150% of the factory 80. Only the Code tab has it, so it has no "Same
- * as Application" switch; Reset to defaults on the Application tab sets it back to 80.
+ * as Application" switch; Reset to Default on its tab sets it back to 80.
  */
 export function CodeWidthField() {
     const dispatch = useAppDispatch();
@@ -58,7 +58,7 @@ export function CodeWidthField() {
 /**
  * Where an output comment, such as "// Output 1: …" at the end of a line that prints, shows. Every other comment
  * explains the code and always sits on its own line above it, so this setting never moves one. Only the Code tab has
- * it, so it has no "Same as Application" switch; Reset to defaults on the Application tab sets it back to the line below.
+ * it, so it has no "Same as Application" switch; Reset to Default on its tab sets it back to the line below.
  */
 export function CodeCommentsField() {
     const dispatch = useAppDispatch();

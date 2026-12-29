@@ -1,6 +1,6 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { tutorialUrl } from "../../app/tutorials";
-import { chooseColors } from "../../components/headerColor/sharedThemes";
+import { chooseColors, globalValue } from "../../components/headerColor/sharedThemes";
 import { StepSlider } from "../../components/StepSlider";
 import { Tag } from "../../components/Tag";
 import { canSpeak } from "../narration/speech";
@@ -11,6 +11,7 @@ import {
     DENSITY_SCALE_STEP,
     densityChanged,
     fontChanged,
+    globalRestored,
     scaleChanged,
     showExamplesChanged,
     showExercisesChanged,
@@ -22,6 +23,7 @@ import {
 import { systemScale } from "../settings/systemSize";
 import { THEMES } from "../settings/theme";
 import { ApiWaitField } from "./ApiWaitField";
+import { ResetConfirmDialog } from "./ApplyConfirmDialog";
 import { ChoiceGroup } from "./ChoiceGroup";
 import { CustomMark } from "./CustomMark";
 import { DefaultToggle, FontFields } from "./FontFields";
@@ -291,7 +293,7 @@ function HeadColorField({ onPick }: { onPick: () => void }) {
     );
 }
 
-/** The Application tab's buttons that open or send something, boxed together right above Reset to system default. */
+/** The Application tab's buttons that open or send something, boxed together right above the reset buttons. */
 function AppActions({ onOpenViewer }: { onOpenViewer: (viewer: Viewer) => void }) {
     return (
         <Tag name="AppActions">
@@ -317,39 +319,41 @@ function AppActions({ onOpenViewer }: { onOpenViewer: (viewer: Viewer) => void }
     );
 }
 
-/** Only the Application tab has it: the way back to the device's own settings, on every tab. It asks first. */
+/** The two ways back, on the Application tab alone: to the shared theme, or to the device's own settings. Each asks. */
 function SystemDefaultField() {
     const dispatch = useAppDispatch();
-    const [asking, setAsking] = useState(false);
-
-    function reset() {
-        dispatch(systemRestored(systemScale()));
-        // White from now on, not the "G" theme.
-        chooseColors("local");
-        setAsking(false);
-    }
+    const [asking, setAsking] = useState<"global" | "system" | null>(null);
 
     return (
         <Tag name="SystemDefaultField">
             <div className="field">
-                {asking ? (
-                    <div className="system-reset-confirm" role="alertdialog" aria-label="Reset to system default?">
-                        <p>
-                            <strong>Reset everything?</strong> Every setting on every tab follows this device again, and your
-                            saved defaults are erased. This can&rsquo;t be undone.
-                        </p>
-                        <button type="button" className="reset-button primary" onClick={reset}>
-                            OK
-                        </button>
-                        <button type="button" className="reset-button" autoFocus onClick={() => setAsking(false)}>
-                            Cancel
-                        </button>
-                    </div>
-                ) : (
-                    <button type="button" className="reset-button system-reset" onClick={() => setAsking(true)}>
-                        Reset to system default
-                    </button>
-                )}
+                <button type="button" className="reset-button system-reset" onClick={() => setAsking("global")}>
+                    Reset to Global Default
+                </button>
+                <button type="button" className="reset-button system-reset" onClick={() => setAsking("system")}>
+                    Reset to System Settings
+                </button>
+                <ResetConfirmDialog
+                    open={asking === "global"}
+                    title="Reset to Global Default?"
+                    text="The app goes back to the shared theme, and every other setting returns to its built-in default. Your customizations will be removed."
+                    onReset={() => {
+                        dispatch(globalRestored(globalValue() ?? ""));
+                        chooseColors("global");
+                    }}
+                    onClose={() => setAsking(null)}
+                />
+                <ResetConfirmDialog
+                    open={asking === "system"}
+                    title="Reset to System Settings?"
+                    text="Every customization will be removed, and the app will follow your device’s settings."
+                    onReset={() => {
+                        dispatch(systemRestored(systemScale()));
+                        // White from now on, not the shared theme.
+                        chooseColors("local");
+                    }}
+                    onClose={() => setAsking(null)}
+                />
             </div>
         </Tag>
     );
