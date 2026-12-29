@@ -98,7 +98,7 @@ test("The background has a color of its own, which leaves the headings alone", a
     await solid("#e2f6ea");
     await expect.poll(painted).toEqual(["rgb(226, 246, 234)", "light", ""]);
     await picker.getByRole("button", { name: "Gradient" }).click();
-    await picker.locator("summary", { hasText: "Themes of 2 Colors" }).click();
+    // The themes come back with the gradient, the list of its number of colors open.
     await picker.getByRole("button", { name: "Sea", exact: true }).click();
     await picker.getByRole("button", { name: "Vertical" }).click();
     await expect(picker.locator(".head-choices > summary")).toContainText("Gradient \u00b7 Vertical");

@@ -30,6 +30,7 @@ function PercentField({ label, lessLabel, moreLabel, value, onChange }: PercentF
                 step={ROW_SPACING_STEP}
                 value={value}
                 onChange={onChange}
+                usual={100}
                 lessLabel={lessLabel}
                 moreLabel={moreLabel}
                 shown={`${value}%`}
