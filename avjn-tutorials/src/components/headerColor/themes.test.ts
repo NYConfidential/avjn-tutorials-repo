@@ -40,10 +40,15 @@ describe("a heading's value", () => {
 
 describe("a background's value", () => {
     it("is read and written back unchanged", () => {
-        for (const value of ["#fff6dc", "linear,160,#ffffff,#eceff4", "radial,0,#5a2320,#160d0c"]) {
+        for (const value of [
+            "#fff6dc",
+            "linear,160,#ffffff,#eceff4",
+            "radial,0,#5a2320,#160d0c",
+            "radialm70,0,#5a2320,#160d0c",
+        ]) {
             expect(joinBack(splitBack(value))).toBe(value);
         }
-        expect(splitBack("")).toEqual({ kind: "solid", angle: 160, colors: ["#ffffff"] });
+        expect(splitBack("")).toEqual({ kind: "solid", angle: 90, colors: ["#ffffff"] });
     });
 
     it("has its name, and so does a heading's", () => {

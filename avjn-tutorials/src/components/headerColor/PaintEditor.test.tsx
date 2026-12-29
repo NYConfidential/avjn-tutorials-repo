@@ -17,6 +17,7 @@ function open(start: Partial<Paint> = {}) {
         return (
             <PaintEditor
                 paint={paint}
+                unset={false}
                 scheme="light"
                 box={{ open: true, onToggle, chosen: ["Light"], controls: null }}
                 sample={<p>Sample</p>}
@@ -71,6 +72,12 @@ describe("PaintEditor", () => {
         press("Radial");
         expect(screen.queryByRole("slider", { name: "Angle", hidden: true })).not.toBeInTheDocument();
         expect(screen.getByText("Light · Gradient · Radial")).toBeInTheDocument();
+        // A radial one has a start and a size of its own instead, and no directions.
+        expect(screen.queryByRole("button", { name: "Vertical", hidden: true })).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Left", hidden: true })).toHaveAttribute("aria-pressed", "true");
+        press("Right");
+        fireEvent.change(screen.getByRole("slider", { name: "Size", hidden: true }), { target: { value: "70" } });
+        expect(now.paint).toMatchObject({ kind: "radial", place: "r", size: 70 });
         press("Linear");
         expect(now.paint.kind).toBe("linear");
     });

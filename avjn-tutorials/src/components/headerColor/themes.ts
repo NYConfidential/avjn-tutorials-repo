@@ -33,6 +33,9 @@ function hexToHsl(hex: string): [number, number, number] {
 export interface Paint {
     kind: "solid" | "linear" | "radial";
     angle: number;
+    /** Where a radial one starts, "" being the left, and its size, 50 unless set. */
+    place?: "" | "m" | "r";
+    size?: number;
     /** One color when solid, else two or three, in their order along the gradient. */
     colors: string[];
 }
@@ -46,9 +49,17 @@ export interface HeadParts extends Paint {
 
 export const STANDARD: HeadParts = { kind: "solid", angle: 90, colors: ["#ffffff"], strength: 55, fade: 70 };
 
-export function joinParts({ kind, angle, colors, strength, fade, vivid = 50 }: HeadParts): string {
+/** The place and size of a radial gradient as its stored ending, such as "m70"; see headColor.ts. */
+const radialEnd = ({ place = "", size = 50 }: Pick<Paint, "place" | "size">) => place + (size === 50 ? "" : size);
+
+function readRadial(end: string) {
+    const [, place, size] = /^([mr]?)(\d*)/.exec(end)!;
+    return { place: place as Paint["place"], size: Number(size || 50) };
+}
+
+export function joinParts({ kind, angle, colors, strength, fade, vivid = 50, ...shape }: HeadParts): string {
     const [from, ...rest] = colors;
-    const radial = kind === "radial" ? ["r"] : [];
+    const radial = kind === "radial" ? [`r${radialEnd(shape)}`] : [];
     const third = kind !== "solid" && rest.length > 1 ? [rest[0]] : [];
     const to = kind === "solid" ? from : rest[rest.length - 1];
     const saturation = vivid === 50 ? [] : [`s${vivid}`];
@@ -59,7 +70,7 @@ export function joinParts({ kind, angle, colors, strength, fade, vivid = 50 }: H
 export function splitParts(value: string): HeadParts {
     const [from, to, strength, fade, angle, ...extra] = (value || STANDARD_COLOR).split(",");
     const third = extra.find((part) => part.startsWith("#"));
-    const radial = extra.includes("r");
+    const radial = extra.find((part) => part.startsWith("r"));
     const solid = from === to && !third && !radial;
     return {
         kind: solid ? "solid" : radial ? "radial" : "linear",
@@ -68,19 +79,31 @@ export function splitParts(value: string): HeadParts {
         strength: Number(strength),
         fade: Number(fade),
         vivid: vividOf(value),
+        ...(radial && readRadial(radial.slice(1))),
     };
 }
 
 export function splitBack(value: string): Paint {
     const [kind, angle] = value.split(",");
     const colors = stopsOf(value);
-    return colors.length > 1
-        ? { kind: kind === "radial" ? "radial" : "linear", angle: Number(angle), colors }
-        : // The usual background shows as the white it is until a color is picked.
-          { kind: "solid", angle: 160, colors: [colors[0] ?? "#ffffff"] };
+
+    if (colors.length < 2) {
+        // The usual background shows as the white it is until a color is picked.
+        return { kind: "solid", angle: 90, colors: [colors[0] ?? "#ffffff"] };
+    }
+
+    return kind.startsWith("radial")
+        ? { kind: "radial", angle: Number(angle), colors, ...readRadial(kind.slice(6)) }
+        : { kind: "linear", angle: Number(angle), colors };
 }
 
-export const joinBack = ({ kind, angle, colors }: Paint) => (kind === "solid" ? colors[0] : [kind, angle, ...colors].join(","));
+export function joinBack({ kind, angle, colors, ...shape }: Paint) {
+    if (kind === "solid") {
+        return colors[0];
+    }
+
+    return [kind === "radial" ? `radial${radialEnd(shape)}` : kind, angle, ...colors].join(",");
+}
 
 const theme = (name: string, from: string, to: string = from) => ({
     name,
@@ -134,12 +157,12 @@ export const BACK_GRADIENTS: readonly { name: string; value: string }[] = [
     ["Black", "linear,160,#2a2d34,#000000"],
     ["Rose", "linear,160,#fdd9dd,#fff1e6"],
     ["Brick", "linear,160,#b3482f,#5a1f16"],
-    ["Ember", "radial,0,#5a2320,#160d0c"],
+    ["Ember", "radialm,0,#5a2320,#160d0c"],
     ["Dawn", "linear,160,#ffd9c2,#fff6dc"],
     ["Sunset", "linear,160,#ffb36b,#ff6f61"],
     ["Dune", "linear,160,#f6ead8,#ffffff"],
     ["Sunrise", "linear,160,#ffe27a,#ff9a62"],
-    ["Glow", "radial,0,#fff7c2,#ffc266"],
+    ["Glow", "radialm,0,#fff7c2,#ffc266"],
     ["Spring", "linear,160,#e3f7c8,#fff9d1"],
     ["Meadow", "linear,160,#c9e265,#5ab552"],
     ["Forest", "linear,160,#1f5b36,#0b1f14"],

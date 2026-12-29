@@ -72,6 +72,16 @@ describe("HeaderColorPicker", () => {
         expect(onClose).toHaveBeenCalled();
     });
 
+    it("opens the white default as a gradient, and keeps where a radial one starts and its size", () => {
+        const { now } = open();
+        expect(screen.getByRole("button", { name: "Gradient" })).toHaveAttribute("aria-pressed", "true");
+        press("Radial");
+        press("Middle");
+        fireEvent.change(screen.getByRole("slider", { name: "Size" }), { target: { value: "70" } });
+        expect(now.colors.headColor).toBe("#ffffff,#ffffff,100,0,90,rm70");
+        expect(screen.getByRole("button", { name: "Middle" })).toHaveAttribute("aria-pressed", "true");
+    });
+
     it("keeps the dark theme as it was at the first change to the light one", () => {
         const { now } = open();
         fireEvent.click(swatches("Themes of 2 Colors")[0]);

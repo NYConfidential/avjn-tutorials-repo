@@ -196,6 +196,7 @@ function HeaderChoices({ value, back, scheme, box, onChange, onDelete }: Choices
         <Tag name="HeaderChoices">
             <PaintEditor
                 paint={parts}
+                unset={!value}
                 scheme={scheme}
                 box={box}
                 sample={<Sample value={value} back={back} scheme={scheme} />}
@@ -289,6 +290,7 @@ function BackgroundChoices({ value, back, scheme, box, onChange }: ChoicesProps)
         <Tag name="BackgroundChoices">
             <PaintEditor
                 paint={paint}
+                unset={!back}
                 scheme={scheme}
                 box={box}
                 sample={<Sample value={value} back={back} scheme={scheme} />}
