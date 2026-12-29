@@ -12,9 +12,10 @@ import {
 import { Dialog } from "../Dialog";
 import { Slider } from "../Slider";
 import { Tag } from "../Tag";
-import { MyThemes } from "./MyThemes";
+import { MyThemes, type MyThemesProps } from "./MyThemes";
 import { type ChoiceBox, PaintEditor } from "./PaintEditor";
 import { PRESETS } from "./presets";
+import { cached, chooseColors, loadShared, type Shared } from "./sharedThemes";
 import type { SwatchItem } from "./SwatchGroup";
 import {
     BACK_GRADIENTS,
@@ -27,7 +28,7 @@ import {
     STANDARD,
     THEMES,
 } from "./themes";
-import { type CSSProperties, useId, useState } from "react";
+import { type CSSProperties, useEffect, useId, useState } from "react";
 
 type Scheme = "light" | "dark";
 
@@ -60,6 +61,9 @@ export function HeaderColorPicker({ open, colors, onChange, pending, onApply, on
     // The theme being set up; it starts with the one in use.
     const [scheme, setScheme] = useState<Scheme>(appScheme);
     const [boxOpen, setBoxOpen] = useState(true);
+    // The themes every device shows, read again each time the window opens.
+    const [shared, setShared] = useState<Shared>(cached);
+    const globalTheme = shared.themes.find((theme) => theme.id === shared.global);
     const headers = part === "headers";
     const dark = scheme === "dark";
     const { headColor, backColor, headDark, backDark } = colors;
@@ -83,6 +87,45 @@ export function HeaderColorPicker({ open, colors, onChange, pending, onApply, on
         onChange("backColor", "");
         onChange("headDark", "auto");
         onChange("backDark", "auto");
+    }
+
+    useEffect(() => {
+        if (!open) return;
+        let current = true;
+        void loadShared().then((next) => current && setShared(next));
+        return () => {
+            current = false;
+        };
+    }, [open]);
+
+    /** The "G" theme's headings, in both the light and the dark theme. */
+    function takeGlobal(value: string) {
+        onChange("headColor", value);
+        onChange("headDark", value);
+        // The dark theme keeps the background it showed.
+        if (backDark === "auto") {
+            onChange("backDark", darkPartner(backColor));
+        }
+    }
+
+    /** "Reset to default": the "G" theme on the usual background. */
+    function resetToDefault(value: string) {
+        allWhite();
+        takeGlobal(value);
+    }
+
+    // What the window keeps also says whether this device follows the "G" theme from now on.
+    function apply() {
+        const { themes, global } = cached();
+        const value = themes.find((theme) => theme.id === global)?.value;
+
+        if (value && headColor === value && (headDark === value || headDark === "auto")) {
+            chooseColors("global");
+        } else if (pending) {
+            chooseColors("local");
+        }
+
+        onApply();
     }
 
     // What wasn't applied doesn't outlast the window.
@@ -137,13 +180,18 @@ export function HeaderColorPicker({ open, colors, onChange, pending, onApply, on
                 className="options header-color"
                 footer={
                     <>
+                        {globalTheme && (
+                            <button type="button" className="reset-button" onClick={() => resetToDefault(globalTheme.value)}>
+                                Reset to default
+                            </button>
+                        )}
                         <button type="button" className="reset-button" onClick={allWhite}>
                             Reset to white
                         </button>
                         <button type="button" className="reset-button" onClick={onCancel}>
                             Cancel
                         </button>
-                        <button type="button" className={pending ? "reset-button primary" : "reset-button"} onClick={onApply}>
+                        <button type="button" className={pending ? "reset-button primary" : "reset-button"} onClick={apply}>
                             Apply
                         </button>
                         <button type="button" className="reset-button" onClick={close}>
@@ -163,6 +211,9 @@ export function HeaderColorPicker({ open, colors, onChange, pending, onApply, on
                                 box={box}
                                 onChange={(next) => set("head", next)}
                                 onDelete={allWhite}
+                                shared={shared}
+                                onShared={setShared}
+                                onGlobal={takeGlobal}
                             />
                         ) : (
                             <BackgroundChoices
@@ -189,7 +240,9 @@ interface ChoicesProps {
     onChange: (value: string) => void;
 }
 
-function HeaderChoices({ value, back, scheme, box, onChange, onDelete }: ChoicesProps & { onDelete: () => void }) {
+type ThemesProps = Pick<MyThemesProps, "onDelete" | "shared" | "onShared" | "onGlobal">;
+
+function HeaderChoices({ value, back, scheme, box, onChange, ...themes }: ChoicesProps & ThemesProps) {
     const parts = splitParts(value);
     const set = (change: Partial<typeof parts>) => onChange(joinParts({ ...parts, ...change }));
     const [first] = parts.colors;
@@ -207,7 +260,7 @@ function HeaderChoices({ value, back, scheme, box, onChange, onDelete }: Choices
                 sample={<Sample value={value} back={back} scheme={scheme} />}
                 orderKey={`headers ${scheme}`}
                 onSlide={(colors) => set({ colors })}
-                notice={<MyThemes value={value} onApply={onChange} onDelete={onDelete} />}
+                notice={<MyThemes value={value} onApply={onChange} {...themes} />}
                 onChange={(change) => {
                     // A color picked by hand shows as picked: a ready-made theme's soft, fading look is let go.
                     // The same colors the other way round (Reverse) are no new pick.

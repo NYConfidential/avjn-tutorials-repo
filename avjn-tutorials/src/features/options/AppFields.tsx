@@ -1,5 +1,6 @@
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { tutorialUrl } from "../../app/tutorials";
+import { chooseColors } from "../../components/headerColor/sharedThemes";
 import { StepSlider } from "../../components/StepSlider";
 import { Tag } from "../../components/Tag";
 import { canSpeak } from "../narration/speech";
@@ -323,6 +324,8 @@ function SystemDefaultField() {
 
     function reset() {
         dispatch(systemRestored(systemScale()));
+        // White from now on, not the "G" theme.
+        chooseColors("local");
         setAsking(false);
     }
 
