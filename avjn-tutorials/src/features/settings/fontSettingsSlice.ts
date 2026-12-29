@@ -34,12 +34,11 @@ export const CODE_LINES: readonly CodeLines[] = ["auto", "wrap", "scroll"];
 export const FACTORY_CODE_LINES: CodeLines = "auto";
 /** The width in pixels of the app's borders and of its thicker accent lines, set in Options. */
 export const LINE_MAX = 5;
-/** What the borders are drawn at until moved. The accent lines have several widths, so theirs is 0: as they are. */
-export const FACTORY_BORDERS = 1;
+/** What the borders are drawn at until moved, 1. The accent lines have several widths, so theirs is null: as they are. */
 
-function normaliseLine(raw: unknown, usual: number): number {
-    const value = Number(raw ?? usual);
-    return value >= 0 && value <= LINE_MAX ? Math.round(value) : usual;
+function normaliseLine<T>(raw: unknown, usual: T): number | T {
+    const value = Math.round(Number(raw ?? -1));
+    return value >= 0 && value < 6 ? value : usual;
 }
 
 /** How tight the controls and spacing are; "auto" goes by touch or mouse. */
@@ -364,8 +363,8 @@ export const SETTINGS: Settings = {
     itemSizes: { tab: "menu", read: (raw) => normaliseHeaderSizes(raw.itemSizes) },
     itemWeights: { tab: "menu", read: (raw) => normaliseLevelWeights(raw.itemWeights) },
     code: { tab: "code", read: (raw) => normaliseOverrides("code", raw.code as FontOverrides | undefined) },
-    borders: { tab: "app", read: (raw) => normaliseLine(raw.borders, FACTORY_BORDERS) },
-    emphasis: { tab: "app", read: (raw) => (raw.emphasis == null ? null : normaliseLine(raw.emphasis, 0)) },
+    borders: { tab: "app", read: (raw) => normaliseLine(raw.borders, 1) },
+    emphasis: { tab: "app", read: (raw) => normaliseLine(raw.emphasis, null) },
     density: { tab: "app", read: (raw) => DENSITIES.find((value) => value === raw.density) ?? "auto" },
     densityScale: { tab: "app", read: (raw) => normaliseDensityScale(raw.densityScale) },
     codeLines: { tab: "code", read: (raw) => normaliseCodeLines(raw.codeLines) },
@@ -821,12 +820,9 @@ const fontSettingsSlice = createSlice({
                 state.current.itemWeights[level] = difference;
             }
         },
-        // The sliders hold to 0 to 5, and what is saved is read through normaliseLine.
-        bordersChanged(state, action: PayloadAction<number>) {
-            state.current.borders = action.payload;
-        },
-        emphasisChanged(state, action: PayloadAction<number | null>) {
-            state.current.emphasis = action.payload;
+        // Each slider holds to its own range, and what is saved is read through the normalise functions.
+        sizesChanged(state, action: PayloadAction<Partial<Pick<FontChoices, "borders" | "emphasis" | "densityScale">>>) {
+            Object.assign(state.current, action.payload);
         },
         densityChanged(state, action: PayloadAction<Density>) {
             state.current.density = action.payload;
@@ -834,9 +830,6 @@ const fontSettingsSlice = createSlice({
             if (action.payload === "auto") {
                 state.current.densityScale = 100;
             }
-        },
-        densityScaleChanged(state, action: PayloadAction<number>) {
-            state.current.densityScale = normaliseDensityScale(action.payload);
         },
         codeLinesChanged(state, action: PayloadAction<CodeLines>) {
             state.current.codeLines = normaliseCodeLines(action.payload);
@@ -956,10 +949,8 @@ export const {
     itemWeightChanged,
     rowSpacingChanged,
     badgeSizeChanged,
-    bordersChanged,
-    emphasisChanged,
+    sizesChanged,
     densityChanged,
-    densityScaleChanged,
     codeLinesChanged,
     codeFullScreenChanged,
     showExamplesChanged,

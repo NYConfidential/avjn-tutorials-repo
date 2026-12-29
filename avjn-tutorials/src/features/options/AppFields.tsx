@@ -4,19 +4,17 @@ import { StepSlider } from "../../components/StepSlider";
 import { Tag } from "../../components/Tag";
 import { canSpeak } from "../narration/speech";
 import {
-    bordersChanged,
     DENSITIES,
     DENSITY_SCALE_MAX,
     DENSITY_SCALE_MIN,
     DENSITY_SCALE_STEP,
     densityChanged,
-    densityScaleChanged,
-    emphasisChanged,
     fontChanged,
     LINE_MAX,
     scaleChanged,
     showExamplesChanged,
     showExercisesChanged,
+    sizesChanged,
     systemRestored,
     themeChanged,
     weightChanged,
@@ -115,8 +113,8 @@ function LineFields() {
             value: borders,
             usual: base.borders,
             shown: `${borders}px`,
-            change: (value: number) => dispatch(bordersChanged(value)),
-            reset: () => dispatch(bordersChanged(base.borders)),
+            change: (value: number) => dispatch(sizesChanged({ borders: value })),
+            reset: () => dispatch(sizesChanged({ borders: base.borders })),
             same: borders === base.borders,
         },
         {
@@ -125,8 +123,8 @@ function LineFields() {
             value: emphasis ?? 3,
             usual: base.emphasis,
             shown: emphasis === null ? "2\u20134px" : `${emphasis}px`,
-            change: (value: number) => dispatch(emphasisChanged(value)),
-            reset: () => dispatch(emphasisChanged(base.emphasis)),
+            change: (value: number) => dispatch(sizesChanged({ emphasis: value })),
+            reset: () => dispatch(sizesChanged({ emphasis: base.emphasis })),
             same: emphasis === base.emphasis,
         },
     ];
@@ -186,7 +184,9 @@ function DensityField() {
     const id = useId();
     const holder = useRef<HTMLDivElement>(null);
     const sizeField = useRef<HTMLDivElement>(null);
-    const resize = (value: number) => holdStill(sizeField.current?.lastElementChild, () => dispatch(densityScaleChanged(value)));
+
+    const resize = (value: number) =>
+        holdStill(sizeField.current?.lastElementChild, () => dispatch(sizesChanged({ densityScale: value })));
 
     return (
         // options.css gives this no box; density.css keeps what is in it at the normal size under Custom.

@@ -125,7 +125,7 @@ function useEntries(scope: FontScopeId): Entry[] {
                 ],
                 [
                     "Emphasis",
-                    "How thick the colored accent lines are, such as the top edge of a box that opens. They are 2 to 4 pixels until you move the slider, which gives them all one width.",
+                    "How thick the colored accent lines are, such as the top edge of a box that opens and the lines round the tabs of this window. They are 2 to 4 pixels until you move the slider, which gives them all one width.",
                 ],
                 [
                     "Density",

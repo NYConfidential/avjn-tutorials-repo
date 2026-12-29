@@ -1,4 +1,4 @@
-import reducer, { densityChanged, densityScaleChanged, initialFontSettings, readChoices } from "./fontSettingsSlice";
+import reducer, { densityChanged, initialFontSettings, readChoices, sizesChanged } from "./fontSettingsSlice";
 import { describe, expect, it } from "vitest";
 
 describe("density", () => {
@@ -21,7 +21,7 @@ describe("density", () => {
     });
 
     it("starts the custom size over on Automatic", () => {
-        const custom = reducer(initialFontSettings, densityScaleChanged(150));
+        const custom = reducer(initialFontSettings, sizesChanged({ densityScale: 150 }));
         expect(reducer(custom, densityChanged("compact")).current.densityScale).toBe(150);
         expect(reducer(custom, densityChanged("auto")).current.densityScale).toBe(100);
     });

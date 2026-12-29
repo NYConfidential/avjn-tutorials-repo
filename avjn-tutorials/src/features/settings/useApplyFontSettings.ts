@@ -52,25 +52,13 @@ export function useApplyFontSettings() {
 
     useEffect(() => applyTheme(theme), [theme]);
 
-    const { density, densityScale } = layers;
-
-    const { borders, emphasis } = layers;
-
-    // Unmoved, each line keeps the width the style sheets give it; lines.ts is loaded only once one is moved.
+    // Automatic and unmoved lines are the stylesheets as they are, so lines.ts is loaded only once one is changed.
     useEffect(() => {
-        if (borders !== 1 || emphasis !== null || document.documentElement.dataset.lines) {
-            void import("./lines").then(({ drawLines }) => drawLines(borders, emphasis));
+        const { density, borders, emphasis } = layers;
+        if (density !== "auto" || borders !== 1 || emphasis !== null || document.documentElement.dataset.density) {
+            void import("./lines").then(({ drawSizes }) => drawSizes(layers));
         }
-    }, [borders, emphasis]);
-
-    // Automatic is the stylesheets as they are, so the other two are loaded only once chosen.
-    useEffect(() => {
-        document.documentElement.dataset.density = density;
-        document.documentElement.style.setProperty("--density", String(densityScale / 100));
-        if (density !== "auto") {
-            void import("./density.css");
-        }
-    }, [density, densityScale]);
+    }, [layers]);
 
     const { headColor, backColor, headDark, backDark } = layers;
 
@@ -87,11 +75,12 @@ export function useApplyFontSettings() {
         };
     }, [headColor, backColor, headDark, backDark]);
 
-    useEffect(() => setSpeechRate(speechRate), [speechRate]);
-
     const speechVoice = layers.speechVoice;
 
-    useEffect(() => setSpeechVoice(speechVoice), [speechVoice]);
+    useEffect(() => {
+        setSpeechRate(speechRate);
+        setSpeechVoice(speechVoice);
+    }, [speechRate, speechVoice]);
 
     useEffect(() => {
         const style = document.documentElement.style;

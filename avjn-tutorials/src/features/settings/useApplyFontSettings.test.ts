@@ -4,9 +4,9 @@ import {
     colorChanged,
     contentWidthChanged,
     densityChanged,
-    densityScaleChanged,
     fontChanged,
     scaleChanged,
+    sizesChanged,
     speechRateChanged,
     themeChanged,
 } from "./fontSettingsSlice";
@@ -41,7 +41,7 @@ describe("useApplyFontSettings", () => {
     });
 
     it("zooms everything by Custom density, on top of the Application size", () => {
-        applied(scaleChanged({ scope: "app", value: 120 }), densityChanged("custom"), densityScaleChanged(50));
+        applied(scaleChanged({ scope: "app", value: 120 }), densityChanged("custom"), sizesChanged({ densityScale: 50 }));
 
         expect(root.style.zoom).toBe("0.6");
         expect(variable("--font-scale")).toBe("1");

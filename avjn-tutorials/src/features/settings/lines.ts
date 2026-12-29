@@ -1,5 +1,8 @@
+import "./density.css";
+import type { FontChoices } from "./fontSettingsSlice";
+
 /**
- * Options > Application > Borders and Emphasis. Loaded only once one of them is moved. Rather than name the width in
+ * Options > Application > Density, Borders and Emphasis. Loaded only once one of them is changed. For the borders, rather than name the width in
  * every style sheet, which the first screen has no room for, this rewrites each border's width in the sheets the page
  * has loaded into a variable that falls back to the width it was, so nothing changes until a slider sets it.
  */
@@ -75,10 +78,11 @@ function rewriteSheets() {
 let watching = false;
 
 /** Rewrites the sheets loaded so far, and each one that comes later with a part of the app. */
-export function drawLines(borders: number, emphasis: number | null) {
+export function drawSizes({ density, densityScale, borders, emphasis }: FontChoices) {
     const root = document.documentElement;
     const line = borders === 1 ? null : borders;
-    root.dataset.lines = "";
+    root.dataset.density = density;
+    root.style.setProperty("--density", String(densityScale / 100));
 
     for (const [name, value] of [
         ["--line", line === null ? null : `${line}px`],
