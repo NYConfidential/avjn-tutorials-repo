@@ -98,6 +98,10 @@ export function PaintEditor(props: PaintEditorProps) {
     const inUse =
         groups.find((group) => group.colors.some((each) => mirrored(each).join() === stops.join()))?.name ?? groups[0].name;
 
+    // One box is open at a time. At first it is the one holding what is in use: its list of themes, or else the
+    // gradients, or for a single color the colors.
+    const themed = gradient && !unset && themes(stops.length === 3 ? 3 : 2, reversed).some((each) => each.pressed);
+
     function reverse() {
         setReversed(!reversed);
         onChange({ kind: solid ? "linear" : kind, colors: [...stops].reverse() });
@@ -298,7 +302,7 @@ export function PaintEditor(props: PaintEditorProps) {
                                         grid="head-wide head-titled"
                                         titled
                                         className="head-themed"
-                                        startOpen={!unset && stops.length === count}
+                                        startOpen={themed && stops.length === count}
                                         fresh
                                     />
                                     <ColorGroup
@@ -329,7 +333,7 @@ export function PaintEditor(props: PaintEditorProps) {
                                 key={stops.length}
                                 name={`Gradients of ${stops.length} Colors`}
                                 className="head-gradients"
-                                startOpen
+                                startOpen={!themed}
                                 fresh
                             >
                                 {groups.map((group) => (
@@ -364,7 +368,7 @@ export function PaintEditor(props: PaintEditorProps) {
                         <ColorGroup
                             name={gradient ? `Change Color ${stop + 1}` : "Change Your Color"}
                             className="head-change"
-                            startOpen
+                            startOpen={!gradient}
                         >
                             {COLOR_GROUPS.map((group) => (
                                 <SwatchGroup

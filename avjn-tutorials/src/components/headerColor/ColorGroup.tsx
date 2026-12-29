@@ -1,5 +1,5 @@
 import { Tag } from "../Tag";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 
 interface ColorGroupProps {
     name: string;
@@ -15,6 +15,9 @@ interface ColorGroupProps {
     children: ReactNode;
 }
 
+/** Boxes of one name open one at a time: this is the name of those at the level being drawn. */
+const Level = createContext("theme-color");
+
 /** Where a box's title is held: under the sample and the color buttons. */
 function heldAt(view: Element) {
     return [".head-previews", ".head-swatches-title"].reduce(
@@ -23,15 +26,24 @@ function heldAt(view: Element) {
     );
 }
 
-/** Once the box has opened: brings its title up, under the sample and the color buttons, if it stands low. */
+/**
+ * Once the box has opened: brings its title up, under the sample and the color buttons, if it stands low, or if the box
+ * closing above it has carried it out of sight.
+ */
 function reveal(title: HTMLElement, always: boolean) {
     const view = title.closest(".dialog-body");
 
     requestAnimationFrame(() => {
-        const low = () => title.getBoundingClientRect().bottom > view!.getBoundingClientRect().top + view!.clientHeight * 0.6;
+        if (!view) {
+            return;
+        }
 
-        if (view && (always || low())) {
-            view.scrollBy({ top: title.getBoundingClientRect().top - heldAt(view) - 4 });
+        // The box, not its title, which is held in place while the box is scrolled through.
+        const from = title.parentElement!.getBoundingClientRect().top - heldAt(view);
+        const low = title.getBoundingClientRect().bottom > view.getBoundingClientRect().top + view.clientHeight * 0.6;
+
+        if (always || low || from < 0) {
+            view.scrollBy({ top: from - 4 });
         }
     });
 }
@@ -67,6 +79,8 @@ export function ColorGroup({
     const [open, setOpen] = useState(startOpen);
     const title = useRef<HTMLElement>(null);
     const pinned = tools !== undefined;
+    const level = useContext(Level);
+    const inside = useId();
 
     // The controls are held right under the title, whatever its height.
     useEffect(() => {
@@ -85,13 +99,18 @@ export function ColorGroup({
 
     return (
         <Tag name="ColorGroup">
-            <details className={`description ${className}`} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+            <details
+                className={`description ${className}`}
+                name={level}
+                open={open}
+                onToggle={(e) => setOpen(e.currentTarget.open)}
+            >
                 {/* Opened by hand near the bottom, it moves up so that what is inside is seen. */}
                 <summary ref={title} onClick={(e) => (open ? settle(e.currentTarget) : reveal(e.currentTarget, toTop))}>
                     {name}
                 </summary>
                 {pinned && <div className="head-picked">{tools}</div>}
-                {(open || !fresh) && children}
+                <Level value={inside}>{(open || !fresh) && children}</Level>
             </details>
         </Tag>
     );
