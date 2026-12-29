@@ -8,7 +8,7 @@ test("A theme color shows at once, can be applied and is kept", async ({ page })
 
     const picker = page.getByRole("dialog", { name: "Theme color" });
     await picker.getByRole("button", { name: "Gradient" }).click();
-    await picker.locator("summary", { hasText: "Themes of 2 colors" }).click();
+    await picker.locator("summary", { hasText: "Themes of 2 Colors" }).click();
     await picker.getByRole("button", { name: "Lagoon", exact: true }).click();
     const headBg = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--head-bg"));
     await expect.poll(headBg).toContain("#0f8a83");
@@ -86,7 +86,7 @@ test("The background has a color of its own, which leaves the headings alone", a
     await solid("#e2f6ea");
     await expect.poll(painted).toEqual(["rgb(226, 246, 234)", "light", ""]);
     await picker.getByRole("button", { name: "Gradient" }).click();
-    await picker.locator("summary", { hasText: "Themes of 2 colors" }).click();
+    await picker.locator("summary", { hasText: "Themes of 2 Colors" }).click();
     await picker.getByRole("button", { name: "Sea", exact: true }).click();
     await picker.getByRole("button", { name: "Vertical" }).click();
     await expect(picker.locator(".head-choices > summary")).toContainText("Gradient \u00b7 Vertical");
@@ -198,7 +198,7 @@ test("A swatch sets only the picked gradient color, under a Swatches title that 
     const gradients = picker.locator(".head-gradients .head-group button");
     await expect(gradients).toHaveCount(40);
     await expect(gradients.first()).toHaveAttribute("aria-label", /^#\w+ to #\w+ to #\w+$/);
-    await expect(picker.locator(".head-solids .head-group:not(:first-of-type) button")).toHaveCount(80);
+    await expect(picker.locator(".head-solids .head-group button")).toHaveCount(80);
 
     const hex = picker.getByRole("textbox", { name: "Hex" });
     await tune();
@@ -206,7 +206,7 @@ test("A swatch sets only the picked gradient color, under a Swatches title that 
     for (const name of ["Grays", "Reds", "Greens", "Blues"]) {
         await picker.locator(".head-solids .head-group > summary", { hasText: name }).click();
     }
-    const swatches = picker.locator(".head-solids .head-group:not(:first-of-type)").getByRole("button");
+    const swatches = picker.locator(".head-solids .head-group").getByRole("button");
     const picked: string[] = [];
     for (const [number, at] of [
         [1, 9],
@@ -255,12 +255,12 @@ test("A theme of three colors keeps all three color buttons", async ({ page }) =
     await page.getByRole("button", { name: "Options" }).first().click();
     await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme color" }).click();
     const picker = page.getByRole("dialog", { name: "Theme color" });
-    await picker.locator("summary", { hasText: "Themes of 3 colors" }).click();
+    await picker.locator("summary", { hasText: "Themes of 3 Colors" }).click();
     await picker.getByRole("button", { name: "Rainbow" }).click();
     await expect(picker.getByRole("button", { name: "Color 3" })).toBeVisible();
     await expect(picker.getByRole("button", { name: "Rainbow" })).toHaveAttribute("aria-pressed", "true");
     // One of two colors sets two.
-    await picker.locator("summary", { hasText: "Themes of 2 colors" }).click();
+    await picker.locator("summary", { hasText: "Themes of 2 Colors" }).click();
     await picker.getByRole("button", { name: "Coral", exact: true }).click();
     await expect(picker.getByRole("button", { name: "Color 3" })).toBeHidden();
 });
@@ -270,14 +270,14 @@ test("A box opened near the bottom moves up to show what is inside", async ({ pa
     await page.getByRole("button", { name: "Options" }).first().click();
     await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme color" }).click();
     const picker = page.getByRole("dialog", { name: "Theme color" });
-    const title = picker.locator("summary", { hasText: "Blues" });
+    const title = picker.locator("summary", { hasText: "Themes of 3 Colors" });
     await title.evaluate((element) => element.scrollIntoView({ block: "end" }));
     await title.click();
-    await expect(picker.getByRole("group", { name: "Blues" }).getByRole("button").first()).toBeInViewport();
+    await expect(picker.getByRole("group", { name: "Themes of 3 Colors" }).getByRole("button").first()).toBeInViewport();
     // And closing it again leaves its title where it is.
     const before = (await title.boundingBox())!.y;
     await title.click();
-    await expect(picker.getByRole("group", { name: "Blues" })).toBeHidden();
+    await expect(picker.getByRole("group", { name: "Themes of 3 Colors" })).toBeHidden();
     expect(Math.abs((await title.boundingBox())!.y - before)).toBeLessThan(2);
 });
 
@@ -287,7 +287,7 @@ test("One open box title at a time is held under the color buttons", async ({ pa
     await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Theme color" }).click();
     const picker = page.getByRole("dialog", { name: "Theme color" });
     await picker.getByRole("button", { name: "Gradient" }).click();
-    const list = picker.locator("summary", { hasText: "Gradients of 2 colors" });
+    const list = picker.locator("summary", { hasText: "Gradients of 2 Colors" });
     // None of the gradients is the one in use, so the list's first group is open.
     const group = picker.locator("summary", { hasText: "Blues" }).first();
     const shown = picker.getByRole("group", { name: "Blues gradients" });

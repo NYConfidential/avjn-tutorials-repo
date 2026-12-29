@@ -1,8 +1,11 @@
+import { stubLayout } from "../../test/content";
 import { PaintEditor } from "./PaintEditor";
 import type { Paint } from "./themes";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+beforeEach(() => void stubLayout());
 
 /** The editor over a paint that a change really changes. */
 function open(start: Partial<Paint> = {}) {
@@ -84,8 +87,8 @@ describe("PaintEditor", () => {
         const first = (name: string | RegExp) =>
             within(screen.getAllByRole("group", { name, hidden: true })[0]).getAllByRole("button", { hidden: true })[0];
 
-        fireEvent.click(first("Shades of 2 colors"));
-        fireEvent.click(first("Shades of 3 colors"));
+        fireEvent.click(first("Shades of 2 Colors"));
+        fireEvent.click(first("Shades of 3 Colors"));
         expect(now.paint.colors).toHaveLength(3);
         press("Color 2");
         fireEvent.click(first("Your shades"));

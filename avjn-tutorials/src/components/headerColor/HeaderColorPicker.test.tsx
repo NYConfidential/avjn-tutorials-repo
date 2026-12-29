@@ -62,7 +62,7 @@ describe("HeaderColorPicker", () => {
 
     it("keeps the dark theme as it was at the first change to the light one", () => {
         const { now } = open();
-        fireEvent.click(swatches("Themes of 2 colors")[0]);
+        fireEvent.click(swatches("Themes of 2 Colors")[0]);
         expect(now.colors.headColor).not.toBe("");
         expect(now.colors.headDark).toBe("");
         expect(now.colors.backDark).not.toBe("auto");
@@ -74,7 +74,7 @@ describe("HeaderColorPicker", () => {
         const { now } = open();
         press("Dark");
         expect(screen.getByText("Shows when the app is in the dark theme.")).toBeInTheDocument();
-        fireEvent.click(swatches("Themes of 2 colors").at(-1)!);
+        fireEvent.click(swatches("Themes of 2 Colors").at(-1)!);
         expect(now.colors.headDark).not.toBe("auto");
         expect(now.colors.headColor).toBe("");
     });
@@ -83,10 +83,10 @@ describe("HeaderColorPicker", () => {
         const { now } = open({ headColor: "#1d5fd6,#22aa88,55,70,90" });
         press("Reverse");
         const reversed = now.colors.headColor;
-        fireEvent.click(swatches("Themes of 2 colors")[1]);
+        fireEvent.click(swatches("Themes of 2 Colors")[1]);
         expect(now.colors.headColor).not.toBe(reversed);
-        fireEvent.click(swatches("Themes of 3 colors")[0]);
-        fireEvent.click(swatches("Themes of 3 colors").at(-1)!);
+        fireEvent.click(swatches("Themes of 3 Colors")[0]);
+        fireEvent.click(swatches("Themes of 3 Colors").at(-1)!);
         const picked = now.colors.headColor;
         fireEvent.change(screen.getByRole("slider", { name: "Strength" }), { target: { value: "80" } });
         fireEvent.change(screen.getByRole("slider", { name: "Fade to the end" }), { target: { value: "40" } });
@@ -105,16 +105,16 @@ describe("HeaderColorPicker", () => {
         const { now } = open();
         press("Background");
         expect(screen.getByRole("button", { name: "Reset to White" })).toBeDisabled();
-        fireEvent.click(swatches("Themes of 2 colors")[0]);
-        fireEvent.click(swatches("Themes of 2 colors").at(-1)!);
+        fireEvent.click(swatches("Themes of 2 Colors")[0]);
+        fireEvent.click(swatches("Themes of 2 Colors").at(-1)!);
         expect(now.colors.backColor).not.toBe("");
         press("Reverse");
-        fireEvent.click(swatches("Themes of 3 colors")[0]);
+        fireEvent.click(swatches("Themes of 3 Colors")[0]);
         press("Reset to White");
         expect(now.colors.backColor).toBe("");
         press("Dark");
         expect(screen.getByRole("button", { name: "Reset to Black" })).toBeInTheDocument();
-        fireEvent.click(swatches("Themes of 2 colors").at(-1)!);
+        fireEvent.click(swatches("Themes of 2 Colors").at(-1)!);
         expect(now.colors.backDark).not.toBe("auto");
     });
 

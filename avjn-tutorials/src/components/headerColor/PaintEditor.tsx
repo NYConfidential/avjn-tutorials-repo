@@ -86,6 +86,10 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
         setReversed(!reversed);
         onChange({ kind: solid ? "linear" : kind, colors: [...stops].reverse() });
     }
+    // What the pinned strips show: the color being set, or the whole gradient.
+    const gradientLook = gradient && !stops.every((each) => each === current) ? look(stops) : current;
+    const number = gradient ? ` ${stop + 1}` : "";
+
     // How the gradient runs, for the box's title.
     const way = kind === "radial" ? "Radial" : (DIRECTIONS.find((each) => each.angle === angle)?.name ?? `${angle}\u00b0`);
 
@@ -222,7 +226,7 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
                         )
                     }
                 >
-                    <ColorGroup name="Fine tune" className="head-tune">
+                    <ColorGroup name="Fine Tune" className="head-tune">
                         <ShadeArea key={stop} value={stops[stop]} onChange={setColor} />
                         <Numbers value={stops[stop]} onChange={setColor} />
                         {children}
@@ -230,7 +234,8 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
                     {([3, 2] as const).map((count) => (
                         <Fragment key={count}>
                             <ColorGroup
-                                name={`Themes of ${count} colors`}
+                                name={`Themes of ${count} Colors`}
+                                picked={gradientLook}
                                 className="head-themed"
                                 startOpen={gradient && stops.length === count}
                                 fresh
@@ -238,18 +243,18 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
                                 <div
                                     className="head-themes head-wide head-titled"
                                     role="group"
-                                    aria-label={`Themes of ${count} colors`}
+                                    aria-label={`Themes of ${count} Colors`}
                                 >
                                     {themes(count, reversed)}
                                 </div>
                             </ColorGroup>
                             {gradient && (
-                                <ColorGroup name={`Shades of ${count} colors`} className="head-gradients">
-                                    <div className="head-themes head-mine" role="group" aria-label={`Shades of ${count} colors`}>
+                                <ColorGroup name={`Shades of ${count} Colors`} picked={gradientLook} className="head-gradients">
+                                    <div className="head-themes head-mine" role="group" aria-label={`Shades of ${count} Colors`}>
                                         {variationsOf(ofCount(stops, count)).map((each, i) => (
                                             <Swatch
                                                 key={i}
-                                                name={`Shade ${i + 1} of ${count} colors`}
+                                                name={`Shade ${i + 1} of ${count} Colors`}
                                                 pressed={each.join() === stops.join()}
                                                 color={look(each)}
                                                 onClick={() => onChange({ kind: solid ? "linear" : kind, colors: each })}
@@ -264,13 +269,18 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
                         <>
                             <ColorGroup
                                 key={stops.length}
-                                name={`Gradients of ${stops.length} colors`}
+                                name={`Gradients of ${stops.length} Colors`}
                                 className="head-gradients"
                                 startOpen
                                 fresh
                             >
                                 {groups.map((group) => (
-                                    <ColorGroup key={group.name} name={group.name} startOpen={group.name === inUse}>
+                                    <ColorGroup
+                                        key={group.name}
+                                        name={group.name}
+                                        picked={gradientLook}
+                                        startOpen={group.name === inUse}
+                                    >
                                         <div
                                             className="head-themes head-wide"
                                             role="group"
@@ -292,7 +302,38 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
                         </>
                     )}
                     <div className="head-solids">
-                        <ColorGroup name={gradient ? `Shades of color ${stop + 1}` : "Shades of your color"} startOpen>
+                        <ColorGroup
+                            name={gradient ? `Change Color${number}` : "Change Your Color"}
+                            className="head-change"
+                            startOpen
+                        >
+                            {PALETTE[scheme].map((group) => (
+                                <ColorGroup
+                                    key={group.name}
+                                    name={group.name}
+                                    picked={current}
+                                    startOpen={group.colors.includes(current)}
+                                >
+                                    <div className="head-themes" role="group" aria-label={group.name}>
+                                        {group.colors.map((each) => (
+                                            <Swatch
+                                                key={each}
+                                                name={each}
+                                                pressed={current === each}
+                                                color={each}
+                                                onClick={() => setColor(each)}
+                                            />
+                                        ))}
+                                    </div>
+                                </ColorGroup>
+                            ))}
+                        </ColorGroup>
+                        <ColorGroup
+                            name={gradient ? `Shades of Color${number}` : "Shades of Your Color"}
+                            picked={current}
+                            className="head-change"
+                            startOpen
+                        >
                             <div className="head-themes head-mine" role="group" aria-label="Your shades">
                                 {shadesOf(current).map((each, i) => (
                                     <Swatch
@@ -305,21 +346,6 @@ export function PaintEditor({ paint, scheme, onChange, themes, look, box, sample
                                 ))}
                             </div>
                         </ColorGroup>
-                        {PALETTE[scheme].map((group) => (
-                            <ColorGroup key={group.name} name={group.name} startOpen={group.colors.includes(current)}>
-                                <div className="head-themes" role="group" aria-label={group.name}>
-                                    {group.colors.map((each) => (
-                                        <Swatch
-                                            key={each}
-                                            name={each}
-                                            pressed={current === each}
-                                            color={each}
-                                            onClick={() => setColor(each)}
-                                        />
-                                    ))}
-                                </div>
-                            </ColorGroup>
-                        ))}
                     </div>
                 </SwatchSection>
             </>
