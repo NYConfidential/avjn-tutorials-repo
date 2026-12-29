@@ -7,7 +7,8 @@ namespace AvjnTutorials.Api
     /*
     The entry point. Main has two halves: first it registers the services that controllers can ask for,
     then it lines up the middleware that every request passes through, in the order written here.
-    The whole API is read-only: it serves what database/sync/Sync.cs copied from the site's JSON files into SQL.
+    The tutorials are read-only: the API serves what database/sync/Sync.cs copied from the site's JSON files into SQL.
+    The only thing it writes is the owner's saved themes (see Controllers/ThemesController.cs).
     */
     public class Program
     {
@@ -26,6 +27,12 @@ namespace AvjnTutorials.Api
             The connection string is in appsettings.json for Azure, and appsettings.Development.json overrides it on a PC.
             */
             builder.Services.AddDbContext<ContentDbContext>(options =>
+                options.UseSqlServer(
+                    builder.Configuration.GetConnectionString("Content"),
+                    sql => sql.EnableRetryOnFailure()));
+
+            // The same database, seen as the tables that hold the saved themes.
+            builder.Services.AddDbContext<ReaderDbContext>(options =>
                 options.UseSqlServer(
                     builder.Configuration.GetConnectionString("Content"),
                     sql => sql.EnableRetryOnFailure()));
@@ -69,7 +76,7 @@ namespace AvjnTutorials.Api
             // After the limiter, so an answer served from memory still counts towards the visitor's limit.
             app.UseContentCaching();
 
-            // Nothing asks for a sign-in yet: every call is open to anyone.
+            // Reading is open to anyone. A call that writes needs the site's secret: see OwnerOnly.cs.
             app.UseAuthorization();
 
 
