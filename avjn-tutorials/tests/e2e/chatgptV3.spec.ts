@@ -87,3 +87,14 @@ test("opens the Enterprise migration subsection and its linked quiz", async ({ p
         dialog.getByText("A legacy custom GPT action automatically transfers and operates unchanged in its replacement plugin."),
     ).toBeVisible();
 });
+
+test("renders the Codex static rules lab and distinguishes a denied rule decision", async ({ page }) => {
+    await openPlace(page, "5.2.2", "chatgpt-v3");
+    const heading = page.getByRole("heading", { name: "Diagnose blocked actions without weakening policy" });
+    await expect(heading).toBeVisible();
+
+    const figure = page.getByRole("figure", { name: /^Example 1\b/ }).first();
+    await figure.getByRole("button", { name: "Example 1", exact: true }).click();
+    await expect(figure.getByText("Evaluate a rule without performing the matched operation", { exact: true })).toBeVisible();
+    await expect(figure.getByText("node test-execpolicy.mjs codex", { exact: true })).toBeVisible();
+});

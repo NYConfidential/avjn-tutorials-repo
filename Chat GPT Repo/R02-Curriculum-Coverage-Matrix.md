@@ -21,10 +21,10 @@ Initial V2 counts · 0 complete, 39 partial, 5 missing, 1 outdated, 0 excluded, 
 | EXT-04 | 9.2.1.1.1 | partial | 4.1.1.2.1 · authored in module-04.json, final review pending | Map custom actions to separately authorized replacement tools. Add a parity rehearsal for denied, stale and missing data. |
 | EXT-02 | 9.1.1,11.1.1 | partial | 4.1.2.1.1 · authored in module-04.json, final review pending | Differentiate repository lookup, permission scope and a write-capable development workflow. |
 | EXT-03 | 9.2.1 | partial | 4.2.1.1.1 · authored in module-04.json, final review pending | Teach installation scope, file structure, trigger testing and custom-prompt migration. |
-| CX-01 | 12.1.1 | partial | 5.1.1.1.1 · outline only | Add install paths, version probes and a read-only disposable run. |
-| CX-02 | 12.1.1 | partial | 5.1.2.1.1 · outline only | Teach command scope, available flags, output, exit codes and safe CI use. |
-| CX-03 | 6.1.2,12.1.1 | partial | 5.2.1.1.1 · outline only | Use a sandboxed fixture, nested AGENTS.md and a focused precedence experiment. |
-| CX-04 | 3.1.2,21.1.2 | partial | 5.2.2.1.1 · outline only | Show negative tests, read-only vs writable policy and the retired untrusted approval policy. |
+| CX-01 | 12.1.1 | partial | 5.1.1.1.1 · authored in module-05.json, final review pending | Add install paths, version probes and a read-only disposable run. |
+| CX-02 | 12.1.1 | partial | 5.1.2.1.1 · authored in module-05.json, final review pending | Teach command scope, available flags, output, exit codes and safe CI use. |
+| CX-03 | 6.1.2,12.1.1 | partial | 5.2.1.1.1 · authored in module-05.json, final review pending | Use a sandboxed fixture, nested AGENTS.md and a focused precedence experiment. |
+| CX-04 | 3.1.2,21.1.2 | partial | 5.2.2.1.1 · authored in module-05.json, final review pending | Show negative tests, read-only vs writable policy and the retired untrusted approval policy. |
 | CX-05 | 3.2.1,11.1.2 | partial | 6.1.1.1.1 · outline only | Teach branch ownership, revision provenance and safe cleanup. |
 | CX-06 | 3.1.2,12.1.2 | partial | 6.1.1.2.1 · outline only | Separate setup phase and task phase where documented; validate fresh execution and scoped credentials. |
 | CX-07 | 13.1.2,15.1.2,23.1.1 | partial | 6.2.1.1.1 · outline only | Use pinned revisions, reproducible checks and independent review evidence. |
@@ -47,12 +47,12 @@ Initial V2 counts · 0 complete, 39 partial, 5 missing, 1 outdated, 0 excluded, 
 | AG-02 | 16.1.1 | missing | 13.1.2.1.1 · authored in module-03.json, final review pending | Map existing workflow steps, state, approvals and tests to supported runtimes. |
 | GOV-01 | 21.1.1,21.1.2 | partial | 14.1.1.1.1 · authored in module-04.json, final review pending | Add policy boundary inventory, negative verification and retention checks by surface. |
 | GOV-02 | 21.1.2 | partial | 14.1.2.1.1 · authored in module-04.json, final review pending | Design managed rollout evidence and distinguish Cloud and Local enforcement. |
-| REL-01 | 22.1.1 | partial | 15.1.1.1.1 · outline only | Teach how to separate metrics by layer, use failure cohorts and read migration guidance. |
-| REL-02 | 22.1.2 | partial | 15.1.2.1.1 · outline only | Add replayed traffic and latency/cost scenarios with queue and retry boundaries. |
+| REL-01 | 22.1.1 | partial | 15.1.1.1.1 · authored in module-05.json, final review pending | Teach how to separate metrics by layer, use failure cohorts and read migration guidance. |
+| REL-02 | 22.1.2 | partial | 15.1.2.1.1 · authored in module-05.json, final review pending | Add replayed traffic and latency/cost scenarios with queue and retry boundaries. |
 | CAP-01 | 24.1.1 | partial | 16.1.1.1.1 · outline only | Produce an end-to-end fixture-backed repository with no paid side effects, exercise denials and aborts. |
 | CAP-02 | 24.2.1 | partial | 16.1.2.1.1 · outline only | Run structural, editorial, browser and persistence checks with reproducible release evidence. |
 
-V3 working disposition · fifteen capabilities partially implemented pending broader evidence. The other 30 targets are outline only.
+V3 working disposition · nineteen capabilities partially implemented pending broader evidence. The other 26 targets are outline only.
 
 ## V2 corpus inventory
 
@@ -77,3 +77,12 @@ The first batch examined how V2 represents product surfaces, reasoning, executio
 | ART-02 | 10.1.1 and 10.1.2 cover extraction and delivery. | Run a synthetic row-level reconciliation with duplicate rejection and a case whose total matches despite wrong rows. |
 | ART-03 | 3.1.2.3.2 and 9.1.2.1.2 describe the desktop browser and browser boundaries. | Compare the desktop, extension and cloud browser's identity, approval and test evidence behavior. |
 | ART-04 | 9.1.2.1.2 introduces computer use boundaries. | Exercise a reversible native interaction under the documented OS-specific permissions and foreground behavior. |
+
+## Codex client and permission evidence
+
+| Capability | V2 evidence | V3 addition |
+| --- | --- | --- |
+| CX-01 | 12.1.1 introduces local developer tools. | Pin the installed version and record local authentication and workspace identity separately. |
+| CX-02 | 3.2.1.2.1 covers a scoped Codex CLI session. | Verify the installed help interface and describe noninteractive process and artifact checks. |
+| CX-03 | 6.1.2.1.2 covers instruction precedence. | Compare trusted project settings, profile files, runtime overrides and separate enforcement constraints. |
+| CX-04 | 3.1.2.2.2 separates read, write and approval. | Run the native execpolicy evaluator against three synthetic cases and explain why checker success and rule outcome differ. |
