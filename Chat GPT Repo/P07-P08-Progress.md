@@ -4,7 +4,7 @@ The technical lead conditionally approved the reference architecture at [5f1973c
 
 ## Current coverage
 
-24 of 24 modules contain lesson and assessment content. The [complete hierarchy](P03-Complete-Curriculum.md) contains 24 modules, 28 lessons, 52 topics, 66 sections, 163 subsections. Planned modules remain outline-only.
+24 of 24 modules contain lesson and assessment content. The [complete hierarchy](P03-Complete-Curriculum.md) contains 24 modules, 28 lessons, 52 topics, 66 sections, 163 subsections. No modules remain outline-only.
 
 | Module | Title | Written subsections | Explanation words | Quiz questions | Interview questions |
 | --- | --- | ---: | ---: | ---: | ---: |
