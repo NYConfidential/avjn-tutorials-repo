@@ -25,9 +25,9 @@ Initial V2 counts · 0 complete, 39 partial, 5 missing, 1 outdated, 0 excluded, 
 | CX-02 | 12.1.1 | partial | 5.1.2.1.1 · authored in module-05.json, final review pending | Teach command scope, available flags, output, exit codes and safe CI use. |
 | CX-03 | 6.1.2,12.1.1 | partial | 5.2.1.1.1 · authored in module-05.json, final review pending | Use a sandboxed fixture, nested AGENTS.md and a focused precedence experiment. |
 | CX-04 | 3.1.2,21.1.2 | partial | 5.2.2.1.1 · authored in module-05.json, final review pending | Show negative tests, read-only vs writable policy and the retired untrusted approval policy. |
-| CX-05 | 3.2.1,11.1.2 | partial | 6.1.1.1.1 · outline only | Teach branch ownership, revision provenance and safe cleanup. |
-| CX-06 | 3.1.2,12.1.2 | partial | 6.1.1.2.1 · outline only | Separate setup phase and task phase where documented; validate fresh execution and scoped credentials. |
-| CX-07 | 13.1.2,15.1.2,23.1.1 | partial | 6.2.1.1.1 · outline only | Use pinned revisions, reproducible checks and independent review evidence. |
+| CX-05 | 3.2.1,11.1.2 | partial | 6.1.1.1.1 · authored in module-06.json, final review pending | Teach branch ownership, revision provenance and safe cleanup. |
+| CX-06 | 3.1.2,12.1.2 | partial | 6.1.1.2.1 · authored in module-06.json, final review pending | Separate setup phase and task phase where documented; validate fresh execution and scoped credentials. |
+| CX-07 | 13.1.2,15.1.2,23.1.1 | partial | 6.2.1.1.1 · authored in module-06.json, final review pending | Use pinned revisions, reproducible checks and independent review evidence. |
 | OR-01 | 16.1.1 | partial | 7.1.1.1.1 · outline only | Add role scope, disjoint paths, evidence handoff and resource accounting. |
 | OR-02 | 16.1.2 | partial | 7.1.2.1.1 · outline only | Provide trigger verification, idempotent summaries, revocation and separate stop/cancel tests. |
 | OR-03 | 16.1.1 | missing | 7.2.1.1.1 · outline only | Add lifecycle, request correlation, approval response and disconnected client recovery. |
@@ -49,10 +49,10 @@ Initial V2 counts · 0 complete, 39 partial, 5 missing, 1 outdated, 0 excluded, 
 | GOV-02 | 21.1.2 | partial | 14.1.2.1.1 · authored in module-04.json, final review pending | Design managed rollout evidence and distinguish Cloud and Local enforcement. |
 | REL-01 | 22.1.1 | partial | 15.1.1.1.1 · authored in module-05.json, final review pending | Teach how to separate metrics by layer, use failure cohorts and read migration guidance. |
 | REL-02 | 22.1.2 | partial | 15.1.2.1.1 · authored in module-05.json, final review pending | Add replayed traffic and latency/cost scenarios with queue and retry boundaries. |
-| CAP-01 | 24.1.1 | partial | 16.1.1.1.1 · outline only | Produce an end-to-end fixture-backed repository with no paid side effects, exercise denials and aborts. |
+| CAP-01 | 24.1.1 | partial | 16.1.1.1.1 · authored in module-06.json, final review pending | Produce an end-to-end fixture-backed repository with no paid side effects, exercise denials and aborts. |
 | CAP-02 | 24.2.1 | partial | 16.1.2.1.1 · outline only | Run structural, editorial, browser and persistence checks with reproducible release evidence. |
 
-V3 working disposition · nineteen capabilities partially implemented pending broader evidence. The other 26 targets are outline only.
+V3 working disposition · twenty-two capabilities partially implemented pending broader evidence. The other 23 targets are outline only.
 
 ## V2 corpus inventory
 
@@ -86,3 +86,11 @@ The first batch examined how V2 represents product surfaces, reasoning, executio
 | CX-02 | 3.2.1.2.1 covers a scoped Codex CLI session. | Verify the installed help interface and describe noninteractive process and artifact checks. |
 | CX-03 | 6.1.2.1.2 covers instruction precedence. | Compare trusted project settings, profile files, runtime overrides and separate enforcement constraints. |
 | CX-04 | 3.1.2.2.2 separates read, write and approval. | Run the native execpolicy evaluator against three synthetic cases and explain why checker success and rule outcome differ. |
+
+## Worktree and environment comparison
+
+| Capability | V2 topic evidence | V3 addition |
+| --- | --- | --- |
+| CX-05 | 3.2.1 and 11.1.2 cover shared work and reviewable changes. | Test pinned linked checkouts, exclusive branch ownership, shared refs and safe removal using a disposable Git repository. |
+| CX-06 | 3.1.2 and 12.1.2 explain execution environment access and dependency checks. | Add current Cloud publish and startup steps, network-secret distinctions and a fresh-task acceptance record. |
+| CX-07 | 13.1.2, 15.1.2 and 23.1.1 cover scoped delivery and verification. | Compare exact candidate and baseline under comparable environments, and tie review operations to current workflow triggers. |

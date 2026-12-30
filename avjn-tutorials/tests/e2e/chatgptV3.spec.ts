@@ -98,3 +98,22 @@ test("renders the Codex static rules lab and distinguishes a denied rule decisio
     await expect(figure.getByText("Evaluate a rule without performing the matched operation", { exact: true })).toBeVisible();
     await expect(figure.getByText("node test-execpolicy.mjs codex", { exact: true })).toBeVisible();
 });
+
+test("opens the linked-worktree exercise and its verification question", async ({ page }) => {
+    await openPlace(page, "6.1.1", "chatgpt-v3");
+    await expect(page.getByRole("heading", { name: "Create and verify a disposable worktree" })).toBeVisible();
+
+    const example = page.getByRole("figure", { name: /^Example 1\b/ }).first();
+    await example.getByRole("button", { name: "Example 1", exact: true }).click();
+    await expect(example.getByText("node verify-isolation.mjs", { exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "Quiz on T1, 12 questions", exact: true }).click();
+
+    const first = page
+        .getByRole("dialog", { name: /^Quiz:/ })
+        .locator(".quiz-question")
+        .first();
+
+    await first.getByLabel("Each working directory and index").click();
+    await expect(first.getByText("Correct.", { exact: true })).toBeVisible();
+});
