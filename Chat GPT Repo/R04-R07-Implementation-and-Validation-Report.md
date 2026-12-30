@@ -74,3 +74,13 @@ The authored module covers GPT eligibility and review, a separate Enterprise mig
 The release-evidence skill lab passed four deterministic self-test fixtures. Running the included evidence JSON yielded readyForReview false and one blocked check, as expected. No live activation, connection or remote write was part of this test. Lint, content structure, both type checks, build and budget passed. Global Prettier still identifies the unchanged V2 fixture. The validator still reports three existing C# reference messages and the expected pending-outline warnings.
 
 All 16 focused Chromium tests passed across the configured phone, tablet and desktop profiles. The new case at /?tutorial=chatgpt-v3#/4.1.1.2.1 confirms the migration subsection and opens the quiz filtered to that subsection. The cumulative progress is 15 authored subsections, 66 quiz questions, 18 interviews and four fixture labs. Twelve modules remain pending. No merge, production deployment or third-party release occurred.
+
+## Fifth batch · Codex Clients, Configuration and Permissions
+
+Local reviewed revision · 0f0cdc3d83610dafc2d9a830a9100b8046164bed. GitHub implementation revision · 0f9cf0d4829398eb2abe086d0494bd0ee86d6771. Identical tree · 4dff6a5b154ec913dd91e8c49092d2cc3ef9ed27.
+
+The module adds four subsections, four examples and exercises, 24 quiz questions and four interviews. It connects installation and auth verification, CLI/TUI differences, profiles and precedence, scoped instructions, and sandbox and approval diagnostics. The Python 3 TOML parser accepted the profile snippet. The independently installed Codex CLI 0.180.0 produced version, local help and static execpolicy output without paid model calls. The tested rule outcomes were allow, forbidden and unmatched; all printed successful evaluator process statuses. No supplied fixture command was executed. This teaching evidence is static and does not verify runtime policies or authenticated inference.
+
+Lint, both type checks, content validation, build and budget passed. Global Prettier still identifies the existing V2 fixture. The content check shows the same three C# reference warnings and the expected pending outlines. All 20 focused Chromium checks passed. The added route /?tutorial=chatgpt-v3#/5.2.2 verifies the rules lesson heading and opens its lab example at 290, 360, 800 and 1440 pixels. F08 evidence remains from the first batch. The full release suite awaits the complete candidate.
+
+V3 now contains 19 authored subsections, 90 quiz questions, 22 interviews and five locally executed labs. Eleven modules remain outline-only. Workspace policy and account exercises are documented for authorized learners and have not been run in the production workspace.
