@@ -191,6 +191,7 @@ let missingAssessments = { quizFile: [], interviewFile: [] };
 
 /** Whether the tutorial being checked gives each topic its own quiz and interview questions. */
 let topicPractice = false;
+let tutorialId;
 /** Whether all of its modules do; a single module can be marked topicPractice in curriculum.json instead. */
 let tutorialPractice = false;
 /** The topics that only list practices (public/practices/<id>.json): they need no quiz or questions. */
@@ -560,6 +561,17 @@ function walkModuleFile(file, root) {
             errors.push(`${file}: id ${node.id} should start with "${parent.id}."`);
 
         if (expectedLevel === "section" && Array.isArray(node.children)) checkPractices(file, node);
+        if (expectedLevel !== "subsection" && node.explanation !== undefined) {
+            if (expectedLevel !== "section" || !nonEmptyString(node.explanation) || node.children?.length !== 0) {
+                errors.push(`${file}: ${node.id} explanation belongs on a subsection or a prose-only section`);
+            }
+        }
+        if (tutorialId === "chatgpt-v3" && expectedLevel === "topic") {
+            const intro = node.children?.[0];
+            if (intro?.id !== `${node.id}.1` || intro.title !== "Topic Introduction" || !nonEmptyString(intro.explanation)) {
+                errors.push(`${file}: topic ${node.id} must begin with a prose-only Topic Introduction`);
+            }
+        }
         if (expectedLevel !== "subsection" && PRACTICE_ID.test(node.id)) {
             errors.push(`${file}: ${node.id} is a ${expectedLevel}; only a subsection can be a practice`);
         }
@@ -696,6 +708,7 @@ function main() {
 }
 
 for (const { id, topicPractice: perTopic } of tutorials) {
+    tutorialId = id;
     tutorialPractice = perTopic === true;
     topicPractice = tutorialPractice;
     contentDir = path.join(contentRoot, id);

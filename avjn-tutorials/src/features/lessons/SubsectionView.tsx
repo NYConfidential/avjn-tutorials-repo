@@ -14,19 +14,16 @@ import { buildExamplePrompt, buildExercisePrompt, buildSubsectionPrompt, SUBSECT
 import { usePromptContext } from "../discuss/usePromptContext";
 import { canSpeak } from "../narration/speech";
 import { exampleAnchorId } from "../outline/deepLinks";
-import { LevelLabel } from "../outline/LevelLabel";
 import { levelLabel } from "../outline/levelLabels";
 import { hasPractices } from "../practices/usePractices";
 import { Quiz } from "../quiz/Quiz";
 import { RefText } from "../refs/RefText";
 import { BackToTop } from "./BackToTop";
-import { toggleTitle } from "./oneRow";
+import { LessonContentPanel } from "./LessonContentPanel";
 import { richText } from "./RichText";
 import { SkipButton } from "./SkipButton";
 import { visitType } from "./topicTypes";
 import { typeMentions } from "./typeMentions";
-import { useHeaderHeight } from "./useHeaderHeight";
-import { useStuckTitle } from "./useStuckTitle";
 import { lazy, type ReactNode, Suspense } from "react";
 
 const SubsectionPractices = lazy(async () => ({
@@ -50,8 +47,6 @@ export function SubsectionView({ node, topicTypes, onPick }: Props) {
     const listen = hasContent && canSpeak && narration;
     const practice = useHasTopicPractice(node.id);
     const promptContext = usePromptContext(node.id);
-    const { ref, headerRef } = useHeaderHeight();
-    const titleRef = useStuckTitle(headerRef);
 
     const types = node.declarations ?? [];
 
@@ -116,125 +111,102 @@ export function SubsectionView({ node, topicTypes, onPick }: Props) {
     const exercise = node.exercise.prompt ? prose(node.exercise.prompt) : null;
 
     return (
-        <Tag name="SubsectionView">
-            <article className="subsection" id={node.id} ref={ref}>
-                <Tag name="Header">
-                    <header ref={headerRef}>
-                        <LevelLabel id={node.id} reveal counted />
-                        <Tag name="Heading">
-                            <h4>
-                                <Tag name="TitleButton">
-                                    <button
-                                        type="button"
-                                        className="subsection-title"
-                                        title="Back to the top of this subsection"
-                                        onClick={(event) => {
-                                            if (!toggleTitle(event.currentTarget)) {
-                                                ref.current?.scrollIntoView({ block: "start" });
-                                            }
-                                        }}
-                                    >
-                                        <span className="subsection-title-text one-row" ref={titleRef}>
-                                            {breakable(node.title)}
-                                        </span>
-                                    </button>
-                                </Tag>
-                            </h4>
-                        </Tag>
-                        {hasContent && (
-                            <Tag name="Controls">
-                                <div className="subsection-actions">
-                                    <DiscussWithClaude
-                                        kind="subsection"
-                                        subject={levelLabel(node.id)}
-                                        modes={SUBSECTION_MODES}
-                                        build={(mode) => buildSubsectionPrompt(mode, promptContext.crumbs)}
-                                    />
-                                    {listen && (
-                                        <Suspense fallback={null}>
-                                            <ListenButton node={node} />
-                                        </Suspense>
-                                    )}
-                                </div>
-                            </Tag>
-                        )}
-                    </header>
-                </Tag>
-
-                <SkipButton id={node.id} onPick={onPick} />
-
-                {hasContent ? (
-                    <Tag name="Explanation">
-                        <div className="explanation">{explanation}</div>
-                    </Tag>
-                ) : (
-                    <p className="muted">Content coming soon.</p>
-                )}
-
-                {types.length > 0 && (
-                    <Tag name="TypeRefs">
-                        <p className="type-refs">
-                            <span>Types:</span>
-                            {types.map((declaration) => typeLink(declaration, declaration.type, declaration.code))}
-                        </p>
-                    </Tag>
-                )}
-
-                {node.codeExamples.map((example, i) => {
-                    return (
-                        <CodePanel
-                            key={example.title}
-                            example={example}
-                            label={`Example ${i + 1}`}
-                            anchorId={exampleAnchorId(node.id, i + 1)}
-                            showBox={{ id: exampleAnchorId(node.id, i + 1), kind: "example" }}
-                            discuss={(mode) => buildExamplePrompt(mode, example)}
-                        />
-                    );
-                })}
-
-                {node.pitfalls.length > 0 && (
-                    <Tag name="Pitfalls">
-                        <section>
-                            <BoxHeading title="Pitfalls" />
-                            <ul>{pitfalls}</ul>
-                        </section>
-                    </Tag>
-                )}
-
-                {node.exercise.prompt && (
-                    <CodePanel
-                        label="Exercise"
-                        example={{ title: "", language: tutorial.codeLanguage, code: node.exercise.starterCode }}
-                        description={exercise}
-                        showBox={{ id: node.id, kind: "exercise" }}
-                        discuss={(mode) => buildExercisePrompt(mode, node.exercise)}
-                    />
-                )}
-
-                {/* A module with a quiz for each topic has no quick ones under its subsections. */}
-                {node.quiz.length > 0 && !practice && <Quiz questions={node.quiz} promptContext={promptContext} />}
-
-                {hasPractices && (
-                    <Suspense fallback={null}>
-                        <SubsectionPractices id={node.id} />
-                    </Suspense>
-                )}
-
-                <Sources sources={node.sources} />
-                <Tag name="End">
-                    <div className="subsection-end">
-                        <SectionPractice id={node.id} />
-                        <div className="back-row">
-                            {/* The module, lesson, topic, section and subsection this is the end of. */}
-                            {[1, 2, 3, 4, 5].map((level) => {
-                                const id = node.id.split(".").slice(0, level).join(".");
-                                return <BackToTop key={id} id={id} onPick={onPick} />;
-                            })}
+        <LessonContentPanel
+            id={node.id}
+            title={node.title}
+            actions={
+                hasContent && (
+                    <Tag name="Controls">
+                        <div className="subsection-actions">
+                            <DiscussWithClaude
+                                kind="subsection"
+                                subject={levelLabel(node.id)}
+                                modes={SUBSECTION_MODES}
+                                build={(mode) => buildSubsectionPrompt(mode, promptContext.crumbs)}
+                            />
+                            {listen && (
+                                <Suspense fallback={null}>
+                                    <ListenButton node={node} />
+                                </Suspense>
+                            )}
                         </div>
-                    </div>
+                    </Tag>
+                )
+            }
+        >
+            <SkipButton id={node.id} onPick={onPick} />
+
+            {hasContent ? (
+                <Tag name="Explanation">
+                    <div className="explanation">{explanation}</div>
                 </Tag>
-            </article>
-        </Tag>
+            ) : (
+                <p className="muted">Content coming soon.</p>
+            )}
+
+            {types.length > 0 && (
+                <Tag name="TypeRefs">
+                    <p className="type-refs">
+                        <span>Types:</span>
+                        {types.map((declaration) => typeLink(declaration, declaration.type, declaration.code))}
+                    </p>
+                </Tag>
+            )}
+
+            {node.codeExamples.map((example, i) => {
+                return (
+                    <CodePanel
+                        key={example.title}
+                        example={example}
+                        label={`Example ${i + 1}`}
+                        anchorId={exampleAnchorId(node.id, i + 1)}
+                        showBox={{ id: exampleAnchorId(node.id, i + 1), kind: "example" }}
+                        discuss={(mode) => buildExamplePrompt(mode, example)}
+                    />
+                );
+            })}
+
+            {node.pitfalls.length > 0 && (
+                <Tag name="Pitfalls">
+                    <section>
+                        <BoxHeading title="Pitfalls" />
+                        <ul>{pitfalls}</ul>
+                    </section>
+                </Tag>
+            )}
+
+            {node.exercise.prompt && (
+                <CodePanel
+                    label="Exercise"
+                    example={{ title: "", language: tutorial.codeLanguage, code: node.exercise.starterCode }}
+                    description={exercise}
+                    showBox={{ id: node.id, kind: "exercise" }}
+                    discuss={(mode) => buildExercisePrompt(mode, node.exercise)}
+                />
+            )}
+
+            {/* A module with a quiz for each topic has no quick ones under its subsections. */}
+            {node.quiz.length > 0 && !practice && <Quiz questions={node.quiz} promptContext={promptContext} />}
+
+            {hasPractices && (
+                <Suspense fallback={null}>
+                    <SubsectionPractices id={node.id} />
+                </Suspense>
+            )}
+
+            <Sources sources={node.sources} />
+            <Tag name="End">
+                <div className="subsection-end">
+                    <SectionPractice id={node.id} />
+                    <div className="back-row">
+                        {/* The module, lesson, topic, section and subsection this is the end of. */}
+                        {[1, 2, 3, 4, 5].map((level) => {
+                            const id = node.id.split(".").slice(0, level).join(".");
+                            return <BackToTop key={id} id={id} onPick={onPick} />;
+                        })}
+                    </div>
+                </div>
+            </Tag>
+        </LessonContentPanel>
     );
 }

@@ -1,7 +1,7 @@
 /**
  * Shape of a module content file in public/content/<tutorial>/lessons/, e.g. module-13.json.
  * The file is a tree: module → lesson → topic → section → subsection.
- * Only subsections carry teaching content; every other level groups its children.
+ * Subsections carry detailed teaching content. A prose-only section may introduce a topic.
  */
 
 export type ContentLevel = "module" | "lesson" | "topic" | "section" | "subsection";
@@ -20,6 +20,8 @@ export interface BranchNode extends NodeBase {
     level: BranchLevel;
     /** A lesson's goal in one sentence. Kept in the content, not shown in the app. */
     goal?: string;
+    /** Standalone prose on a section with no children. */
+    explanation?: string;
     children: ContentNode[];
 }
 
