@@ -28,32 +28,109 @@
                                     "title": "Contracts, boundaries and failure handling",
                                     "level": "subsection",
                                     "parentId": "14.1.1.1",
-                                    "explanation": "",
-                                    "codeExamples": [],
-                                    "pitfalls": [],
+                                    "explanation": "Design a vertical slice around an explicit contract. In the reference runbook service, a caller asks for a summary by ID. The API controls caller identity and authorization. A domain service retrieves only approved material. A provider adapter summarizes the bounded source. The React screen renders the application's result contract, without learning how a vendor represents tokens, tool calls or response errors.\n\nSeparate absence from failure. A runbook that does not exist or is inaccessible should follow the service's agreed disclosure policy. A provider timeout should not look like a successful empty result. An unanswerable question can be a valid domain result when its source exists. Document separate status branches and test them. Use ASP.NET Core's Problem Details mechanism for API errors where it fits the application contract, and keep the error shape stable for existing clients.\n\nDefine observable system invariants first. The provider receives no cross-tenant data, a source citation refers to an allowed item, cancellation propagates through dependencies, and a valid request returns a readable result or a typed fallback. A boundary with these tests is easier to review than a large agent-generated implementation with implicit behavior.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Application result shape",
+                                            "language": "csharp",
+                                            "code": "public sealed record RunbookSummary(\n    string RunbookId,\n    string Status,\n    string? Summary,\n    string? SourceTitle);",
+                                            "expectedOutput": "A completed result has evidence and text. An abstained result has an explicit status."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Returning a success status with an empty string when the provider actually failed."
+                                    ],
                                     "exercise": {
-                                        "prompt": "",
-                                        "starterCode": "",
-                                        "hints": []
+                                        "prompt": "Define positive, inaccessible, abstained and timeout cases. Decide which outcomes are domain results versus HTTP errors.",
+                                        "starterCode": "Assume application authentication already exists.",
+                                        "hints": ["Keep provider response codes out of the React view contract."]
                                     },
                                     "quiz": [],
-                                    "sources": []
+                                    "sources": [
+                                        {
+                                            "name": "ASP.NET Core error handling",
+                                            "url": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/handle-errors",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "IHttpClientFactory",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/extensions/http-client",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Codex prompting guidance",
+                                            "url": "https://learn.chatgpt.com/docs/prompting",
+                                            "license": "Reference only"
+                                        }
+                                    ]
                                 },
                                 {
                                     "id": "14.1.1.1.2",
                                     "title": "Architecture decisions and trade-offs",
                                     "level": "subsection",
                                     "parentId": "14.1.1.1",
-                                    "explanation": "",
-                                    "codeExamples": [],
-                                    "pitfalls": [],
+                                    "explanation": "An architecture decision record should connect alternatives to constraints and measurable trade-offs. Consider generating a runbook summary on demand versus asynchronously after an approved revision. On-demand generation gives the latest source and avoids computing unused content, while exposing user latency and transient provider failures. A background summarizer can cache verified results, but adds freshness, authorization, job and invalidation complexity.\n\nCompare alternatives using real workload assumptions: expected requests, document revisions, acceptable staleness, time to first useful result and potential tenant leakage. A background job must own idempotency and invalidation at revision changes. A synchronous endpoint can use cancellation and bounded retries, but should not perform long retries in the UI request path. For either choice define an observable fallback if summary generation is unavailable.\n\nAsk an AI design assistant to expose uncertainties and propose counterexamples, then verify the actual service contracts. Record the decision, constraints that led to it and indicators that should cause reconsideration. If a context or permissions assumption is unverified, leave it explicit. Treat the decision record as guidance that changes only through a reviewed update, not an implementation shaped by an offhand chat recommendation.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Architecture decision fixture",
+                                            "language": "text",
+                                            "code": "Decision: synchronous first release; deterministic source fallback\nConstraint: pilot volume low; fresh documents frequent\nRisk: user sees provider timeout\nGate: measured p95 and zero unauthorized sources\nRevisit: sustained latency or provider availability miss"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Choosing background processing without defining freshness and status semantics."
+                                    ],
                                     "exercise": {
-                                        "prompt": "",
-                                        "starterCode": "",
-                                        "hints": []
+                                        "prompt": "Compare synchronous and asynchronous alternatives for 100 read requests and frequent document changes. Define a test that could reverse your recommendation.",
+                                        "starterCode": "Include both cancellation and invalidation implications.",
+                                        "hints": ["Count the implications for service ownership."]
                                     },
                                     "quiz": [],
-                                    "sources": []
+                                    "sources": [
+                                        {
+                                            "name": "IHttpClientFactory",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/extensions/http-client",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Codex prompting guidance",
+                                            "url": "https://learn.chatgpt.com/docs/prompting",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "14.1.1.1.3",
+                                    "title": "Keep provider failures outside the domain contract",
+                                    "level": "subsection",
+                                    "parentId": "14.1.1.1",
+                                    "explanation": "A provider adapter translates transport and provider-specific outcomes into a domain response. Keep HTTP client configuration, response parsing, retry handling and incomplete output validation inside the adapter. The application layer should depend on a small interface whose statuses reflect domain needs. In ASP.NET Core, register a typed client through IHttpClientFactory when appropriate and use the request cancellation token. Supply provider secrets through the approved secret mechanism.\n\nDefine explicit failure mapping before generation. A validation error in application input should return the application error. A provider rate limit or timeout may return a temporary fallback according to the service policy. An unauthorized tenant request should be rejected before the adapter is called. Avoid blindly forwarding provider errors with internal details. Where retries are appropriate, use a bounded policy keyed to observed transient classes and never multiply retries across layers without accounting for the total deadline.\n\nTest the adapter with a fake HTTP handler and one opt-in live smoke test. Validate JSON shape and status handling separately. Inject the adapter into the endpoint service so a deterministic unit test can confirm zero provider calls for an unauthorized source.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Provider boundary interface",
+                                            "language": "csharp",
+                                            "code": "public interface IRunbookSummarizer\n{\n    Task<RunbookSummary> SummarizeAsync(\n        string runbookId,\n        string approvedExcerpt,\n        CancellationToken cancellationToken);\n}"
+                                        }
+                                    ],
+                                    "pitfalls": ["Leaking raw upstream errors into a client-facing problem response."],
+                                    "exercise": {
+                                        "prompt": "Add a fake summarizer that records calls. Exercise denied access and provider timeout as separate tests.",
+                                        "starterCode": "Denied access should produce zero calls; timeout should map to the chosen fallback.",
+                                        "hints": ["Pass request cancellation to the adapter."]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "IHttpClientFactory",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/extensions/http-client",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "ASP.NET Core error handling",
+                                            "url": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/handle-errors",
+                                            "license": "Reference only"
+                                        }
+                                    ]
                                 }
                             ]
                         }
@@ -76,32 +153,112 @@
                                     "title": "ASP.NET Core service and React client",
                                     "level": "subsection",
                                     "parentId": "14.1.2.1",
-                                    "explanation": "",
-                                    "codeExamples": [],
-                                    "pitfalls": [],
+                                    "explanation": "Implement the smallest end-to-end vertical slice before asking for more features. Register the API endpoint and its domain service, provide a deterministic summarizer fixture, and render the result in React. Use an authenticated request path in the real application. Define the result shape before generating TypeScript UI code. The service should apply policy, fetch the allowed content and deliver a typed response. The client should render loading, success, abstention and failure explicitly.\n\nThe minimal API fragment assumes an existing RunbookService registered in DI. It illustrates a bounded endpoint invoking the service through request cancellation. The domain service decides what source is authorized, and not-found handling follows your disclosure policy. For production, register Problem Details, configure authentication and verify the requested endpoint's authorization policy. Do not wire the artificial summarizer as a real provider accidentally.\n\nTest the slice using a fake service and browser action. First assert the actual HTTP response for allowed and inaccessible sources. Then assert the UI displays the matching visible state from deterministic data. A browser fetch abort can prevent obsolete updates when the route changes. Avoid depending on a live model response for an ordinary UI regression test.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Minimal API route fragment",
+                                            "language": "csharp",
+                                            "code": "app.MapGet(\"/api/runbooks/{id}/summary\", async (\n    string id, RunbookService service, CancellationToken ct) =>\n{\n    var summary = await service.GetAsync(id, ct);\n    return summary is null ? Results.NotFound() : Results.Ok(summary);\n}).RequireAuthorization();",
+                                            "expectedOutput": "An allowed fixture returns the domain DTO. An unavailable source follows the declared not-found policy."
+                                        }
+                                    ],
+                                    "pitfalls": ["Testing only the frontend mock and concluding authorization passed."],
                                     "exercise": {
-                                        "prompt": "",
-                                        "starterCode": "",
-                                        "hints": []
+                                        "prompt": "Wire one test route with an injected fake summarizer. Verify 200 and 404 branches and one UI state.",
+                                        "starterCode": "Assume an existing configured authentication scheme in the test host.",
+                                        "hints": ["Assert that an inaccessible source cannot trigger provider input."]
                                     },
                                     "quiz": [],
-                                    "sources": []
+                                    "sources": [
+                                        {
+                                            "name": "ASP.NET Core error handling",
+                                            "url": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/handle-errors",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "React Effects",
+                                            "url": "https://react.dev/reference/react/useEffect",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "IHttpClientFactory",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/extensions/http-client",
+                                            "license": "Reference only"
+                                        }
+                                    ]
                                 },
                                 {
                                     "id": "14.1.2.1.2",
                                     "title": "Typed contracts, error shapes and persistence",
                                     "level": "subsection",
                                     "parentId": "14.1.2.1",
-                                    "explanation": "",
-                                    "codeExamples": [],
-                                    "pitfalls": [],
+                                    "explanation": "TypeScript types describe what the client expects. HTTP responses still need runtime checks when a faulty or evolving server may return unexpected data. Treat the JSON response as unknown at the boundary and validate discriminants, required values and identity before rendering. If the API returns Problem Details or another error contract, distinguish it from successful domain objects. Persist only what your change requires and honor the same scope on restore.\n\nIn a runbook viewer, verify that the received record refers to the route the user currently opened. If they navigate from A to B while A is still loading, abort A or ignore its result. Otherwise a valid response for A can render under B's header. Persist any cached result with its runbook, tenant and source revision identity. A single persisted score or summary across editions can violate both correctness and isolation.\n\nFor compatibility, protect existing type discriminants and required fields, and introduce new fields in a way that older clients can tolerate. Use fixture cases for missing, malformed and stale results. A React view needs testable loading, empty, stale and error outcomes.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Typed result guard fragment",
+                                            "language": "typescript",
+                                            "code": "type Summary = { runbookId: string; status: 'completed'; summary: string };\n\nfunction isSummary(value: unknown, id: string): value is Summary {\n    if (typeof value !== 'object' || value === null) return false;\n    const record = value as Record<string, unknown>;\n    return record.runbookId === id && record.status === 'completed'\n        && typeof record.summary === 'string';\n}"
+                                        }
+                                    ],
+                                    "pitfalls": ["Assuming successful TypeScript compilation validates arbitrary network JSON."],
                                     "exercise": {
-                                        "prompt": "",
-                                        "starterCode": "",
-                                        "hints": []
+                                        "prompt": "Test a valid response for the wrong record and a response missing text. Ensure neither reaches the success renderer.",
+                                        "starterCode": "Use request IDs A and B; route currently points at B.",
+                                        "hints": ["Test runtime shape independently of TypeScript compilation."]
                                     },
                                     "quiz": [],
-                                    "sources": []
+                                    "sources": [
+                                        {
+                                            "name": "React Effects",
+                                            "url": "https://react.dev/reference/react/useEffect",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "ASP.NET Core error handling",
+                                            "url": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/handle-errors",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "14.1.2.1.3",
+                                    "title": "Coordinate an incremental full-stack release",
+                                    "level": "subsection",
+                                    "parentId": "14.1.2.1",
+                                    "explanation": "When a change crosses API, UI and storage, choose a compatible order. A new optional field can ship on the server before a client uses it, provided the client tolerates absence during the rollout. A required incompatible field change can require versioning and a transition window. Verify old and new clients at the overlap. Keep any migration scoped, reversible where practical, and backed by a known-good rollback plan.\n\nStart by generating the server contract and one fixture under an isolated branch. Ask a reviewer to inspect documented responses before wiring UI behavior. Then render each agreed state on the client. Add a typed integration in the preview environment, followed by regression tests for existing routes and state. Keep contract and storage migrations independent where possible so you can identify which boundary failed.\n\nIn an AI-assisted implementation, each handoff should report actual changes, remaining assumptions and a proof per layer. A proposed migration does not become approved simply because a compiled API and UI are available. Require the ownership and release authorization that the change's effects need.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Compatibility rollout matrix",
+                                            "language": "text",
+                                            "code": "Old client + old server: baseline\nOld client + updated server: ignores optional field\nNew client + old server: fallback for absent field\nNew client + updated server: renders evidence label"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Requiring synchronized deployment without testing partial rollout or rollback."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Design a migration adding a source revision to summaries. Write all four compatibility assertions and identify the release order.",
+                                        "starterCode": "Keep the field optional until both versions are compatible.",
+                                        "hints": ["Test single-version rollback, not only simultaneous rollout."]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Codex prompting guidance",
+                                            "url": "https://learn.chatgpt.com/docs/prompting",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "ASP.NET Core error handling",
+                                            "url": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/handle-errors",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "React Effects",
+                                            "url": "https://react.dev/reference/react/useEffect",
+                                            "license": "Reference only"
+                                        }
+                                    ]
                                 }
                             ]
                         }

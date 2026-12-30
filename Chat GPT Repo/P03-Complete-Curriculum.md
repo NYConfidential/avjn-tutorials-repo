@@ -2,7 +2,7 @@
 
 P04 expands the approved 24-module names and sequence into a five-level hierarchy. Editorial labels map to dotted numeric IDs in the review edition. Each outline-only module has a complete title tree. Implemented modules include lessons and assessments as shown below.
 
-**Inventory** — 24 modules, 28 lessons, 52 topics, 59 sections, 140 subsections.
+**Inventory** — 24 modules, 28 lessons, 52 topics, 59 sections, 146 subsections.
 
 ## M01 — ChatGPT Architecture and Ecosystem
 
@@ -233,45 +233,51 @@ Prerequisites — M03, M11. Content implemented.
 
 ## M13 — AI-Assisted Software Development
 
-Prerequisites — M07, M11–M12. Outline only.
+Prerequisites — M07, M11–M12. Content implemented.
 
 - **M13.L01** From issue to patch
   - **M13.L01.T01** Implementation plans
     - **M13.L01.T01.S01** Codebase intake
       - **M13.L01.T01.S01.SS01** Locate entry points and invariants
       - **M13.L01.T01.S01.SS02** Establish regression boundaries
+      - **M13.L01.T01.S01.SS03** Ask for a patch proposal with protected behavior
   - **M13.L01.T02** Scoped delivery
     - **M13.L01.T02.S01** Implementation loop
       - **M13.L01.T02.S01.SS01** Small diffs and focused tests
       - **M13.L01.T02.S01.SS02** Human verification and release handoff
+      - **M13.L01.T02.S01.SS03** Handle a partial implementation safely
 
 ## M14 — Application Architecture and Code Generation
 
-Prerequisites — M13. Outline only.
+Prerequisites — M13. Content implemented.
 
 - **M14.L01** Design before generation
   - **M14.L01.T01** Architectural constraints
     - **M14.L01.T01.S01** System design
       - **M14.L01.T01.S01.SS01** Contracts, boundaries and failure handling
       - **M14.L01.T01.S01.SS02** Architecture decisions and trade-offs
+      - **M14.L01.T01.S01.SS03** Keep provider failures outside the domain contract
   - **M14.L01.T02** Generating across layers
     - **M14.L01.T02.S01** Full-stack slices
       - **M14.L01.T02.S01.SS01** ASP.NET Core service and React client
       - **M14.L01.T02.S01.SS02** Typed contracts, error shapes and persistence
+      - **M14.L01.T02.S01.SS03** Coordinate an incremental full-stack release
 
 ## M15 — Debugging, Testing and Code Review
 
-Prerequisites — M13–M14. Outline only.
+Prerequisites — M13–M14. Content implemented.
 
 - **M15.L01** Evidence-driven diagnosis
   - **M15.L01.T01** Debugging
     - **M15.L01.T01.S01** Reproduction and diagnosis
       - **M15.L01.T01.S01.SS01** Minimal fixtures and observations
       - **M15.L01.T01.S01.SS02** Hypotheses and counterexamples
+      - **M15.L01.T01.S01.SS03** Separate environment failures from product behavior
   - **M15.L01.T02** Verification and review
     - **M15.L01.T02.S01** Review workflow
       - **M15.L01.T02.S01.SS01** Unit, integration and browser checks
       - **M15.L01.T02.S01.SS02** Evidence-based severity and regression review
+      - **M15.L01.T02.S01.SS03** Choose a release gate after review
 
 ## M16 — Agents, Automation and Task Orchestration
 
