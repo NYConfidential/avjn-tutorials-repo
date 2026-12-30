@@ -23,8 +23,6 @@ test("the up badges stand together in the middle, one for each level", async ({ 
         // Centred, with the standard 5px between their frames, which is 13px.
         const last = boxes.at(-1)!;
         expect(Math.abs(boxes[0].x - box.x - (box.x + box.width - last.x - last.width))).toBeLessThanOrEqual(1);
-        expect(boxes.slice(1).map((b, i) => Math.round(b.x - boxes[i].x - boxes[i].width))).toEqual(
-            Array(4).fill(13),
-        );
+        expect(boxes.slice(1).map((b, i) => Math.round(b.x - boxes[i].x - boxes[i].width))).toEqual(Array(4).fill(13));
     }
 });

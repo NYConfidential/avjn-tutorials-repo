@@ -56,8 +56,10 @@ export function useTutorialList(): TutorialList {
 
     return {
         tutorials: fromApi
-            ? [...answer.filter((entry) => !TUTORIALS.some((local) => local.staticOnly && local.id === entry.id)),
-                  ...TUTORIALS.filter((entry) => entry.staticOnly)]
+            ? [
+                  ...answer.filter((entry) => !TUTORIALS.some((local) => local.staticOnly && local.id === entry.id)),
+                  ...TUTORIALS.filter((entry) => entry.staticOnly),
+              ]
             : tutorialListFromJson,
         source: !useApi ? "files" : fromApi ? "api" : waiting,
         useApi,
