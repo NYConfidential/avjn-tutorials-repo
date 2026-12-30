@@ -74,3 +74,16 @@ test("renders the artifact reconciliation example and its assessment", async ({ 
     await question.getByLabel("Join both sets by stable ID and compare missing, extra and mismatched rows").click();
     await expect(question.getByText("Correct.", { exact: true })).toBeVisible();
 });
+
+test("opens the Enterprise migration subsection and its linked quiz", async ({ page }) => {
+    await openPlace(page, "4.1.1.2.1", "chatgpt-v3");
+    await expect(page.getByRole("heading", { name: "Replace a legacy custom action and verify parity" })).toBeVisible();
+
+    const quiz = page.getByRole("button", { name: "Quiz on s2.1, 3 questions", exact: true });
+    await quiz.click();
+
+    const dialog = page.getByRole("dialog", { name: /^Quiz:/ });
+    await expect(
+        dialog.getByText("A legacy custom GPT action automatically transfers and operates unchanged in its replacement plugin."),
+    ).toBeVisible();
+});

@@ -2,7 +2,7 @@
 
 The V2 comparison uses the tutorial tree at 79fe36e719b13b5f924d4039f7e54787d2312ed5. Topic IDs point into that edition. V3 has independent IDs. Initial classifications are provisional and require full text verification per capability as later batches are written.
 
-Initial V2 counts · 0 complete, 38 partial, 5 missing, 1 outdated, 0 excluded, 0 unverified across 44 inventoried capabilities.
+Initial V2 counts · 0 complete, 39 partial, 5 missing, 1 outdated, 0 excluded, 0 unverified across 45 inventoried capabilities.
 
 | Capability | V2 topic | V2 state | V3 target / actual evidence | Required depth |
 | --- | --- | --- | --- | --- |
@@ -17,9 +17,10 @@ Initial V2 counts · 0 complete, 38 partial, 5 missing, 1 outdated, 0 excluded, 
 | ART-02 | 10.1.1,10.1.2 | partial | 3.1.2.1.1 · authored in module-03.json, final review pending | Use a reproducible extraction and reconciliation example with row-level checks. |
 | ART-03 | 9.1.2,3.1.2 | partial | 3.2.1.1.1 · authored in module-03.json, final review pending | Compare cloud browser, desktop browser and extension, including sign-in boundaries and read-only acceptance. |
 | ART-04 | 9.1.2 | partial | 3.2.1.2.1 · authored in module-03.json, final review pending | Add OS-specific setup, control handoff and safe verification. |
-| EXT-01 | 9.2.1 | partial | 4.1.1.1.1 · outline only | Cover instructions, knowledge, capabilities, validation and controlled sharing. |
-| EXT-02 | 9.1.1,11.1.1 | partial | 4.1.2.1.1 · outline only | Differentiate repository lookup, permission scope and a write-capable development workflow. |
-| EXT-03 | 9.2.1 | partial | 4.2.1.1.1 · outline only | Teach installation scope, file structure, trigger testing and custom-prompt migration. |
+| EXT-01 | 9.2.1 | partial | 4.1.1.1.1 · authored in module-04.json, final review pending | Cover instructions, knowledge, capabilities, validation and controlled sharing. |
+| EXT-04 | 9.2.1.1.1 | partial | 4.1.1.2.1 · authored in module-04.json, final review pending | Map custom actions to separately authorized replacement tools. Add a parity rehearsal for denied, stale and missing data. |
+| EXT-02 | 9.1.1,11.1.1 | partial | 4.1.2.1.1 · authored in module-04.json, final review pending | Differentiate repository lookup, permission scope and a write-capable development workflow. |
+| EXT-03 | 9.2.1 | partial | 4.2.1.1.1 · authored in module-04.json, final review pending | Teach installation scope, file structure, trigger testing and custom-prompt migration. |
 | CX-01 | 12.1.1 | partial | 5.1.1.1.1 · outline only | Add install paths, version probes and a read-only disposable run. |
 | CX-02 | 12.1.1 | partial | 5.1.2.1.1 · outline only | Teach command scope, available flags, output, exit codes and safe CI use. |
 | CX-03 | 6.1.2,12.1.1 | partial | 5.2.1.1.1 · outline only | Use a sandboxed fixture, nested AGENTS.md and a focused precedence experiment. |
@@ -44,14 +45,14 @@ Initial V2 counts · 0 complete, 38 partial, 5 missing, 1 outdated, 0 excluded, 
 | MCP-03 | 9.1.1,20.1.2 | missing | 12.2.1.1.1 · authored in module-02.json, final review pending | Add standards-first UI, compatibility detection, typed channel and no-UI contract. |
 | AG-01 | 16.1.1,17.1.1 | partial | 13.1.1.1.1 · authored in module-03.json, final review pending | Separate deterministic orchestration, self-managed SDK loops and managed sessions. |
 | AG-02 | 16.1.1 | missing | 13.1.2.1.1 · authored in module-03.json, final review pending | Map existing workflow steps, state, approvals and tests to supported runtimes. |
-| GOV-01 | 21.1.1,21.1.2 | partial | 14.1.1.1.1 · outline only | Add policy boundary inventory, negative verification and retention checks by surface. |
-| GOV-02 | 21.1.2 | partial | 14.1.2.1.1 · outline only | Design managed rollout evidence and distinguish Cloud and Local enforcement. |
+| GOV-01 | 21.1.1,21.1.2 | partial | 14.1.1.1.1 · authored in module-04.json, final review pending | Add policy boundary inventory, negative verification and retention checks by surface. |
+| GOV-02 | 21.1.2 | partial | 14.1.2.1.1 · authored in module-04.json, final review pending | Design managed rollout evidence and distinguish Cloud and Local enforcement. |
 | REL-01 | 22.1.1 | partial | 15.1.1.1.1 · outline only | Teach how to separate metrics by layer, use failure cohorts and read migration guidance. |
 | REL-02 | 22.1.2 | partial | 15.1.2.1.1 · outline only | Add replayed traffic and latency/cost scenarios with queue and retry boundaries. |
 | CAP-01 | 24.1.1 | partial | 16.1.1.1.1 · outline only | Produce an end-to-end fixture-backed repository with no paid side effects, exercise denials and aborts. |
 | CAP-02 | 24.2.1 | partial | 16.1.2.1.1 · outline only | Run structural, editorial, browser and persistence checks with reproducible release evidence. |
 
-V3 working disposition · eleven capabilities partially implemented pending broader evidence. The other 33 targets are outline only.
+V3 working disposition · fifteen capabilities partially implemented pending broader evidence. The other 30 targets are outline only.
 
 ## V2 corpus inventory
 

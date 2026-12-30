@@ -67,7 +67,9 @@ Configure reusable workflows and verify provider identity and data scope.
 - 4.1 Configure reusable assistants
   - 4.1.1 Configure a GPT
     - 4.1.1.1 GPT design
-      - 4.1.1.1.1 Build and preview a GPT with a synthetic knowledge base (EXT-01)
+      - 4.1.1.1.1 Inventory an existing GPT and verify migration eligibility (EXT-01)
+    - 4.1.1.2 Enterprise migration
+      - 4.1.1.2.1 Replace a legacy custom action and verify parity (EXT-04)
   - 4.1.2 Connect applications
     - 4.1.2.1 Provider identity
       - 4.1.2.1.1 Verify the account and repository behind a connected app (EXT-02)
