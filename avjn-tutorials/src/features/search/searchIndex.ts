@@ -60,6 +60,10 @@ function contentPassages(content: ModuleContent, quickQuiz: boolean, into: Map<s
             return;
         }
 
+        if (node.level === "section" && node.explanation?.trim()) {
+            into.set(node.id, [{ field: "text", text: plain(node.explanation) }]);
+        }
+
         node.children.forEach(visit);
     }
 

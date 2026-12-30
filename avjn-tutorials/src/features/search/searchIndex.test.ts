@@ -18,6 +18,12 @@ const content = {
     goal: "The **goal**",
     children: [
         {
+            id: "1.1.1.1",
+            level: "section",
+            explanation: "The **topic overview**.",
+            children: [],
+        },
+        {
             id: "1.1.1.1.1",
             level: "subsection",
             explanation: "Use `List<T>`.",
@@ -59,6 +65,10 @@ describe("indexPassages", () => {
             anchor: "1.1.1.1.1-example-1",
         });
         expect(passages.get("1.1.1.1.1")).toContainEqual(expect.objectContaining({ field: "quizzes", anchor: "1.1.1.1.1-q1" }));
+    });
+
+    it("indexes prose-only sections at their own headings", () => {
+        expect(index().get("1.1.1.1")).toEqual([{ field: "text", text: "The topic overview." }]);
     });
 
     it("lists the module's questions under its pages, with where each one is", () => {

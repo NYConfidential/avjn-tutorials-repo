@@ -74,6 +74,38 @@ describe("LessonPage", () => {
         expect(selected(store)).toBe("1.1");
     });
 
+    it("shows a prose section in a collapsible heading and reopens it when picked", () => {
+        const content = structuredClone(CONTENT);
+        const lesson = content.children[0];
+        if (lesson.level !== "lesson") throw new Error("Expected a lesson");
+        const topic = lesson.children[0];
+        if (topic.level !== "topic") throw new Error("Expected a topic");
+
+        topic.children[0] = {
+            id: "1.1.1.1",
+            title: "Topic Introduction",
+            level: "section",
+            parentId: topic.id,
+            explanation: "Overview of the topic.",
+            children: [],
+        };
+
+        const { store } = open(topic.id, loadedStore(CURRICULUM, content));
+        const heading = screen.getByRole("button", { name: "Topic Introduction" });
+        const prose = screen.getByText("Overview of the topic.");
+        expect(heading).toHaveAttribute("aria-expanded", "true");
+        expect(prose).toBeVisible();
+
+        fireEvent.click(heading);
+        expect(heading).toHaveAttribute("aria-expanded", "false");
+        expect(prose).not.toBeVisible();
+        expect(screen.getByText("Explains 1.1.1.2.1.")).toBeVisible();
+
+        act(() => void store.dispatch(nodeSelected("1.1.1.1")));
+        expect(heading).toHaveAttribute("aria-expanded", "true");
+        expect(prose).toBeVisible();
+    });
+
     it("scrolls to the part picked below the page's title", () => {
         const { store } = open("1.1.1");
         scrolled.mockClear();
