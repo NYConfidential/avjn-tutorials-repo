@@ -1,3 +1,4 @@
+import { TUTORIALS } from "../../app/tutorials";
 import { useTutorialList } from "./useTutorialList";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -29,7 +30,9 @@ describe("useTutorialList", () => {
         expect(result.current.tutorials.length).toBeGreaterThan(1);
 
         await waitFor(() => expect(result.current.source).toBe("api"));
-        expect(result.current.tutorials.map((entry) => entry.id)).toEqual(["csharp", "chatgpt"]);
+        // The API's list, then the tutorials that only exist as files.
+        const filesOnly = TUTORIALS.filter((entry) => entry.staticOnly).map((entry) => entry.id);
+        expect(result.current.tutorials.map((entry) => entry.id)).toEqual(["csharp", ...filesOnly]);
         expect(result.current.tutorials[0]).toEqual(listed[0]);
     });
 
