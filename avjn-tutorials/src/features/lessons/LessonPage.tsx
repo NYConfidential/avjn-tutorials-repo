@@ -15,6 +15,7 @@ import { anchorElementId, showDeepLinkTarget } from "../outline/deepLinks";
 import { LevelLabel } from "../outline/LevelLabel";
 import { levelPath } from "../outline/levelLabels";
 import { usePractices } from "../practices/usePractices";
+import { Introduction } from "./Introduction";
 import { LessonOverview, ModuleOverview } from "./LessonOverview";
 import { ModuleLoading } from "./ModuleLoading";
 import { SectionView } from "./SectionView";
@@ -164,6 +165,7 @@ export function LessonPage({ onPick, openMenu }: { onPick: () => void; openMenu:
                         </h2>
                     </Tag>
                     {module.contentFile === null && <StatusMessage>This module's content hasn't been written yet.</StatusMessage>}
+                    <Introduction text={entry?.content?.introduction} />
                     <ModuleOverview module={module} onPick={onPick} />
                 </div>
             </Tag>
@@ -269,6 +271,7 @@ export function LessonPage({ onPick, openMenu }: { onPick: () => void; openMenu:
                 {entry.content.fromFiles && (
                     <StatusMessage tone="error">The API didn't answer, so this lesson is from the files.</StatusMessage>
                 )}
+                <Introduction text={node.introduction} />
                 {subject ? (
                     <Suspense>
                         <SubjectPractices practices={subject.practices} />

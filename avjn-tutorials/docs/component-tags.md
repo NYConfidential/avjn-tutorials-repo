@@ -54,6 +54,7 @@ nests itself, such as `TreeItem`, appears once.
 | `features/layout/HeaderMore.tsx`           | HeaderMore                                                                                                                                                        |
 | `features/layout/Splitter.tsx`             | Splitter                                                                                                                                                          |
 | `features/lessons/BackToTop.tsx`           | BackToTop                                                                                                                                                         |
+| `features/lessons/Introduction.tsx`        | Introduction                                                                                                                                                      |
 | `features/lessons/LessonOverview.tsx`      | LessonOverview, TopicLink                                                                                                                                         |
 | `features/lessons/LessonPage.tsx`          | NodeView, Heading, Breadcrumb, LessonPage                                                                                                                         |
 | `features/lessons/PageNav.tsx`             | NextButton, PageNav                                                                                                                                               |
