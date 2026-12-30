@@ -6,10 +6,10 @@ const phone = { width: 390, height: 844 };
 test.use({ hasTouch: true });
 
 for (const { edition, topic } of [
-    { edition: "chatgpt", topic: "1.1.1" },
-    { edition: "chatgpt-v2", topic: "24.1.1" },
+    { edition: "chatgpt-v3", topic: "1.1.1" },
+    { edition: "chatgpt-v3", topic: "4.1.1" },
 ]) {
-    test(`${edition} keeps the assessment usable across the phone breakpoint`, async ({ page }) => {
+    test(`${edition} topic ${topic} keeps the assessment usable across the phone breakpoint`, async ({ page }) => {
         await page.setViewportSize(desktop);
         await openPlace(page, topic, edition);
         await openMenu(page);

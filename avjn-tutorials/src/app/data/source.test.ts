@@ -18,7 +18,7 @@ describe("the content's source", () => {
 
     it("keeps the JSON-only tutorial independent of the saved API choice", () => {
         localStorage.setItem("tutorial:data-source", "api");
-        window.history.replaceState(null, "", "/?tutorial=chatgpt&source=api");
+        window.history.replaceState(null, "", "/?tutorial=chatgpt-v3&source=api");
         expect(apiChosen()).toBe(false);
         expect(localStorage.getItem("tutorial:data-source")).toBe("api");
         window.history.replaceState(null, "", "/");
