@@ -64,3 +64,13 @@ The batch adds four subsections, four examples and exercises, 18 quiz questions 
 Lint passed after correcting six new whitespace findings. Changed-file Prettier, content validation with expected outline warnings, both type checks, production build and budget passed. Repository-wide Prettier still flags the inherited V2 fixture. The content validator still reports the three existing C# cross-references and no new broken references. The 12 focused V3 browser tests passed across both phone profiles, tablet and desktop. The new case at /?tutorial=chatgpt-v3#/3.1.2 opens the example, verifies its command and answers a quiz question. F08 passed in the earlier batch. No shared app code was changed in this batch.
 
 Across the first three review batches, V3 now has 11 authored subsections, 11 examples and exercises, 48 quiz questions, 14 interviews and three locally executed labs. Thirteen modules remain outline-only. Full-course editorial review and the complete release validation suite remain pending. No release operation was initiated.
+
+## Fourth batch · Custom GPTs, Connected Apps and Skills
+
+Local reviewed revision · 916ea8df9ef09eaa361b572c216a3464f983bbd6. GitHub implementation revision · f57e95784ce868df04d613f210fd7c358a550909. Identical code and content tree · ab164f7d8d4f5b8afb87ab85468b97b944c3e248.
+
+The authored module covers GPT eligibility and review, a separate Enterprise migration and action parity subsection, GitHub connection and authorization, and reusable skills. It adds four subsections, four examples and exercises, 18 quiz questions and four interviews. This adds one capability, one section and one subsection to the working hierarchy.
+
+The release-evidence skill lab passed four deterministic self-test fixtures. Running the included evidence JSON yielded readyForReview false and one blocked check, as expected. No live activation, connection or remote write was part of this test. Lint, content structure, both type checks, build and budget passed. Global Prettier still identifies the unchanged V2 fixture. The validator still reports three existing C# reference messages and the expected pending-outline warnings.
+
+All 16 focused Chromium tests passed across the configured phone, tablet and desktop profiles. The new case at /?tutorial=chatgpt-v3#/4.1.1.2.1 confirms the migration subsection and opens the quiz filtered to that subsection. The cumulative progress is 15 authored subsections, 66 quiz questions, 18 interviews and four fixture labs. Twelve modules remain pending. No merge, production deployment or third-party release occurred.
