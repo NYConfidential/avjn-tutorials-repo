@@ -39,3 +39,18 @@ Lead review of the entire corpus, live verification of account settings, full br
 The first batch full Vitest run returned 837 passed, 1 failed. The failure is the inherited TopicPractice dialog test expecting “About counting.” The original baseline returned 836 passed and 2 failed; it also had a HeaderColorPicker test timeout that did not recur in the candidate. The baseline used default workers and the candidate used four workers. These observations do not establish an application fix for the timeout. No tutorial outside V3 and no rendering, assessment or persistence implementation was changed in the batch.
 
 Publication candidate · fd1f4ca799eb87d3b0f9d4babef4b3ee17ff1528. Its Git tree ceb7bf42d7ee50511d287d151adf496a9023dc38 matches the locally tested tree byte for byte. The GitHub commit has separate author metadata. The checkpoint that contains this report adds only coordination documentation.
+
+## Second batch · Conversation, Memory and Context Engineering
+
+Local reviewed revision · b51dae35dff62c17deaf56c33362eb36c419af0e. GitHub implementation revision · 423de00a7ad90179a8d4b5e352b0499131bf7628. Both commits name tree 6dcdeaecfcfbbb6f17e4a2709a18beb9d7942f1e. A subsequent documentation commit adds this checkpoint.
+
+The batch implements three subsections and exercises, eighteen quiz questions, six interviews and a fixture lab. It updates current memory, personalization and project settings with canonical OpenAI sources. The explanations distinguish changing personalization, removing underlying sources, and verifying observable behavior. Authenticated ChatGPT exercises remain instructions to execute in an eligible workspace.
+
+- Content validation and reference checking passed. After rewriting a phrase parsed as a reference, the same three baseline C# reference messages remained. Fourteen outline-only modules still produce the expected pending-content warnings.
+- Lint, application and test type checking, production build and budget checks passed. Global Prettier still reports the inherited V2 lab file.
+- Five targeted Vitest suites passed, 22 tests total. The full unit baseline result remains as recorded for the first batch.
+- Eight focused browser checks passed, with V3 lesson and search regression plus a correct Module 2 quiz response and an interview answer shown on both phone profiles, tablet and desktop. Representative route · /?tutorial=chatgpt-v3#/2.2.1. The tested assessment and UI content matches the candidate. A later prose-only adjustment removed the spurious cross-reference and was separately checked with content validation and production build.
+- The Node.js lab passed syntax check and all four self-test cases. The example JSON run separately returned observedExpected true and observedOther false.
+- A Git merge-tree rehearsal against the verified dev base produced the candidate tree without conflicts. This early ancestry check does not cover final-candidate integration or deployment.
+
+The cumulative course has seven authored subsections, seven examples and exercises, 30 quiz questions, ten interviews and two locally executed fixture labs. The remaining 14 modules are outlines. No shared reader code, existing tutorial content or production workflow changed in the second batch.
