@@ -2,7 +2,7 @@
 
 P04 expands the approved 24-module names and sequence into a five-level hierarchy. Editorial labels map to dotted numeric IDs in the review edition. Each outline-only module has a complete title tree. Implemented modules include lessons and assessments as shown below.
 
-**Inventory** — 24 modules, 28 lessons, 52 topics, 59 sections, 132 subsections.
+**Inventory** — 24 modules, 28 lessons, 52 topics, 59 sections, 136 subsections.
 
 ## M01 — ChatGPT Architecture and Ecosystem
 
@@ -163,13 +163,14 @@ Prerequisites — M06–M07. Content implemented.
 
 ## M09 — Tools, Plugins and External Integrations
 
-Prerequisites — M03, M06, M08. Outline only.
+Prerequisites — M03, M06, M08. Content implemented.
 
 - **M09.L01** Integrating external systems
   - **M09.L01.T01** Capability discovery
     - **M09.L01.T01.S01** Tools and integrations
       - **M09.L01.T01.S01.SS01** Plugins, apps and connectors
       - **M09.L01.T01.S01.SS02** Authentication, authorization and availability
+      - **M09.L01.T01.S01.SS03** Verify an action without duplicating it
   - **M09.L01.T02** Research and browser workflows
     - **M09.L01.T02.S01** Evidence gathering
       - **M09.L01.T02.S01.SS01** Web search and deep research
@@ -180,20 +181,23 @@ Prerequisites — M03, M06, M08. Outline only.
     - **M09.L02.T01.S01** Configurable behavior
       - **M09.L02.T01.S01.SS01** Availability and migration of custom GPTs
       - **M09.L02.T01.S01.SS02** Codex skills and repeatable workflows
+      - **M09.L02.T01.S01.SS03** Test and version reusable workflows
 
 ## M10 — Files, Documents and Artifacts
 
-Prerequisites — M06, M09. Outline only.
+Prerequisites — M06, M09. Content implemented.
 
 - **M10.L01** Reading and producing files
   - **M10.L01.T01** Input formats and extraction
     - **M10.L01.T01.S01** Reliable ingestion
       - **M10.L01.T01.S01.SS01** Documents, spreadsheets and images
       - **M10.L01.T01.S01.SS02** OCR, truncation and source fidelity
+      - **M10.L01.T01.S01.SS03** Validate imported tabular data before analysis
   - **M10.L01.T02** Artifact delivery
     - **M10.L01.T02.S01** Review and publication
       - **M10.L01.T02.S01.SS01** File identities and revisions
       - **M10.L01.T02.S01.SS02** Download, export and reproducibility
+      - **M10.L01.T02.S01.SS03** Deliver a review artifact with traceable evidence
 
 ## M11 — GitHub Integration and Repository Management
 
