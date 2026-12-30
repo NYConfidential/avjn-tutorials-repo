@@ -54,3 +54,13 @@ The batch implements three subsections and exercises, eighteen quiz questions, s
 - A Git merge-tree rehearsal against the verified dev base produced the candidate tree without conflicts. This early ancestry check does not cover final-candidate integration or deployment.
 
 The cumulative course has seven authored subsections, seven examples and exercises, 30 quiz questions, ten interviews and two locally executed fixture labs. The remaining 14 modules are outlines. No shared reader code, existing tutorial content or production workflow changed in the second batch.
+
+## Third batch · Research, Files and Interactive Tools
+
+Local reviewed revision · 859768e4b57ac515a0d36bb715082451be3dff66. GitHub implementation revision · 63bc41559a0127b1b9d9a17b3059b74db6f90d5e. Shared tree · b815603c8b208caead64cde5a566e54003d2e094. The browser test logic ran unchanged by the final lint-only whitespace fixes. The report and progress commit follows the implementation commit.
+
+The batch adds four subsections, four examples and exercises, 18 quiz questions and four interviews. The artifact lab checks specific record identity, integer-cent mismatches and duplicate rejection. The negative CLI example exited 2 with missing B, extra C and changed cents for A despite equal totals. The three self-test cases and syntax check passed. Research, browser and native Computer Use exercises require the documented account and OS features. They use disposable, bounded scenarios and remain unrun against authenticated accounts.
+
+Lint passed after correcting six new whitespace findings. Changed-file Prettier, content validation with expected outline warnings, both type checks, production build and budget passed. Repository-wide Prettier still flags the inherited V2 fixture. The content validator still reports the three existing C# cross-references and no new broken references. The 12 focused V3 browser tests passed across both phone profiles, tablet and desktop. The new case at /?tutorial=chatgpt-v3#/3.1.2 opens the example, verifies its command and answers a quiz question. F08 passed in the earlier batch. No shared app code was changed in this batch.
+
+Across the first three review batches, V3 now has 11 authored subsections, 11 examples and exercises, 48 quiz questions, 14 interviews and three locally executed labs. Thirteen modules remain outline-only. Full-course editorial review and the complete release validation suite remain pending. No release operation was initiated.
