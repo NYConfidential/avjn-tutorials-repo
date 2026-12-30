@@ -2,7 +2,7 @@
 
 P04 expands the approved 24-module names and sequence into a five-level hierarchy. Editorial labels map to dotted numeric IDs in the review edition. Each outline-only module has a complete title tree. Implemented modules include lessons and assessments as shown below.
 
-**Inventory** — 24 modules, 28 lessons, 52 topics, 59 sections, 128 subsections.
+**Inventory** — 24 modules, 28 lessons, 52 topics, 59 sections, 132 subsections.
 
 ## M01 — ChatGPT Architecture and Ecosystem
 
@@ -131,31 +131,35 @@ Prerequisites — M04–M05. Content implemented.
 
 ## M07 — Advanced Prompt Engineering
 
-Prerequisites — M02, M04. Outline only.
+Prerequisites — M02, M04. Content implemented.
 
 - **M07.L01** Designing verifiable tasks
   - **M07.L01.T01** Task contracts
     - **M07.L01.T01.S01** Prompt structure
       - **M07.L01.T01.S01.SS01** Objective, inputs and constraints
       - **M07.L01.T01.S01.SS02** Acceptance criteria and counterexamples
+      - **M07.L01.T01.S01.SS03** Separate requirements from untrusted inputs
   - **M07.L01.T02** Refinement and diagnosis
     - **M07.L01.T02.S01** Iteration
       - **M07.L01.T02.S01.SS01** Examples and output contracts
       - **M07.L01.T02.S01.SS02** Prompt failures and targeted revisions
+      - **M07.L01.T02.S01.SS03** Roll out prompt changes with a rubric
 
 ## M08 — Context Engineering
 
-Prerequisites — M06–M07. Outline only.
+Prerequisites — M06–M07. Content implemented.
 
 - **M08.L01** Building the evidence package
   - **M08.L01.T01** Context selection
     - **M08.L01.T01.S01** Working set design
       - **M08.L01.T01.S01.SS01** Retrieval cues and relevance
       - **M08.L01.T01.S01.SS02** Source provenance and context budget
+      - **M08.L01.T01.S01.SS03** Verify retrieval using an evidence oracle
   - **M08.L01.T02** Context lifecycle
     - **M08.L01.T02.S01** Durable handoffs
       - **M08.L01.T02.S01.SS01** Summaries and versioned decisions
       - **M08.L01.T02.S01.SS02** Conflicting instructions and untrusted material
+      - **M08.L01.T02.S01.SS03** Rehydrate context from a pinned checkpoint
 
 ## M09 — Tools, Plugins and External Integrations
 
