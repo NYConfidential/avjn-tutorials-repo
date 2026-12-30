@@ -4,7 +4,7 @@ The technical lead conditionally approved the reference architecture at [5f1973c
 
 ## Current coverage
 
-18 of 24 modules contain lesson and assessment content. The [complete hierarchy](P03-Complete-Curriculum.md) contains 24 modules, 28 lessons, 52 topics, 59 sections, 152 subsections. Planned modules remain outline-only.
+21 of 24 modules contain lesson and assessment content. The [complete hierarchy](P03-Complete-Curriculum.md) contains 24 modules, 28 lessons, 52 topics, 62 sections, 158 subsections. Planned modules remain outline-only.
 
 | Module | Title | Written subsections | Explanation words | Quiz questions | Interview questions |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -26,6 +26,9 @@ The technical lead conditionally approved the reference architecture at [5f1973c
 | M16 | Agents, Automation and Task Orchestration | 6 | 1,115 | 12 | 2 |
 | M17 | OpenAI API and Programmatic Integration | 6 | 1,073 | 12 | 2 |
 | M18 | Structured Outputs and Function Calling | 6 | 1,099 | 12 | 2 |
+| M19 | Retrieval-Augmented Generation (RAG) | 6 | 1,143 | 12 | 2 |
+| M20 | Model Context Protocol (MCP) | 6 | 1,143 | 12 | 2 |
+| M21 | Enterprise Security, Privacy and Governance | 6 | 1,080 | 12 | 2 |
 
 ## Batch verification
 
@@ -37,6 +40,7 @@ The technical lead conditionally approved the reference architecture at [5f1973c
 - Batch 6 · M11–M12. Implemented GitHub permissions and refs, local versus hosted comparisons, worktree and scoped publication procedures, Windows and WebStorm/Vite debugger configuration, dependency restore and verification evidence. Content validation and production build with TypeScript passed. The 14 outline notices are expected; the three baseline C# references remain unresolved. IDE and provider UI procedures use documented behavior and were not exercised in an authenticated production environment.
 - Batch 7 · M13–M15. Implemented codebase intake, scoped patch and regression procedures, ASP.NET Core/React boundaries, typed domain status and cancellation, compatibility rollout, diagnostic hypotheses, and independent review gates. Content validation and production build with TypeScript passed. The 11 outline notices are expected; the three baseline C# references remain. Code snippets are presented as named fixtures or fragments and were not compiled as separate sample projects.
 - Batch 8 · M16–M18. Implemented agent state and approval gates, recurring operations and recovery, Responses HTTP and streaming examples, .NET cancellation and fixture adapters, strict schemas, and function-call correlation with guarded side effects. Content validation and production build with TypeScript passed. The eight outline notices are expected; three baseline C# references remain. Live OpenAI requests and account-specific scheduled tasks were not executed during authoring.
+- Batch 9 · M19–M21. Implemented tenant-scoped retrieval, vector-store queries and index cutover, MCP current and legacy protocol boundaries, scoped handles, defensive permissions and retention, incident response, and governance rollback. Content validation and production build with TypeScript passed. The five outline notices are expected; three baseline C# references remain. Live provider and enterprise settings were not exercised. MCP examples explicitly identify protocol revision and are not claims of interoperability with every host.
 
 
 ## Compatibility and limits

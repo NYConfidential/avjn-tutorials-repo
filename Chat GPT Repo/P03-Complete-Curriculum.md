@@ -2,7 +2,7 @@
 
 P04 expands the approved 24-module names and sequence into a five-level hierarchy. Editorial labels map to dotted numeric IDs in the review edition. Each outline-only module has a complete title tree. Implemented modules include lessons and assessments as shown below.
 
-**Inventory** — 24 modules, 28 lessons, 52 topics, 59 sections, 152 subsections.
+**Inventory** — 24 modules, 28 lessons, 52 topics, 62 sections, 158 subsections.
 
 ## M01 — ChatGPT Architecture and Ecosystem
 
@@ -329,45 +329,54 @@ Prerequisites — M16–M17. Content implemented.
 
 ## M19 — Retrieval-Augmented Generation (RAG)
 
-Prerequisites — M08, M17–M18. Outline only.
+Prerequisites — M08, M17–M18. Content implemented.
 
 - **M19.L01** Designing grounded answers
   - **M19.L01.T01** Ingestion and indexing
     - **M19.L01.T01.S01** Retrieval inputs
       - **M19.L01.T01.S01.SS01** Chunking, metadata and freshness
       - **M19.L01.T01.S01.SS02** Tenant filters and access control
+      - **M19.L01.T01.S01.SS03** Run a governed vector-store search
   - **M19.L01.T02** Query and evaluation
     - **M19.L01.T02.S01** Evidence pipeline
       - **M19.L01.T02.S01.SS01** Retrieval, ranking and citation
       - **M19.L01.T02.S01.SS02** Abstention, evaluation and failure analysis
+    - **M19.L01.T02.S02** Operational verification
+      - **M19.L01.T02.S02.SS01** Release an index change without mixing revisions
 
 ## M20 — Model Context Protocol (MCP)
 
-Prerequisites — M09, M18. Outline only.
+Prerequisites — M09, M18. Content implemented.
 
 - **M20.L01** Interoperability and trust
   - **M20.L01.T01** Protocol boundaries
     - **M20.L01.T01.S01** MCP concepts
       - **M20.L01.T01.S01.SS01** Host, client and server roles
       - **M20.L01.T01.S01.SS02** Tools, resources and capability discovery
+      - **M20.L01.T01.S01.SS03** Distinguish stateless and handshake revisions
   - **M20.L01.T02** Integration design
     - **M20.L01.T02.S01** Operations and testing
       - **M20.L01.T02.S01.SS01** Authentication, consent and timeouts
       - **M20.L01.T02.S01.SS02** Contract tests and controlled tool exposure
+    - **M20.L01.T02.S02** Recovery across requests
+      - **M20.L01.T02.S02.SS01** Verify scoped handles and recover unknown effects
 
 ## M21 — Enterprise Security, Privacy and Governance
 
-Prerequisites — M09, M16–M20. Outline only.
+Prerequisites — M09, M16–M20. Content implemented.
 
 - **M21.L01** Governing assistant use
   - **M21.L01.T01** Information protection
     - **M21.L01.T01.S01** Security controls
       - **M21.L01.T01.S01.SS01** Data classification and least privilege
       - **M21.L01.T01.S01.SS02** Untrusted retrieved instructions and egress restrictions
+      - **M21.L01.T01.S01.SS03** Design a policy matrix and independent denial test
   - **M21.L01.T02** Governance and audit
     - **M21.L01.T02.S01** Policy operations
       - **M21.L01.T02.S01.SS01** Retention, approvals and evidence
       - **M21.L01.T02.S01.SS02** Incident handling and workspace ownership
+    - **M21.L01.T02.S02** Continuous governance
+      - **M21.L01.T02.S02.SS01** Verify a policy change with canaries and rollback
 
 ## M22 — Reliability, Evaluation and Optimization
 
