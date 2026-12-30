@@ -1,0 +1,22 @@
+# P07–P08 — ChatGPT Advanced Tutorial progress
+
+The technical lead conditionally approved the reference architecture at [5f1973c](https://github.com/NYConfidential/avjn-tutorials-repo/commit/5f1973cf0d4720d33bd4373ed295cda723f14f91). Review batches land on [chatgpt-tutorial-v2](https://github.com/NYConfidential/avjn-tutorials-repo/tree/chatgpt-tutorial-v2). The deployed tutorial and its progress namespace remain separate. The branch history identifies the revision of each reviewed batch.
+
+## Current coverage
+
+1 of 24 modules contain lesson and assessment content. The [complete hierarchy](P03-Complete-Curriculum.md) contains 24 modules, 28 lessons, 52 topics, 59 sections, 118 subsections. Planned modules remain outline-only.
+
+| Module | Title | Written subsections | Explanation words | Quiz questions | Interview questions |
+| --- | --- | ---: | ---: | ---: | ---: |
+| M03 | Chat, Work and Codex | 17 | 4,115 | 47 | 14 |
+
+## Batch verification
+
+- Batch 1 · M03. Added six concrete procedures for project handoffs, model and effort selection, GitHub versus local review, browser previews, CLI permissions and isolated worktrees. Content validation and production build with TypeScript passed. The 25 expected outline notices and three existing C# prose reference misses match the P06 baseline. Product procedures were checked against the official OpenAI Help Center and Codex CLI documentation. Account-specific flows were not exercised against a live ChatGPT or Codex account.
+
+
+## Compatibility and limits
+
+The existing reader and contracts remain in use. Shell commands, API examples and account-specific procedures run in the reader's authorized environment. Expected output labeled illustrative describes the shape of the result, independently of whether the reviewer executes an example. References are recorded alongside the respective lessons. The reader's startup budget does not measure global search over a fully authored course.
+
+No merge or production deployment is part of P07–P08.

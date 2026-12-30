@@ -1,8 +1,8 @@
 # P03 — Complete Curriculum
 
-P04 expands the approved 24-module names and sequence into a five-level hierarchy. Editorial labels map to dotted numeric IDs in the review edition. Each outline-only module has a complete title tree. Only M03 includes lessons and assessments.
+P04 expands the approved 24-module names and sequence into a five-level hierarchy. Editorial labels map to dotted numeric IDs in the review edition. Each outline-only module has a complete title tree. Implemented modules include lessons and assessments as shown below.
 
-**Inventory** — 24 modules, 28 lessons, 52 topics, 56 sections, 112 subsections.
+**Inventory** — 24 modules, 28 lessons, 52 topics, 59 sections, 118 subsections.
 
 ## M01 — ChatGPT Architecture and Ecosystem
 
@@ -42,13 +42,16 @@ Prerequisites — M01. Outline only.
 
 ## M03 — Chat, Work and Codex
 
-Prerequisites — M01–M02. Reference module implemented.
+Prerequisites — M01–M02. Content implemented.
 
 - **M03.L01** Choosing a surface and locating the execution boundary
   - **M03.L01.T01** Surface selection and model effort
     - **M03.L01.T01.S01** Product responsibilities
       - **M03.L01.T01.S01.SS01** Choose Chat, Work or Codex by deliverable
       - **M03.L01.T01.S01.SS02** Match reasoning effort to risk and evidence
+    - **M03.L01.T01.S02** Operating Chat and Work
+      - **M03.L01.T01.S02.SS01** Run a project-scoped Chat and Work handoff
+      - **M03.L01.T01.S02.SS02** Choose and record the active model and effort
   - **M03.L01.T02** Resources and execution environments
     - **M03.L01.T02.S01** Provenance and resource access
       - **M03.L01.T02.S01.SS01** Distinguish local files, cloud checkouts and GitHub reads
@@ -56,11 +59,17 @@ Prerequisites — M01–M02. Reference module implemented.
     - **M03.L01.T02.S02** Execution capabilities
       - **M03.L01.T02.S02.SS01** Choose browser or terminal by evidence needed
       - **M03.L01.T02.S02.SS02** Separate read access, write access and approval
+    - **M03.L01.T02.S03** Connecting real sources and choosing an execution host
+      - **M03.L01.T02.S03.SS01** Compare GitHub and local checkout access
+      - **M03.L01.T02.S03.SS02** Use the desktop browser and verify the local preview
 - **M03.L02** Coordinating and verifying engineering work
   - **M03.L02.T01** Shared state and parallel sessions
     - **M03.L02.T01.S01** Handoff contracts
       - **M03.L02.T01.S01.SS01** Use Git and repository instructions as shared state
       - **M03.L02.T01.S01.SS02** Coordinate independent implementation and review
+    - **M03.L02.T01.S02** Configuring and coordinating Codex
+      - **M03.L02.T01.S02.SS01** Configure a scoped Codex CLI session
+      - **M03.L02.T01.S02.SS02** Use an isolated checkout and revision-pinned handoff
   - **M03.L02.T02** Verification and recovery
     - **M03.L02.T02.S01** Controlled delivery
       - **M03.L02.T02.S01.SS01** Verify the branch, diff and tests independently
