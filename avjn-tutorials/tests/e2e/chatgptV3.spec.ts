@@ -8,8 +8,11 @@ test("renders the V3 operating lesson and keeps its edition separate", async ({ 
     const main = page.locator(".app-main .lesson-page");
     await expect(main.getByText("Choose the surface after the Chat and Work rollout", { exact: true })).toBeVisible();
     await expect(main.locator(".explanation strong").first()).toBeVisible();
-    await expect(main.locator(".explanation ol").first().getByRole("listitem")).toHaveCount(3);
-    const example = main.getByRole("figure", { name: /^Example 1\b/ }).first();
+    await expect(main.locator(".explanation ol").first().getByRole("listitem")).toHaveCount(4);
+    const surface = main.getByRole("article").filter({
+        has: page.getByRole("heading", { name: "Choose the surface after the Chat and Work rollout" }),
+    });
+    const example = surface.getByRole("figure", { name: /^Example 1\b/ });
     await example.getByRole("button", { name: "Example 1", exact: true }).click();
     await expect(example.getByText("Compare explanation, artifact and code-review paths", { exact: true })).toBeVisible();
 
@@ -62,9 +65,8 @@ test("renders the artifact reconciliation example and its assessment", async ({ 
 
     const example = article.getByRole("figure", { name: /^Example 1\b/ });
     await example.getByRole("button", { name: "Example 1", exact: true }).click();
-    await expect(example.getByText("Reconcile JSON exports by stable row ID", { exact: true })).toBeVisible();
-    await expect(example.getByText("node reconcile-artifact.mjs --self-test", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Quiz on T2, 6 questions", exact: true }).click();
+    await expect(example.getByText("Match artifact records by identity and amount", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Quiz on T2, 8 questions", exact: true }).click();
 
     const question = page
         .getByRole("dialog", { name: /^Quiz:/ })
@@ -95,8 +97,7 @@ test("renders the Codex static rules lab and distinguishes a denied rule decisio
 
     const figure = page.getByRole("figure", { name: /^Example 1\b/ }).first();
     await figure.getByRole("button", { name: "Example 1", exact: true }).click();
-    await expect(figure.getByText("Evaluate a rule without performing the matched operation", { exact: true })).toBeVisible();
-    await expect(figure.getByText("node test-execpolicy.mjs codex", { exact: true })).toBeVisible();
+    await expect(figure.getByText("Define two synthetic prefix rules", { exact: true })).toBeVisible();
 });
 
 test("opens the linked-worktree exercise and its verification question", async ({ page }) => {
@@ -105,7 +106,7 @@ test("opens the linked-worktree exercise and its verification question", async (
 
     const example = page.getByRole("figure", { name: /^Example 1\b/ }).first();
     await example.getByRole("button", { name: "Example 1", exact: true }).click();
-    await expect(example.getByText("node verify-isolation.mjs", { exact: true })).toBeVisible();
+    await expect(example.getByText("Prove that linked checkouts have independent working files", { exact: true })).toBeVisible();
 
     await page.getByRole("button", { name: "Quiz on T1, 12 questions", exact: true }).click();
 
