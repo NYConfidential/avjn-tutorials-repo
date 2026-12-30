@@ -4,15 +4,18 @@ The technical lead conditionally approved the reference architecture at [5f1973c
 
 ## Current coverage
 
-1 of 24 modules contain lesson and assessment content. The [complete hierarchy](P03-Complete-Curriculum.md) contains 24 modules, 28 lessons, 52 topics, 59 sections, 118 subsections. Planned modules remain outline-only.
+3 of 24 modules contain lesson and assessment content. The [complete hierarchy](P03-Complete-Curriculum.md) contains 24 modules, 28 lessons, 52 topics, 59 sections, 122 subsections. Planned modules remain outline-only.
 
 | Module | Title | Written subsections | Explanation words | Quiz questions | Interview questions |
 | --- | --- | ---: | ---: | ---: | ---: |
+| M01 | ChatGPT Architecture and Ecosystem | 9 | 1,858 | 18 | 3 |
+| M02 | Models, Reasoning and Inference | 7 | 1,432 | 14 | 2 |
 | M03 | Chat, Work and Codex | 17 | 4,115 | 47 | 14 |
 
 ## Batch verification
 
 - Batch 1 · M03. Added six concrete procedures for project handoffs, model and effort selection, GitHub versus local review, browser previews, CLI permissions and isolated worktrees. Content validation and production build with TypeScript passed. The 25 expected outline notices and three existing C# prose reference misses match the P06 baseline. Product procedures were checked against the official OpenAI Help Center and Codex CLI documentation. Account-specific flows were not exercised against a live ChatGPT or Codex account.
+- Batch 2 · M01–M02. Implemented architecture and operating boundaries, an HTTP Responses request, model capability selection, bounded reasoning, usage and incomplete-output handling, cache telemetry, and fixture-based evaluation. Content validation and production build with TypeScript passed. The 23 remaining outline notices are expected. The same three C# prose references remain unresolved. API examples are documented or synthetic and were not run against a live OpenAI project.
 
 
 ## Compatibility and limits

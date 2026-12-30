@@ -2,11 +2,11 @@
 
 P04 expands the approved 24-module names and sequence into a five-level hierarchy. Editorial labels map to dotted numeric IDs in the review edition. Each outline-only module has a complete title tree. Implemented modules include lessons and assessments as shown below.
 
-**Inventory** — 24 modules, 28 lessons, 52 topics, 59 sections, 118 subsections.
+**Inventory** — 24 modules, 28 lessons, 52 topics, 59 sections, 122 subsections.
 
 ## M01 — ChatGPT Architecture and Ecosystem
 
-Prerequisites — None. Outline only.
+Prerequisites — None. Content implemented.
 
 - **M01.L01** Reasoning systems in product context
   - **M01.L01.T01** Model and host responsibilities
@@ -18,25 +18,29 @@ Prerequisites — None. Outline only.
     - **M01.L01.T02.S01** Interfaces and contracts
       - **M01.L01.T02.S01.SS01** Interactive products and developer APIs
       - **M01.L01.T02.S01.SS02** Availability and lifecycle
+      - **M01.L01.T02.S01.SS03** Translate a prototype into an integration contract
 - **M01.L02** Engineering adoption
   - **M01.L02.T01** Selecting an integration surface
     - **M01.L02.T01.S01** Decision criteria
       - **M01.L02.T01.S01.SS01** Human-in-the-loop workflows
       - **M01.L02.T01.S01.SS02** Embedded application workflows
+      - **M01.L02.T01.S01.SS03** Set a launch gate and fallback
 
 ## M02 — Models, Reasoning and Inference
 
-Prerequisites — M01. Outline only.
+Prerequisites — M01. Content implemented.
 
 - **M02.L01** Model behavior
   - **M02.L01.T01** Inference and context
     - **M02.L01.T01.S01** Conceptual model
       - **M02.L01.T01.S01.SS01** Tokens and context budgets
       - **M02.L01.T01.S01.SS02** Output uncertainty and grounding
+      - **M02.L01.T01.S01.SS03** Inspect usage and plan for incomplete output
   - **M02.L01.T02** Selecting a model
     - **M02.L01.T02.S01** Workload fit
       - **M02.L01.T02.S01.SS01** Model capability and tool support
       - **M02.L01.T02.S01.SS02** Reasoning effort, latency and budget
+      - **M02.L01.T02.S01.SS03** Identify cache opportunities without breaking isolation
     - **M02.L01.T02.S02** Comparative evaluation
       - **M02.L01.T02.S02.SS01** Representative fixtures and acceptance thresholds
 
