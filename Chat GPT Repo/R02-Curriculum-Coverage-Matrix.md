@@ -10,9 +10,9 @@ Initial V2 counts · 0 complete, 38 partial, 5 missing, 1 outdated, 0 excluded, 
 | UI-02 | 2.1.2,3.1.1 | partial | 1.1.1.2.1 · authored in module-01.json, final review pending | Separate composer intelligence levels, API settings and Codex configuration. Include an operating and verification exercise. |
 | UI-03 | 3.1.2,12.1.1 | partial | 1.2.1.1.1 · authored in module-01.json, final review pending | Distinguish coordination, execution, artifact storage and repository remotes; add a safe provenance probe. |
 | UI-04 | 10.1.2,3.2.2 | partial | 1.2.1.1.2 · authored in module-01.json, final review pending | Verify destination identity separately from file creation and classify observed versus reported outcomes. |
-| CTX-01 | 4.1.1,5.1.1 | partial | 2.1.1.1.1 · outline only | Separate active transcript, saved memory sources, history, settings and deletion workflows. |
-| CTX-02 | 6.1.1,6.1.2 | partial | 2.2.1.1.1 · outline only | Add a two-project isolation exercise, source visibility and instruction lifecycle. |
-| CTX-03 | 7.1.1,8.1.1,8.1.2 | partial | 2.2.2.1.1 · outline only | Teach source precedence, bounded evidence requests, adversarially misleading document text and structured handoff tests defensively. |
+| CTX-01 | 4.1.1,5.1.1 | partial | 2.1.1.1.1 · authored in module-02.json, final review pending | Separate active transcript, saved memory sources, history, settings and deletion workflows. |
+| CTX-02 | 6.1.1,6.1.2 | partial | 2.2.1.1.1 · authored in module-02.json, final review pending | Add a two-project isolation exercise, source visibility and instruction lifecycle. |
+| CTX-03 | 7.1.1,8.1.1,8.1.2 | partial | 2.2.2.1.1 · authored in module-02.json, final review pending | Teach source precedence, bounded evidence requests, adversarially misleading document text and structured handoff tests defensively. |
 | ART-01 | 9.1.2 | partial | 3.1.1.1.1 · outline only | Teach source selection, plan review, provenance and independent verification. |
 | ART-02 | 10.1.1,10.1.2 | partial | 3.1.2.1.1 · outline only | Use a reproducible extraction and reconciliation example with row-level checks. |
 | ART-03 | 9.1.2,3.1.2 | partial | 3.2.1.1.1 · outline only | Compare cloud browser, desktop browser and extension, including sign-in boundaries and read-only acceptance. |
@@ -39,9 +39,9 @@ Initial V2 counts · 0 complete, 38 partial, 5 missing, 1 outdated, 0 excluded, 
 | API-07 | 17.1.1 | missing | 10.1.2.1.1 · outline only | Test interruption, session teardown and time-to-first-audio using a simulator. |
 | RET-01 | 19.1.1 | partial | 11.1.1.1.1 · outline only | Add deterministic recall fixtures, embedding migration and an index rebuild plan. |
 | RET-02 | 19.1.2 | partial | 11.1.2.1.1 · outline only | Compare explicit search with hosted file search, independent citation evidence and access stripping. |
-| MCP-01 | 20.1.1 | partial | 12.1.1.1.1 · outline only | Add protocol fixtures for lifecycle, list changes and unsupported capability paths. |
+| MCP-01 | 20.1.1 | partial | 12.1.1.1.1 · authored in module-02.json, final review pending | Add protocol fixtures for lifecycle, list changes and unsupported capability paths. |
 | MCP-02 | 20.1.2 | partial | 12.1.2.1.1 · outline only | Teach standard metadata, audience and tool checks using approved libraries. |
-| MCP-03 | 9.1.1,20.1.2 | missing | 12.2.1.1.1 · outline only | Add standards-first UI, compatibility detection, typed channel and no-UI contract. |
+| MCP-03 | 9.1.1,20.1.2 | missing | 12.2.1.1.1 · authored in module-02.json, final review pending | Add standards-first UI, compatibility detection, typed channel and no-UI contract. |
 | AG-01 | 16.1.1,17.1.1 | partial | 13.1.1.1.1 · outline only | Separate deterministic orchestration, self-managed SDK loops and managed sessions. |
 | AG-02 | 16.1.1 | missing | 13.1.2.1.1 · outline only | Map existing workflow steps, state, approvals and tests to supported runtimes. |
 | GOV-01 | 21.1.1,21.1.2 | partial | 14.1.1.1.1 · outline only | Add policy boundary inventory, negative verification and retention checks by surface. |
@@ -51,7 +51,7 @@ Initial V2 counts · 0 complete, 38 partial, 5 missing, 1 outdated, 0 excluded, 
 | CAP-01 | 24.1.1 | partial | 16.1.1.1.1 · outline only | Produce an end-to-end fixture-backed repository with no paid side effects, exercise denials and aborts. |
 | CAP-02 | 24.2.1 | partial | 16.1.2.1.1 · outline only | Run structural, editorial, browser and persistence checks with reproducible release evidence. |
 
-V3 working disposition · four capabilities partially implemented pending broader evidence. The other 40 targets are outline only.
+V3 working disposition · seven capabilities partially implemented pending broader evidence. The other 37 targets are outline only.
 
 ## V2 corpus inventory
 

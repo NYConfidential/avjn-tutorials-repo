@@ -31,3 +31,24 @@ test("renders the V3 operating lesson and keeps its edition separate", async ({ 
     await openMenu(page);
     await expect(page).toHaveURL(/tutorial=chatgpt-v2/);
 });
+
+test("checks a Module 2 project-boundary answer and opens the matching interview", async ({ page }) => {
+    await openPlace(page, "2.2.1", "chatgpt-v3");
+    await expect(page.getByRole("heading", { name: "Verify project boundaries with synthetic sources" })).toBeVisible();
+
+    const opener = page.getByRole("button", { name: "Quiz on T1, 6 questions", exact: true });
+    await opener.click();
+    const dialog = page.getByRole("dialog", { name: /^Quiz:/ });
+    await expect(dialog).toBeVisible();
+    const firstQuestion = dialog.locator(".quiz-question").first();
+    await firstQuestion.getByLabel("Automatic project-only memory for shared projects").click();
+    await expect(firstQuestion.getByText("Correct.", { exact: true })).toBeVisible();
+    await dialog.getByLabel("Close", { exact: true }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.getByRole("button", { name: "Interview on T1, 2 questions", exact: true }).click();
+    const interview = page.getByRole("dialog", { name: /^Interview:/ });
+    const card = interview.locator(".interview-card").first();
+    await card.getByRole("button", { name: "Show answer", exact: true }).first().click();
+    await expect(card.getByText(/Use two disposable projects and one unique synthetic identifier/)).toBeVisible();
+});
