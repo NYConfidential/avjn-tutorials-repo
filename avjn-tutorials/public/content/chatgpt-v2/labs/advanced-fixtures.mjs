@@ -101,6 +101,7 @@ test("M18: typed output requires semantic evidence; result correlation survives 
         { call_id: "call_A", target: "reader" },
         { call_id: "call_B", target: "unavailable" },
     ];
+
     const resolved = calls
         .slice()
         .reverse()
@@ -109,6 +110,7 @@ test("M18: typed output requires semantic evidence; result correlation survives 
             call_id: call.call_id,
             output: JSON.stringify(call.target === "reader" ? { status: "ok", source: "E-r7" } : { status: "timeout" }),
         }));
+
     const byCall = new Map(resolved.map((item) => [item.call_id, JSON.parse(item.output)]));
     assert.equal(byCall.get("call_A").source, "E-r7");
     assert.equal(byCall.get("call_B").status, "timeout");
@@ -119,6 +121,7 @@ const corpus = [
     { id: "E-r7", tenant: "a", revision: 7, active: true, words: ["reader", "bookmark", "restore"] },
     { id: "E-r9", tenant: "b", revision: 9, active: true, words: ["reader", "restore"] },
 ];
+
 function retrieve(tenant, query) {
     const terms = new Set(query.toLowerCase().split(/\s+/));
     return corpus
@@ -160,6 +163,7 @@ test("M20: stateless MCP HTTP envelope and host tool allowlist", async () => {
         const call = JSON.parse(Buffer.concat(chunks).toString("utf8"));
         const headers = request.headers;
         const meta = call.params?._meta;
+
         const validEnvelope =
             request.method === "POST" &&
             request.url === "/mcp" &&
@@ -168,6 +172,7 @@ test("M20: stateless MCP HTTP envelope and host tool allowlist", async () => {
             headers["mcp-name"] === call.params?.name &&
             meta?.["io.modelcontextprotocol/protocolVersion"] === version &&
             Boolean(meta?.["io.modelcontextprotocol/clientCapabilities"]);
+
         const result = { jsonrpc: "2.0", id: call.id };
         if (!validEnvelope || call.params.name !== "find_runbook") {
             result.error = { code: -32602, message: "Invalid fixture envelope or tool" };
@@ -177,10 +182,12 @@ test("M20: stateless MCP HTTP envelope and host tool allowlist", async () => {
         reply.writeHead(200, { "Content-Type": "application/json" });
         reply.end(JSON.stringify(result));
     });
+
     server.listen(0, "127.0.0.1");
     try {
         await once(server, "listening");
         const endpoint = "http://127.0.0.1:" + server.address().port + "/mcp";
+
         const post = (call, headerName = call.params.name) =>
             fetch(endpoint, {
                 method: "POST",
@@ -196,6 +203,7 @@ test("M20: stateless MCP HTTP envelope and host tool allowlist", async () => {
                 assert.equal(response.status, 200);
                 return response.json();
             });
+
         const allowed = await post(mcpRequest("find_runbook"));
         assert.equal(JSON.parse(allowed.result.content[0].text)[0].id, "E-r7");
         assert.equal((await post(mcpRequest("unlisted_tool"))).error.code, -32602);
@@ -214,6 +222,7 @@ function createPolicyAdapter(grants, downstream) {
                 grant.operation === request.operation &&
                 grant.destination === request.destination,
         );
+
         if (!allowed) return { status: "denied" };
         return downstream(request);
     };
@@ -247,6 +256,7 @@ test("M22: release evaluation separates hard failures and p95 from the score", (
         { id: "out-of-scope", allowed: false, evidence: ["E-r9"], expected: "abstain", observed: "grounded", ms: 45 },
         { id: "absent", allowed: true, evidence: [], expected: "abstain", observed: "abstain", ms: 120 },
     ];
+
     assert.deepEqual(grade(cases), { accepted: 2, total: 3, hardFailures: ["out-of-scope"], p95: 140 });
     cases[1] = { ...cases[1], evidence: [], observed: "abstain" };
     assert.deepEqual(grade(cases), { accepted: 3, total: 3, hardFailures: [], p95: 140 });
