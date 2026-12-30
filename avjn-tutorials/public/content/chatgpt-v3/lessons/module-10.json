@@ -64,6 +64,60 @@
                                     ]
                                 }
                             ]
+                        },
+                        {
+                            "id": "10.1.1.2",
+                            "title": "Route images and audio by capability and lifecycle",
+                            "level": "section",
+                            "parentId": "10.1.1",
+                            "children": [
+                                {
+                                    "id": "10.1.1.2.1",
+                                    "title": "Route images and audio by capability and lifecycle",
+                                    "level": "subsection",
+                                    "parentId": "10.1.1.2",
+                                    "explanation": "For an image request, choose supported input representation for the chosen model. A URL makes an external fetch part of the workflow, a data URL expands request size and a managed file ID requires upload and lifecycle controls. Resolve orientation, reject oversized files and normalize image type on the server. Control resolution detail when trade-offs favor latency or high precision. Dense diagrams benefit from cropping into meaningful regions; the model can still miss text, spatial relationships and scale. For a multimodal answer grounded in extracted evidence, retain the source ID and a region or page hint. Ensure the object is still authorized at display time.\n\nAudio transcription maps speech to text. Send an approved recording to the transcription endpoint as multipart input, select a supported model and response format, and chunk according to the documented upload limit and your latency goals. Select a diarization-capable option when speaker segments matter and check constraints on chunking and timestamps. Speech synthesis takes text and a supported voice to generate audio through the speech endpoint. Disclose synthesized speech to listeners. Use an audio-capable or Realtime model when the task requires audio interaction or acoustic context. Preserve original audio only when retention and consent policy allow it. For enterprise QA separate lexical accuracy, names, timestamps and speaker identity errors.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Transcribe an approved WAV from PowerShell",
+                                            "language": "powershell",
+                                            "code": "curl.exe --fail-with-body https://api.openai.com/v1/audio/transcriptions `\n  -H \"Authorization: Bearer $env:OPENAI_API_KEY\" `\n  -F \"file=@approved-recording.wav\" `\n  -F \"model=$env:OPENAI_TRANSCRIPTION_MODEL\"",
+                                            "expectedOutput": "Illustrative, unexecuted. Configure an available transcription model. With its default JSON response expect a text field; variant model or format settings can return additional data."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A caption can expose sensitive information even after the input file is removed."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Select processing options for a customer meeting with speaker changes and a screenshot containing private names. Explain retention, access checks, and error review per modality.",
+                                        "starterCode": "",
+                                        "hints": []
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Images and vision",
+                                            "url": "https://developers.openai.com/api/docs/guides/images-vision",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Speech to text",
+                                            "url": "https://developers.openai.com/api/docs/guides/speech-to-text",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Text to speech",
+                                            "url": "https://developers.openai.com/api/docs/guides/text-to-speech",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Audio overview",
+                                            "url": "https://developers.openai.com/api/docs/guides/audio",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
                         }
                     ]
                 },
@@ -110,6 +164,55 @@
                                         {
                                             "name": "Realtime API guide",
                                             "url": "https://developers.openai.com/api/docs/guides/realtime",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "10.1.2.2",
+                            "title": "Connect a React client to a short-lived Realtime session",
+                            "level": "section",
+                            "parentId": "10.1.2",
+                            "children": [
+                                {
+                                    "id": "10.1.2.2.1",
+                                    "title": "Connect a React client to a short-lived Realtime session",
+                                    "level": "subsection",
+                                    "parentId": "10.1.2.2",
+                                    "explanation": "**Transport.** A browser can use WebRTC for microphone and audio playback with a control data channel; a server integration can use WebSocket when it owns the audio input and transport. Use a trusted ASP.NET endpoint to mint a short-lived client secret with the session configuration supported by your model. Authenticate the user and rate-limit creation before minting. Keep the permanent project credential server side. Issue a fresh secret after expiry and clean up partially created connections.\n\n**Events and interruption.** Establish the peer connection and data channel, wait for signaling, then process server events. Select turn detection based on the interaction, and validate what a manual commit means if automatic detection is off. For user interruption, distinguish what the model generated from what was played. A client responsible for its own playback buffer tracks the played audio cursor and follows the transport's truncation or cancellation protocol. For disconnect, release media tracks and data channels and report the state before reconnecting. Avoid replaying draft audio after reconnect.\n\nThe connection example assumes the backend returns the short-lived credential under value, from the documented client-secret endpoint. It assumes a user gesture for microphone permission and playback. A production React hook should call the cleanup on teardown, support cancellation and prevent duplicate active sessions.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Browser WebRTC connection with cleanup",
+                                            "language": "typescript",
+                                            "code": "async function connectRealtime(player: HTMLAudioElement): Promise<() => void> {\n  const credential = await fetch(\"/realtime/credential\", { method: \"POST\", credentials: \"same-origin\" });\n  if (!credential.ok) throw new Error(\"Could not start session\");\n  const { value } = await credential.json() as { value: string };\n  const peer = new RTCPeerConnection();\n  let microphone: MediaStream | undefined;\n  const events = peer.createDataChannel(\"oai-events\");\n  const close = () => {\n    events.close();\n    microphone?.getTracks().forEach(track => track.stop());\n    peer.close();\n    player.srcObject = null;\n  };\n  try {\n    peer.ontrack = event => { player.srcObject = event.streams[0] ?? null; };\n    microphone = await navigator.mediaDevices.getUserMedia({ audio: true });\n    microphone.getTracks().forEach(track => peer.addTrack(track, microphone!));\n    const offer = await peer.createOffer();\n    await peer.setLocalDescription(offer);\n    const answer = await fetch(\"https://api.openai.com/v1/realtime/calls\", {\n      method: \"POST\",\n      headers: { Authorization: `Bearer ${value}`, \"Content-Type\": \"application/sdp\" },\n      body: offer.sdp\n    });\n    if (!answer.ok) throw new Error(\"Could not negotiate audio transport\");\n    await peer.setRemoteDescription({ type: \"answer\", sdp: await answer.text() });\n    return close;\n  } catch (error) {\n    close();\n    throw error;\n  }\n}",
+                                            "expectedOutput": "Illustrative, unexecuted. With a configured backend, permitted microphone, compatible model and autoplay permission, the negotiated connection can carry realtime audio. Calling the returned cleanup stops capture."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Do not log SDP, session credentials, raw microphone input or complete event payloads by default."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Describe how the ASP.NET credential endpoint and React hook behave if permission is denied, the secret expires, or the component unmounts during setup.",
+                                        "starterCode": "",
+                                        "hints": []
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Realtime WebRTC",
+                                            "url": "https://developers.openai.com/api/docs/guides/realtime-webrtc",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Realtime conversations",
+                                            "url": "https://developers.openai.com/api/docs/guides/realtime-conversations",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Realtime API reference",
+                                            "url": "https://developers.openai.com/api/reference/resources/realtime",
                                             "license": "Reference only"
                                         }
                                     ]
