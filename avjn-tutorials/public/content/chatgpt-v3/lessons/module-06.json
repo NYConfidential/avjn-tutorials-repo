@@ -31,10 +31,10 @@
                                     "explanation": "**Use a worktree to isolate working files and the index.** Related Git worktrees share a repository database and refs, but each has its own HEAD, index and working files. That lets a developer keep an original checkout in its current state while a second checkout verifies a candidate. The branch ref is still shared, so two worktrees must not independently own the same checked-out branch. Run git worktree list --porcelain to establish ownership before switching or removing a worktree.\n\nCodex desktop can create and manage its own local worktrees. The official guide documents a detached starting HEAD and can carry changes selected from the work being handed off. This differs from the manual, clean Git fixture in this lesson. Treat a new worktree as an isolation mechanism. It does not guarantee that its base is clean, that local dependencies are installed or that ignored configuration files are present. The Codex guide describes a worktree inclusion control for intentionally ignored files. Choose benign narrow patterns and use approved secret injection for genuine credentials.\n\n**Review a candidate in an isolated directory**\n\n1. Pin the full base SHA in the handoff. Record status in the original checkout before changing directories. Leave unrelated local changes alone.\n2. Create an isolated worktree from the chosen revision. For a manual exercise, allocate a unique local branch to it. For a managed Codex checkout, record whether it is detached and what changes were included.\n3. Confirm the expected revision, index and branch ownership before edits. Produce a candidate commit only in the intended worktree and inspect it using explicit Git paths.\n4. Remove only a clean, disposable checkout after confirming the candidate ref or other durable checkpoint is available. Never use forced cleanup as a shortcut around unknown local changes.\n\nThe fixture lab demonstrates branch exclusion, isolated file state, shared branch visibility and clean removal. It creates an entirely synthetic repository and makes no remote changes. Use its output to distinguish \"my local checkout is unchanged\" from \"a shared ref advanced\". That distinction matters during parallel review because reviewers may refer to a branch that moved after they started. Pin verified commits in report text and avoid copying untracked production configuration into temporary workspaces.",
                                     "codeExamples": [
                                         {
-                                            "title": "Verify worktree isolation in a disposable repository",
-                                            "language": "bash",
-                                            "code": "node verify-isolation.mjs",
-                                            "expectedOutput": "Passes branch ownership, independent working files, shared ref and clean removal checks."
+                                            "title": "Prove that linked checkouts have independent working files",
+                                            "language": "javascript",
+                                            "code": "import assert from \"node:assert/strict\";\nimport { execFileSync } from \"node:child_process\";\nimport { mkdtempSync, readFileSync, rmSync, writeFileSync } from \"node:fs\";\nimport { tmpdir } from \"node:os\";\nimport { join } from \"node:path\";\n\nfunction git(cwd, ...args) {\n    return execFileSync(\"git\", args, { cwd, encoding: \"utf8\", stdio: [\"ignore\", \"pipe\", \"pipe\"] }).trim();\n}\n\nconst root = mkdtempSync(join(tmpdir(), \"v3-worktree-\"));\nconst primary = join(root, \"primary\");\nconst review = join(root, \"review\");\nconst contender = join(root, \"contender\");\n\ntry {\n    git(root, \"init\", \"-q\", \"-b\", \"main\", primary);\n    writeFileSync(join(primary, \"fixture.txt\"), \"baseline\\n\");\n    git(primary, \"add\", \"--\", \"fixture.txt\");\n    git(primary, \"-c\", \"user.name=Fixture User\", \"-c\", \"user.email=fixture@example.invalid\", \"commit\", \"-qm\", \"Add baseline\");\n\n    const base = git(primary, \"rev-parse\", \"--verify\", \"HEAD\");\n    git(primary, \"worktree\", \"add\", \"-q\", \"-b\", \"review/fixture\", review, base);\n    assert.equal(git(review, \"rev-parse\", \"--verify\", \"HEAD\"), base);\n    assert.throws(() => git(primary, \"worktree\", \"add\", \"-q\", contender, \"review/fixture\"));\n    console.log(\"PASS pinned checkout and exclusive branch ownership\");\n\n    writeFileSync(join(review, \"fixture.txt\"), \"candidate\\n\");\n    assert.equal(readFileSync(join(primary, \"fixture.txt\"), \"utf8\"), \"baseline\\n\");\n    assert.equal(git(primary, \"status\", \"--porcelain=v1\"), \"\");\n    assert.match(git(review, \"status\", \"--porcelain=v1\"), /fixture\\.txt/);\n    console.log(\"PASS independent working files and status\");\n\n    git(review, \"add\", \"--\", \"fixture.txt\");\n    git(review, \"-c\", \"user.name=Fixture User\", \"-c\", \"user.email=fixture@example.invalid\", \"commit\", \"-qm\", \"Write candidate\");\n    const candidate = git(review, \"rev-parse\", \"--verify\", \"HEAD\");\n    assert.notEqual(candidate, base);\n    assert.equal(git(primary, \"rev-parse\", \"--verify\", \"refs/heads/review/fixture\"), candidate);\n    assert.equal(git(primary, \"rev-parse\", \"--verify\", \"HEAD\"), base);\n    console.log(\"PASS shared branch ref and unchanged primary HEAD\");\n\n    git(primary, \"worktree\", \"remove\", review);\n    assert.equal(git(primary, \"rev-parse\", \"--verify\", \"refs/heads/review/fixture\"), candidate);\n    console.log(\"PASS clean worktree removal preserves candidate ref\");\n} finally {\n    rmSync(root, { recursive: true, force: true });\n}",
+                                            "expectedOutput": "Observed in the local inline fixture. Four passing assertions for checkout ownership, independent files, shared branch references and clean removal."
                                         }
                                     ],
                                     "pitfalls": [
@@ -42,7 +42,7 @@
                                         "Forcing cleanup before preserving evidence or candidate state."
                                     ],
                                     "exercise": {
-                                        "prompt": "Run the lab and explain how the original checkout's HEAD stayed fixed while the related candidate ref advanced.",
+                                        "prompt": "Read and run the inline disposable experiment. Explain why the candidate branch moves while primary HEAD stays fixed.",
                                         "starterCode": "",
                                         "hints": [
                                             "Use only its disposable Git fixture.",
@@ -177,6 +177,680 @@
                                         {
                                             "name": "Worktrees",
                                             "url": "https://learn.chatgpt.com/docs/environments/git-worktrees",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "6.3",
+            "title": "Prepare a developer workspace",
+            "level": "lesson",
+            "parentId": "6",
+            "goal": "Explain the mechanisms in prepare a developer workspace and apply them to a software engineering scenario.",
+            "children": [
+                {
+                    "id": "6.3.1",
+                    "title": "Dependency and test execution",
+                    "level": "topic",
+                    "parentId": "6.3",
+                    "children": [
+                        {
+                            "id": "6.3.1.1",
+                            "title": "Verification environment",
+                            "level": "section",
+                            "parentId": "6.3.1",
+                            "children": [
+                                {
+                                    "id": "6.3.1.1.1",
+                                    "title": "SDKs, lockfiles and restore",
+                                    "level": "subsection",
+                                    "parentId": "6.3.1.1",
+                                    "explanation": "Use repository configuration to select tooling. A package manifest can state supported runtime versions, a lockfile identifies dependency versions and a .NET global.json can control SDK resolution. Verify the installed versions before restoring, especially when tests pass on one workstation but fail in CI. Recognize that copying node_modules is an observed local environment, not the same evidence as restoring from the lockfile. Use a clean isolated checkout for reproducibility when tooling and network access allow it.\n\nFor a Vite and ASP.NET Core solution, inspect node and npm and enumerate installed .NET SDKs. Use npm ci where a compatible lockfile exists and the worktree permits dependency installation. In an isolated checkout, run dotnet restore against the intended solution or project. If the repository intentionally requires locked .NET package restore, use its documented locked mode. Keep build outputs and dependency directories outside tracked source changes.\n\nRecord network or policy failures separately from code failures. A registry timeout does not establish a broken package. An SDK mismatch can be corrected by installing or selecting an approved SDK, not by modifying source to make an unrelated workstation build. Check CI configuration as evidence of the target environment.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Record and restore toolchain",
+                                            "language": "powershell",
+                                            "code": "node --version\nnpm --version\ndotnet --list-sdks\nGet-Content .\\global.json -ErrorAction SilentlyContinue\n# In the authorized frontend directory with its package-lock.json:\nnpm ci",
+                                            "expectedOutput": "Illustrative listing."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Updating a lockfile to work around an unauthorized or incomplete restore."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "In an isolated checkout, compare the installed toolchain with the repo configuration. Record which dependency restore commands are executed.",
+                                        "starterCode": "Retain package-lock.json and any SDK config unchanged.",
+                                        "hints": [
+                                            "If a restore is blocked, explain whether the validation depends on it."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": ".NET global.json",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/tools/global-json",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Vite in WebStorm",
+                                            "url": "https://www.jetbrains.com/help/webstorm/vite.html",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Codex local environments",
+                                            "url": "https://learn.chatgpt.com/docs/environments/local-environment",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "6.3.1.1.2",
+                                    "title": "Debugging permissions and dependency drift",
+                                    "level": "subsection",
+                                    "parentId": "6.3.1.1",
+                                    "explanation": "Classify the first actionable diagnostic. A missing executable, denied workspace write, failed tool startup, incompatible SDK and failing test are different failures. Record the tool version and working location. When a shell helper is blocked, use an approved equivalent command that respects the same capability boundary. A new execution method cannot legitimately grant access that the task or workspace denies.\n\nFor Vite, confirm the package manager, lockfile and dev script. For .NET, inspect SDK selection and restore output. Reproduce a failing build in an isolated checkout with the same inputs before changing a dependency. If a machine uses local generated tools from an old install, compare a clean restore in an authorized environment. When the network prevents a restore, say that the result used existing dependencies or that verification was blocked.\n\nA useful status leaves the code reviewer with actionable evidence. Include first error, command, revision and known differences from CI. Name which checks did succeed. If an artifact can still be delivered, include the unverified dependency condition rather than labelling the application defective. This is especially important for sandboxed review tasks where installing a new SDK is out of scope.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "First-diagnostic capture",
+                                            "language": "powershell",
+                                            "code": "git rev-parse HEAD\nnode --version\ndotnet --list-sdks\nnpm run build\nif ($LASTEXITCODE -ne 0) { Write-Output 'Record the first concrete diagnostic' }",
+                                            "expectedOutput": "Illustrative listing."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Treating an environment denial as a compiler defect."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Compare SDK-not-found, network-denied and compiler-error fixtures. For each, identify the least disruptive next probe.",
+                                        "starterCode": "Keep the same candidate revision across comparisons.",
+                                        "hints": [
+                                            "Do not change source until a source-dependent error is established."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Codex Windows sandbox",
+                                            "url": "https://learn.chatgpt.com/docs/windows/windows-sandbox",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": ".NET global.json",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/tools/global-json",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Codex local environments",
+                                            "url": "https://learn.chatgpt.com/docs/environments/local-environment",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "6.3.1.1.3",
+                                    "title": "Make a reproducible developer evidence packet",
+                                    "level": "subsection",
+                                    "parentId": "6.3.1.1",
+                                    "explanation": "A reviewable environment packet includes base revision, active branch, working directory, toolchain versions, dependency source, exact commands and outcomes. It should give another engineer enough to reproduce the validation without relying on private machine state. Keep environment variables to names and redacted descriptions. Include which checks used local fixtures, the actual localhost port or a hosted preview.\n\nFor a React tutorial edit, collect the content validation and build results, the browser route and viewport and any state-key assertions. For a .NET service, include the SDK resolution, restore state and test filter. If there was a pre-existing warning, capture its exact code and source path. A console screenshot can help a later reviewer if linked to the command, but text logs with revision identity are usually easier to compare.\n\nMaintain source separation. Do not commit output directories, credential configurations or ephemeral session files. Deliver the evidence through the agreed coordination path. When one environment cannot run a check, a compatible authorized runner can supply the missing evidence. Mark how the runner was provisioned so the result can be compared with the original workstation.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Evidence packet template",
+                                            "language": "text",
+                                            "code": "Revision and root: <sha> at authorized workspace\nNode/.NET: observed versions\nDependencies: clean restore or preserved install\nChecks: validator; build; browser path and viewport\nUnverified: exact environment boundary"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Claiming environment parity based solely on matching IDE versions."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Produce a review packet following a real or synthetic local build. Give it to a reviewer and ask them to reproduce one check.",
+                                        "starterCode": "Do not include secret values or user-specific unrelated paths.",
+                                        "hints": [
+                                            "Use a human-readable summary and exact terminal evidence."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Codex local environments",
+                                            "url": "https://learn.chatgpt.com/docs/environments/local-environment",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": ".NET global.json",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/tools/global-json",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "WebStorm JavaScript Debug configuration",
+                                            "url": "https://www.jetbrains.com/help/webstorm/run-debug-configuration-javascript-debug.html",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "6.4",
+            "title": "Implement and review an engineering change",
+            "level": "lesson",
+            "parentId": "6",
+            "goal": "Explain the mechanisms in implement and review an engineering change and apply them to a software engineering scenario.",
+            "children": [
+                {
+                    "id": "6.4.1",
+                    "title": "Implementation plans",
+                    "level": "topic",
+                    "parentId": "6.4",
+                    "children": [
+                        {
+                            "id": "6.4.1.1",
+                            "title": "Codebase intake",
+                            "level": "section",
+                            "parentId": "6.4.1",
+                            "children": [
+                                {
+                                    "id": "6.4.1.1.1",
+                                    "title": "Locate entry points and invariants",
+                                    "level": "subsection",
+                                    "parentId": "6.4.1.1",
+                                    "explanation": "Begin at the request's real entry point. For an ASP.NET Core endpoint, trace route registration, middleware, binding, authorization, the handler and the downstream service. Map which stage produces each externally visible status. For React, trace the route, data hook, state owner and rendered assertion. Start with exact symbols and only expand the working set when a dependency warrants it. Reviewing a plausible helper alone does not establish that the request uses it.\n\nIn a duplicate validation defect, the immediate symptom might be two problem messages. The invariant could be that the API returns a single 400 problem response, with stable keys for existing clients. Trace middleware and validation filters before moving the rule. Identify proof that the endpoint calls the responsible validator and reproduces the duplicate. A prompt should cite the verified code path and request a minimal explanation of why the second check runs. Then ask for a change constrained to the responsible component.\n\nKeep ownership, behavior and implementation separate. An invariant survives refactoring. A stack trace or breakpoint shows an observed call path. An implementation recommendation needs evidence that the proposed location owns the rule.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Locate the behavior owner",
+                                            "language": "powershell",
+                                            "code": "git grep -n -E 'Map(Post|Put)|AddProblemDetails|ValidationProblem' -- '*.cs'\ngit grep -n 'duplicate' -- '*test*.ts' '*.cs'",
+                                            "expectedOutput": "Illustrative listing."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Refactoring a similarly named validator without proving it is on the actual call path."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Trace one endpoint from route registration to its validation response. Identify the consumer-visible invariant and the verification point.",
+                                        "starterCode": "Observe the exact status and response field rather than inferring them from a method name.",
+                                        "hints": [
+                                            "Use a read-only checkout for intake."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Codex best practices",
+                                            "url": "https://learn.chatgpt.com/guides/best-practices",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Handle errors in ASP.NET Core APIs",
+                                            "url": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/error-handling-api?view=aspnetcore-10.0",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "6.4.1.1.2",
+                                    "title": "Establish regression boundaries",
+                                    "level": "subsection",
+                                    "parentId": "6.4.1.1",
+                                    "explanation": "A useful regression test distinguishes the broken behavior from the intended behavior while protecting public contracts. Build one minimal input that reproduces the defect and one control that succeeds. For a duplicate response field, assert the HTTP status and exact problem dictionary key without baking in incidental stack traces or framework prose. When an older client depends on the field name, that key is subject to compatibility even if the server implementation changes.\n\nPrefer the narrowest test that exercises the failing stage. A pure validator unit test is fast and useful for rule logic. An integration test through the running ASP.NET Core pipeline covers middleware ordering, route binding and serialization. A browser test is justified when a React state transition or rendered view is part of the defect. Choose tests by evidence rather than prescribing an entire suite for every task.\n\nRun the reproduction before patching when feasible. If the original code cannot execute in the available environment, record that limitation and use precise code evidence. After the change, run the same case against the candidate. Include exact inputs, expected output and the command used.\n\n**Red/green fixture.** The invalid input is {\"quantity\":0}. The baseline route applies a filter and a service check and emits a quantity array with two identical lines. The red assertion expects one. Preserve the existing 400 status and dictionary key; remove duplication at the boundary that sees both paths. For a non-HTTP caller, exercise the same service with quantity 0 and require a rejection. Green output is 400 {\"errors\":{\"quantity\":[\"Quantity must be positive.\"]}} with the non-HTTP check still passing. The control POST with quantity 1 succeeds. The result demonstrates why a local validator test alone can miss duplication in pipeline composition.\n\n**Exercise the local boundary first.** Use the inline C# fragment as part of your existing test host. Supply controlled responses through a fake provider and check the service’s typed outputs. A separate integration test exercises authentication, middleware and serialization. The listing is illustrative in this edition.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Endpoint contract assertion fragment",
+                                            "language": "csharp",
+                                            "code": "using var response = await client.PostAsJsonAsync(\"/orders\", invalidOrder);\nAssert.Equal(HttpStatusCode.BadRequest, response.StatusCode);\nvar problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();\nAssert.Single(problem!.Errors[\"quantity\"]);",
+                                            "expectedOutput": "Illustrative listing. One validation message is present for quantity."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Changing the test to accept the bug instead of enforcing the observed contract."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Create a failing request and a successful control. Assert the public error key and status while allowing framework text differences.",
+                                        "starterCode": "Assume an existing WebApplicationFactory fixture named client.",
+                                        "hints": [
+                                            "Run the reproduction before and after the patch when available."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Test ASP.NET Core apps",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/test-asp-net-core-mvc-apps",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Codex best practices",
+                                            "url": "https://learn.chatgpt.com/guides/best-practices",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "6.4.1.1.3",
+                                    "title": "Ask for a patch proposal with protected behavior",
+                                    "level": "subsection",
+                                    "parentId": "6.4.1.1",
+                                    "explanation": "A patch proposal is most useful when it names the observed defect, the rule or component that owns it, and the smallest change likely to repair it. Give the agent the exact repository root, its base revision and the project instructions. Describe the protected behavior in terms of callers, HTTP fields, error handling and stored state. Avoid deciding the implementation mechanism before the current architecture has been inspected.\n\nFor the duplicate-rule case, ask the agent to identify both invocations, recommend the authoritative check and explain why removing the other does not affect alternate entry points. A webhook or background job may call the same service without HTTP endpoint filters. Removing service-layer validation could make these callers inconsistent even if the route no longer duplicates errors. Compare all relevant callers before choosing a fix.\n\nDefine a stop condition when the actual scope exceeds the requested work. If correcting the bug requires a schema migration, broadened permissions or an incompatible API change, capture evidence and escalate. A concise proposal should leave the reviewer with an action that can be independently applied and verified.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Patch proposal task",
+                                            "language": "text",
+                                            "code": "Find both quantity validation calls at the pinned commit.\nPreserve 400 problem response and non-HTTP caller behavior.\nReturn call graph, recommended owner and the regression test.\nDo not modify files until the task authorizes implementation."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Assuming that an HTTP filter covers background or batch callers."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write a patch proposal for a duplicate rule whose service is called by both HTTP and queue handlers.",
+                                        "starterCode": "Trace each caller to the owned validator.",
+                                        "hints": [
+                                            "Include the risk of removing the sole check for the queue path."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Codex best practices",
+                                            "url": "https://learn.chatgpt.com/guides/best-practices",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Iterating Development Workflows with Codex",
+                                            "url": "https://developers.openai.com/cookbook/examples/codex/workflow_review/readme",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "6.4.2",
+                    "title": "Scoped delivery",
+                    "level": "topic",
+                    "parentId": "6.4",
+                    "children": [
+                        {
+                            "id": "6.4.2.1",
+                            "title": "Implementation loop",
+                            "level": "section",
+                            "parentId": "6.4.2",
+                            "children": [
+                                {
+                                    "id": "6.4.2.1.1",
+                                    "title": "Small diffs and focused tests",
+                                    "level": "subsection",
+                                    "parentId": "6.4.2.1",
+                                    "explanation": "Prepare the isolated branch and compare the original checkout status. Stage only the intended files after reviewing both the working and staged diffs. Small changes reduce the number of assumptions a reviewer must verify and allow targeted tests to isolate regressions. A formatter's unrelated rewrite can obscure a subtle behavior change, especially when multiple teams touch the same files.\n\nRun tests in increasing scope. Execute a targeted test for the observed bug, then check affected callers or components. Build or typecheck the normal entry points. Broad suites are valuable before release, but a failure in a distant suite needs classification and comparison to its baseline. A green suite is evidence only for selected fixtures and environment. If relevant verification requires restoring dependencies or opening a browser, record its actual outcome separately.\n\nReview the diff as an adversarial reader: changed headers, IDs, error status, resource disposal and error branches matter even when the happy path passes. Keep the change reversible and preserve the observed evidence.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Review changed paths and test locally",
+                                            "language": "powershell",
+                                            "code": "git diff --name-status\ngit diff --check\ndotnet test .\\Orders.Tests\\Orders.Tests.csproj --filter 'FullyQualifiedName~QuantityValidation'\ngit diff -- .\\src\\Orders\\QuantityValidator.cs",
+                                            "expectedOutput": "Illustrative listing."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Treating an empty test filter as evidence that the regression passed."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Perform the same review against an approved test checkout. Verify only intended files and that a relevant test ran.",
+                                        "starterCode": "Use the actual test project and name for your workspace.",
+                                        "hints": [
+                                            "Check exit status and the reported test count."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Codex best practices",
+                                            "url": "https://learn.chatgpt.com/guides/best-practices",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Test ASP.NET Core apps",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/test-asp-net-core-mvc-apps",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "6.4.2.1.2",
+                                    "title": "Human verification and release handoff",
+                                    "level": "subsection",
+                                    "parentId": "6.4.2.1",
+                                    "explanation": "Use the earlier scoped verification procedure as a starting point. The additional service check is a caller-level reproduction. The reviewer must see baseline and candidate HTTP status and the exact quantity field, plus the separate non-HTTP caller fixture. A branch commit plus passing typecheck cannot establish the middleware/validation interaction.\n\nIndependent verification is particularly important when the same assistant proposed and applied a patch. Ask the reviewer to inspect code at the candidate SHA, consider alternate callers and exercise a counterexample. Capture unresolved risk, such as a protected environment that prevented a browser test. A verification claim needs traceable evidence rather than a second assistant's agreement.\n\nA production release remains separate from feature publication. Confirm responsible ownership, branch triggers, rollback plan and actual deployed behavior. If authorized work only includes a review branch, preserve the verified commit and stop before merge or deployment. Report immutable links and precise check outcomes to avoid ambiguity.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Implementation evidence note",
+                                            "language": "text",
+                                            "code": "Candidate: <sha>\nChange: one quantity error per invalid request\nTests: baseline duplicate reproduced; candidate single message verified\nPending: production integration check\nApproval scope: feature branch review"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Reporting a deployment outcome when only a branch exists."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write a handoff for a candidate that passes integration tests but lacks production access.",
+                                        "starterCode": "Include an explicit release owner and rollback reference.",
+                                        "hints": [
+                                            "A missing production check cannot be inferred from candidate behavior."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Iterating Development Workflows with Codex",
+                                            "url": "https://developers.openai.com/cookbook/examples/codex/workflow_review/readme",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Codex best practices",
+                                            "url": "https://learn.chatgpt.com/guides/best-practices",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "6.4.2.1.3",
+                                    "title": "Handle a partial implementation safely",
+                                    "level": "subsection",
+                                    "parentId": "6.4.2.1",
+                                    "explanation": "A patch can apply halfway before a tool session ends, a format operation fails or a dependency becomes unavailable. Inspect the isolated workspace rather than starting over. Compare exact files with the plan and validate artifacts for completeness. JSON may be truncated, a test generated with a wrong namespace, or a ref created without later commits. Confirm all dependent steps before claiming completion.\n\nKeep a draft patch outside the released branch if structural validation fails. Repair the narrow failing artifact and rerun parse and contract checks before build. If a remote write outcome is unclear, check the exact ref and intended commit. A completed local artifact and an incomplete external publication are separate states. Use a retry only after this distinction is known.\n\nSymptoms may indicate an environmental blocker rather than a design defect. An unavailable SDK need not prevent reviewing a diff or validating JSON. Complete independent checks, preserve the candidate and provide a specific blocked step. If a missing architectural decision prevents safe implementation, stop the dependent change while documenting the edges already verified.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Partial-work recovery",
+                                            "language": "powershell",
+                                            "code": "git status --short --branch\ngit diff --stat\nGet-Content .\\candidate.json -Raw | ConvertFrom-Json | Out-Null\nif (!$?) { throw 'Candidate JSON could not be parsed' }",
+                                            "expectedOutput": "Illustrative listing."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Assuming that a file present on disk is complete after an interrupted writer."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Create a truncated JSON fixture and a complete fixture. Show that a parser check prevents publication of the truncated file.",
+                                        "starterCode": "Use fresh test files, not the repository's live assets.",
+                                        "hints": [
+                                            "Record which structural and browser checks remain unexecuted."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Codex best practices",
+                                            "url": "https://learn.chatgpt.com/guides/best-practices",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Iterating Development Workflows with Codex",
+                                            "url": "https://developers.openai.com/cookbook/examples/codex/workflow_review/readme",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "6.4.3",
+                    "title": "Debugging",
+                    "level": "topic",
+                    "parentId": "6.4",
+                    "children": [
+                        {
+                            "id": "6.4.3.1",
+                            "title": "Reproduction and diagnosis",
+                            "level": "section",
+                            "parentId": "6.4.3",
+                            "children": [
+                                {
+                                    "id": "6.4.3.1.1",
+                                    "title": "Minimal fixtures and observations",
+                                    "level": "subsection",
+                                    "parentId": "6.4.3.1",
+                                    "explanation": "Reproduce the defect with the fewest inputs that still trigger it. Keep the original symptom and select an observable expected result. For a reader bookmark issue, use a known tutorial and subsection and test a same-profile reload. Record the browser route, initial storage state, selected target and actual result. A fresh profile tests clean defaults and will not reproduce failures that require saved legacy state.\n\nReduce variables one at a time. If a page jumps to the wrong position after reload, test the URL with a direct topic identity and then with a saved different bookmark. Compare the persisted key before and after. Keep the reproducer separate from the suggested fix. This lets a different engineer confirm the defect without accepting the first hypothesis.\n\nCollect the first useful exception or network response, but avoid sharing credentials or unrelated logs. If a framework hot reload breaks a long debugging session, reproduce against a stable build for comparison. The objective is a repeatable transition from setup to observed failure. Document what would establish that the issue is absent after the candidate change.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Bookmark fixture",
+                                            "language": "text",
+                                            "code": "Initial: same browser context with a saved subsection target.\nAction: reload the topic URL, then open saved bookmark.\nExpected: the saved subsection heading is reached.\nObserved failure example: lands on module overview."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Switching browser profiles or versions during the reproduction without recording it."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Create an A/B test using saved state versus clean state. Report the shared device and browser settings.",
+                                        "starterCode": "Use the same candidate revision and URL for both cases.",
+                                        "hints": [
+                                            "Identify whether direct URL navigation works independently of opening the bookmark."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "React useEffect",
+                                            "url": "https://react.dev/reference/react/useEffect",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Codex workflow iteration",
+                                            "url": "https://developers.openai.com/cookbook/examples/codex/workflow_review/readme",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "6.4.3.1.2",
+                                    "title": "Hypotheses and counterexamples",
+                                    "level": "subsection",
+                                    "parentId": "6.4.3.1",
+                                    "explanation": "Write competing hypotheses before changing code. For stale search results, the cause could be an old JSON response, current results for the wrong edition, an index invalidation issue, or an outdated UI command. Predict a distinct observation for each. A network response with the right JSON falsifies some delivery hypotheses but leaves index and rendering hypotheses alive. A result that links to the wrong content ID implicates indexing or routing rather than pagination.\n\nGather the cheapest evidence that separates the most plausible cases. Confirm loaded assets, inspect the search query and selected edition, then compare expected output. A unit test of the index with deterministic input can isolate search rules. A browser test verifies that the UI uses those rules in the normal path. Avoid patching all plausible layers at once; doing that loses the causal explanation and increases regression risk.\n\nAsk an assistant to propose a counterexample to the current diagnosis and tell it which facts are observed. Accept its ideas as hypotheses until tested. If a hypothesis fails, record the observation that falsified it so the next session does not repeat the same investigation.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Hypothesis table",
+                                            "language": "text",
+                                            "code": "H1 stale JSON: network response missing expected title.\nH2 wrong edition: URL query or content path differs.\nH3 stale index: correct asset and edition, result still absent."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Rewriting multiple plausible layers before measuring the failing boundary."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Pick one observed failure and design three discriminating probes. Run the first probe before proposing a patch.",
+                                        "starterCode": "Use distinct expected observations for each cause.",
+                                        "hints": [
+                                            "Stop testing a disproved hypothesis unless new evidence changes it."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "React useEffect",
+                                            "url": "https://react.dev/reference/react/useEffect",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Codex workflow iteration",
+                                            "url": "https://developers.openai.com/cookbook/examples/codex/workflow_review/readme",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "6.4.3.1.3",
+                                    "title": "Separate environment failures from product behavior",
+                                    "level": "subsection",
+                                    "parentId": "6.4.3.1",
+                                    "explanation": "A validation report needs to distinguish failing product assertions from unexecuted checks. An HTTP test with a 500 response can exercise product behavior. A browser runner that cannot start or reach the Vite server has not exercised the intended UI. Observe process status, printed address and test selector diagnostics before deciding whether the issue is the app, host or harness.\n\nIn a Windows sandbox, verify the actual browser executable and whether the preview host is reachable from it. A headless browser on a trusted test fixture can load production assets through a test-only route, but interception does not verify production routing, credentials or networking. State the boundary explicitly. A transient timeout during startup may justify one bounded retry with a known positive probe. A policy restriction should be reported instead of circumvented.\n\nKeep baseline failure evidence. If an unrelated C# cross-reference warning already existed, record the same diagnostic in the candidate. If the test harness selector is wrong, repair the harness and rerun the test. Reporting the sequence protects against mistaking test flakiness for a code regression.\n\n**Failure trace.** P09 observed an active interview become hidden when a desktop session was resized to 390px. The hash still pointed at the interview, while the contents pane became visible. A pointer click on the toggle was intercepted on both legacy and review editions. This evidence implicates shared reader behavior during a warm viewport transition, rather than preserving an assumption about which component caused it. Cold 390px navigation passed. Reproduce both controls with the same assets, then inspect top-layer dialog state, scroll lock, responsive focus and menu transitions before proposing a shared UI change. The distinct expected outcome is access to the same interview and saved rating without a reload.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Classify the failure",
+                                            "language": "text",
+                                            "code": "App assertion failed: DOM renders wrong topic at supported URL.\nHarness failed: selector syntax invalid before assertion.\nEnvironment blocked: browser cannot reach loopback endpoint."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Marking a blocked browser run either passed or a confirmed product defect."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Classify three logs and state which checks actually executed, then repair the harness fixture.",
+                                        "starterCode": "Preserve the original diagnostic and the rerun result.",
+                                        "hints": [
+                                            "Name the remaining production claims if using request fixtures."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Codex workflow iteration",
+                                            "url": "https://developers.openai.com/cookbook/examples/codex/workflow_review/readme",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Codex code review",
+                                            "url": "https://learn.chatgpt.com/docs/code-review",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "6.4.4",
+                    "title": "Verification and review",
+                    "level": "topic",
+                    "parentId": "6.4",
+                    "children": [
+                        {
+                            "id": "6.4.4.1",
+                            "title": "Review workflow",
+                            "level": "section",
+                            "parentId": "6.4.4",
+                            "children": [
+                                {
+                                    "id": "6.4.4.1.1",
+                                    "title": "Unit, integration and browser checks",
+                                    "level": "subsection",
+                                    "parentId": "6.4.4.1",
+                                    "explanation": "Select a verification level according to what could fail. Unit checks verify isolated rules quickly. Integration checks verify that dependencies and boundaries are wired correctly, such as ASP.NET Core request handling, serialization and authorizations. Browser checks exercise rendering, events, routing and persisted storage. These categories complement one another; a broad test suite is only useful when assertions reflect the actual acceptance boundary.\n\nFor the tutorial reader, unit test the quiz scoring rule with exact correct answers, omissions and extras. Integration or component tests can verify the runner invokes progress actions and reads saved state. A browser test can answer the quiz, reload the same context and verify the visible best score. Keep fixtures deterministic and avoid using an authenticated live external service in ordinary UI tests. When live service behavior is required, run a separate authorized smoke check.\n\nInclude a failing control that distinguishes the bug from the valid behavior. Make the test name describe the observable invariant and avoid asserting internal transient values without purpose. Record actual test discovery counts when running a narrow filter.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Verification ladder",
+                                            "language": "text",
+                                            "code": "Unit: exact selection scores one, partial scores zero.\nComponent: finished quiz dispatches best-score update.\nBrowser: after a full reload the recorded score remains visible."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Treating a pure scoring test as browser persistence verification."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Design one assertion at each boundary for quiz persistence or validation.",
+                                        "starterCode": "Use synthetic test values and a stable route.",
+                                        "hints": [
+                                            "State which assertion would fail if local storage writes stopped."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Testing ASP.NET Core applications",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/test-asp-net-core-mvc-apps",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "React useEffect",
+                                            "url": "https://react.dev/reference/react/useEffect",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "6.4.4.1.2",
+                                    "title": "Evidence-based severity and regression review",
+                                    "level": "subsection",
+                                    "parentId": "6.4.4.1",
+                                    "explanation": "Code review severity should reflect reachable impact, likelihood and affected users. Back each finding with candidate path, relevant behavior and a reproduction or concrete counterexample. A speculative concern may merit a question, but it should not receive the same severity as a demonstrated data leak or failure in a public entry point. Review the diff against the accepted scope and existing guarantees.\n\nIn Codex, use the documented review capability where available and specify the base or candidate under review. Supply project constraints, then inspect findings independently. Validate any claim that a code branch is popular or reachable. For external writes or sensitive data, look for an explicit policy check before the effect. Treat suggestion quality separately from whether a proposed patch proves the issue is fixed.\n\nA useful review response names one actionable change per finding, states why it matters and records relevant tests. Do not attribute unchanged baseline defects to the candidate unless the new change increases exposure or relies on the defective behavior. Rerun affected checks after fixes and anchor sign-off to the latest candidate revision.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Finding format",
+                                            "language": "text",
+                                            "code": "Evidence: candidate SHA, path and reachable branch.\nImpact: legacy quiz score shown for unrelated learning target.\nRepro: save old score; open updated edition in same context.\nExpected: isolated edition state."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Assigning high severity solely because a model labeled it high."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Review a synthetic diff and attach one verified finding, one low-confidence question and one pre-existing baseline note.",
+                                        "starterCode": "Use concrete source paths and scope findings to observed behavior.",
+                                        "hints": [
+                                            "Do not convert the uncertain question into a blocking defect without evidence."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Codex code review",
+                                            "url": "https://learn.chatgpt.com/docs/code-review",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Codex workflow iteration",
+                                            "url": "https://developers.openai.com/cookbook/examples/codex/workflow_review/readme",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "6.4.4.1.3",
+                                    "title": "Choose a release gate after review",
+                                    "level": "subsection",
+                                    "parentId": "6.4.4.1",
+                                    "explanation": "Start with the scoped delivery procedure in this module. Here the gate protects ordering: require the browser-preview assertion before the external deployment event. A successful post-deploy assertion is useful monitoring but could not have blocked an earlier regression. Inspect the actual workflow triggers to verify before/after semantics.\n\nRecord required and optional gates separately. For a tutorial candidate, required gates may include JSON contract validation and browsing completed topic paths with stored state. A renderer expansion can additionally need visual review across intended widths. A known warning can be accepted by the owner with precise scope, provided it does not mask a new candidate failure. State the rollback or safe fallback if a gate misses a critical case.\n\nA release report should summarize execution results without rewriting all logs. Include commands, relevant counts, failures and limitations. Keep production verification pending until an approved deployment actually happens. In a feature-only assignment, deliver a reviewable revision without triggering the production workflow.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Required and conditional gates",
+                                            "language": "text",
+                                            "code": "Required: JSON structural validity, build and reader smoke.\nConditional: browser state migration for changed IDs.\nKnown baseline: three unrelated C# prose links.\nExternal release: separate approval."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Using post-deployment checks as the only gate for critical behavior."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write a gate matrix for a content-only change and a renderer-changing patch. Identify additional evidence for the latter.",
+                                        "starterCode": "Include a fallback and a warning that should block release.",
+                                        "hints": [
+                                            "Link every claimed result to the associated commit."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Codex code review",
+                                            "url": "https://learn.chatgpt.com/docs/code-review",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Codex workflow iteration",
+                                            "url": "https://developers.openai.com/cookbook/examples/codex/workflow_review/readme",
                                             "license": "Reference only"
                                         }
                                     ]

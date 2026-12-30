@@ -6,38 +6,134 @@
     "children": [
         {
             "id": "9.1",
-            "title": "Constrain output contracts",
+            "title": "Design typed model and tool contracts",
             "level": "lesson",
             "parentId": "9",
-            "goal": "Validate structured output and authorize correlated tool operations.",
+            "goal": "Explain the mechanisms in design typed model and tool contracts and apply them to a software engineering scenario.",
             "children": [
                 {
                     "id": "9.1.1",
-                    "title": "Parse model output",
+                    "title": "Structured output contracts",
                     "level": "topic",
                     "parentId": "9.1",
                     "children": [
                         {
                             "id": "9.1.1.1",
-                            "title": "JSON schema and domain validation",
+                            "title": "Schema consumption",
                             "level": "section",
                             "parentId": "9.1.1",
                             "children": [
                                 {
                                     "id": "9.1.1.1.1",
-                                    "title": "Separate schema validity from business correctness",
+                                    "title": "Strict schemas and deserialization",
                                     "level": "subsection",
                                     "parentId": "9.1.1.1",
-                                    "explanation": "",
-                                    "codeExamples": [],
-                                    "pitfalls": [],
+                                    "explanation": "Use Structured Outputs when the application needs a model response that adheres to a supported JSON schema. In the Responses API supply the schema through the documented text-format configuration with a supported model. The strict schema has a supported subset. Include required fields as expected by the guide and set additionalProperties to false for objects when required. Treat absent or nullable data as a defined contract choice. Validate the request against the actual endpoint documentation instead of copying a Chat Completions example without adjusting its structure.\n\nFor a release review, define severity, one stable evidence key and a reason. The schema can limit severity to a known enum and evidence keys to strings. It cannot prove the key refers to a real reviewed diff. Deserialize only the relevant output after status and refusal checks, then validate external references and authorization in application code. Distinguish shape acceptance from semantic validity.\n\nVersion the contract intentionally. Adding a required field can break older consumers. Test strict schema submission and fixture deserialization before changing the release. Keep old and new consumers covered during a transition, and retain a clear fallback if the selected model does not support the format.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Responses structured format fragment",
+                                            "language": "json",
+                                            "code": "{\n  \"text\": {\n    \"format\": {\n      \"type\": \"json_schema\",\n      \"name\": \"review_v1\",\n      \"strict\": true,\n      \"schema\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"severity\": { \"type\": \"string\", \"enum\": [\"info\", \"high\"] },\n          \"evidenceId\": { \"type\": \"string\" }\n        },\n        \"required\": [\"severity\", \"evidenceId\"],\n        \"additionalProperties\": false\n      }\n    }\n  }\n}",
+                                            "expectedOutput": "A valid result has supported severity and an evidenceId string; the host verifies the referenced evidence."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Treating a JSON schema enum as proof that a severity judgment is correct."
+                                    ],
                                     "exercise": {
-                                        "prompt": "",
-                                        "starterCode": "",
-                                        "hints": []
+                                        "prompt": "Add one semantic validation rule that rejects an evidence ID not in the approved set. Test a schema-valid but unauthorized reference.",
+                                        "starterCode": "Insert the format into an authorized synthetic Responses request if live testing is available.",
+                                        "hints": [
+                                            "Keep schema compliance and semantic verification distinct."
+                                        ]
                                     },
                                     "quiz": [],
-                                    "sources": []
+                                    "sources": [
+                                        {
+                                            "name": "Structured model outputs",
+                                            "url": "https://developers.openai.com/api/docs/guides/structured-outputs",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Responses API reference",
+                                            "url": "https://developers.openai.com/api/reference/resources/responses/methods/create",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "9.1.1.1.2",
+                                    "title": "Refusals, incomplete output and versioning",
+                                    "level": "subsection",
+                                    "parentId": "9.1.1.1",
+                                    "explanation": "Structured outputs improve a success path; they do not eliminate lifecycle states. Read the provider status and supported content variants before deserializing. A refusal is a documented response form that may sit outside the requested schema. An incomplete response can include insufficient output or incomplete details, depending on the endpoint. Neither case should be interpreted as an empty valid answer.\n\nDesign a typed internal result that distinguishes Completed, Refused, Incomplete and Unavailable. Use synthetic fixtures for each. For a pipeline that records findings, update durable review state only after Completed and domain validation. Refusals can require a safe user-facing explanation or human review. Incomplete output may justify a bounded retry after shortening or partitioning the input, with policy applied consistently. Record the provider status and reason category without retaining sensitive prompt contents.\n\nVersion server schemas and client assumptions independently. When moving from a severity string to a richer object, use an explicit version, support known old readers or coordinate a compatibility window. Test version mismatch and rollback. Avoid extracting JSON from an incomplete prose transcript with fragile regex.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Application outcome type",
+                                            "language": "typescript",
+                                            "code": "type ReviewOutcome =\n  | { kind: 'completed'; evidenceIds: string[] }\n  | { kind: 'refused'; reason: string }\n  | { kind: 'incomplete'; providerStatus: string }\n  | { kind: 'unavailable'; retryable: boolean };"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Treating a refusal as a JSON parsing bug that should be retried indefinitely."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Create a refusal and incomplete fixture. Ensure neither can update a persisted review decision.",
+                                        "starterCode": "Assert that UI rendering exposes an explicit non-success state.",
+                                        "hints": [
+                                            "Use synthetic refusal text."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Structured model outputs",
+                                            "url": "https://developers.openai.com/api/docs/guides/structured-outputs",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Responses API reference",
+                                            "url": "https://developers.openai.com/api/reference/resources/responses/methods/create",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "9.1.1.1.3",
+                                    "title": "Test contract compatibility across layers",
+                                    "level": "subsection",
+                                    "parentId": "9.1.1.1",
+                                    "explanation": "A schema contract spans request acceptance, provider output, server deserialization and client rendering. Test these as separate boundaries. A schema fixture can verify required keys and enum values. A server deserialization fixture can verify error paths and unknown property policy. A UI fixture can verify that a missing field or obsolete response never crashes the current view. Keep an independent semantic review for references and recommendations.\n\nUse a compatibility matrix linking schema revision to consumer revision. For a new optional concept represented by a nullable field under strict mode, define behavior when the value is null. Do not assume JSON absence and null are interchangeable. Test that strict tool or response definitions accept only documented constraints for the selected model. Accept only known versions when deserializing into domains that drive effects.\n\nA rollout should keep the old consumer operational while the new schema is introduced through a compatible endpoint or adapter. If semantic meaning changes without a type change, version it anyway. A string value “high” can describe different risk outcomes under two rubrics. Stable labels alone do not preserve downstream decision semantics.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Compatibility fixture",
+                                            "language": "json",
+                                            "code": "{\n  \"schemaVersion\": 2,\n  \"severity\": \"high\",\n  \"evidenceId\": \"E-17\",\n  \"sourceRevision\": null\n}"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Assuming schema compatibility solely because JSON parses."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Test null, missing, and wrong version values through the adapter and UI. State which are valid under each version.",
+                                        "starterCode": "Use fixtures with known expected status and rendering.",
+                                        "hints": [
+                                            "Validate semantic interpretation of severity across versions."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Structured model outputs",
+                                            "url": "https://developers.openai.com/api/docs/guides/structured-outputs",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Responses API reference",
+                                            "url": "https://developers.openai.com/api/reference/resources/responses/methods/create",
+                                            "license": "Reference only"
+                                        }
+                                    ]
                                 }
                             ]
                         }
@@ -45,31 +141,175 @@
                 },
                 {
                     "id": "9.1.2",
-                    "title": "Execute approved tools",
+                    "title": "Tool calls",
                     "level": "topic",
                     "parentId": "9.1",
                     "children": [
                         {
                             "id": "9.1.2.1",
-                            "title": "Server-side dispatch",
+                            "title": "Execution protocol",
                             "level": "section",
                             "parentId": "9.1.2",
                             "children": [
                                 {
                                     "id": "9.1.2.1.1",
-                                    "title": "Implement an authorized and idempotent tool loop",
+                                    "title": "Correlation and result submission",
                                     "level": "subsection",
                                     "parentId": "9.1.2.1",
-                                    "explanation": "",
-                                    "codeExamples": [],
-                                    "pitfalls": [],
+                                    "explanation": "Function calling is a conversation between the model and an application tool host. The model can return zero, one or several function calls. The host inspects each declared name and arguments, authenticates and authorizes its execution, invokes the approved implementation, and returns a function_call_output item correlated by call_id. A generated function call is a request for a host action; it does not establish that anything executed.\n\nTrack calls by ID, not by list position or tool name. Two calls with the same name can target different resources, and parallel completion can arrive in a different order. Validate the incoming arguments before dispatch. Freeze the context relevant to authorization and make checked side effects explicit. Use an allowlist so a fabricated name cannot call arbitrary methods.\n\nThe example shows result items for two independent synthetic reads. Carry forward the response state through a documented continuation mechanism. If a tool times out, return an explicit result for that call according to the contract rather than supplying a result from the neighboring call. Bound the number of continuation turns to prevent runaway tool cycles.\n\n**Do the complete protocol walk.** Build the first Responses request with one function named get_release, strict parameters containing releaseId, and a prompt naming r17. The host accepts only the declared name and resolves the resource within authenticated tenant scope. The model returns typed function_call items. One call reads r17; the other is deliberately unavailable. If completion order is B then A, submit two function_call_output items that retain call_B and call_A, with the timeout and the approved source respectively. Use the prior response id or documented replay items for continuation and repeat governing instructions where required by that state strategy.\n\nBefore committing the review result, validate the schema and the permitted evidence set. A completion that uses severity high and evidence E-foreign can meet the JSON contract while failing domain policy. A refusal and incomplete status take separate branches and do not create review state. The lab runs these assertions and deliberately reverses tool results. It has no API credentials, allowing a CI run to distinguish invalid correlation from missing live access. For a real engine, add per-call accounting and impose a continuation limit independently of output shape.\n\nTo reproduce a specific incident, record the response identity, tool-call IDs, request-to-result association and sanitized domain status. An operation identifier for a durable write remains separate from the model's call ID. Compare the outcome before and after a retry in a fake ledger, with no actual external mutation.\n\n**Hard failure and recovery criteria.** Fail the test if either call ID is missing, duplicated or attached to another tool result. A result item that mentions the right source but binds to the wrong call must fail even when the final prose is sensible. For the refusal fixture, assert there are no persisted findings and the UI receives refused. For a contract-valid response with an out-of-scope evidence key, assert rejected and retain only redacted evidence identity in telemetry. If the engineering team changes the severity enum or makes an evidence field required, rerun both old/new consumer pairings before adopting it. A fallback that silently strips invalid evidence would violate the same contract as accepting the invented citation.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Keep tool results correlated even when work completes out of order",
+                                            "language": "javascript",
+                                            "code": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\n\nfunction reviewOutcome(response, allowed) {\n    if (response.status !== \"completed\") return { status: \"incomplete\" };\n    const content = response.output.filter((x) => x.type === \"message\").flatMap((x) => x.content);\n    if (content.some((x) => x.type === \"refusal\")) return { status: \"refused\" };\n    const outputs = content.filter((x) => x.type === \"output_text\");\n    if (outputs.length !== 1) return { status: \"rejected\" };\n    let data;\n    try {\n        data = JSON.parse(outputs[0].text);\n    } catch {\n        return { status: \"rejected\" };\n    }\n    if (!data || ![\"high\", \"info\"].includes(data.severity) || !allowed.has(data.evidenceId)) {\n        return { status: \"rejected\" };\n    }\n    return { status: \"accepted\", data };\n}\n\ntest(\"M18: typed output requires semantic evidence; result correlation survives reversed completion\", async () => {\n    const allowed = new Set([\"E-r7\"]);\n    const response = (item) => ({ status: \"completed\", output: [{ type: \"message\", content: [item] }] });\n    const structured = (evidenceId) => response({ type: \"output_text\", text: JSON.stringify({ severity: \"high\", evidenceId }) });\n    assert.equal(reviewOutcome(structured(\"E-r7\"), allowed).status, \"accepted\");\n    assert.equal(reviewOutcome(structured(\"E-foreign\"), allowed).status, \"rejected\");\n    assert.equal(reviewOutcome(response({ type: \"refusal\" }), allowed).status, \"refused\");\n    assert.equal(reviewOutcome({ status: \"incomplete\" }, allowed).status, \"incomplete\");\n\n    const calls = [\n        { call_id: \"call_A\", target: \"reader\" },\n        { call_id: \"call_B\", target: \"unavailable\" },\n    ];\n\n    const resolved = calls\n        .slice()\n        .reverse()\n        .map((call) => ({\n            type: \"function_call_output\",\n            call_id: call.call_id,\n            output: JSON.stringify(call.target === \"reader\" ? { status: \"ok\", source: \"E-r7\" } : { status: \"timeout\" }),\n        }));\n\n    const byCall = new Map(resolved.map((item) => [item.call_id, JSON.parse(item.output)]));\n    assert.equal(byCall.get(\"call_A\").source, \"E-r7\");\n    assert.equal(byCall.get(\"call_B\").status, \"timeout\");\n});",
+                                            "expectedOutput": "Observed in the local inline fixture. The included Node.js test prints a passing TAP case when the observed fixture results match the assertions. Run as an ES module."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Dispatching arbitrary tool names or merging parallel results by position."
+                                    ],
                                     "exercise": {
-                                        "prompt": "",
-                                        "starterCode": "",
-                                        "hints": []
+                                        "prompt": "Run the inline Node.js tests, then give both outputs the same call ID and explain which assertion fails.",
+                                        "starterCode": "Use distinct call IDs and assert exact result correlation.",
+                                        "hints": [
+                                            "Do not infer identity from the result order."
+                                        ]
                                     },
                                     "quiz": [],
-                                    "sources": []
+                                    "sources": [
+                                        {
+                                            "name": "Function calling",
+                                            "url": "https://developers.openai.com/api/docs/guides/function-calling",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Responses API reference",
+                                            "url": "https://developers.openai.com/api/reference/resources/responses/methods/create",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "9.1.2.1.2",
+                                    "title": "Validation, authorization and effect handling",
+                                    "level": "subsection",
+                                    "parentId": "9.1.2.1",
+                                    "explanation": "Strict tool parameters constrain the generated input shape. They do not validate a user's authority or business policy. In the application dispatcher, parse arguments into the supported type, validate values and map resources through authenticated tenant scope. Execute only known operations under their intended effect level. A read scoped to a runbook is different from a write to a production issue tracker. Check material write approvals before invoking the operation.\n\nDefine explicit caller and resource lookups so the model cannot select its own privilege. For an update, use a concurrency version where available. The operation record can include a semantic idempotency identifier and expected version. If the record changes before an approved write, surface the conflict and ask for a fresh decision. Do not automatically adapt the write to new state if that changes what was approved.\n\nReturn narrow tool results: permitted source evidence, a typed denial or a bounded diagnostic. Raw provider secrets, full unauthorized records and unrelated error payloads should stay outside model context. Test that denied operations have zero external side effects, even if generated output looks persuasive.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Host dispatcher checks",
+                                            "language": "text",
+                                            "code": "1. Resolve allowed tool by exact name.\n2. Parse and validate arguments.\n3. Check authenticated tenant and target version.\n4. Require effect approval where applicable.\n5. Call adapter and return result correlated by call ID."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Using JSON shape validation as a substitute for resource authorization."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write a fake update-tool test with valid JSON and wrong tenant. Verify the adapter was never invoked.",
+                                        "starterCode": "Include an allowed positive control.",
+                                        "hints": [
+                                            "Keep simulation data synthetic."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Function calling",
+                                            "url": "https://developers.openai.com/api/docs/guides/function-calling",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Structured model outputs",
+                                            "url": "https://developers.openai.com/api/docs/guides/structured-outputs",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "9.1.2.1.3",
+                                    "title": "Control parallelism, retries and effect reconciliation",
+                                    "level": "subsection",
+                                    "parentId": "9.1.2.1",
+                                    "explanation": "Use parallel calls when operations are independent reads and the host can maintain result correlation and rate limits. Serialize dependent writes or use explicit concurrency controls, expected versions and idempotency where supported. For a reasoning model or particular tool configuration, confirm whether parallel tool calling is supported and how to configure it. Even when a model proposes one call at a time, the host must still handle uncertain downstream results.\n\nAn orchestration test should cover one accepted read, one denied call, one timeout after a simulated write and a second action whose arguments differ. Verify that the denied result does not expose sensitive fields and that the timeout does not result in a duplicate mutation. Tie each tool output to its originating call ID; tie durable writes to separate semantic operation IDs. The former is conversation correlation and the latter is deduplication or reconciliation evidence.\n\nTerminate the loop when required evidence is complete, budget is exhausted or a required approval is absent. Never let a generated continuation turn revise an already applied write or its recorded outcome without another authorized operation.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Correlation versus deduplication",
+                                            "language": "text",
+                                            "code": "Model call ID: call_47 — matches this result item.\nBusiness op ID: draft-12-title-v4 — identifies one approved write.\nRemote expected revision: 4 — rejects stale state."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Confusing a model call ID with durable business-operation idempotency."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Simulate two reads and a write whose response times out. Assert correct result IDs and one downstream mutation.",
+                                        "starterCode": "Use a fake store with a version and operation ledger.",
+                                        "hints": [
+                                            "Make loop budgets observable in the test."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Function calling",
+                                            "url": "https://developers.openai.com/api/docs/guides/function-calling",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Responses API reference",
+                                            "url": "https://developers.openai.com/api/reference/resources/responses/methods/create",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "9.1.2.2",
+                            "title": "Commit a verified tool effect",
+                            "level": "section",
+                            "parentId": "9.1.2",
+                            "children": [
+                                {
+                                    "id": "9.1.2.2.1",
+                                    "title": "Bind tool arguments and effects to application authority",
+                                    "level": "subsection",
+                                    "parentId": "9.1.2.2",
+                                    "explanation": "**Function calling is a request for application behavior.** The model receives a function schema and can emit a call with arguments and a call identifier. The host chooses whether to execute the request, returns the result against the same call ID, and can ask the model to continue with that result. Schema conformance helps parsing. It does not decide whether the authenticated user can perform the operation.\n\nConsider a tool that schedules deactivation of a retired feature flag. Parse its arguments against the declared schema, validate normalized flags and environments, derive tenant and actor from the authenticated request, and then call a service that enforces authorization. The model cannot nominate a different tenant. Distinguish read-only lookup from a change operation, and require appropriate confirmation or policy before changing external state.\n\n**Make retries distinguish requests from effects**\n1. Persist an application operation ID for the authorized action. Correlate the provider call ID separately so the next model input receives the result for the correct call.\n2. At the service boundary, use a unique request key or application idempotency record to prevent duplicate effects. A call ID alone may change when the workflow is retried.\n3. If a call times out after submission, inspect the operation or provider record. Return a confirmed outcome, a typed denied result or an unknown status. A timeout cannot establish that the write failed.\n4. Set a bounded number of tool calls or turns, surface incomplete work, and include only authorized fields in results passed back into model context.\n\nIn .NET, this often means separate types for parsed arguments, an authorized command, and a transport result. Test a valid request, structurally valid cross-tenant arguments, a denied confirmation, duplicate deliveries and an unknown downstream result. Assertions should count actual application effects as well as check returned prose.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Return a typed result associated with the original call",
+                                            "language": "json",
+                                            "code": "{\n    \"type\": \"function_call_output\",\n    \"call_id\": \"call_fixture_read\",\n    \"output\": \"{\\\"status\\\":\\\"denied\\\",\\\"reason\\\":\\\"resource unavailable\\\"}\"\n}",
+                                            "expectedOutput": "Illustrative output item. An authorized service would emit this denial without exposing the forbidden resource."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Treating the call identifier as an idempotency key for every business retry.",
+                                        "Returning raw provider exceptions or sensitive records to the model."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Design the allow, deny and unknown result contracts for a deactivate-feature tool. State what read-back would authorize a retry.",
+                                        "starterCode": "",
+                                        "hints": [
+                                            "Track call ID and operation ID independently.",
+                                            "Use a fixture for the effect adapter."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Function calling",
+                                            "url": "https://developers.openai.com/api/docs/guides/function-calling",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Structured outputs",
+                                            "url": "https://developers.openai.com/api/docs/guides/structured-outputs",
+                                            "license": "Reference only"
+                                        }
+                                    ]
                                 }
                             ]
                         }
