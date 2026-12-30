@@ -47,13 +47,33 @@ class Program
             connection.AccessToken = new AzureCliCredential(options).GetToken(scope, CancellationToken.None).Token;
         }
 
-        connection.Open();
+        Open(connection);
 
         foreach (string file in Directory.GetFiles(Path.Combine("database", "migrations"), "*.sql").Order(StringComparer.Ordinal))
         {
             using var command = new SqlCommand(File.ReadAllText(file), connection) { CommandTimeout = 300 };
             command.ExecuteNonQuery();
             Console.WriteLine($"Ran {Path.GetFileName(file)}");
+        }
+    }
+
+    // A paused free database refuses connections (error 40613) while it wakes, so keep trying for a few minutes.
+    static void Open(SqlConnection connection)
+    {
+        var deadline = DateTime.UtcNow.AddMinutes(5);
+
+        while (true)
+        {
+            try
+            {
+                connection.Open();
+                return;
+            }
+            catch (SqlException error) when (error.Number == 40613 && DateTime.UtcNow < deadline)
+            {
+                Console.WriteLine("The database is waking. Trying again in 15 seconds...");
+                Thread.Sleep(TimeSpan.FromSeconds(15));
+            }
         }
     }
 }
