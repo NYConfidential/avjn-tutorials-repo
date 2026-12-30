@@ -1,0 +1,260 @@
+{
+    "id": "17",
+    "title": "OpenAI API and Programmatic Integration",
+    "level": "module",
+    "parentId": null,
+    "children": [
+        {
+            "id": "17.1",
+            "title": "Integrating an application",
+            "level": "lesson",
+            "parentId": "17",
+            "goal": "Explain and apply integrating an application through observable engineering checks.",
+            "children": [
+                {
+                    "id": "17.1.1",
+                    "title": "Responses API",
+                    "level": "topic",
+                    "parentId": "17.1",
+                    "children": [
+                        {
+                            "id": "17.1.1.1",
+                            "title": "Lifecycle",
+                            "level": "section",
+                            "parentId": "17.1.1",
+                            "children": [
+                                {
+                                    "id": "17.1.1.1.1",
+                                    "title": "Requests, responses and streaming",
+                                    "level": "subsection",
+                                    "parentId": "17.1.1.1",
+                                    "explanation": "The Responses API accepts an approved model ID, input and supported request options. Start with one non-streaming request on synthetic data to verify authentication, model access, status and output handling. The response's output is typed and can include multiple items. A consumer should identify the content items it needs rather than assuming the first item contains a usable string. Read status, incomplete details and usage before treating a response as successful.\n\nUse streaming when the user benefits from partial visible output and your application can handle partial or failed streams correctly. The API emits server-sent events. Parse events by type, append displayable deltas to a draft, and commit only when the terminal success event arrives and domain validation passes. An interrupted stream is not a complete result. Tool calls, refusals and incomplete results require explicit treatment. Avoid exposing raw event traces or sensitive references to the browser.\n\nThe following PowerShell request is suitable for a supported model in an authorized development project. Use environment configuration without printing credentials. The output is variable, so assert the status and structure before scoring factual correctness against the fixture.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "PowerShell Responses probe",
+                                            "language": "powershell",
+                                            "code": "if (!$env:OPENAI_API_KEY -or !$env:OPENAI_MODEL) {\n    throw 'Set approved development credentials and model first'\n}\n$payload = @{\n    model = $env:OPENAI_MODEL\n    input = 'Fixture: build 2.1 passed 31 tests. State the test count.'\n    max_output_tokens = 400\n} | ConvertTo-Json\n$r = Invoke-RestMethod 'https://api.openai.com/v1/responses' `\n    -Method Post -ContentType 'application/json' `\n    -Headers @{ Authorization = \"Bearer $env:OPENAI_API_KEY\" } -Body $payload\n$r | Select-Object id,status,model,usage",
+                                            "expectedOutput": "An authorized completed response exposes response identity and usage. The expected factual value is 31."
+                                        }
+                                    ],
+                                    "pitfalls": ["Treating an output delta as a durable completed result."],
+                                    "exercise": {
+                                        "prompt": "Send the synthetic probe in an authorized dev project. Record status, output kind and the verified count. Test a fabricated incomplete fixture separately.",
+                                        "starterCode": "Supply a currently supported model through OPENAI_MODEL.",
+                                        "hints": ["Do not print Authorization headers or application secrets."]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Responses create reference",
+                                            "url": "https://developers.openai.com/api/reference/resources/responses/methods/create",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Streaming Responses",
+                                            "url": "https://developers.openai.com/api/docs/guides/streaming-responses",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "17.1.1.1.2",
+                                    "title": "Identity, configuration and telemetry",
+                                    "level": "subsection",
+                                    "parentId": "17.1.1.1",
+                                    "explanation": "Configure API access at the service boundary. Use the authorized project and credential source, with model selection validated against the expected capability. Store credentials in a supported secret manager or environment mechanism. Browser clients should generally call your own authenticated backend rather than exposing a project-wide key in a React bundle. Separate development and production projects or keys according to organizational policy.\n\nRecord request and response identifiers, model, latency, accepted status and usage. Avoid logging raw prompts or retrieved tenant content unless policy explicitly allows it. Mask credentials and classify exceptions. API request identifiers can support diagnostics, but a request ID does not prove application-level acceptance. A consumer error after a successful provider response is still a failed business outcome. Preserve enough metadata to distinguish the stage.\n\nValidate configuration at startup where possible. A missing key should fail securely. A misleading secret-printing diagnostic can do more harm than the original failure. For a blocked environment report the missing configuration name, rather than its value. Use synthetic inputs in smoke tests and record which environment had access.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Redacted telemetry contract",
+                                            "language": "json",
+                                            "code": "{\n  \"jobId\": \"review-104\",\n  \"stage\": \"response_validation\",\n  \"providerResponseId\": \"resp_fixture\",\n  \"model\": \"approved-model-id\",\n  \"elapsedMs\": 910,\n  \"status\": \"completed\",\n  \"domainValidation\": \"passed\"\n}"
+                                        }
+                                    ],
+                                    "pitfalls": ["Embedding the service API key in Vite client environment variables."],
+                                    "exercise": {
+                                        "prompt": "Design telemetry that distinguishes provider 200 from consumer schema failure. Verify no raw key or prompt appears in logs.",
+                                        "starterCode": "Specify which metadata fields can be retained.",
+                                        "hints": ["Use synthetic response identity and usage."]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Responses create reference",
+                                            "url": "https://developers.openai.com/api/reference/resources/responses/methods/create",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Production deployment checklist",
+                                            "url": "https://developers.openai.com/api/docs/guides/deployment-checklist",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "17.1.1.1.3",
+                                    "title": "Consume stream events as a state machine",
+                                    "level": "subsection",
+                                    "parentId": "17.1.1.1",
+                                    "explanation": "Treat a stream as an ordered protocol. Track whether a request is pending, streaming a draft, complete, incomplete, refused or failed. Parse server-sent event framing at the transport layer and consume only the events the selected Responses configuration documents. For a simple text view, append text deltas to a temporary display buffer and finalize on terminal completion. Preserve cancellation and report a stale or interrupted buffer clearly.\n\nA practical failure fixture sends two partial deltas and a simulated disconnect. The expected result is a draft that never becomes a persisted summary. A second fixture ends with a successful terminal event and an output object that passes validation. If the app needs actions after generation, do not expose those effects to incomplete text. An output-type change or refusal needs a specific UI state instead of a partial success indicator.\n\nLatency reporting benefits from separate measures for time to first visible token and complete response time. The UI may feel responsive even when the final result is slow. Use a test harness to split an event across transport chunks so the parser proves it does not depend on individual network chunk boundaries.\n\n**Executable transport experiment.** Run node --test --test-name-pattern=M17 public/content/chatgpt-v2/labs/advanced-fixtures.mjs from avjn-tutorials. Every byte arrives in a separate chunk, including the bytes of an accented letter and a split CRLF. The SSE parser joins data lines until the empty separator and uses a streaming UTF-8 decoder. The reducer accepts the completed terminal event and the rendered text “révision r7.” Three failure fixtures end mid-stream, with response.failed, or with response.incomplete. All remain unavailable. HTTP connection success and visible deltas never commit a domain result.\n\nThe fixture buffers events to make exact assertions repeatable. A production parser should yield events as they arrive, enforce message and overall size limits, propagate cancellation, validate full terminal output and report refusal and unsupported variant separately. Keep the parser and the domain state machine separable. If the parser treats a TCP chunk as an event, it fails before the model behavior matters. If the renderer persists draft text after an incomplete terminal event, transport success did not protect application correctness.\n\nInstrument time to first visible delta and final accepted response independently. For a real Responses invocation set stream=true on the documented request, use a supported approved model and capture one sanitized event sequence. Do not retry a dependent write based on absence of final text. A separate test should prove that downstream side-effect count stays zero on failed, incomplete and refused responses. The lab requires no API key and makes no claim about live rate limits or model entitlement.\n\n**Operational acceptance.** Inspect the event sequence before deciding a remedy. Missing HTTP headers or malformed framing is a transport failure. A valid completed event with an unrecognized output item is a contract failure. A refused result is a documented service outcome, not a transient network fault. For each, record the response ID when available, the last complete event, accepted character count and final disposition. Run the application against a dropped-connection fixture with cancellation enabled; verify the request budget is exhausted at most once and no underlying retry silently restarts a durable decision. Add a mixed-order case that interleaves a non-text event with valid deltas, so a consumer cannot pass by treating every payload as text.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Run the Responses framing fixtures",
+                                            "language": "powershell",
+                                            "code": "node --test --test-name-pattern=M17 public/content/chatgpt-v2/labs/advanced-fixtures.mjs",
+                                            "expectedOutput": "One passing test covers split UTF-8/CRLF, completed output, disconnect, explicit failure and incomplete output."
+                                        }
+                                    ],
+                                    "pitfalls": ["Assuming each network chunk contains a complete SSE event."],
+                                    "exercise": {
+                                        "prompt": "Feed deltas with no terminal event, then a terminated fixture. Verify only the valid completed result reaches the persistence step.",
+                                        "starterCode": "Treat disconnect as a distinct transport state outside this small reducer.",
+                                        "hints": ["Test event framing independently of rendering."]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Streaming Responses",
+                                            "url": "https://developers.openai.com/api/docs/guides/streaming-responses",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Responses create reference",
+                                            "url": "https://developers.openai.com/api/reference/resources/responses/methods/create",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "17.1.2",
+                    "title": ".NET integration",
+                    "level": "topic",
+                    "parentId": "17.1",
+                    "children": [
+                        {
+                            "id": "17.1.2.1",
+                            "title": "Adapter design",
+                            "level": "section",
+                            "parentId": "17.1.2",
+                            "children": [
+                                {
+                                    "id": "17.1.2.1.1",
+                                    "title": "Cancellation, rate limits and retries",
+                                    "level": "subsection",
+                                    "parentId": "17.1.2.1",
+                                    "explanation": "Give each request an end-to-end deadline and propagate the user's cancellation to the provider. In ASP.NET Core the request cancellation token can be passed into HttpClient calls and downstream parsing. Distinguish user cancellation, deadline expiration and server errors. Avoid treating all exceptions as retryable. A malformed request or denied model access needs a configuration fix. A transient limit can merit bounded backoff, respecting provider guidance for retry timing and project limits.\n\nA retry consumes time, provider capacity and possibly cost. Repeated failed requests can still contribute to rate limits. Use bounded exponential backoff with jitter and stop at the caller's deadline. Keep policy in one layer so that an SDK retry plus an application retry does not multiply requests unexpectedly. Set tenant and workload quotas so one expensive input does not starve others.\n\nMap known failures into a service-level contract. UI clients may receive a temporary unavailable status, a queued operation or a deterministic fallback. Record exact attempts and observed statuses. For a write effect, a provider timeout is not permission to issue the action again. Reconcile external state first.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Propagate request cancellation",
+                                            "language": "csharp",
+                                            "code": "using var deadline = CancellationTokenSource.CreateLinkedTokenSource(requestAborted);\ndeadline.CancelAfter(TimeSpan.FromSeconds(15));\nusing var response = await client.SendAsync(request,\n    HttpCompletionOption.ResponseHeadersRead, deadline.Token);"
+                                        }
+                                    ],
+                                    "pitfalls": ["Layering invisible retries without allocating an overall deadline."],
+                                    "exercise": {
+                                        "prompt": "Use a fake handler to produce a 429 followed by success within a deadline, then simulate user cancellation. Assert the retry count and deadline behavior.",
+                                        "starterCode": "Use a deterministic clock or small test budget.",
+                                        "hints": ["Never retry 401 as though it were a transient limit."]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Rate limits",
+                                            "url": "https://developers.openai.com/api/docs/guides/rate-limits",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Production deployment checklist",
+                                            "url": "https://developers.openai.com/api/docs/guides/deployment-checklist",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "IHttpClientFactory",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/extensions/httpclient-factory",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "17.1.2.1.2",
+                                    "title": "Fixture adapters and integration tests",
+                                    "level": "subsection",
+                                    "parentId": "17.1.2.1",
+                                    "explanation": "Keep API-specific request construction and parsing in a testable adapter. Use a fake HttpMessageHandler to verify model, request options and redacted header behavior without live credentials. Provide synthetic provider responses for completed, incomplete, refused, rate-limited and malformed cases. Assert that the domain service receives a valid domain result or explicit error. A fixture that covers only a single JSON document can miss lifecycle behavior around streaming and retries.\n\nIntegration tests at the ASP.NET Core boundary should replace the provider with a fake adapter so they can exercise authentication and HTTP error mapping deterministically. One opt-in live smoke test is useful for checking real model availability and endpoint compatibility. Store live secrets securely and use synthetic prompts, opt out of irrelevant tools, and label all actual costs and environment dependencies.\n\nThe example below gives a minimal handler returning a fixture body. Inject it into an HttpClient for the adapter test. Extend it to capture request contents or simulate status sequences. Never write direct private provider responses into repository fixtures unless explicitly authorized and sanitized.\n\nUse a writable scratch directory and copy both files from public/content/chatgpt-v2/labs/dotnet, then run dotnet run --project AdapterFixtures.csproj with .NET 10. The package runs completion, malformed JSON, rate limit, and cancellation cases through a fake HTTP handler. This file-backed harness exercises code without a network connection.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Deterministic HTTP fixture handler",
+                                            "language": "csharp",
+                                            "code": "sealed class FixtureHandler(string payload) : HttpMessageHandler\n{\n    protected override Task<HttpResponseMessage> SendAsync(\n        HttpRequestMessage request, CancellationToken cancellationToken)\n    {\n        cancellationToken.ThrowIfCancellationRequested();\n        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)\n        {\n            Content = new StringContent(payload, Encoding.UTF8, \"application/json\")\n        });\n    }\n}",
+                                            "expectedOutput": "The adapter can parse a deterministic provider-shaped response without a live API key."
+                                        }
+                                    ],
+                                    "pitfalls": ["Treating a synthetic fixture as proof of current live model entitlement."],
+                                    "exercise": {
+                                        "prompt": "Exercise one completed response and one malformed payload using a fake handler. Assert mapped success and error values.",
+                                        "starterCode": "Include a fake request ID and synthetic source ID.",
+                                        "hints": ["Add a separate integration test for HTTP consumer behavior."]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "IHttpClientFactory",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/extensions/httpclient-factory",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Responses create reference",
+                                            "url": "https://developers.openai.com/api/reference/resources/responses/methods/create",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "17.1.2.1.3",
+                                    "title": "Set adapter telemetry and service budgets",
+                                    "level": "subsection",
+                                    "parentId": "17.1.2.1",
+                                    "explanation": "Allocate rate, token and latency budgets per workload. A review endpoint with large diffs should cap source excerpts before invoking the provider. An interactive summary endpoint needs a short bounded time to first meaningful result. Batch jobs can use a different budget and queue policy. Group metrics by model and task kind so that an expensive workload does not hide cheaper regressions.\n\nRecord per-attempt latency, response status, usage totals, retry counts and an application outcome. Compare accepted responses and refusal or incomplete rates. Do not record secrets or raw sensitive content without approved policy. When a single request exceeds output budget, inspect whether steps can be split or inputs compressed before increasing every request's limit. Use a measured threshold and a deterministic fallback.\n\nDefine a release test for budget regression. Use fixture sets for correctness and representative live samples in an approved environment for latency and usage. Report median and tail values with sample counts. A single proof-of-concept call can establish connectivity but does not establish a service objective.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Service budget sheet",
+                                            "language": "text",
+                                            "code": "Interactive summary: deadline 15s, at most two transient attempts.\nQueue review: bounded job budget, separate project quota.\nMetrics: p50/p95 latency, accepted outcomes, tokens and retry count."
+                                        }
+                                    ],
+                                    "pitfalls": ["Using average latency to hide a high tail on production-critical requests."],
+                                    "exercise": {
+                                        "prompt": "Define one interactive and one batch budget. Simulate a quota breach and verify the mapped outcome.",
+                                        "starterCode": "Log stage and attempts without logging source contents.",
+                                        "hints": ["Choose a fallback that stays within the original authorization."]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Rate limits",
+                                            "url": "https://developers.openai.com/api/docs/guides/rate-limits",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Production deployment checklist",
+                                            "url": "https://developers.openai.com/api/docs/guides/deployment-checklist",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Responses create reference",
+                                            "url": "https://developers.openai.com/api/reference/resources/responses/methods/create",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
