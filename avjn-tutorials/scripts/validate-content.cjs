@@ -562,15 +562,20 @@ function walkModuleFile(file, root) {
 
         if (expectedLevel === "section" && Array.isArray(node.children)) checkPractices(file, node);
         if (expectedLevel !== "subsection" && node.explanation !== undefined) {
-            if (expectedLevel !== "section" || !nonEmptyString(node.explanation) || node.children?.length !== 0) {
-                errors.push(`${file}: ${node.id} explanation belongs on a subsection or a prose-only section`);
-            }
+            errors.push(`${file}: ${node.id} explanation belongs on a subsection`);
         }
-        if (tutorialId === "chatgpt-v3" && expectedLevel === "topic") {
-            const intro = node.children?.[0];
-            if (intro?.id !== `${node.id}.1` || intro.title !== "Topic Introduction" || !nonEmptyString(intro.explanation)) {
-                errors.push(`${file}: topic ${node.id} must begin with a prose-only Topic Introduction`);
-            }
+
+        const allowsIntroduction = expectedLevel === "module" || expectedLevel === "lesson" || expectedLevel === "topic";
+        if (node.introduction !== undefined && (!allowsIntroduction || typeof node.introduction !== "string")) {
+            errors.push(`${file}: ${node.id} introduction must be a string on a module, lesson or topic`);
+        }
+
+        if (
+            tutorialId === "chatgpt-v3" &&
+            allowsIntroduction &&
+            (!nonEmptyString(node.introduction) || /^coming soon[.!]?$/i.test(node.introduction.trim()))
+        ) {
+            errors.push(`${file}: ${node.id} needs a completed introduction`);
         }
         if (expectedLevel !== "subsection" && PRACTICE_ID.test(node.id)) {
             errors.push(`${file}: ${node.id} is a ${expectedLevel}; only a subsection can be a practice`);
