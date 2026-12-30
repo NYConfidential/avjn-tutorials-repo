@@ -1,0 +1,489 @@
+{
+    "moduleId": "18",
+    "quizzes": [
+        {
+            "id": "18-quiz-101",
+            "topicId": "18.1.1",
+            "title": "Span<T> Fundamentals",
+            "description": "Spans as views over memory, slicing and parsing.",
+            "questions": [
+                {
+                    "id": "18-quiz-101-q1",
+                    "kind": "single",
+                    "prompt": "What happens when you index one past the end of a Span<T>?",
+                    "options": [
+                        "It returns default",
+                        "It throws IndexOutOfRangeException",
+                        "The span grows",
+                        "It reads whatever memory follows"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "Spans are bounds-checked against their own length, even when the underlying memory is larger.",
+                    "relatedIds": [
+                        "18.1.1.1.1"
+                    ]
+                },
+                {
+                    "id": "18-quiz-101-q2",
+                    "kind": "output",
+                    "prompt": "What does the program print?",
+                    "code": "int[] data = [1, 2, 3];\nSpan<int> span = data;\nReadOnlySpan<int> view = data;\n\nspan[0] = 9;\ndata = [7, 7, 7];\n\nConsole.WriteLine(view[0]);\nConsole.WriteLine(data[0]);",
+                    "options": [
+                        "1\n7",
+                        "9\n7",
+                        "9\n9",
+                        "7\n7"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "Both spans point at the original array. Reassigning the variable makes a new array and leaves the old one, still referenced by the spans, unchanged.",
+                    "relatedIds": [
+                        "18.1.1.1.1"
+                    ]
+                },
+                {
+                    "id": "18-quiz-101-q3",
+                    "kind": "output",
+                    "prompt": "What does the program print?",
+                    "code": "int[] data = [1, 2, 3, 4, 5];\n\nSpan<int> middle = data.AsSpan(1, 3);\nmiddle[0] = 20;\nmiddle.Reverse();\n\nConsole.WriteLine(string.Join(\",\", data));",
+                    "options": [
+                        "1,2,3,4,5",
+                        "1,20,3,4,5",
+                        "1,4,3,20,5",
+                        "5,4,3,20,1"
+                    ],
+                    "correct": [
+                        2
+                    ],
+                    "explanation": "A span is a view (a reference plus a length) over existing memory, so slicing copies nothing and writes go straight to the array. middle covers 2, 3, 4; it becomes 20, 3, 4 and then reverses in place to 4, 3, 20. That aliasing is the whole point for performance, and also the hazard: handing out a Span lets the callee modify your buffer, so hand out ReadOnlySpan<T> when it shouldn't.",
+                    "relatedIds": [
+                        "18.1.1.1.2",
+                        "18.1.1.1.1"
+                    ]
+                },
+                {
+                    "id": "18-quiz-101-q4",
+                    "kind": "single",
+                    "prompt": "What does array[2..5] produce when array is an int[]?",
+                    "options": [
+                        "A Span<int>",
+                        "A view over the original array",
+                        "A new int[] containing a copy of the elements",
+                        "An error"
+                    ],
+                    "correct": [
+                        2
+                    ],
+                    "explanation": "Ranges on arrays allocate a new array; use AsSpan for a view.",
+                    "relatedIds": [
+                        "18.1.1.1.2"
+                    ]
+                },
+                {
+                    "id": "18-quiz-101-q5",
+                    "kind": "output",
+                    "prompt": "What does the program print?",
+                    "code": "ReadOnlySpan<char> word = \"hello world\".AsSpan(0, 5);\nReadOnlySpan<char> other = \"hello\";\n\nConsole.WriteLine(word == other);\nConsole.WriteLine(word.SequenceEqual(other));\nConsole.WriteLine(word.Equals(\"HELLO\", StringComparison.OrdinalIgnoreCase));",
+                    "options": [
+                        "True\nTrue\nTrue",
+                        "False\nTrue\nTrue",
+                        "False\nTrue\nFalse",
+                        "True\nTrue\nFalse"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "The == operator on spans compares whether they point to the same memory with the same length, not their contents; these two cover different strings, so it's false. Use SequenceEqual for content, or the MemoryExtensions.Equals overload with a StringComparison for text. This trips people porting string code to spans, where == used to compare values.",
+                    "relatedIds": [
+                        "18.1.1.1.3"
+                    ]
+                },
+                {
+                    "id": "18-quiz-101-q6",
+                    "kind": "single",
+                    "prompt": "Which parses \"id=42\" without allocating a substring?",
+                    "options": [
+                        "int.Parse(text.Split('=')[1])",
+                        "int.Parse(text.Substring(3))",
+                        "Convert.ToInt32(text.Replace(\"id=\", \"\"))",
+                        "int.Parse(text.AsSpan(text.IndexOf('=') + 1))"
+                    ],
+                    "correct": [
+                        3
+                    ],
+                    "explanation": "Parse has a ReadOnlySpan<char> overload, and AsSpan only creates a view.",
+                    "relatedIds": [
+                        "18.1.1.1.3"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "18-quiz-102",
+            "topicId": "18.1.2",
+            "title": "Stack Memory and ref struct Rules",
+            "description": "stackalloc, ref struct rules and span language features.",
+            "questions": [
+                {
+                    "id": "18-quiz-102-q1",
+                    "kind": "single",
+                    "prompt": "A parser does Span<byte> buffer = stackalloc byte[length]; where length comes from a message header. Under fuzzing, the process dies instantly without any catchable exception. What's the fix?",
+                    "options": [
+                        "Wrap the stackalloc in try/catch(StackOverflowException).",
+                        "Use stackalloc only below a small constant threshold and fall back to a pooled or heap array: Span<byte> buffer = length <= 256 ? stackalloc byte[256] : (rented = ArrayPool<byte>.Shared.Rent(length)); then slice to length and return the rented array afterwards.",
+                        "Mark the method [SkipLocalsInit].",
+                        "Move the stackalloc into a loop so the stack is reused."
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "The stack is small (often 1 MB for the main thread, less for others), and a stack overflow can't be caught in .NET: the process is terminated. Never stackalloc a size controlled by input, and never inside a loop, since stack memory is only released when the method returns. The threshold-plus-fallback pattern gets the speed for common small sizes. SkipLocalsInit only skips zeroing, which makes it faster, not safer.",
+                    "relatedIds": [
+                        "18.1.2.1.1",
+                        "18.1.3.1.2"
+                    ]
+                },
+                {
+                    "id": "18-quiz-102-q2",
+                    "kind": "single",
+                    "prompt": "Why is stackalloc inside a loop dangerous?",
+                    "options": [
+                        "The memory is freed only when the method returns, so it accumulates",
+                        "Spans can't be declared in loops",
+                        "The compiler zeroes the whole stack",
+                        "Each iteration allocates on the large object heap"
+                    ],
+                    "correct": [
+                        0
+                    ],
+                    "explanation": "Allocate once before the loop and reuse the buffer, or use a pool.",
+                    "relatedIds": [
+                        "18.1.2.1.1"
+                    ]
+                },
+                {
+                    "id": "18-quiz-102-q3",
+                    "kind": "multiple",
+                    "prompt": "Which statements about ref struct types such as Span<T> are true in C# 13 and later?",
+                    "options": [
+                        "A ref struct can't be a field of a class or a regular struct.",
+                        "A ref struct can implement an interface, but can't be converted to that interface type, because that would box it.",
+                        "A static lambda may capture a Span<T> local.",
+                        "A generic method with where T : allows ref struct can be called with T = Span<int>.",
+                        "A ref struct local may be used on both sides of an await in an async method."
+                    ],
+                    "correct": [
+                        0,
+                        1,
+                        3
+                    ],
+                    "explanation": "Ref structs must stay on the stack, so they can't be boxed, stored in heap objects, captured by lambdas (static or not), or kept alive across await or yield. C# 13 relaxed some rules: ref structs can implement interfaces (usable through generics constrained to the interface), generic parameters can opt in with the allows ref struct anti-constraint, and ref struct locals are allowed in async methods and iterators as long as they aren't used across an await or yield.",
+                    "relatedIds": [
+                        "18.1.2.1.2",
+                        "18.1.2.1.3"
+                    ]
+                },
+                {
+                    "id": "18-quiz-102-q4",
+                    "kind": "bug",
+                    "prompt": "This method does not compile. Why?",
+                    "code": "static Span<int> Make()\n{\n    Span<int> local = stackalloc int[4];\n    return local;\n}\n\nConsole.WriteLine(Make().Length);",
+                    "options": [
+                        "A span can't have 4 elements",
+                        "Span<int> can't be a return type",
+                        "stackalloc needs the unsafe keyword",
+                        "The stack memory would be gone when the method returns"
+                    ],
+                    "correct": [
+                        3
+                    ],
+                    "explanation": "Ref safety rules stop a span over the current frame from escaping it. Let the caller pass the buffer in, or allocate an array.",
+                    "relatedIds": [
+                        "18.1.2.1.2"
+                    ]
+                },
+                {
+                    "id": "18-quiz-102-q5",
+                    "kind": "single",
+                    "prompt": "C# 14 adds implicit conversions from arrays to Span<T> and ReadOnlySpan<T> that also apply to extension method receivers. Why did .NET 10 add an Enumerable.Reverse<T>(this T[]) overload at the same time?",
+                    "options": [
+                        "For performance only; it's faster than the IEnumerable<T> version.",
+                        "Without it, array.Reverse() in C# 14 would bind to MemoryExtensions.Reverse(this Span<T>), which reverses in place and returns void, silently changing the meaning of existing code.",
+                        "Because arrays no longer implement IEnumerable<T> in .NET 10.",
+                        "To make Reverse work with collection expressions."
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "First-class spans make span overloads applicable where they weren't before, and overload resolution prefers them. For Reverse that would turn a lazy, non-mutating LINQ call into an in-place reversal. .NET 10's array overload of Enumerable.Reverse wins and keeps the old meaning; projects using C# 14 against older target frameworks don't have it, which is an unsupported setup where the break appears. Review span-related overload changes when upgrading the language version.",
+                    "relatedIds": [
+                        "18.1.2.1.3",
+                        "18.1.1.1.1"
+                    ]
+                },
+                {
+                    "id": "18-quiz-102-q6",
+                    "kind": "output",
+                    "prompt": "What does the program print?",
+                    "code": "class Program\n{\n    static void Print(params ReadOnlySpan<int> values) =>\n        Console.WriteLine(values.Length);\n\n    static void Main()\n    {\n        Print(1, 2, 3);\n        Print();\n        ReadOnlySpan<byte> utf8 = \"héllo\"u8;\n        Console.WriteLine(utf8.Length);\n    }\n}",
+                    "options": [
+                        "It does not compile",
+                        "3\n1\n6",
+                        "3\n0\n6",
+                        "3\n0\n5"
+                    ],
+                    "correct": [
+                        2
+                    ],
+                    "explanation": "C# 13 allows params on spans, with no array allocation required. A u8 literal is UTF-8, where é takes two bytes.",
+                    "relatedIds": [
+                        "18.1.2.1.3"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "18-quiz-103",
+            "topicId": "18.1.3",
+            "title": "Memory<T> and Pooling",
+            "description": "Memory<T> and pooled buffers.",
+            "questions": [
+                {
+                    "id": "18-quiz-103-q1",
+                    "kind": "single",
+                    "prompt": "An async method needs to keep a buffer across await stream.ReadAsync(...) calls and parse it in between. Which type should it hold the buffer as?",
+                    "options": [
+                        "Span<byte>, because it's faster.",
+                        "Memory<byte> (or a byte[]), which is a regular struct that can live in the state machine; take .Span inside synchronous code between awaits.",
+                        "ReadOnlySpan<byte>, because the parser doesn't modify it.",
+                        "A stackalloc buffer, since it's freed automatically."
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "Memory<T> is the heap-storable counterpart of Span<T>: it can be a field, captured or kept across awaits, and APIs like Stream.ReadAsync take it. Convert with .Span for the synchronous parsing step; accessing .Span has a small cost, so do it once per segment rather than per element. As an API design rule: synchronous methods take Span<T>, asynchronous ones take Memory<T>.",
+                    "relatedIds": [
+                        "18.1.3.1.1"
+                    ]
+                },
+                {
+                    "id": "18-quiz-103-q2",
+                    "kind": "single",
+                    "prompt": "An API stores a buffer and reads it later on another thread. Which parameter type states that honestly?",
+                    "options": [
+                        "ReadOnlySpan<byte>",
+                        "ReadOnlyMemory<byte>",
+                        "IEnumerable<byte>",
+                        "ref byte"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "A span can't be stored. Memory can, and the API must document how long it keeps it and who may modify it.",
+                    "relatedIds": [
+                        "18.1.3.1.1"
+                    ]
+                },
+                {
+                    "id": "18-quiz-103-q3",
+                    "kind": "single",
+                    "prompt": "How do you index into a Memory<T>?",
+                    "options": [
+                        "memory.Span[i]",
+                        "memory[i]",
+                        "memory.Get(i)",
+                        "You can't"
+                    ],
+                    "correct": [
+                        0
+                    ],
+                    "explanation": "Memory<T> has no indexer; use its Span property for element access.",
+                    "relatedIds": [
+                        "18.1.3.1.1"
+                    ]
+                },
+                {
+                    "id": "18-quiz-103-q4",
+                    "kind": "output",
+                    "prompt": "What does the program print?",
+                    "code": "using System.Buffers;\n\nbyte[] buffer = ArrayPool<byte>.Shared.Rent(100);\n\nConsole.WriteLine(buffer.Length >= 100);\nConsole.WriteLine(buffer.Length == 100);\n\nArrayPool<byte>.Shared.Return(buffer);",
+                    "options": [
+                        "True\nTrue",
+                        "True\nFalse",
+                        "False\nFalse",
+                        "It throws, because 100 isn't a power of two"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "Rent returns an array of at least the requested length; the shared pool rounds up to its bucket sizes (128 here). So code must track the real data length itself, never use buffer.Length, and must slice (buffer.AsSpan(0, count)) before handing the data on. Rented arrays may also hold old data, since Return doesn't clear unless you pass clearArray: true, which matters for secrets.",
+                    "relatedIds": [
+                        "18.1.3.1.2"
+                    ]
+                },
+                {
+                    "id": "18-quiz-103-q5",
+                    "kind": "single",
+                    "prompt": "Which ArrayPool usage is a real bug?",
+                    "options": [
+                        "Renting in a method and returning in a finally block.",
+                        "Returning the array to the pool, but keeping a Memory<byte> over it in a cache that is read later.",
+                        "Renting a larger array than needed and slicing it.",
+                        "Using ArrayPool<byte>.Shared from several threads at once."
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "After Return, the pool can hand the same array to another caller, who will overwrite it, so any lingering reference (a Memory<T>, a span in a closure, a second Return) corrupts data in ways that are very hard to trace. Ownership must be clear: one owner returns exactly once, after the last use. IMemoryOwner<T> from MemoryPool<T> makes that ownership explicit with Dispose. The shared pool is thread-safe.",
+                    "relatedIds": [
+                        "18.1.3.1.2",
+                        "18.1.3.1.1"
+                    ]
+                },
+                {
+                    "id": "18-quiz-103-q6",
+                    "kind": "single",
+                    "prompt": "When should Return be called with clearArray: true?",
+                    "options": [
+                        "Only for arrays of bytes under 16 elements",
+                        "Always, or the pool rejects the array",
+                        "Never; the pool clears on rent",
+                        "When the buffer held sensitive data or references that shouldn't stay reachable"
+                    ],
+                    "correct": [
+                        3
+                    ],
+                    "explanation": "The pool doesn't clear by default, so secrets or object references can linger into the next rental.",
+                    "relatedIds": [
+                        "18.1.3.1.2"
+                    ]
+                }
+            ]
+        }
+    ],
+    "sources": [
+        {
+            "name": "Reflection in .NET",
+            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/reflection/overview",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Type.GetType method",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.type.gettype",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "BindingFlags enum",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.reflection.bindingflags",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Reflection and generic types",
+            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/reflection/reflection-and-generic-types",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Prepare .NET libraries for trimming",
+            "url": "https://learn.microsoft.com/en-us/dotnet/core/deploying/trimming/prepare-libraries-for-trimming",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "UnsafeAccessorAttribute class",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.runtime.compilerservices.unsafeaccessorattribute",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Attributes (C#)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/reflection-and-attributes/",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Caller information attributes",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/attributes/caller-information",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Attributes interpreted by the compiler: Conditional, Obsolete and more",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/attributes/general",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Attributes for null-state static analysis",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/attributes/nullable-analysis",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Memory<T> and Span<T> usage guidelines",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/memory-and-spans/memory-t-usage-guidelines",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "ref struct types",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/ref-struct",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "stackalloc expression",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/stackalloc",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "ArrayPool<T> class",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.buffers.arraypool-1",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "What's new in C# 14",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/csharp-14",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "C# compiler breaking changes in .NET 10",
+            "url": "https://github.com/dotnet/roslyn/blob/main/docs/compilers/CSharp/Compiler%20Breaking%20Changes%20-%20DotNet%2010.md",
+            "license": "MIT"
+        },
+        {
+            "name": "Unsafe code, pointer types, and function pointers",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/unsafe-code",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Pinned Object Heap (GC.AllocateArray)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.gc.allocatearray",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Inline arrays",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/struct#inline-arrays",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "P/Invoke source generation",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/native-interop/pinvoke-source-generation",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Marshal.GetLastPInvokeError method",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.runtime.interopservices.marshal.getlastpinvokeerror",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "MemoryMarshal class",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.runtime.interopservices.memorymarshal",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Native AOT deployment",
+            "url": "https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Native interoperability best practices",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/native-interop/best-practices",
+            "license": "CC BY 4.0"
+        }
+    ]
+}

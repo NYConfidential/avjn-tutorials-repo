@@ -1,0 +1,664 @@
+{
+    "level": "module",
+    "introduction": "Coming soon",
+    "id": "18",
+    "parentId": null,
+    "title": "Advanced Memory and Reference Safety",
+    "children": [
+        {
+            "id": "18.1",
+            "level": "lesson",
+            "title": "Span and Memory",
+            "goal": "Work with slices of memory without extra allocations.",
+            "parentId": "18",
+            "introduction": "Coming soon",
+            "children": [
+                {
+                    "id": "18.1.1",
+                    "level": "topic",
+                    "title": "Span<T> Fundamentals",
+                    "parentId": "18.1",
+                    "introduction": "Coming soon",
+                    "children": [
+                        {
+                            "id": "18.1.1.1",
+                            "level": "section",
+                            "title": "Views over memory",
+                            "parentId": "18.1.1",
+                            "children": [
+                                {
+                                    "id": "18.1.1.1.1",
+                                    "level": "subsection",
+                                    "title": "What a span is",
+                                    "parentId": "18.1.1.1",
+                                    "explanation": "**Span<T>** is a view of **contiguous memory**: a managed reference to the first element plus a length.\n\nThe memory can be part of:\n\n- an array or a stackalloc block\n- the characters of a string (read-only)\n- a field inside an object or native memory\n\nReadOnlySpan<T> is the form that forbids writes. One method taking a span therefore serves every source without copies or overloads.\n\nIt is safe because of two rules:\n\n1. Every access is bounds-checked against the length.\n2. The type is a **ref struct**, so it can live only on the stack and cannot outlive the memory it points to.\n\nThe managed reference inside is tracked by the garbage collector, which updates it if an array moves during compaction, so no pinning is needed.\n\nThat interior reference also keeps the whole array alive: a ten-element span over a 100 MB buffer retains 100 MB while it is in use.\n\nA span **does not own** anything. Writing through it changes the source, and two overlapping slices see each other's writes.\n\nCopyTo handles overlap correctly, but your own element-by-element loop may not.\n\nA span over a List<T>, obtained with CollectionsMarshal.AsSpan, is only valid until the list grows. After a resize the span still points at the old array, and writes are silently lost.\n\nPerformance comes from avoided allocations and from the JIT:\n\n- It can often remove bounds checks in loops over a span's length.\n- It vectorizes many MemoryExtensions operations such as IndexOf, SequenceEqual and Fill, and a hand-written loop is frequently slower than these.\n\nChoose parameter types accordingly:\n\n- A synchronous method that reads data should accept ReadOnlySpan<T>: it documents that the data is neither changed nor stored, and lets callers pass arrays, slices and stack buffers.\n- If the method must keep the data or be asynchronous, accept ReadOnlyMemory<T> instead (M18.L1.T3).\n\nChanging a public parameter from an array to a span can break callers that use reflection, delegates or expression trees, so add an overload in libraries.\n\nSpans do not make shared data thread safe. Two threads may hold spans over one array, and nothing coordinates them.\n\nAn empty span can be default, null converted or zero length, and all behave alike for Length and enumeration, so test IsEmpty rather than comparing with null.",
+                                    "declarations": [
+                                        {
+                                            "type": "Span<T>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ReadOnlySpan<T>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "List<T>",
+                                            "namespace": "System.Collections.Generic",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ReadOnlyMemory<T>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "CollectionsMarshal",
+                                            "namespace": "System.Runtime.InteropServices",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "One API, several kinds of memory",
+                                            "language": "csharp",
+                                            "code": "class Program\n{\n    static int Sum(ReadOnlySpan<int> values)\n    {\n        int total = 0;\n        foreach (int v in values)\n            total += v;\n        return total;\n    }\n\n    static void Main()\n    {\n        int[] array = [1, 2, 3, 4, 5];\n        // implicit conversion\n        Span<int> fromArray = array;\n        // stack memory, no GC allocation\n        Span<int> onStack = stackalloc int[3];\n        onStack.Fill(7);\n\n        Console.WriteLine($\"Sum of array span: {Sum(fromArray)}\"); // Output 1: Sum of array span: 15\n        Console.WriteLine($\"Sum of stack span: {Sum(onStack)}\"); // Output 2: Sum of stack span: 21\n\n        // writes through to the array\n        fromArray[0] = 100;\n        Console.WriteLine($\"Array now starts with {array[0]}\"); // Output 3: Array now starts with 100\n\n        ReadOnlySpan<char> text = \"hello world\".AsSpan(6);\n        Console.WriteLine($\"Slice of a string: {text.ToString()}\"); // Output 4: Slice of a string: world\n    }\n}",
+                                            "expectedOutput": "Sum of array span: 15\nSum of stack span: 21\nArray now starts with 100\nSlice of a string: world",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Assuming a span is a copy: writes through a Span<T> change the underlying array.",
+                                        "Expecting spans to skip bounds checks: indexing outside the span throws IndexOutOfRangeException, as with arrays.",
+                                        "Calling ToString() or ToArray() on spans in hot paths: those allocate, which defeats the purpose."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write a method Reverse(Span<int> values) that reverses the elements in place by swapping from both ends. Call it on a whole array, then on a slice of another array covering only the middle three elements, and print both arrays.",
+                                        "starterCode": "class Program\n{\n    static void Reverse(Span<int> values)\n    {\n        // TODO: swap values[i] and values[^(i + 1)] for the first half\n    }\n\n    static void Main()\n    {\n        int[] a = [1, 2, 3, 4, 5];\n        int[] b = [1, 2, 3, 4, 5];\n\n        Reverse(a);\n        // TODO: reverse only b's middle three elements using a slice\n        Console.WriteLine(string.Join(\",\", a));\n        Console.WriteLine(string.Join(\",\", b));\n    }\n}",
+                                        "hints": [
+                                            "Slice the middle with b.AsSpan(1, 3).",
+                                            "(values[i], values[^(i + 1)]) = (values[^(i + 1)], values[i]); swaps with a tuple."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Memory- and span-related types",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/standard/memory-and-spans/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Span<T> struct (API reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.span-1",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "18.1.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Slicing without copying",
+                                    "parentId": "18.1.1.1",
+                                    "explanation": "**Slicing** creates a new span with an adjusted reference and length. No elements are copied, so it is a constant-time operation whether the slice has ten elements or ten million.\n\nUse Slice(start, length) or the range syntax on a span.\n\nThe range syntax is where intent and behaviour can diverge:\n\n- array[1..4] allocates a new array and copies, and text[1..4] allocates a new string.\n- The same syntax on a span gives a view.\n\nIn a review, a range applied directly to an array or string inside a loop is a **hidden allocation**; write array.AsSpan(1, 3) or text.AsSpan(1, 3) instead.\n\nOne subtle form is ReadOnlySpan<int> s = array[1..4];: the array range runs first, so you get a view over a copy, and writes to the original are not visible through it.\n\nBounds are checked when the slice is made, and an invalid one throws ArgumentOutOfRangeException.\n\nSlicing at exactly Length gives an empty span, but indexing there throws.\n\nWith untrusted length fields, such as a length prefix in a network frame, compare before slicing, and beware of arithmetic overflow in start + length.\n\n**Splitting** is the common application:\n\n- **.NET 9** added MemoryExtensions.Split, which yields Range values over a span without allocating.\n- On **.NET 8** you either loop with IndexOf, or use the older Split overload that writes ranges into a stackalloc destination.\n\nThat destination has a fixed size. If the input has more fields than slots, the last range receives the whole remainder, which is easy to mistake for a single field.\n\nAlso decide how empty entries and surrounding whitespace are treated, using StringSplitOptions.\n\nSlices keep their source alive and reflect later changes to it. That matters when you parse from a **pooled buffer**.\n\nEvery slice becomes invalid once the buffer is returned, even though nothing will tell you.\n\nCopy what you need to keep with ToArray or ToString before returning the buffer, at the latest moment and only for the fields you retain.\n\nA realistic case is a log ingestion service that split each line into an array of substrings to read two columns.\n\nReplacing that with two IndexOf calls and slices removes nearly all of its per-line allocations and the garbage collections that came with them, while the code stays about the same length.",
+                                    "declarations": [
+                                        {
+                                            "type": "Span<T>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "MemoryExtensions",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "string",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Range slicing on a span vs. on an array",
+                                            "language": "csharp",
+                                            "code": "int[] data = [10, 20, 30, 40, 50];\n\n// no copy\nSpan<int> view = data.AsSpan()[1..4];\n// allocates a new array\nint[] copy = data[1..4];\n\nview[0] = 999;\nConsole.WriteLine(\n    $\"Array after writing through the view: {string.Join(\",\", data)}\"\n); // Output 1: Array after writing through the view: 10,999,30,40,50\nConsole.WriteLine($\"Copied array is independent: {string.Join(\",\", copy)}\"); // Output 2: Copied array is independent: 20,30,40\n\nSpan<int> tail = data.AsSpan(3);\nConsole.WriteLine(\n    $\"Tail: {string.Join(\",\", tail.ToArray())}, length {tail.Length}\"\n); // Output 3: Tail: 40,50, length 2",
+                                            "expectedOutput": "Array after writing through the view: 10,999,30,40,50\nCopied array is independent: 20,30,40\nTail: 40,50, length 2",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Splitting text without allocating substrings",
+                                            "language": "csharp",
+                                            "code": "ReadOnlySpan<char> csv = \"alpha,beta,gamma,delta\";\nint count = 0,\n    longest = 0;\n\nforeach (Range r in csv.Split(','))\n{\n    // a view, not a new string\n    ReadOnlySpan<char> field = csv[r];\n    count++;\n    longest = Math.Max(longest, field.Length);\n}\nConsole.WriteLine($\"{count} fields, longest has {longest} characters\"); // Output 1: 4 fields, longest has 5 characters",
+                                            "expectedOutput": "4 fields, longest has 5 characters",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Using array[a..b] or string[a..b] expecting a view: both allocate copies. Use AsSpan first.",
+                                        "Forgetting that overlapping slices share memory: a write through one changes the others."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write a method CountWords(ReadOnlySpan<char> text) that counts space-separated words without calling string.Split or Substring. Use IndexOf(' ') and slicing in a loop. Test it with \"  the quick  brown fox \".",
+                                        "starterCode": "class Program\n{\n    static int CountWords(ReadOnlySpan<char> text)\n    {\n        int count = 0;\n        // TODO: trim leading spaces, find the next space, count, slice past it\n        return count;\n    }\n\n    static void Main()\n    {\n        Console.WriteLine(CountWords(\"  the quick  brown fox \"));\n    }\n}",
+                                        "hints": [
+                                            "text = text.TrimStart(' '); then int i = text.IndexOf(' ');",
+                                            "When i is -1, the rest (if not empty) is the last word. The answer is 4."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Memory- and span-related types",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/standard/memory-and-spans/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Indices and ranges",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/tutorials/ranges-indexes",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "18.1.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Parsing with ReadOnlySpan<char>",
+                                    "parentId": "18.1.1.1",
+                                    "explanation": "Strings are immutable, so Split, Substring and Trim each create new objects. For occasional parsing that is fine.\n\nFor a service that reads millions of lines or protocol messages, the churn drives frequent generation 0 collections and shows up as CPU spent in the garbage collector.\n\n**ReadOnlySpan<char>** performs the same operations as views. Most framework parsers accept spans, including int.Parse, double.TryParse, DateTime.ParseExact and Guid.TryParse.\n\nISpanParsable<T> (.NET 7) lets generic code parse any of them.\n\nSince .NET 8, IUtf8SpanParsable<T> and IUtf8SpanFormattable let many primitive types parse from and format to **UTF-8 bytes** directly.\n\nThat skips the transcoding step when the data arrives from a socket or file as bytes.\n\nCorrectness rules do not change just because the types do:\n\n- Pass CultureInfo.InvariantCulture and explicit NumberStyles for machine formats.\n- Choose a StringComparison for text comparisons. == on two spans compares where they point and how long they are, not the characters, while a span compared with a string literal in a switch or is pattern compares content.\n- Use TryParse for external input, since exceptions in a parsing loop are far more expensive than the allocations you saved.\n\nThe last step is usually where strings reappear.\n\nA dictionary keyed by string can be searched with a span through **GetAlternateLookup<ReadOnlySpan<char>>()** (.NET 9), so the string is created only when a new key is inserted.\n\nThat needs a comparer that supports it, which the default and ordinal string comparers do. With a custom comparer the call throws InvalidOperationException, and TryGetAlternateLookup tells you first.\n\nFor a fixed set of repeated values, such as header names, this acts as a cheap string cache.\n\nDo not hand-write what exists. **SearchValues<char>** makes repeated IndexOfAny calls over a set of delimiters much faster, and Regex has span-based IsMatch and EnumerateMatches.\n\nReal CSV has quoting and escaped separators that a simple IndexOf loop will get wrong, so use a tested library for it.\n\nSpan code is longer and easier to get wrong than Split.\n\nApply it where a profile or an allocation benchmark shows that parsing matters, keep it behind a small method with good tests, including malformed input, and leave configuration loading and one-off scripts readable.",
+                                    "declarations": [
+                                        {
+                                            "type": "MemoryExtensions",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "int",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "StringComparison",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "SearchValues<T>",
+                                            "namespace": "System.Buffers",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "CultureInfo",
+                                            "namespace": "System.Globalization",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "IUtf8SpanParsable<TSelf>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ISpanParsable<TSelf>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "double",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "DateTime",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Guid",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Parsing \"key=value\" pairs without substrings",
+                                            "language": "csharp",
+                                            "code": "string line = \"  width = 1920 ; height=1080;depth= 24 \";\nvar settings = new Dictionary<string, int>();\n\nReadOnlySpan<char> rest = line;\nwhile (!rest.IsEmpty)\n{\n    int semi = rest.IndexOf(';');\n    ReadOnlySpan<char> pair = semi >= 0 ? rest[..semi] : rest;\n    rest = semi >= 0 ? rest[(semi + 1)..] : default;\n\n    int eq = pair.IndexOf('=');\n    if (eq < 0)\n        continue;\n    ReadOnlySpan<char> key = pair[..eq].Trim();\n    // span overload, no string created\n    int value = int.Parse(pair[(eq + 1)..].Trim());\n    // one string per key, at the end\n    settings[key.ToString()] = value;\n}\n\nforeach (var (k, v) in settings)\n    Console.WriteLine($\"{k}: {v}\"); // Output 1: width: 1920\n// Output 2: height: 1080\n// Output 3: depth: 24",
+                                            "expectedOutput": "width: 1920\nheight: 1080\ndepth: 24",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Looking up a dictionary with a span",
+                                            "language": "csharp",
+                                            "code": "var prices = new Dictionary<string, decimal>\n{\n    [\"apple\"] = 0.5m,\n    [\"pear\"] = 0.75m,\n};\nvar lookup = prices.GetAlternateLookup<ReadOnlySpan<char>>();\n\nReadOnlySpan<char> order = \"pear x3\";\nReadOnlySpan<char> item = order[..order.IndexOf(' ')];\nint qty = int.Parse(order[(order.IndexOf('x') + 1)..]);\n\nif (lookup.TryGetValue(item, out decimal price))\n    Console.WriteLine($\"{qty} x {item.ToString()} = {qty * price}\"); // Output 1: 3 x pear = 2.25",
+                                            "expectedOutput": "3 x pear = 2.25",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Calling span.ToString() on each intermediate piece: it allocates a string every time.",
+                                        "Comparing spans with == : that compares the references and lengths, not contents. Use SequenceEqual or Equals with a StringComparison.",
+                                        "Forgetting culture: int.Parse(span) uses the current culture by default, like the string overload. Pass CultureInfo.InvariantCulture for machine-readable data."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write a method TryParsePoint(ReadOnlySpan<char> text, out (int X, int Y) point) that parses inputs like \"(12, -7)\" using spans only: trim, check the parentheses, split on the comma and int.TryParse each part. Test valid and invalid inputs.",
+                                        "starterCode": "class Program\n{\n    static bool TryParsePoint(ReadOnlySpan<char> text, out (int X, int Y) point)\n    {\n        point = default;\n        // TODO\n        return false;\n    }\n\n    static void Main()\n    {\n        foreach (\n            string s in new[] { \"(12, -7)\", \" ( 3,4 ) \", \"12,7\", \"(a, 1)\" }\n        )\n            Console.WriteLine(\n                TryParsePoint(s, out var p) ? $\"{s} -> {p}\" : $\"{s} -> invalid\"\n            );\n    }\n}",
+                                        "hints": [
+                                            "text = text.Trim(); if (text.Length < 2 || text[0] != '(' || text[^1] != ')') return false;",
+                                            "int comma = inner.IndexOf(','); then int.TryParse(inner[..comma].Trim(), out int x)."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Memory- and span-related types",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/standard/memory-and-spans/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "MemoryExtensions class (API reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.memoryextensions",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "18.1.2",
+                    "level": "topic",
+                    "title": "Stack Memory and ref struct Rules",
+                    "parentId": "18.1",
+                    "introduction": "Coming soon",
+                    "children": [
+                        {
+                            "id": "18.1.2.1",
+                            "level": "section",
+                            "title": "stackalloc and ref structs",
+                            "parentId": "18.1.2",
+                            "children": [
+                                {
+                                    "id": "18.1.2.1.1",
+                                    "level": "subsection",
+                                    "title": "stackalloc",
+                                    "parentId": "18.1.2.1",
+                                    "explanation": "**stackalloc** reserves memory in the current method's **stack** frame. Allocation is just a pointer adjustment, the memory disappears when the method returns, and the garbage collector never sees it.\n\nAssigned to a Span<T>, it needs no unsafe context. Only unmanaged element types are allowed.\n\nThe limit is the stack itself. A thread typically has about 1 MB to a few MB, shared with every frame above you.\n\nThread pool threads running deep asynchronous or recursive call chains may have much less headroom than a test suggests.\n\nOverflow is not a catchable exception: the process terminates.\n\nSo follow these rules:\n\n- Use a **constant upper bound**, a few hundred bytes to about a kilobyte or two, and never let a request decide the size.\n- A recursive method with a stackalloc multiplies it by the depth, which turns malicious nested input into a crash.\n- Each stackalloc expression executed inside a loop takes more stack, and none is released until the method returns (analyzer rule CA2014). Allocate once before the loop and reuse the buffer.\n\nThe usual idiom chooses the stack for small inputs and ArrayPool for large ones, as in the example. Two details make it correct:\n\n1. Allocate the constant maximum rather than the exact length, which keeps the frame size predictable and helps the JIT.\n2. Then slice to the length you need, because both the rented array and the fixed stack buffer may be larger.\n\nC# zero-initializes stackalloc memory by default. **SkipLocalsInit** on the method or module removes that to save time.\n\nThen the buffer holds whatever was on the stack before, including possibly sensitive data from earlier calls.\n\nOnly use it where you write every element before reading, and measure the gain first.\n\nThe compiler stops a stack span from escaping, for instance by being returned or stored in a longer-lived ref struct.\n\nThe scoped modifier (C# 11) lets a method promise it will not keep a span parameter, so callers may pass stack memory to APIs that would otherwise be rejected.\n\nIf the data must survive the method, you need an array: copying a stack buffer into a new array at the end is still cheaper than allocating several intermediates.",
+                                    "declarations": [
+                                        {
+                                            "type": "Span<T>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Formatting into a stack buffer",
+                                            "language": "csharp",
+                                            "code": "class Program\n{\n    static string Hex(ReadOnlySpan<byte> bytes)\n    {\n        // small and bounded by the caller\n        Span<char> chars = stackalloc char[bytes.Length * 2];\n        const string digits = \"0123456789ABCDEF\";\n        for (int i = 0; i < bytes.Length; i++)\n        {\n            chars[i * 2] = digits[bytes[i] >> 4];\n            chars[i * 2 + 1] = digits[bytes[i] & 0xF];\n        }\n        return new string(chars);\n    }\n\n    static void Main()\n    {\n        Span<char> buffer = stackalloc char[32];\n\n        double value = Math.PI;\n        if (\n            value.TryFormat(\n                buffer,\n                out int written,\n                \"F4\",\n                System.Globalization.CultureInfo.InvariantCulture\n            )\n        )\n            Console.WriteLine(\n                $\"Formatted without a heap string: {buffer[..written].ToString()} ({written} chars)\"\n            ); // Output 1: Formatted without a heap string: 3.1416 (6 chars)\n\n        Console.WriteLine(Hex(stackalloc byte[] { 0xDE, 0xAD, 0xBE, 0xEF })); // Output 2: DEADBEEF\n    }\n}",
+                                            "expectedOutput": "Formatted without a heap string: 3.1416 (6 chars)\nDEADBEEF",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Stack for small sizes, pool for large ones",
+                                            "language": "csharp",
+                                            "code": "using System.Buffers;\n\nclass Program\n{\n    static int CountVowels(string text)\n    {\n        const int StackLimit = 256;\n        char[]? rented = null;\n        Span<char> lower =\n            text.Length <= StackLimit\n                ? stackalloc char[StackLimit]\n                : (rented = ArrayPool<char>.Shared.Rent(text.Length));\n        try\n        {\n            lower = lower[..text.Length];\n            text.AsSpan().ToLowerInvariant(lower);\n            int count = 0;\n            foreach (char c in lower)\n                if (\"aeiou\".Contains(c))\n                    count++;\n            return count;\n        }\n        finally\n        {\n            if (rented is not null)\n                ArrayPool<char>.Shared.Return(rented);\n        }\n    }\n\n    static void Main()\n    {\n        Console.WriteLine(CountVowels(\"stackalloc\")); // Output 1: 3\n        Console.WriteLine(CountVowels(new string('a', 10_000))); // Output 2: 10000\n    }\n}",
+                                            "expectedOutput": "3\n10000",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Using stackalloc with a size taken from user input: a large value overflows the stack and crashes the process.",
+                                        "Using stackalloc inside a loop: each iteration allocates more stack until the method returns. Allocate once before the loop.",
+                                        "Returning a span over stackalloc memory from a method: the compiler forbids it, because the memory is gone when the method returns."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write string ToBinary(byte value) that uses stackalloc char[8] to fill in '0' and '1' characters from the highest bit to the lowest, and returns a string. Print ToBinary(5) and ToBinary(200).",
+                                        "starterCode": "class Program\n{\n    static string ToBinary(byte value)\n    {\n        Span<char> bits = stackalloc char[8];\n        // TODO: for each bit position, set '1' or '0'\n        return new string(bits);\n    }\n\n    static void Main()\n    {\n        Console.WriteLine(ToBinary(5));\n        Console.WriteLine(ToBinary(200));\n    }\n}",
+                                        "hints": [
+                                            "bits[7 - i] = (value & (1 << i)) != 0 ? '1' : '0';",
+                                            "Expected: 00000101 and 11001000."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "stackalloc expression (C# reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/stackalloc",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "ArrayPool<T> class (API reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.buffers.arraypool-1",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "18.1.2.1.2",
+                                    "level": "subsection",
+                                    "title": "ref struct rules",
+                                    "parentId": "18.1.2.1",
+                                    "explanation": "A **ref struct** can live only on the stack. That single rule is what makes Span<T> sound: it may point into stack memory or into the middle of an object.\n\nIf it could be copied to the heap it might outlive what it points to, or confront the garbage collector with an interior pointer in a place it cannot track.\n\nThe **restrictions** follow from that. A ref struct cannot be:\n\n- boxed, so it cannot be converted to object, dynamic or, through boxing, to an interface\n- an array element, a static field or an instance field of a class or ordinary struct\n- captured by a lambda or local function, because captured variables are moved to a heap object\n- the type argument of a generic, unless that parameter is declared **allows ref struct**\n\nLINQ therefore does not work over spans; write the loop or use MemoryExtensions.\n\nAsync methods and iterators keep their surviving locals in a heap-allocated state machine, so before C# 13 they could not declare ref struct locals at all.\n\nNow they can, as long as the variable is not live across an await or yield.\n\nThe common workaround of moving the span work into a synchronous helper is still a good design, since it keeps the I/O and the parsing separate and testable.\n\nC# 13 also lets ref structs implement interfaces, and adds the allows ref struct anti-constraint.\n\nThe two go together: the interface can be used only through a constrained type parameter, never by converting to the interface type, because that would box.\n\nAdding allows ref struct to an existing generic parameter is a broadening change for callers, but it narrows what the body may do.\n\nC# 11 added **ref fields**, so you can write your own span-like types, for example a reader that holds a ReadOnlySpan<byte> and a position, like Utf8JsonReader.\n\nTwo traps follow:\n\n- Passing such a struct by value copies it, so a helper that advances the copy does not advance the caller's reader: pass it by ref.\n- The compiler's escape analysis may reject calls that look harmless, because a method could store a reference from one argument into another; scoped and UnscopedRef express what is really allowed.\n\nreadonly ref struct prevents accidental mutation where the type is only a view.",
+                                    "declarations": [
+                                        {
+                                            "type": "ReadOnlySpan<T>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Memory<T>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "What the compiler allows",
+                                            "language": "csharp",
+                                            "code": "class Program\n{\n    static async Task ProcessAsync(int[] data)\n    {\n        // Allowed since C# 13: a span local in an async method, as long as it isn't used across an await.\n        Span<int> span = data;\n        span[0] = 10;\n        Console.WriteLine($\"Before await: {span[0] + span[1]}\"); // Output 1: Before await: 12\n\n        await Task.Delay(10);\n\n        // span cannot be used here; recreate it from data instead.\n        Span<int> again = data.AsSpan(2);\n        Console.WriteLine($\"After await: {again[0] + again[1]}\"); // Output 2: After await: 7\n    }\n\n    // These would not compile:\n    // object boxed = span;                  // CS0029: cannot box a ref struct\n    // class Holder { Span<int> _s; }        // CS8345: field of a class\n    // Func<int> f = () => span[0];          // CS8175: captured by a lambda\n\n    static async Task Main()\n    {\n        await ProcessAsync([1, 2, 3, 4]);\n    }\n}\n\n// These would not compile:\n// object boxed = span;                  // CS0029: cannot box a ref struct\n// class Holder { Span<int> _s; }        // CS8345: field of a class\n// Func<int> f = () => span[0];          // CS8175: captured by a lambda",
+                                            "expectedOutput": "Before await: 12\nAfter await: 7",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "allows ref struct in generics (C# 13)",
+                                            "language": "csharp",
+                                            "code": "class Program\n{\n    static int Measure<T>(T value, Func<T, int> measure)\n        where T : allows ref struct => measure(value);\n\n    static void Main()\n    {\n        Console.WriteLine(Measure<ReadOnlySpan<char>>(\"hello\", s => s.Length)); // Output 1: 5\n    }\n}",
+                                            "expectedOutput": "5",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Trying to store a Span<T> in a class field: use Memory<T> or an array plus offsets.",
+                                        "Using a span local after an await in an async method: the compiler rejects it; recreate the span after the await.",
+                                        "Passing a span to a generic method without allows ref struct on its type parameter: older generic APIs reject it."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "The class below tries to store a Span<char> in a field and does not compile. Rewrite it to store a Memory<char> and expose a method that returns the number of digits by working on the field's .Span.",
+                                        "starterCode": "class DigitScanner\n{\n    // TODO: replace with Memory<char>\n    private readonly char[] _text;\n\n    public DigitScanner(char[] text) => _text = text;\n\n    public int CountDigits()\n    {\n        int count = 0;\n        // TODO: loop over the Memory's Span and count char.IsDigit\n        foreach (char c in _text)\n            if (char.IsDigit(c))\n                count++;\n        return count;\n    }\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var scanner = new DigitScanner(\"a1b2c3\".ToCharArray());\n        Console.WriteLine(scanner.CountDigits());\n    }\n}",
+                                        "hints": [
+                                            "private readonly Memory<char> _text;",
+                                            "foreach (char c in _text.Span) ..."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "ref structure types (C# reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/ref-struct",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Memory- and span-related types",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/standard/memory-and-spans/",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "18.1.2.1.3",
+                                    "level": "subsection",
+                                    "title": "Span-friendly language features",
+                                    "parentId": "18.1.2.1",
+                                    "explanation": "C# 12 to 14 made spans the default choice in ordinary code, often without any change at the call site.\n\n- **Collection expressions** can target spans. Span<int> s = [1, 2, 3] lets the compiler use stack storage for a small local, and a ReadOnlySpan<T> of constants can point straight at data embedded in the assembly.\n- **params** (C# 13) accepts span types, so a method declared **params** ReadOnlySpan<T> receives loose arguments without allocating an array.\n\nMany .NET 9 methods, such as string.Join, Path.Combine and Task.WhenAll, gained these overloads, and simply recompiling switches callers to them.\n\nC# 14 adds **first-class span conversions**: arrays convert implicitly to Span<T> and ReadOnlySpan<T>, and Span<T> to ReadOnlySpan<T>.\n\nThese conversions now participate in extension method receivers and type inference.\n\nThe benefit is that one extension on ReadOnlySpan<T> serves arrays too. The cost is that recompiling can pick a different overload.\n\nThe known case is array.Contains(x) inside an expression tree: it can now bind to MemoryExtensions.Contains instead of Enumerable.Contains, and an interpreted or provider-translated expression may throw at run time.\n\nCalling Enumerable.Contains explicitly, or converting with AsEnumerable(), restores the old binding.\n\nUpgrading the language version is therefore worth a full test run for code that builds queries.\n\nReverse shows the same hazard and how it was handled. Once arrays convert to spans, array.Reverse() could bind to the in-place span extension instead of LINQ.\n\n.NET 10 added an Enumerable.Reverse overload that takes T[] so that the lazy, non-mutating meaning wins.\n\nA project that compiles with C# 14 against an older target framework, with a span-based Reverse in scope, does not have that overload. So multi-targeting libraries should call the method they mean explicitly.\n\n**UTF-8 literals**, \"text\"u8 (C# 11), produce a ReadOnlySpan<byte> over bytes baked into the assembly, with no run-time encoding or allocation.\n\nThey suit protocol tokens, header names and JSON property names.\n\n- They are not constants, so they cannot be used as attribute arguments or default parameter values.\n- They cannot be stored in ordinary fields; expose one as a static property returning ReadOnlySpan<byte>.\n- A UTF-8 literal does not include a terminating zero in its length, although one follows it in memory, which matters only to native interop.\n\nIn public libraries, offering both params T[] and params ReadOnlySpan<T> keeps older compilers working while newer ones pick the cheaper overload.",
+                                    "declarations": [
+                                        {
+                                            "type": "MemoryExtensions",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Enumerable",
+                                            "namespace": "System.Linq",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "string",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Path",
+                                            "namespace": "System.IO",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Task",
+                                            "namespace": "System.Threading.Tasks",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "params spans, collection expressions and u8 literals",
+                                            "language": "csharp",
+                                            "code": "static class SpanExtensions\n{\n    public static int CountAbove(this ReadOnlySpan<int> values, int limit)\n    {\n        int count = 0;\n        foreach (int v in values)\n            if (v > limit)\n                count++;\n        return count;\n    }\n}\n\nclass Program\n{\n    // params ReadOnlySpan avoids allocating an array\n    static int Max(params ReadOnlySpan<int> values)\n    {\n        int best = int.MinValue;\n        foreach (int v in values)\n            best = Math.Max(best, v);\n        return best;\n    }\n\n    static void Main()\n    {\n        Console.WriteLine(Max(3, 9, 4)); // Output 1: 9 — no params array allocated\n        Console.WriteLine(Max([5, 1, 8, 2])); // Output 2: 8 — collection expression targets the span\n\n        int[] numbers = [7, 2, 11];\n        Console.WriteLine(numbers.CountAbove(5)); // Output 3: 2 — C# 14: extension on ReadOnlySpan<T> called on an array\n\n        // The u8 suffix makes a UTF-8 byte span at compile time\n        ReadOnlySpan<byte> header = \"HTTP/1.1\"u8;\n        Console.WriteLine(\n            $\"UTF-8 literal has {header.Length} bytes, first is '{(char)header[0]}'\"\n        ); // Output 4: UTF-8 literal has 8 bytes, first is 'H'\n    }\n}",
+                                            "expectedOutput": "9\n8\n2\nUTF-8 literal has 8 bytes, first is 'H'",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Assuming a \"text\"u8 literal is a string: it is a ReadOnlySpan<byte>, so it can't be stored in a field or used as a string.",
+                                        "Writing params T[] in new APIs that are called often: params ReadOnlySpan<T> avoids the per-call array.",
+                                        "Relying on C# 14 span conversions in a project targeting an older language version: the call won't compile there."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write an extension method Average(this ReadOnlySpan<double> values) and a method LogAll(params ReadOnlySpan<string> messages) that prints each message. Call Average on a double[] directly (relying on C# 14 conversions) and LogAll with three string arguments.",
+                                        "starterCode": "static class Stats\n{\n    // TODO: public static double Average(this ReadOnlySpan<double> values)\n}\n\nclass Program\n{\n    static void Main()\n    {\n        double[] temps = [21.5, 23.0, 19.5];\n        // TODO: Console.WriteLine(temps.Average());   (your extension, not LINQ's)\n        // TODO: LogAll(\"start\", \"middle\", \"end\");\n    }\n}",
+                                        "hints": [
+                                            "Name the method Mean instead if you get ambiguity with LINQ's Enumerable.Average.",
+                                            "static void LogAll(params ReadOnlySpan<string> messages) { foreach (var m in messages) Console.WriteLine(m); }"
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "What's new in C# 14",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/csharp-14",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Method parameters: params (C# reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/method-parameters",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Built-in reference types: string and UTF-8 literals (C# reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/reference-types",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "C# 14 overload resolution with span parameters",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/10.0/csharp-overload-resolution",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "18.1.3",
+                    "level": "topic",
+                    "title": "Memory<T> and Pooling",
+                    "parentId": "18.1",
+                    "introduction": "Coming soon",
+                    "children": [
+                        {
+                            "id": "18.1.3.1",
+                            "level": "section",
+                            "title": "Beyond the stack",
+                            "parentId": "18.1.3",
+                            "children": [
+                                {
+                                    "id": "18.1.3.1.1",
+                                    "level": "subsection",
+                                    "title": "Memory<T> vs. Span<T>",
+                                    "parentId": "18.1.3.1",
+                                    "explanation": "**Memory<T>** and ReadOnlyMemory<T> describe the same kind of region as spans but are ordinary structs: an owner object, an offset and a length.\n\nBecause they hold no raw interior reference, they can sit in fields and collections, be captured by lambdas and cross await boundaries.\n\nTo touch the data you ask for **.Span** and work on that within one synchronous stretch.\n\nThe extra flexibility moves lifetime from a compiler rule to a convention. A span cannot outlive its frame.\n\nA Memory<T> can outlive the validity of its buffer, for example when it wraps a pooled array that has been returned.\n\nNothing detects that, and the symptom is one request reading another's data.\n\nEvery API that accepts memory therefore needs an **ownership** answer. The documented guidelines say:\n\n- A synchronous method uses the memory only until it returns.\n- A method returning a Task uses it only until the Task completes, so a fire-and-forget method must copy.\n- A type that takes IMemoryOwner<T> takes over the duty to dispose it, unless it hands it on.\n\nChoosing the parameter type:\n\n- Prefer Span<T> for synchronous processing and accept Memory<T> only when you must store it or await.\n- Accept the ReadOnly form whenever you do not write.\n\nCalling .Span has a small cost, so take it once per synchronous block rather than per element.\n\nMemory<T> can be backed by an array, a string (through AsMemory) or a custom MemoryManager<T> over native or pooled memory.\n\nCode that assumes there is an array behind it is wrong: MemoryMarshal.TryGetArray succeeds only for array-backed memory, so keep a fallback path.\n\nPin() yields a MemoryHandle for native calls and must be disposed.\n\nThe modern Stream methods, ReadAsync(Memory<byte>) and WriteAsync(ReadOnlyMemory<byte>), return ValueTask and avoid allocating when an operation completes synchronously.\n\nAwait each ValueTask **exactly once**, and do not start a second read into the same buffer before the first completes.\n\nFor high-throughput network code, a single Memory<T> is often not enough, because data arrives in pieces.\n\nSystem.IO.Pipelines manages a chain of pooled segments exposed as ReadOnlySequence<T>, and takes care of buffer ownership and back-pressure.\n\nThat is preferable to writing your own resizing buffer. M23 covers networking and I/O.",
+                                    "declarations": [
+                                        {
+                                            "type": "Memory<T>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Stream",
+                                            "namespace": "System.IO",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Task",
+                                            "namespace": "System.Threading.Tasks",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ReadOnlySequence<T>",
+                                            "namespace": "System.Buffers",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "MemoryManager<T>",
+                                            "namespace": "System.Buffers",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "IMemoryOwner<T>",
+                                            "namespace": "System.Buffers",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Span<T>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ReadOnlyMemory<T>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ValueTask",
+                                            "namespace": "System.Threading.Tasks",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "IEnumerable<T>",
+                                            "namespace": "System.Collections.Generic",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "MemoryMarshal",
+                                            "namespace": "System.Runtime.InteropServices",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Memory<T> across an await",
+                                            "language": "csharp",
+                                            "code": "class Program\n{\n    static async Task<int> FillAsync(Memory<byte> buffer)\n    {\n        int written = 0;\n        while (written < buffer.Length)\n        {\n            // Memory<T> survives the await\n            await Task.Yield();\n            Memory<byte> chunk = buffer.Slice(\n                written,\n                Math.Min(4, buffer.Length - written)\n            );\n            // do the work on the Span\n            chunk.Span.Fill((byte)(written / 4 + 1));\n            written += chunk.Length;\n        }\n        return written;\n    }\n\n    static async Task Main()\n    {\n        byte[] storage = new byte[16];\n        int total = await FillAsync(storage.AsMemory());\n        Console.WriteLine(\n            $\"Filled {total} bytes: {Convert.ToHexString(storage)}\"\n        ); // Output 1: Filled 16 bytes: 01010101020202020303030304040404\n    }\n}",
+                                            "expectedOutput": "Filled 16 bytes: 01010101020202020303030304040404",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Getting .Span once at the top of an async method and using it after an await: the compiler stops you; get it again after each await.",
+                                        "Using Memory<T> where Span<T> would do: it adds indirection for no benefit in synchronous code.",
+                                        "Holding a Memory<T> over a pooled array after returning the array to the pool: the memory may be reused by someone else."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write a class LineBuffer that stores a ReadOnlyMemory<char> of text in a field and has a method IEnumerable<ReadOnlyMemory<char>> Lines() that yields each line as a slice (no new strings). Print each line's length and content.",
+                                        "starterCode": "class LineBuffer(string text)\n{\n    private readonly ReadOnlyMemory<char> _text = text.AsMemory();\n\n    public IEnumerable<ReadOnlyMemory<char>> Lines()\n    {\n        // TODO: find '\\n' with _text.Span.IndexOf and yield slices\n        yield break;\n    }\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var buffer = new LineBuffer(\"first line\\nsecond\\nthird one here\");\n        foreach (ReadOnlyMemory<char> line in buffer.Lines())\n            Console.WriteLine($\"{line.Length}: {line}\");\n    }\n}",
+                                        "hints": [
+                                            "Iterators can't hold spans across yield, so store the remaining text as ReadOnlyMemory<char> and call .Span only to search.",
+                                            "ReadOnlyMemory<char>.ToString() returns the characters it covers."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Memory<T> and Span<T> usage guidelines",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/standard/memory-and-spans/memory-t-usage-guidelines",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Memory- and span-related types",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/standard/memory-and-spans/",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "18.1.3.1.2",
+                                    "level": "subsection",
+                                    "title": "ArrayPool<T> and buffer ownership",
+                                    "parentId": "18.1.3.1",
+                                    "explanation": "Allocating a large temporary array per operation is expensive in two ways. It adds allocation pressure, and arrays of 85,000 bytes or more go to the large object heap, which is collected only with generation 2 (M24.L2).\n\n**ArrayPool<T>** lends arrays and takes them back. ArrayPool<T>.Shared is thread safe, keeps buffers cached per thread and per core, and can release them under memory pressure.\n\nRent(n) returns at least n elements, commonly rounded up to a power of two, with whatever the previous user left in it.\n\nSo:\n\n- slice to the length you asked for\n- do not treat Length as your data size\n- clear before use if your logic assumes zeros\n\nThe **ownership rules** are unchecked, and breaking them produces the worst kind of bug. Returning twice can hand one array to two renters at once, and using an array after returning it does the same.\n\nThe result is corrupted data in unrelated requests, far from the faulty code, with no exception.\n\nKeep rent and return in one method with try and finally where possible. Do not return while an asynchronous operation or background task may still write into the buffer.\n\nIn particular, after a timeout or cancellation, make sure the operation has actually finished first.\n\nNot returning an array is only a lost reuse, not a leak: the garbage collector reclaims it. When in doubt on a rare error path, dropping the buffer is safer than returning one that might still be referenced.\n\nPass **clearArray: true** for buffers that held secrets or personal data, and for element types containing references, so that the pool does not keep objects alive.\n\nClearing costs time proportional to the whole array.\n\nAlternatives:\n\n- **MemoryPool<T>.Shared.Rent** returns an IMemoryOwner<T> that you dispose, giving an explicit owner at the price of an allocation for the wrapper.\n- **ArrayBufferWriter<T>** suits growing output.\n- **RecyclableMemoryStream** is a common library choice where a MemoryStream is needed.\n\nPooling is **not automatically faster**. Small short-lived arrays are extremely cheap to allocate.\n\nA custom pool with a large maximum size can hold memory for the life of the process, which in a container looks like a leak.\n\nAdd pooling where a profile shows large or frequent buffers, and measure allocation rate and memory together.",
+                                    "declarations": [
+                                        {
+                                            "type": "ArrayPool<T>",
+                                            "namespace": "System.Buffers",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "MemoryPool<T>",
+                                            "namespace": "System.Buffers",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ArrayBufferWriter<T>",
+                                            "namespace": "System.Buffers",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Renting and returning safely",
+                                            "language": "csharp",
+                                            "code": "using System.Buffers;\n\nclass Program\n{\n    static int Sum(ReadOnlySpan<byte> bytes)\n    {\n        int s = 0;\n        foreach (byte b in bytes)\n            s += b;\n        return s;\n    }\n\n    static void Main()\n    {\n        int needed = 1000;\n        // Rent may return a larger array than requested\n        byte[] buffer = ArrayPool<byte>.Shared.Rent(needed);\n        try\n        {\n            Console.WriteLine(\n                $\"Asked for {needed}, got at least that: {buffer.Length >= needed}\"\n            ); // Output 1: Asked for 1000, got at least that: True\n            // use only what you asked for\n            Span<byte> work = buffer.AsSpan(0, needed);\n            work.Fill(1);\n            Console.WriteLine($\"Sum: {Sum(work)}\"); // Output 2: Sum: 1000\n        }\n        finally\n        {\n            // Return the array even if an exception is thrown\n            ArrayPool<byte>.Shared.Return(buffer, clearArray: true);\n        }\n\n        using (IMemoryOwner<char> owner = MemoryPool<char>.Shared.Rent(64))\n        {\n            // Use only the first 5 chars of the rented memory\n            Span<char> chars = owner.Memory.Span[..5];\n            \"hello\".CopyTo(chars);\n            Console.WriteLine(new string(chars)); // Output 3: hello\n            // disposing returns the memory\n        }\n    }\n}",
+                                            "expectedOutput": "Asked for 1000, got at least that: True\nSum: 1000\nhello",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Using buffer.Length after Rent as if it were the requested size: rented arrays may be larger.",
+                                        "Returning the same array twice, or using it after Return: another caller may receive it and both will corrupt each other's data.",
+                                        "Forgetting clearArray: true for buffers that held passwords or keys: the next renter can read them."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Rewrite the method below so it rents its temporary buffer from ArrayPool<byte>.Shared instead of allocating a new array each call, and returns it in a finally block.",
+                                        "starterCode": "class Program\n{\n    static int Checksum(string text)\n    {\n        // TODO: rent instead\n        byte[] buffer = new byte[\n            System.Text.Encoding.UTF8.GetMaxByteCount(text.Length)\n        ];\n        int written = System.Text.Encoding.UTF8.GetBytes(text, buffer);\n        int sum = 0;\n        for (int i = 0; i < written; i++)\n            sum = (sum * 31 + buffer[i]) & 0xFFFF;\n        return sum;\n    }\n\n    static void Main()\n    {\n        for (int i = 0; i < 3; i++)\n            Console.WriteLine(Checksum(new string('x', 10 + i)));\n    }\n}",
+                                        "hints": [
+                                            "byte[] buffer = ArrayPool<byte>.Shared.Rent(size); try { ... } finally { ArrayPool<byte>.Shared.Return(buffer); }",
+                                            "Loop only to written, never to buffer.Length."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "ArrayPool<T> class (API reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.buffers.arraypool-1",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Memory<T> and Span<T> usage guidelines",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/standard/memory-and-spans/memory-t-usage-guidelines",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Further reading: C# 14 and .NET 10 – Modern Cross-Platform Development Fundamentals (Mark J. Price, Packt), companion repository",
+                                            "url": "https://github.com/markjprice/cs14net10",
+                                            "license": "Book text © Packt; cited for further reading only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

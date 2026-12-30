@@ -1,0 +1,469 @@
+{
+    "level": "module",
+    "introduction": "Coming soon",
+    "id": "19",
+    "parentId": null,
+    "title": "Unsafe Code and Native Interoperability",
+    "children": [
+        {
+            "id": "19.1",
+            "level": "lesson",
+            "title": "Unsafe Code",
+            "goal": "Use pointers and native code when there is no safer way.",
+            "parentId": "19",
+            "introduction": "Coming soon",
+            "children": [
+                {
+                    "id": "19.1.1",
+                    "level": "topic",
+                    "title": "Pointers in C#",
+                    "parentId": "19.1",
+                    "introduction": "Coming soon",
+                    "children": [
+                        {
+                            "id": "19.1.1.1",
+                            "level": "section",
+                            "title": "Enabling and using pointers",
+                            "parentId": "19.1.1",
+                            "children": [
+                                {
+                                    "id": "19.1.1.1.1",
+                                    "level": "subsection",
+                                    "title": "The unsafe context",
+                                    "parentId": "19.1.1.1",
+                                    "explanation": "Safe C# guarantees that code cannot read or write memory it has no reference to: array access is bounds-checked and the garbage collector manages references.\n\n**Unsafe code** gives up that guarantee to work with addresses directly, for native interop, certain high-performance kernels and runtime-level code.\n\nIt does not switch off the garbage collector, and it is not faster by itself.\n\nTo use pointers you set **AllowUnsafeBlocks** in the project and mark a type, member or block with unsafe. Inside it you can:\n\n- declare T* for unmanaged T\n- take addresses with & and dereference with *\n- use -> and do arithmetic\n\nKeep the marked region small and behind a safe API that validates lengths, so a reviewer has one place to audit.\n\nThe failure modes are those of C: an out-of-range write corrupts neighbouring objects or runtime structures, and the crash appears later, somewhere unrelated, often only under load.\n\nTreat such a crash, an AccessViolationException or a fatal execution engine error, as **memory corruption** until proven otherwise.\n\nSpans have removed most reasons to use pointers. They give bounds-checked access to stack, native and managed memory, and the JIT eliminates many of the checks.\n\nMeasure a safe version first; the remaining gap is often small.\n\nC# 15 with .NET 11 has a memory safety **preview** that changes what unsafe means. It is opt-in: LangVersion preview enables the syntax, and the updated-memory-safety-rules feature enables the new rules.\n\nUnder the new rules:\n\n- Declaring a pointer, taking an address, using fixed or applying sizeof no longer needs an unsafe context.\n- Dereferencing, pointer element access and function pointer calls still do.\n- unsafe on a member becomes a contract: callers must themselves be in an unsafe context, so the obligation to check safety is visible along the call chain.\n- There is also an unsafe(expression) form.\n\nIt is a preview and may change, so do not build production policy on its exact rules yet.\n\nThe absence of the unsafe keyword does not prove safety today. APIs in the Unsafe, MemoryMarshal and Marshal classes can violate memory safety from code that compiles without AllowUnsafeBlocks.\n\nSo code review and analyzers have to cover those names too.",
+                                    "declarations": [
+                                        {
+                                            "type": "MemoryMarshal",
+                                            "namespace": "System.Runtime.InteropServices",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Unsafe",
+                                            "namespace": "System.Runtime.CompilerServices",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Marshal",
+                                            "namespace": "System.Runtime.InteropServices",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Pointers to locals",
+                                            "language": "csharp",
+                                            "code": "int value = 42;\n\nunsafe\n{\n    // address of a local (locals don't move)\n    int* p = &value;\n    Console.WriteLine($\"Through the pointer: {*p}\"); // Output 1: Through the pointer: 42\n    // write through the pointer\n    *p = 100;\n    Console.WriteLine(\n        $\"sizeof(long) = {sizeof(long)}, pointer size = {sizeof(nint)}\"\n    ); // Output 2: sizeof(long) = 8, pointer size = 8\n}\n\nConsole.WriteLine($\"value is now {value}\"); // Output 3: value is now 100",
+                                            "expectedOutput": "Through the pointer: 42\nsizeof(long) = 8, pointer size = 8\nvalue is now 100",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Forgetting <AllowUnsafeBlocks>true</AllowUnsafeBlocks>: unsafe code fails to compile with CS0227.",
+                                        "Marking large regions unsafe \"just in case\": keep unsafe blocks as small as possible so they are easy to audit.",
+                                        "Assuming pointer size is always 8 bytes: it is 4 bytes in 32-bit processes. Use sizeof(nint) or IntPtr.Size."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write an unsafe method Swap(int* a, int* b) that swaps two integers through pointers. Call it with the addresses of two local variables and print them before and after.",
+                                        "starterCode": "class Program\n{\n    static unsafe void Swap(int* a, int* b)\n    {\n        // TODO\n    }\n\n    static void Main()\n    {\n        int x = 1,\n            y = 2;\n        Console.WriteLine($\"Before: {x}, {y}\");\n        unsafe\n        {\n            // TODO: call Swap(&x, &y)\n        }\n        Console.WriteLine($\"After: {x}, {y}\");\n    }\n}",
+                                        "hints": [
+                                            "int temp = *a; *a = *b; *b = temp;",
+                                            "In safe code you would write a method with ref parameters instead."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Unsafe code, pointer types, and function pointers",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/unsafe-code",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "unsafe keyword (C# reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/unsafe",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "19.1.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Pointer arithmetic and the fixed statement",
+                                    "parentId": "19.1.1.1",
+                                    "explanation": "The garbage collector moves objects when it compacts the heap and updates managed references as it does so. It cannot update a raw pointer.\n\nThe **fixed statement** **pins** an object for the duration of a block, so that a pointer into an array, string or field stays valid.\n\nWhen the block ends, the pin ends, and any copy of the pointer is dangling even though it may appear to work until the next collection.\n\nThat delayed failure makes these bugs hard to reproduce.\n\nArithmetic is in units of the element:\n\n- p + 1 advances by sizeof(T) bytes.\n- p[i] is *(p + i).\n- Subtracting two pointers gives an element count.\n\nNothing is checked. fixed on an empty or null array yields a null pointer, so code that dereferences without testing the length crashes on the empty case.\n\nA span can be pinned directly with fixed, because span types provide GetPinnableReference.\n\nStrings must be treated as **read-only**. Writing through a char* can change a literal that every part of the program shares, breaking dictionary keys and comparisons in code that never touched the pointer.\n\nUse string.Create to build a string in place.\n\nPinning has a cost to the collector. A pinned object is an obstacle during compaction and can leave the young generation fragmented.\n\nA short pin during a synchronous call is cheap. Pins that last across I/O are not, and fixed cannot span an await anyway.\n\nFor long-lived native buffers, choose memory that does not move:\n\n- **GC.AllocateArray<T>(length, pinned: true)** places the array on the pinned object heap (.NET 5).\n- **NativeMemory.Alloc** gives unmanaged memory that you must free, preferably wrapped in a SafeHandle or a MemoryManager<T>.\n- **GCHandle.Alloc** with Pinned is the older tool and leaks the pin if Free is missed.\n\nA typical production bug passes a fixed pointer to a native function that stores it, for asynchronous I/O or a callback registration, and returns immediately.\n\nThe pin ends at the closing brace, a later collection moves the array, and the native library writes into whatever now lives at the old address.\n\nThe rule is that the **pin must cover** the whole time native code may use the address, not only the duration of the call that hands it over.",
+                                    "declarations": [
+                                        {
+                                            "type": "MemoryManager<T>",
+                                            "namespace": "System.Buffers",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "NativeMemory",
+                                            "namespace": "System.Runtime.InteropServices",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "SafeHandle",
+                                            "namespace": "System.Runtime.InteropServices",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Span<T>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "string",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "GC",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "GCHandle",
+                                            "namespace": "System.Runtime.InteropServices",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Summing an array with pointers",
+                                            "language": "csharp",
+                                            "code": "int[] numbers = Enumerable.Range(1, 10).ToArray();\n\nunsafe\n{\n    // pin the array while we hold the pointer\n    fixed (int* start = numbers)\n    {\n        int sum = 0;\n        for (int* p = start, end = start + numbers.Length; p < end; p++)\n            sum += *p;\n        Console.WriteLine($\"Sum via pointers: {sum}\"); // Output 1: Sum via pointers: 55\n        Console.WriteLine($\"Third element via indexing: {start[2]}\"); // Output 2: Third element via indexing: 3\n    }\n\n    fixed (char* c = \"pinned\")\n        Console.WriteLine($\"First char of a pinned string: {*c}\"); // Output 3: First char of a pinned string: p\n}",
+                                            "expectedOutput": "Sum via pointers: 55\nThird element via indexing: 3\nFirst char of a pinned string: p",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Reading or writing past the end of a pinned array: there are no bounds checks, so you silently corrupt memory.",
+                                        "Keeping a pointer obtained in a fixed block after the block ends: the object may move and the pointer becomes invalid.",
+                                        "Writing through a pointer to a pinned string: strings are immutable and may be interned and shared."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write an unsafe method void Scale(float[] values, float factor) that pins the array and multiplies each element in place using pointer arithmetic. Then write the same method safely with a Span<float> and compare the results.",
+                                        "starterCode": "class Program\n{\n    static unsafe void ScaleUnsafe(float[] values, float factor)\n    {\n        // TODO: fixed (float* p = values) { ... }\n    }\n\n    static void ScaleSafe(Span<float> values, float factor)\n    {\n        // TODO\n    }\n\n    static void Main()\n    {\n        float[] a = [1f, 2f, 3f];\n        float[] b = [1f, 2f, 3f];\n        ScaleUnsafe(a, 2.5f);\n        ScaleSafe(b, 2.5f);\n        Console.WriteLine($\"{string.Join(\",\", a)} | {string.Join(\",\", b)}\");\n    }\n}",
+                                        "hints": [
+                                            "for (int i = 0; i < values.Length; i++) p[i] *= factor;",
+                                            "The span version is just as fast in practice and needs no unsafe context."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "fixed statement (C# reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/fixed",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Pointer-related operators (C# reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/pointer-related-operators",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "19.1.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Fixed-size buffers and struct layout",
+                                    "parentId": "19.1.1.1",
+                                    "explanation": "Native structures often contain arrays inline, such as a fixed 16-byte identifier inside a packet header. An ordinary C# array field would be a reference to a separate object, so the layout would not match.\n\nA **fixed-size buffer**, public fixed byte Name[32] in an unsafe struct, stores the elements inside the struct.\n\nIt is limited to primitive element types, and indexing it is not bounds-checked: writing element 32 silently overwrites whatever follows.\n\n**InlineArray** (C# 12, .NET 8) is the safe replacement. A struct with one field and [InlineArray(32)] gets 32 elements stored inline.\n\nIt works with any element type including references, converts to a span and is bounds-checked.\n\nIts drawback is that you declare a type per length. Calling Equals or GetHashCode on one throws NotSupportedException and ToString shows only the type name, so compare through spans.\n\n**Layout is a contract**:\n\n- For structs, C# defaults to sequential layout, with padding inserted to align fields, and reordering fields can change the size.\n- **Pack = 1** removes padding to match a packed wire or file format, but misaligned fields are slower and can fault on some architectures when accessed through pointers.\n- **LayoutKind.Explicit** with FieldOffset builds unions and exact offsets, and overlapping a reference field with a non-reference is rejected by the runtime.\n- The runtime is free to reorder the fields of classes, and of structs that contain references.\n\nLayout also does not handle **byte order**. Reading a network header by reinterpreting bytes as a struct gives wrong numbers on a little-endian machine when the protocol is big-endian.\n\nBinaryPrimitives.ReadUInt32BigEndian and friends state the order explicitly and are usually clearer than overlaying structs.\n\nVerify sizes and offsets in a test with Unsafe.SizeOf<T>() or, for the marshaled form, Marshal.SizeOf<T>() and Marshal.OffsetOf.\n\nThe two can differ: bool is one byte in managed memory but a 4-byte BOOL in default Win32 marshaling, and char may marshal as one byte or two.\n\nTest on every architecture you ship, since pointer-sized fields make 32-bit and 64-bit layouts differ.\n\nWhen a mismatch exists, native code does not complain; it reads the wrong field, and the error shows up as impossible values long after the call.",
+                                    "declarations": [
+                                        {
+                                            "type": "StructLayoutAttribute",
+                                            "namespace": "System.Runtime.InteropServices",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "LayoutKind",
+                                            "namespace": "System.Runtime.InteropServices",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "InlineArrayAttribute",
+                                            "namespace": "System.Runtime.CompilerServices",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "BinaryPrimitives",
+                                            "namespace": "System.Buffers.Binary",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "A fixed buffer and the safe inline array alternative",
+                                            "language": "csharp",
+                                            "code": "using System.Runtime.CompilerServices;\nusing System.Runtime.InteropServices;\n\n[StructLayout(LayoutKind.Sequential, Pack = 1)]\nunsafe struct PacketHeader\n{\n    public int Id;\n    // stored inline, like a C array\n    public fixed byte Tag[4];\n}\n\n[StructLayout(LayoutKind.Sequential, Pack = 1)]\nstruct SafeHeader\n{\n    public int Id;\n    public Tag4 Tag;\n}\n\n// The runtime repeats _element0 four times\n[InlineArray(4)]\nstruct Tag4\n{\n    private byte _element0;\n}\n\nclass Program\n{\n    static void Main()\n    {\n        unsafe\n        {\n            var header = new PacketHeader { Id = 7 };\n            for (int i = 0; i < 4; i++)\n                header.Tag[i] = (byte)('A' + i);\n            Console.WriteLine(\n                $\"Fixed buffer struct: {sizeof(PacketHeader)} bytes, tag starts with {(char)header.Tag[0]}\"\n            ); // Output 1: Fixed buffer struct: 8 bytes, tag starts with A\n        }\n\n        // The same layout without unsafe code\n        var safe = new SafeHeader { Id = 7 };\n        // an inline array converts to a span\n        Span<byte> tag = safe.Tag;\n        \"ABCD\"u8.CopyTo(tag);\n        Console.WriteLine(\n            $\"Inline array struct: {Unsafe.SizeOf<SafeHeader>()} bytes, tag {System.Text.Encoding.ASCII.GetString(tag)}\"\n        ); // Output 2: Inline array struct: 8 bytes, tag ABCD\n    }\n}",
+                                            "expectedOutput": "Fixed buffer struct: 8 bytes, tag starts with A\nInline array struct: 8 bytes, tag ABCD",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Assuming C# struct layout matches a native struct without checking packing and field types: use StructLayout and verify sizes.",
+                                        "Using fixed-size buffers in new code that doesn't need unsafe: [InlineArray] gives the same layout safely.",
+                                        "Confusing sizeof/Unsafe.SizeOf with Marshal.SizeOf: marshaling can change sizes for bool, char and strings."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Define an inline array type Buffer16 of 16 bytes and a struct Message with an int Length field and a Buffer16 Payload. Write a method that copies up to 16 bytes of a string's UTF-8 encoding into the payload, sets Length, and another that decodes it back to a string.",
+                                        "starterCode": "using System.Runtime.CompilerServices;\nusing System.Text;\n\n// TODO: [InlineArray(16)] struct Buffer16 { private byte _b; }\nstruct Message\n{\n    public int Length;\n    // TODO: public Buffer16 Payload;\n}\n\nclass Program\n{\n    static Message Pack(string text)\n    {\n        var m = new Message();\n        // TODO: encode into m.Payload (as a span) and set m.Length\n        return m;\n    }\n\n    // TODO: decode m.Payload[..m.Length]\n    static string Unpack(Message m) => \"\";\n\n    static void Main()\n    {\n        var msg = Pack(\"hello inline\");\n        Console.WriteLine($\"{msg.Length} bytes: {Unpack(msg)}\");\n    }\n}",
+                                        "hints": [
+                                            "Span<byte> payload = m.Payload; then m.Length = Encoding.UTF8.GetBytes(text.AsSpan(0, Math.Min(text.Length, 16)), payload);",
+                                            "Encoding.UTF8.GetString(((ReadOnlySpan<byte>)m.Payload)[..m.Length]) decodes it."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Fixed-size buffers",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/unsafe-code#fixed-size-buffers",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Inline arrays (C# reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/struct#inline-arrays",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "19.1.2",
+                    "level": "topic",
+                    "title": "Interop and Safer Alternatives",
+                    "parentId": "19.1",
+                    "introduction": "Coming soon",
+                    "children": [
+                        {
+                            "id": "19.1.2.1",
+                            "level": "section",
+                            "title": "Calling native code",
+                            "parentId": "19.1.2",
+                            "children": [
+                                {
+                                    "id": "19.1.2.1.1",
+                                    "level": "subsection",
+                                    "title": "P/Invoke and LibraryImport",
+                                    "parentId": "19.1.2.1",
+                                    "explanation": "**Platform Invoke** calls functions exported by native libraries. DllImport creates the marshaling code at run time.\n\n**LibraryImport** (.NET 7) is a source generator that writes it at compile time, so it is visible and debuggable, avoids run-time code generation and works with Native AOT.\n\nIts methods must be static partial, and the project needs AllowUnsafeBlocks because the generated code uses pointers.\n\nThe signature is an **unchecked promise**. The runtime cannot know the native function's real parameters, so a wrong size corrupts the stack or returns garbage, sometimes on one platform only.\n\n- Map C long carefully with CLong, since it is 32 bits on 64-bit Windows and 64 bits on 64-bit Linux.\n- Use nint for size_t and pointers.\n- Blittable types pass without conversion; strings need StringMarshalling stated; bool needs an explicit MarshalAs.\n- When reading errors, set SetLastError = true and call Marshal.GetLastPInvokeError() immediately, and only after the function reports failure.\n\nLifetimes are where leaks and crashes come from. Wrap native handles in a **SafeHandle** subclass instead of IntPtr.\n\nIt releases the handle even on exceptions, and the marshaler keeps it alive during the call, preventing another thread or the finalizer from closing it mid-use.\n\nA string returned by a native function has an owner too. If the library allocated it, you must free it with that library's function.\n\nSo return nint and convert explicitly rather than letting the default marshaler guess.\n\nCallbacks need care:\n\n- A delegate passed to native code must be referenced from managed code for as long as native code can call it, or it is collected and the next callback crashes.\n- UnmanagedCallersOnly with a function pointer (M19.L1.T2.S1.s2) avoids that problem.\n- In either form an exception must not escape into native code, so catch everything in the callback.\n\nLibrary resolution differs by platform: names, suffixes and search paths. NativeLibrary.SetDllImportResolver centralizes the rules, and NuGet packages carry native binaries under runtimes/<rid>/native.\n\nA service that works on a developer's machine and fails in a container with DllNotFoundException usually misses the library or one of its own dependencies.\n\nCheck with ldd, and note that musl-based images need musl builds.\n\nKeep all declarations in one internal class behind a managed interface that tests can replace.",
+                                    "declarations": [
+                                        {
+                                            "type": "LibraryImportAttribute",
+                                            "namespace": "System.Runtime.InteropServices",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "DllImportAttribute",
+                                            "namespace": "System.Runtime.InteropServices",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "NativeLibrary",
+                                            "namespace": "System.Runtime.InteropServices",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "SafeHandle",
+                                            "namespace": "System.Runtime.InteropServices",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Marshal",
+                                            "namespace": "System.Runtime.InteropServices",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Calling libc on Linux and macOS, or kernel32 on Windows",
+                                            "language": "csharp",
+                                            "code": "using System.Runtime.InteropServices;\n\nstatic partial class Native\n{\n    [LibraryImport(\"libc\")]\n    internal static partial int getpid();\n\n    [LibraryImport(\"kernel32.dll\")]\n    internal static partial uint GetCurrentProcessId();\n\n    [LibraryImport(\"libc\", StringMarshalling = StringMarshalling.Utf8)]\n    // a string argument marshaled as UTF-8\n    internal static partial nint strlen(string s);\n}\n\nclass Program\n{\n    static void Main()\n    {\n        if (OperatingSystem.IsWindows())\n            Console.WriteLine(\n                $\"Process id (Win32): {Native.GetCurrentProcessId()}\"\n            );\n        else\n            Console.WriteLine($\"Process id (libc): {Native.getpid()}\");\n\n        Console.WriteLine(\n            $\"Same as Environment.ProcessId: {Environment.ProcessId}\"\n        );\n    }\n}",
+                                            "runnable": false
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Declaring native signatures with the wrong types (int for a pointer-sized value, for example): it works on one platform and crashes on another. Use nint for pointer-sized values.",
+                                        "Forgetting the string encoding: native APIs expect UTF-8, UTF-16 or ANSI, and mismatches corrupt text.",
+                                        "Using DllImport in new code meant for Native AOT: LibraryImport generates the marshaling at compile time."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Declare a LibraryImport for the libc function abs(int) (on Windows use \"msvcrt\"). Call it with -42 and print the result. Guard the call with OperatingSystem checks so the program picks the right library.",
+                                        "starterCode": "using System.Runtime.InteropServices;\n\nstatic partial class NativeUnix\n{\n    // TODO: [LibraryImport(\"libc\")] internal static partial int abs(int value);\n    internal static int abs(int value) => throw new NotImplementedException();\n}\n\nstatic partial class NativeWin\n{\n    // TODO: [LibraryImport(\"msvcrt\")] internal static partial int abs(int value);\n    internal static int abs(int value) => throw new NotImplementedException();\n}\n\nclass Program\n{\n    static void Main()\n    {\n        int result = OperatingSystem.IsWindows()\n            ? NativeWin.abs(-42)\n            : NativeUnix.abs(-42);\n        Console.WriteLine(result);\n    }\n}",
+                                        "hints": [
+                                            "Replace each placeholder method with the partial declaration.",
+                                            "LibraryImport requires the containing class and the method to be partial."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Platform Invoke (P/Invoke)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/standard/native-interop/pinvoke",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "P/Invoke source generation",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/standard/native-interop/pinvoke-source-generation",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "19.1.2.1.2",
+                                    "level": "subsection",
+                                    "title": "Function pointers",
+                                    "parentId": "19.1.2.1",
+                                    "explanation": "A **function pointer**, written delegate*<int, int, int> (C# 9), holds the address of a method with a known signature, with the return type last. Calling it compiles to the **calli** instruction.\n\nUnlike a delegate it is not an object: there is no allocation, no invocation list and no target instance, so it can point only to static methods and cannot close over state.\n\nThere are two kinds:\n\n- A **managed** function pointer points to a .NET method taken with &.\n- An **unmanaged** one, delegate* unmanaged<...>, uses a native calling convention, given explicitly as unmanaged[Cdecl] or similar or left to the platform default.\n\nNative addresses come from NativeLibrary.GetExport or from a native table of functions, which is how bindings for graphics or plug-in APIs work.\n\nTo let native code call into C#, mark a static method **UnmanagedCallersOnly** and take its address. Such a method:\n\n- cannot be called from managed code\n- accepts only blittable parameters\n- cannot be generic or in a generic class\n- must not let an exception escape, which would terminate the process\n\nState travels through the usual C convention of a void* user data argument:\n\n1. Allocate a GCHandle for the object.\n2. Pass GCHandle.ToIntPtr.\n3. Recover it inside the callback.\n4. Free it after the callback is unregistered.\n\nForgetting the free leaks the object; freeing too early makes the next callback read a dead handle.\n\nThe compiler checks your calls against the pointer's declared signature, but nothing verifies that the address really has that signature.\n\nA wrong return type or calling convention corrupts registers or the stack. A function pointer obtained from a library also becomes invalid when that library is unloaded with NativeLibrary.Free.\n\nCompared with delegates, the speed advantage in managed code is modest, since delegate calls are well optimized and can even be inlined by dynamic PGO, which calli is not.\n\nSo **delegates remain** the right tool for application code: they capture state, are memory safe and work without AllowUnsafeBlocks.\n\nChoose function pointers for interop boundaries, especially under Native AOT, where UnmanagedCallersOnly methods can be exported as native entry points.\n\nThey also suit low-level dispatch tables where a profile justifies giving up safety.\n\nUnder the C# 15 memory safety preview, invoking a function pointer still requires an unsafe context.",
+                                    "declarations": [
+                                        {
+                                            "type": "GCHandle",
+                                            "namespace": "System.Runtime.InteropServices",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Managed function pointers vs. delegates",
+                                            "language": "csharp",
+                                            "code": "class Program\n{\n    static int Add(int a, int b) => a + b;\n\n    static int Multiply(int a, int b) => a * b;\n\n    static int Square(int x) => x * x;\n\n    static unsafe int[] Apply(int[] values, delegate* <int, int> f)\n    {\n        var result = new int[values.Length];\n        for (int i = 0; i < values.Length; i++)\n            result[i] = f(values[i]);\n        return result;\n    }\n\n    static void Main()\n    {\n        unsafe\n        {\n            delegate* <int, int, int> op = &Add;\n            Console.WriteLine($\"Function pointer: {op(2, 3)}\"); // Output 1: Function pointer: 5\n\n            op = &Multiply;\n            Console.WriteLine($\"Switched target: {op(2, 3)}\"); // Output 2: Switched target: 6\n\n            Console.WriteLine(\n                $\"Apply to array: {string.Join(\",\", Apply([1, 2, 3], &Square))}\"\n            ); // Output 3: Apply to array: 1,4,9\n        }\n\n        // the usual, safe way\n        Func<int, int, int> asDelegate = Add;\n        Console.WriteLine($\"Delegate: {asDelegate(2, 3)}\"); // Output 4: Delegate: 5\n    }\n}",
+                                            "expectedOutput": "Function pointer: 5\nSwitched target: 6\nApply to array: 1,4,9\nDelegate: 5",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Using function pointers in ordinary application code: delegates are safer and nearly as fast.",
+                                        "Taking the address of an instance method or lambda: only static methods can be targeted.",
+                                        "Calling an unmanaged function pointer with a mismatched signature or calling convention: it corrupts the stack."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write an unsafe method Fold(int[] values, int seed, delegate*<int, int, int> combine) that folds the array with the function pointer. Use it with &Add to compute a sum and with &Max to find the maximum.",
+                                        "starterCode": "class Program\n{\n    static int Add(int a, int b) => a + b;\n\n    static int Max(int a, int b) => a > b ? a : b;\n\n    static unsafe int Fold(\n        int[] values,\n        int seed,\n        delegate* <int, int, int> combine\n    )\n    {\n        // TODO\n        return seed;\n    }\n\n    static void Main()\n    {\n        int[] data = [4, 9, 2, 7];\n        unsafe\n        {\n            // TODO: Console.WriteLine(Fold(data, 0, &Add));\n            // TODO: Console.WriteLine(Fold(data, int.MinValue, &Max));\n        }\n    }\n}",
+                                        "hints": [
+                                            "int acc = seed; foreach (int v in values) acc = combine(acc, v); return acc;",
+                                            "Expected: 22 and 9."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Function pointers",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/unsafe-code#function-pointers",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Unsafe code, pointer types, and function pointers",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/unsafe-code",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "19.1.2.2",
+                            "level": "section",
+                            "title": "Safe alternatives",
+                            "parentId": "19.1.2",
+                            "children": [
+                                {
+                                    "id": "19.1.2.2.1",
+                                    "level": "subsection",
+                                    "title": "MemoryMarshal, Unsafe and when to avoid pointers",
+                                    "parentId": "19.1.2.2",
+                                    "explanation": "Between pure safe code and raw pointers lies a set of APIs that manipulate managed references.\n\n**MemoryMarshal** reinterprets spans:\n\n- Cast<byte, uint> views a byte buffer as integers without copying, and AsBytes goes the other way.\n- Read and TryRead copy a struct out of bytes.\n- GetReference exposes the first element by ref.\n\nThe **Unsafe class** goes lower, with Add, As, ReadUnaligned and SkipInit on refs.\n\nNone of these requires the unsafe keyword, yet several can corrupt memory just as a pointer can. The word \"safe\" in this topic means GC-tracked, **not checked**.\n\nWhat remains safer than pointers is that managed references stay valid when objects move, so no pinning is needed. Many **MemoryMarshal** methods also still check lengths and reject types containing references.\n\nWhat is not checked is meaning:\n\n- Cast truncates a trailing partial element silently: seven bytes cast to uint give a span of one.\n- It assumes the machine's byte order.\n- It may produce misaligned access, which works on x64 but can be slow or fail elsewhere.\n- Unsafe.As can reinterpret one reference type as another without any type check, which breaks the type system and can crash the runtime.\n- Unsafe.Add moves a reference past the end with no bounds check at all.\n\nUnsafe.Add is used to remove checks in hot loops, but the JIT already removes many of them, especially when looping to span.Length, and .NET 11 removes more.\n\nMeasure with a disassembly or benchmark before trading safety for it.\n\nPrefer a **ladder of options**:\n\n1. Ordinary span operations and built-ins such as BinaryPrimitives for endian-aware reads, BitConverter, and Vector types for SIMD (M24.L3). These are often vectorized already.\n2. MemoryMarshal for a well-defined reinterpretation of unmanaged types, with a length check and a test.\n3. Unsafe or pointers, only for a measured hot spot, inside one small type with a safe surface.\n\nTest such code with edge lengths: zero, one, one less than a vector and one more.\n\nOff-by-one errors in the tail loop are the usual defect and often read adjacent data instead of failing.\n\nIn review, search for these type names as carefully as for unsafe: a team rule that bans unsafe blocks but allows unrestricted Unsafe calls has not actually reduced its risk.",
+                                    "declarations": [
+                                        {
+                                            "type": "MemoryMarshal",
+                                            "namespace": "System.Runtime.InteropServices",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Unsafe",
+                                            "namespace": "System.Runtime.CompilerServices",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Vector",
+                                            "namespace": "System.Numerics",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "BinaryPrimitives",
+                                            "namespace": "System.Buffers.Binary",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "BitConverter",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ReadOnlySpan<T>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Reinterpreting memory without pointers",
+                                            "language": "csharp",
+                                            "code": "using System.Runtime.InteropServices;\n\nrecord struct Point(int X, int Y);\n\nclass Program\n{\n    static void Main()\n    {\n        byte[] raw = [1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0];\n\n        // no copy (little-endian layout)\n        ReadOnlySpan<int> ints = MemoryMarshal.Cast<byte, int>(raw);\n        Console.WriteLine($\"As ints: {string.Join(\",\", ints.ToArray())}\"); // Output 1: As ints: 1,2,3\n\n        // read a struct from bytes\n        var point = MemoryMarshal.Read<Point>(raw.AsSpan(4));\n        Console.WriteLine($\"Point from bytes: ({point.X}, {point.Y})\"); // Output 2: Point from bytes: (2, 3)\n\n        Span<Point> points = [new Point(5, 6)];\n        Console.WriteLine(\n            $\"Point as bytes: {Convert.ToHexString(MemoryMarshal.AsBytes(points))}\"\n        ); // Output 3: Point as bytes: 0500000006000000\n\n        // Vectorized span helpers often beat hand-written loops.\n        byte[] haystack = new byte[100_000];\n        haystack[^1] = 42;\n        Console.WriteLine(\n            $\"IndexOf found the value at {haystack.AsSpan().IndexOf((byte)42)}\"\n        ); // Output 4: IndexOf found the value at 99999\n    }\n}",
+                                            "expectedOutput": "As ints: 1,2,3\nPoint from bytes: (2, 3)\nPoint as bytes: 0500000006000000\nIndexOf found the value at 99999",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Assuming MemoryMarshal.Cast results are portable across machines: they depend on the CPU's byte order. Use BinaryPrimitives for file and network formats.",
+                                        "Treating the Unsafe class as safe because it needs no unsafe keyword: it can still corrupt memory.",
+                                        "Rewriting span code with pointers for speed without measuring: span loops are already heavily optimized."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Given a byte[] of 16 bytes, use MemoryMarshal.Cast to view it as a ReadOnlySpan<uint> and print the four values in hex. Then compute the same values with BinaryPrimitives.ReadUInt32LittleEndian on slices and confirm they match.",
+                                        "starterCode": "using System.Buffers.Binary;\nusing System.Runtime.InteropServices;\n\nbyte[] bytes = Enumerable.Range(1, 16).Select(i => (byte)i).ToArray();\n\n// TODO: MemoryMarshal.Cast<byte, uint>(bytes) and print each value with :X8\n// TODO: BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(i * 4)) for i = 0..3",
+                                        "hints": [
+                                            "The first value is 0x04030201 on little-endian machines.",
+                                            "BinaryPrimitives gives the same answer on every machine; Cast depends on the CPU's byte order."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "MemoryMarshal class (API reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.runtime.interopservices.memorymarshal",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Unsafe class (API reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.runtime.compilerservices.unsafe",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Unsafe code, pointer types, and function pointers",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/unsafe-code",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Further reading: C# 14 and .NET 10 – Modern Cross-Platform Development Fundamentals (Mark J. Price, Packt), companion repository",
+                                            "url": "https://github.com/markjprice/cs14net10",
+                                            "license": "Book text © Packt; cited for further reading only"
+                                        },
+                                        {
+                                            "name": "Unsafe code best practices",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/standard/unsafe-code/best-practices",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

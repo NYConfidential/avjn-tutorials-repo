@@ -1,0 +1,1516 @@
+{
+    "id": "17",
+    "level": "module",
+    "title": "Reflection and Attributes",
+    "parentId": null,
+    "introduction": "Coming soon",
+    "children": [
+        {
+            "id": "17.1",
+            "level": "lesson",
+            "title": "Reflection",
+            "goal": "Inspect and use types at run time, and weigh the cost.",
+            "parentId": "17",
+            "introduction": "Coming soon",
+            "children": [
+                {
+                    "id": "17.1.1",
+                    "level": "topic",
+                    "title": "Inspecting Types",
+                    "parentId": "17.1",
+                    "introduction": "Coming soon",
+                    "children": [
+                        {
+                            "id": "17.1.1.1",
+                            "level": "section",
+                            "title": "Type objects",
+                            "parentId": "17.1.1",
+                            "children": [
+                                {
+                                    "id": "17.1.1.1.1",
+                                    "level": "subsection",
+                                    "title": "Getting a Type",
+                                    "parentId": "17.1.1.1",
+                                    "explanation": "Every .NET assembly carries **metadata** describing its types: names, members, attributes, base types and generic parameters.\n\n**Reflection** is the API that reads it at run time and can also create objects and call members from it.\n\nThe entry point is **System.Type**. The runtime hands out one Type object per loaded type, so reference equality and == are both valid ways to compare two types.\n\nYou reach a Type in **three ways**, and they answer different questions:\n\n- **typeof(X)** is resolved by the compiler, costs almost nothing and names a type you can see in source.\n- **obj.GetType()** returns the exact run-time type of an instance, which may be more derived than the declared type. It is never a Nullable<T> because boxing a nullable value boxes the underlying value.\n- **Type.GetType(string)** looks a name up at run time.\n\nThat third form is where production bugs live:\n\n- A bare namespace-qualified name is searched only in the calling assembly and in the core library.\n- For anything else you need an assembly-qualified name, \"Namespace.Type, AssemblyName\", and for generics each type argument needs its own brackets.\n- The method returns null for a missing type unless you pass throwOnError: true, and it can still throw for a malformed name or a broken dependency.\n\nA name stored in a database or a message also breaks when a class is renamed or moved to another assembly.\n\nSo persisted type names need a mapping you control: a stable string such as \"order-created/v2\" looked up in a dictionary.\n\nThe same mapping is a security control. Resolving a type named by untrusted input lets the sender choose which constructor or static initializer runs, which is the root of many deserialization attacks (M27 covers this).\n\n.NET 9 added System.Reflection.Metadata.TypeName, a parser that splits a type name into its parts without loading anything, so you can check it against an allow list first.\n\nComparisons deserve care too:\n\n- obj.GetType() == typeof(Animal) asks for exactly Animal, while obj is Animal also accepts subclasses.\n- A dynamic proxy or a test double usually derives from the real class, so exact-type checks fail on it.\n- Two assemblies with the same name loaded in different AssemblyLoadContexts produce two different Type objects for the \"same\" class. That explains the confusing plug-in error that says type X cannot be cast to type X (see M24.L1).",
+                                    "declarations": [
+                                        {
+                                            "type": "Type",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Nullable<T>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Dictionary<TKey, TValue>",
+                                            "namespace": "System.Collections.Generic",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Three ways to get a Type",
+                                            "language": "csharp",
+                                            "code": "class Animal;\n\nclass Dog : Animal;\n\nclass Program\n{\n    static void Main()\n    {\n        object value = new List<string> { \"a\" };\n\n        Type fromTypeof = typeof(List<string>);\n        Type fromInstance = value.GetType();\n        Type? fromName = Type.GetType(\n            \"System.Collections.Generic.List`1[[System.String]]\"\n        );\n\n        Console.WriteLine(\n            $\"Same Type object: {fromTypeof == fromInstance && fromInstance == fromName}\"\n        ); // Output 1: Same Type object: True\n        Console.WriteLine(\n            $\"Name: {fromTypeof.Name}, generic: {fromTypeof.IsGenericType}\"\n        ); // Output 2: Name: List`1, generic: True\n        Console.WriteLine($\"Base type: {fromTypeof.BaseType!.Name}\"); // Output 3: Base type: Object\n        Console.WriteLine(\n            $\"Implements IEnumerable<string>: {fromTypeof.IsAssignableTo(typeof(IEnumerable<string>))}\"\n        ); // Output 4: Implements IEnumerable<string>: True\n\n        Animal pet = new Dog();\n        Console.WriteLine(\n            $\"Declared: {typeof(Animal).Name}, runtime: {pet.GetType().Name}\"\n        ); // Output 5: Declared: Animal, runtime: Dog\n    }\n}",
+                                            "expectedOutput": "Same Type object: True\nName: List`1, generic: True\nBase type: Object\nImplements IEnumerable<string>: True\nDeclared: Animal, runtime: Dog",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Calling Type.GetType with only a simple name for a type in another assembly: it returns null. Include the namespace and assembly name.",
+                                        "Comparing types by Name: different namespaces can share a name. Compare Type objects or FullName.",
+                                        "Confusing typeof(T) (compile-time) with obj.GetType() (runtime): they differ for derived types."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write a method Describe(object o) that prints the object's runtime type name, whether it is a value type, its base type and the names of all interfaces it implements, sorted. Call it with an int, a string and a Dictionary<string, int>.",
+                                        "starterCode": "class Program\n{\n    static void Describe(object o)\n    {\n        Type t = o.GetType();\n        // TODO: print t.Name, t.IsValueType, t.BaseType?.Name and sorted interface names\n    }\n\n    static void Main()\n    {\n        Describe(42);\n        Describe(\"hello\");\n        Describe(new Dictionary<string, int>());\n    }\n}",
+                                        "hints": [
+                                            "string.Join(\", \", t.GetInterfaces().Select(i => i.Name).Order())",
+                                            "int's base type is ValueType; string's is Object."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Reflection in .NET",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/reflection/overview",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Type class (API reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.type",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Viewing type information",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/reflection/viewing-type-information",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "17.1.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Members and BindingFlags",
+                                    "parentId": "17.1.1.1",
+                                    "explanation": "A Type describes its members through GetProperties, GetFields, GetMethods, GetConstructors, GetEvents and their singular forms.\n\nEach returns a **MemberInfo** subclass that carries the name, signature and modifiers, plus the operations to read, write or invoke it.\n\nWith no flags you get public members only, both instance and static, with inherited instance members included.\n\n**BindingFlags** replaces that default rather than adding to it, which is why the flags must say both halves: Instance or Static, and Public or NonPublic.\n\nLeaving one half out yields an empty result, with no exception to tell you why.\n\n- **DeclaredOnly** restricts the search to the type itself.\n- **FlattenHierarchy** is needed to see public and protected static members declared on base classes.\n\nPrivate members of a base class are never returned through a derived type, so walking private state means looping over BaseType yourself.\n\nThe singular methods fail differently:\n\n- GetMethod(\"Name\") returns null when nothing matches and throws AmbiguousMatchException when several overloads do.\n- GetProperty can throw the same exception when a derived class hides a property with new and a different type, a case that serializers meet in real code.\n\nPass parameter types, or DeclaredOnly, to make the choice explicit.\n\nDo not treat the returned **order** as meaningful. GetMethods, GetProperties and similar calls do not guarantee declaration order.\n\nSo code that builds a column list, a hash input or a binary layout from that order can change behaviour after a harmless refactoring or a runtime update.\n\nSort by name, or order by an explicit attribute value.\n\nReflection also sees what the compiler generates:\n\n- backing fields with names like <Owner>k__BackingField\n- property accessors named get_X and set_X\n- record members such as EqualityContract\n- closures\n\nFilter with IsSpecialName or check for **CompilerGeneratedAttribute** when you list members for people or for serialization.\n\nFinally, **visibility** is not a security wall. Reflection with NonPublic reads private state of any type in the process.\n\nThe practical cost is coupling: a private field in a library is free to change in a patch release.\n\nIf you truly must depend on one:\n\n- isolate the access in one class\n- fail loudly at startup when the member is missing\n- add a test that runs against every package upgrade\n\nWhen the target member is known at compile time, UnsafeAccessor (M17.L1.T4) is the cheaper route.",
+                                    "declarations": [
+                                        {
+                                            "type": "Type",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "BindingFlags",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "MemberInfo",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "CompilerGeneratedAttribute",
+                                            "namespace": "System.Runtime.CompilerServices",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Listing members with BindingFlags",
+                                            "language": "csharp",
+                                            "code": "using System.Reflection;\n\nclass Account\n{\n    private decimal _balance;\n    private readonly List<string> _log = new();\n    public string Owner { get; set; } = \"\";\n    public decimal Balance => _balance;\n\n    public void Deposit(decimal amount)\n    {\n        _balance += amount;\n        _log.Add($\"+{amount}\");\n    }\n}\n\nclass Program\n{\n    static void Main()\n    {\n        Type t = typeof(Account);\n\n        // GetProperties() with no flags returns public members only\n        Console.WriteLine(\n            \"Public properties: \"\n                + string.Join(\n                    \", \",\n                    t.GetProperties()\n                        .Select(p => $\"{p.Name}:{p.PropertyType.Name}\")\n                )\n        ); // Output 1: Public properties: Owner:String, Balance:Decimal\n\n        // NonPublic finds private fields, including backing fields\n        var privateFields = t.GetFields(\n            BindingFlags.Instance\n                | BindingFlags.NonPublic\n                | BindingFlags.DeclaredOnly\n        );\n        Console.WriteLine(\n            \"Private fields: \"\n                + string.Join(\", \", privateFields.Select(f => f.Name))\n        ); // Output 2: Private fields: _balance, _log, <Owner>k__BackingField\n\n        var declaredMethods = t.GetMethods(\n                BindingFlags.Instance\n                    | BindingFlags.Public\n                    | BindingFlags.DeclaredOnly\n            )\n            // skip property accessors\n            .Where(m => !m.IsSpecialName);\n        Console.WriteLine(\n            \"Declared public methods: \"\n                + string.Join(\", \", declaredMethods.Select(m => m.Name))\n        ); // Output 3: Declared public methods: Deposit\n\n        // Without Instance or Static, nothing matches\n        Console.WriteLine(\n            $\"Flags without Instance/Static: {t.GetMethods(BindingFlags.Public).Length} methods\"\n        ); // Output 4: Flags without Instance/Static: 0 methods\n    }\n}",
+                                            "expectedOutput": "Public properties: Owner:String, Balance:Decimal\nPrivate fields: _balance, _log, <Owner>k__BackingField\nDeclared public methods: Deposit\nFlags without Instance/Static: 0 methods",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Passing BindingFlags.NonPublic alone: without Instance or Static, the result is empty.",
+                                        "Expecting GetMethods to return only \"real\" methods: property getters and setters (get_X, set_X) and inherited object methods appear too.",
+                                        "Depending on compiler-generated names such as <Owner>k__BackingField: they are implementation details."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write a method PrintPublicApi(Type t) that prints each public declared constructor (with parameter types), property (with type) and method (with return type), excluding property accessors. Run it on typeof(Version) and count the members printed.",
+                                        "starterCode": "using System.Reflection;\n\nclass Program\n{\n    static void PrintPublicApi(Type t)\n    {\n        const BindingFlags flags =\n            BindingFlags.Public\n            | BindingFlags.Instance\n            | BindingFlags.DeclaredOnly;\n        // TODO: constructors, properties and methods (skip m.IsSpecialName)\n    }\n\n    static void Main()\n    {\n        PrintPublicApi(typeof(Version));\n    }\n}",
+                                        "hints": [
+                                            "string.Join(\", \", ctor.GetParameters().Select(p => p.ParameterType.Name))",
+                                            "MethodInfo has ReturnType; PropertyInfo has PropertyType."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "How to: Get type and member information by using reflection",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/reflection/get-type-member-information",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "BindingFlags enum (API reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.reflection.bindingflags",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Reflection in .NET",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/reflection/overview",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "17.1.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Exploring assemblies",
+                                    "parentId": "17.1.1.1",
+                                    "explanation": "An **Assembly** object represents a loaded .dll or .exe. You get one from typeof(SomeType).Assembly, Assembly.GetEntryAssembly(), Assembly.GetExecutingAssembly() or by loading a file.\n\n**GetTypes()** returns every type defined in it, including internal and nested ones, while GetExportedTypes() returns only those visible outside.\n\nScanning for implementations of an interface is how test runners, mediator libraries, DI registration helpers and plug-in hosts find extension points without a central list.\n\nThe convenience has three costs:\n\n1. Startup time grows with the number of types scanned.\n2. Behaviour becomes implicit: adding a class registers it, and deleting a registration line is no longer a way to turn it off.\n3. The trimmer cannot see the connection, so a trimmed or Native AOT build may remove the classes you expected to find.\n\nA source generator that emits the list at compile time (M25.L1) solves the second and third problems.\n\nGetTypes() has a failure mode that surprises people in production. If even one type cannot be loaded, typically because an optional dependency is missing or has the wrong version, it throws **ReflectionTypeLoadException**.\n\nThe exception still carries the types that did load in its Types array, with null in the failed slots, and the reasons in LoaderExceptions.\n\nLog those reasons: the top-level message says almost nothing.\n\nWhich assemblies you see also depends on timing. AppDomain.CurrentDomain.GetAssemblies() lists only what has been loaded so far, and the runtime loads referenced assemblies lazily.\n\nSo a scan can miss a project that no code has touched yet. Start from a known marker type in each assembly you care about instead.\n\nFor code loaded at run time, **AssemblyLoadContext** gives a plug-in its own dependency graph, so two plug-ins can use different versions of one library.\n\nA context created with isCollectible: true can be unloaded, but unloading is cooperative. It completes only when none of these from the plug-in is still reachable:\n\n- an instance or delegate\n- a Type object or cached MethodInfo\n- a static event subscription\n\nA dictionary keyed by Type in the host is a classic reason memory never comes back (M24.L1 goes further).\n\nA load context is an isolation boundary for versions, not for trust. Loaded code runs with the full permissions of the process, so untrusted plug-ins belong in a separate process or container.\n\nTo inspect a file without running any of it, use **MetadataLoadContext**.",
+                                    "declarations": [
+                                        {
+                                            "type": "Assembly",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ReflectionTypeLoadException",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "AssemblyLoadContext",
+                                            "namespace": "System.Runtime.Loader",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Activator",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "AppDomain",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Discovering implementations of an interface",
+                                            "language": "csharp",
+                                            "code": "using System.Reflection;\n\ninterface ICommand\n{\n    string Name { get; }\n    string Execute();\n}\n\nclass HelloCommand : ICommand\n{\n    public string Name => \"hello\";\n\n    public string Execute() => \"Hello!\";\n}\n\nclass TimeCommand : ICommand\n{\n    public string Name => \"time\";\n\n    public string Execute() => \"It's tutorial time\";\n}\n\n// Skipped by the query because it is abstract\nabstract class BaseCommand : ICommand\n{\n    public abstract string Name { get; }\n\n    public string Execute() => \"\";\n}\n\nclass Program\n{\n    static void Main()\n    {\n        Assembly assembly = typeof(ICommand).Assembly;\n        // Find every concrete class that implements ICommand\n        var commands = assembly\n            .GetTypes()\n            .Where(t =>\n                t.IsClass && !t.IsAbstract && t.IsAssignableTo(typeof(ICommand))\n            )\n            .OrderBy(t => t.Name)\n            // Create each one with its parameterless constructor\n            .Select(t => (ICommand)Activator.CreateInstance(t)!);\n\n        foreach (ICommand c in commands)\n            Console.WriteLine($\"{c.Name} -> {c.Execute()}\"); // Output 1: hello -> Hello!\n        // Output 2: time -> It's tutorial time\n\n        Console.WriteLine(\n            $\"Assembly name: {assembly.GetName().Name == Assembly.GetEntryAssembly()!.GetName().Name}\"\n        ); // Output 3: Assembly name: True\n    }\n}",
+                                            "expectedOutput": "hello -> Hello!\ntime -> It's tutorial time\nAssembly name: True",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Including abstract classes or interfaces when scanning: Activator.CreateInstance throws for them. Filter with IsAbstract.",
+                                        "Scanning every loaded assembly at startup in a large app: it is slow. Limit the scan to known assemblies.",
+                                        "Treating assembly loading as a security boundary: loaded code runs with your process's permissions.",
+                                        "Letting ReflectionTypeLoadException end a scan without logging LoaderExceptions: the real cause, usually a missing dependency, stays hidden."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Define an interface IGreeting with string Greet(string name) and three implementations. Use reflection to find all implementations in the current assembly, create each with Activator, and print their greetings for \"Ada\" in alphabetical order of class name.",
+                                        "starterCode": "interface IGreeting\n{\n    string Greet(string name);\n}\n\nclass English : IGreeting\n{\n    public string Greet(string name) => $\"Hello, {name}\";\n}\n\nclass Spanish : IGreeting\n{\n    public string Greet(string name) => $\"Hola, {name}\";\n}\n\nclass French : IGreeting\n{\n    public string Greet(string name) => $\"Bonjour, {name}\";\n}\n\nclass Program\n{\n    static void Main()\n    {\n        // TODO: fill this by reflection instead of by hand\n        var greetings = new List<IGreeting>();\n        foreach (var g in greetings)\n            Console.WriteLine(g.Greet(\"Ada\"));\n    }\n}",
+                                        "hints": [
+                                            "typeof(IGreeting).Assembly.GetTypes().Where(t => t.IsClass && t.IsAssignableTo(typeof(IGreeting)))",
+                                            "(IGreeting)Activator.CreateInstance(t)!"
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Dynamically load and use types",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/reflection/dynamically-loading-and-using-types",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "About AssemblyLoadContext",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/dependency-loading/understanding-assemblyloadcontext",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Reflection in .NET",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/reflection/overview",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "17.1.2",
+                    "level": "topic",
+                    "title": "Using Members Dynamically",
+                    "parentId": "17.1",
+                    "introduction": "Coming soon",
+                    "children": [
+                        {
+                            "id": "17.1.2.1",
+                            "level": "section",
+                            "title": "Reading, writing and invoking",
+                            "parentId": "17.1.2",
+                            "children": [
+                                {
+                                    "id": "17.1.2.1.1",
+                                    "level": "subsection",
+                                    "title": "Getting and setting values",
+                                    "parentId": "17.1.2.1",
+                                    "explanation": "A **PropertyInfo** or **FieldInfo** lets you read and write a member on any instance.\n\nGetValue(obj) returns object, so value types are **boxed** on the way out, and SetValue(obj, value) unboxes on the way in. Static members take null as the target.\n\nThis is the base of serializers, object mappers, ORMs, configuration binders and diff or audit tools.\n\nThe dynamic path gives up checks the compiler normally makes, and the failures are specific:\n\n- SetValue on a get-only property throws ArgumentException.\n- A value of the wrong type also throws ArgumentException, because reflection applies only a few safe conversions, such as widening an int to a long. It will not parse a string or call a user-defined conversion operator.\n- Passing null to a value-type property stores the default value instead of failing, which can silently turn a missing input into a zero.\n\n**CanWrite** is weaker than it looks:\n\n- It is true for a private setter, and reflection will happily call it.\n- It is also true for an init accessor, which reflection can call after construction, so init-only is a compile-time promise and not a run-time guarantee.\n- A readonly instance field can likewise be overwritten through FieldInfo.SetValue, while a static readonly field cannot be changed that way.\n\nUse GetSetMethod() (public only) when your tool should respect the type's intent.\n\n**Structs** need one more precaution. The target of SetValue is typed as object, so passing a struct variable boxes a copy, updates the copy and discards it.\n\nBox once into an object variable, set the properties on that box, then unbox the result.\n\nText input is the usual source of values. Convert.ChangeType handles primitives but not Nullable<T>, enums or Guid:\n\n- unwrap with Nullable.GetUnderlyingType\n- use Enum.Parse\n- prefer a TypeConverter or IParsable<T> for the rest\n\nAlways pass CultureInfo.InvariantCulture for machine-written data, or \"1.5\" becomes 15 on a server with a German culture.\n\nIn a real service, an object mapper built this way tends to fail quietly: someone renames a property on one side, the names no longer match, and the field is simply left empty.\n\nMake unmatched members an error at startup, or use a source-generated mapper so the mismatch is a build diagnostic.",
+                                    "declarations": [
+                                        {
+                                            "type": "PropertyInfo",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "FieldInfo",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Enum",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "IParsable<TSelf>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Guid",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "TypeConverter",
+                                            "namespace": "System.ComponentModel",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "CultureInfo",
+                                            "namespace": "System.Globalization",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Convert",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ArgumentException",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Nullable<T>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Nullable",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "A tiny property printer and copier",
+                                            "language": "csharp",
+                                            "code": "using System.Reflection;\n\nclass Person\n{\n    public string Name { get; set; } = \"\";\n    public int Age { get; set; }\n    public string Email { get; set; } = \"\";\n}\n\n// No Email, so it stays out of the copy\nclass PersonDto\n{\n    public string Name { get; set; } = \"\";\n    public int Age { get; set; }\n}\n\nclass Program\n{\n    static void Print(object o)\n    {\n        // Read each property value at run time\n        var parts = o.GetType()\n            .GetProperties()\n            .Select(p => $\"{p.Name}={p.GetValue(o)}\");\n        Console.WriteLine(\n            $\"{o.GetType().Name} {{ {string.Join(\", \", parts)} }}\"\n        ); // Output 1: Person { Name=Ada, Age=36, Email=ada@example.com }\n        // Output 2: PersonDto { Name=Ada, Age=36 }\n    }\n\n    static void CopyMatching(object from, object to)\n    {\n        // Only properties that can be set are copied\n        foreach (\n            PropertyInfo dest in to.GetType()\n                .GetProperties()\n                .Where(p => p.CanWrite)\n        )\n        {\n            // Find the source property with the same name\n            PropertyInfo? src = from.GetType().GetProperty(dest.Name);\n            if (\n                src is not null\n                && dest.PropertyType.IsAssignableFrom(src.PropertyType)\n            )\n                dest.SetValue(to, src.GetValue(from));\n        }\n    }\n\n    static void Main()\n    {\n        var source = new Person\n        {\n            Name = \"Ada\",\n            Age = 36,\n            Email = \"ada@example.com\",\n        };\n        // Prints every public property with its value\n        Print(source);\n\n        var target = new PersonDto();\n        CopyMatching(source, target);\n        Print(target);\n    }\n}",
+                                            "expectedOutput": "Person { Name=Ada, Age=36, Email=ada@example.com }\nPersonDto { Name=Ada, Age=36 }",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Setting values from strings",
+                                            "language": "csharp",
+                                            "code": "using System.Reflection;\n\nclass ServerOptions\n{\n    public string Host { get; set; } = \"\";\n    public int Port { get; set; }\n    public bool UseTls { get; set; }\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var options = new ServerOptions();\n        var input = new Dictionary<string, string>\n        {\n            [\"Port\"] = \"8080\",\n            [\"Host\"] = \"localhost\",\n            [\"UseTls\"] = \"true\",\n        };\n\n        foreach (var (key, text) in input)\n        {\n            PropertyInfo prop = typeof(ServerOptions).GetProperty(key)!;\n            object converted = Convert.ChangeType(\n                text,\n                prop.PropertyType,\n                System.Globalization.CultureInfo.InvariantCulture\n            );\n            prop.SetValue(options, converted);\n        }\n        Console.WriteLine(\n            $\"{options.Host}:{options.Port}, TLS {options.UseTls}\"\n        ); // Output 1: localhost:8080, TLS True\n    }\n}",
+                                            "expectedOutput": "localhost:8080, TLS True",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Setting a property on a struct",
+                                            "language": "csharp",
+                                            "code": "using System.Reflection;\n\nstruct Point\n{\n    public int X { get; set; }\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var point = new Point();\n        PropertyInfo x = typeof(Point).GetProperty(nameof(Point.X))!;\n\n        // Passing the struct variable boxes a copy, which is then thrown away\n        x.SetValue(point, 5);\n        Console.WriteLine($\"After SetValue on the variable: {point.X}\"); // Output 1: After SetValue on the variable: 0\n\n        // Box once, change the box, then unbox the result\n        object box = point;\n        x.SetValue(box, 5);\n        point = (Point)box;\n        Console.WriteLine($\"After SetValue on a box: {point.X}\"); // Output 2: After SetValue on a box: 5\n    }\n}"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Calling SetValue on a property without a setter: it throws ArgumentException. Check CanWrite.",
+                                        "Passing a value of the wrong type to SetValue: it throws at run time. Convert first.",
+                                        "Using reflection-based mapping in a hot path without caching PropertyInfo lookups: GetProperty calls add up.",
+                                        "Calling SetValue with a struct variable as the target: it changes a boxed copy, and the variable stays as it was."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write a generic method Diff<T>(T a, T b) that returns the names of public readable properties whose values differ (using Equals). Test it with two instances of a Product class that differ in Price and Stock.",
+                                        "starterCode": "class Product\n{\n    public string Name { get; set; } = \"\";\n    public decimal Price { get; set; }\n    public int Stock { get; set; }\n}\n\nclass Program\n{\n    static IEnumerable<string> Diff<T>(T a, T b)\n    {\n        // TODO: compare each property's values with Equals\n        return [];\n    }\n\n    static void Main()\n    {\n        var before = new Product\n        {\n            Name = \"Pen\",\n            Price = 1.5m,\n            Stock = 10,\n        };\n        var after = new Product\n        {\n            Name = \"Pen\",\n            Price = 1.75m,\n            Stock = 8,\n        };\n        Console.WriteLine(string.Join(\", \", Diff(before, after)));\n    }\n}",
+                                        "hints": [
+                                            "foreach (var p in typeof(T).GetProperties().Where(p => p.CanRead)) if (!Equals(p.GetValue(a), p.GetValue(b))) yield return p.Name;",
+                                            "Expected output: Price, Stock"
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "PropertyInfo class (API reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.reflection.propertyinfo",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Reflection in .NET",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/reflection/overview",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "17.1.2.1.2",
+                                    "level": "subsection",
+                                    "title": "Invoking methods",
+                                    "parentId": "17.1.2.1",
+                                    "explanation": "**MethodInfo.Invoke**(target, arguments) calls a method chosen at run time.\n\nArguments travel as an object array and the result comes back as object, null for void. Static methods take null as the target, and overloads are picked by passing parameter types to GetMethod.\n\nThe argument array is more than input:\n\n- For ref and out parameters, the new values are written back into the array, so read them from there after the call.\n- Optional parameters are not filled in for you: supply Type.Missing and pass BindingFlags.OptionalParamBinding, or read ParameterInfo.DefaultValue yourself.\n- Extension methods are ordinary static methods to reflection, so the receiver is the first argument.\n\nExceptions thrown by the method arrive wrapped in **TargetInvocationException**, which keeps them apart from errors in the reflection call itself such as TargetParameterCountException or ArgumentException.\n\nIf you unwrap and rethrow with throw ex.InnerException, you overwrite the stack trace.\n\nUse ExceptionDispatchInfo.Capture(ex.InnerException).Throw(), or avoid wrapping entirely with BindingFlags.DoNotWrapExceptions.\n\n**Async methods** are a trap. Invoke returns the Task, not the result, and nothing has been awaited.\n\nA dispatcher that ignores the return value loses exceptions and reports success before the work is done.\n\nCast to Task and await it. A Task<T> needs another step to read its result, which is one reason frameworks generate typed adapters.\n\nCost has a clear ladder:\n\n- **Invoke** validates arguments and boxes value types on every call, although recent runtimes made it much faster.\n- **CreateDelegate<T>()**, when you know the signature, gives a typed delegate with the speed of an ordinary delegate call and no boxing. It can also be open over the instance, so Func<Order, decimal> can call an instance method on whichever order you pass.\n- **MethodInvoker** (.NET 8), when you do not know the signature, avoids repeating the setup work if created once per method, and offers span or fixed-argument overloads.\n\nA realistic use is a job or command dispatcher. At startup:\n\n1. Scan for handler methods.\n2. Check each signature.\n3. Build one delegate per command name.\n\nBad signatures then fail at deployment rather than at the first unlucky request. The incoming name is only ever a dictionary key, never a method name passed to GetMethod.",
+                                    "declarations": [
+                                        {
+                                            "type": "MethodBase",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "TargetInvocationException",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Task<TResult>",
+                                            "namespace": "System.Threading.Tasks",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ParameterInfo",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Func<in T, out TResult>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "BindingFlags",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Type",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "MethodInvoker",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "TargetParameterCountException",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "AmbiguousMatchException",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "MethodInfo",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ExceptionDispatchInfo",
+                                            "namespace": "System.Runtime.ExceptionServices",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Invoke, overloads and exception wrapping",
+                                            "language": "csharp",
+                                            "code": "using System.Reflection;\n\nclass Text\n{\n    public string Shout(string s, int times) =>\n        string.Concat(Enumerable.Repeat(s.ToUpperInvariant() + \"!\", times));\n}\n\nclass Program\n{\n    static void Main()\n    {\n        // Pass the parameter types to pick one overload\n        MethodInfo parse = typeof(int).GetMethod(\"Parse\", [typeof(string)])!;\n        // null target because int.Parse is static\n        object? result = parse.Invoke(null, [\"123\"]);\n        Console.WriteLine($\"int.Parse via reflection: {result}\"); // Output 1: int.Parse via reflection: 123\n\n        MethodInfo shout = typeof(Text).GetMethod(nameof(Text.Shout))!;\n        Console.WriteLine(shout.Invoke(new Text(), [\"hello\", 3])); // Output 2: HELLO!HELLO!HELLO!\n\n        try\n        {\n            parse.Invoke(null, [\"not a number\"]);\n        }\n        // Exceptions from the method arrive wrapped\n        catch (TargetInvocationException ex)\n        {\n            Console.WriteLine($\"Wrapped: {ex.InnerException!.GetType().Name}\"); // Output 3: Wrapped: FormatException\n        }\n\n        try\n        {\n            parse.Invoke(\n                null,\n                // This flag lets the original exception through\n                BindingFlags.DoNotWrapExceptions,\n                binder: null,\n                [\"oops\"],\n                culture: null\n            );\n        }\n        catch (FormatException)\n        {\n            Console.WriteLine(\"Unwrapped: FormatException\"); // Output 4: Unwrapped: FormatException\n        }\n    }\n}",
+                                            "expectedOutput": "int.Parse via reflection: 123\nHELLO!HELLO!HELLO!\nWrapped: FormatException\nUnwrapped: FormatException",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "From MethodInfo to a fast delegate",
+                                            "language": "csharp",
+                                            "code": "using System.Reflection;\n\nMethodInfo method = typeof(Math).GetMethod(\n    nameof(Math.Max),\n    [typeof(int), typeof(int)]\n)!;\nFunc<int, int, int> max = method.CreateDelegate<Func<int, int, int>>();\n\nint best = 0;\nfor (int i = 0; i < 1000; i++)\n    // a normal delegate call, no Invoke overhead\n    best = max(best, i * 7 % 1001);\nConsole.WriteLine($\"Max: {best}\"); // Output 1: Max: 994",
+                                            "expectedOutput": "Max: 994",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Catching the method's real exception type around Invoke: it arrives wrapped in TargetInvocationException.",
+                                        "Calling GetMethod(name) on an overloaded method: it throws AmbiguousMatchException. Pass parameter types.",
+                                        "Calling Invoke in a tight loop: create a delegate once with CreateDelegate.",
+                                        "Invoking an async method and ignoring the returned Task: its exception is lost and the caller reports success too early."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Build a mini command dispatcher: a Commands class with methods Add(int a, int b) and Greet(string name). Given an input like \"Add 2 3\", find the method by name, convert the arguments to the parameter types with Convert.ChangeType, invoke it and print the result.",
+                                        "starterCode": "using System.Reflection;\n\nclass Commands\n{\n    public int Add(int a, int b) => a + b;\n\n    public string Greet(string name) => $\"Hello, {name}\";\n}\n\nclass Program\n{\n    static object? Dispatch(object target, string line)\n    {\n        string[] parts = line.Split(' ');\n        // TODO: find the method, convert parts[1..] to its parameter types, invoke\n        return null;\n    }\n\n    static void Main()\n    {\n        foreach (string line in new[] { \"Add 2 3\", \"Greet Ada\" })\n            Console.WriteLine(Dispatch(new Commands(), line));\n    }\n}",
+                                        "hints": [
+                                            "MethodInfo m = target.GetType().GetMethod(parts[0])!; ParameterInfo[] ps = m.GetParameters();",
+                                            "object[] args = ps.Select((p, i) => Convert.ChangeType(parts[i + 1], p.ParameterType)).ToArray();"
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "MethodInfo class (API reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.reflection.methodinfo",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Reflection in .NET",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/reflection/overview",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "How to: Hook up a delegate using reflection",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/reflection/how-to-hook-up-a-delegate-using-reflection",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "17.1.2.1.3",
+                                    "level": "subsection",
+                                    "title": "Creating instances with Activator",
+                                    "parentId": "17.1.2.1",
+                                    "explanation": "**Activator.CreateInstance** builds an object of a type known only at run time. With no arguments it calls the public parameterless constructor.\n\nWith arguments it performs overload resolution at run time, choosing a constructor from the values' types.\n\nThat is convenient and also the source of odd errors: a null argument gives the binder no type to work with, and two compatible constructors cause AmbiguousMatchException.\n\nFailures you should expect:\n\n- **MissingMethodException** when no matching constructor exists, which is also what an abstract class or an interface gives you.\n- **TargetInvocationException** when the constructor itself throws.\n\nValue types always have a default value, so CreateInstance(typeof(int)) gives 0, while CreateInstance(typeof(int?)) gives null.\n\nA record with a primary constructor has no parameterless one, so tools that assume it will fail on the first record they meet. Strings have none either.\n\nIn generic code, where T : new() lets you write new T(). The compiler emits a call to Activator.CreateInstance<T>(), which the runtime optimizes well.\n\nSo it is fine for most paths, and the constraint turns a run-time failure into a compile-time one.\n\nA **factory delegate**, Func<T>, is better still when construction needs arguments, because it keeps both type checking and trimming intact.\n\nStatic abstract interface members (M10.L2) are another option for a typed Create method.\n\nBuilding objects whose constructors have dependencies is the job of a **DI container**. A homemade one quickly runs into what real containers handle:\n\n- circular dependencies that overflow the stack\n- lifetimes and disposal\n- optional parameters\n- helpful error messages\n\nIf the application already has Microsoft.Extensions.DependencyInjection:\n\n- Use ActivatorUtilities.CreateInstance to construct an unregistered class with services plus a few explicit arguments.\n- Use ActivatorUtilities.CreateFactory to prepare that once for a hot path (M21 covers the container).\n\nCreating a type from a user-supplied name is **remote code selection**. Some framework types do work in their constructors, such as opening files.\n\nMap accepted names to factories explicitly, for example a Dictionary<string, Func<IExporter>>.\n\nThat version is also faster, visible to the trimmer and searchable in the code base, so prefer it whenever the set of types is known when you build.",
+                                    "declarations": [
+                                        {
+                                            "type": "Activator",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "MissingMethodException",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Dictionary<TKey, TValue>",
+                                            "namespace": "System.Collections.Generic",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ActivatorUtilities",
+                                            "namespace": "Microsoft.Extensions.DependencyInjection",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "A toy dependency-injection container",
+                                            "language": "csharp",
+                                            "code": "using System.Reflection;\n\nclass TinyContainer\n{\n    private readonly Dictionary<Type, Type> _map = new();\n\n    public void Register<TService, TImpl>()\n        // Remember which class to build for each service\n        where TImpl : TService => _map[typeof(TService)] = typeof(TImpl);\n\n    public T Resolve<T>() => (T)Resolve(typeof(T));\n\n    private object Resolve(Type service)\n    {\n        Type impl = _map.TryGetValue(service, out var t) ? t : service;\n        // Pick the constructor with the most parameters\n        ConstructorInfo ctor = impl.GetConstructors()\n            .OrderByDescending(c => c.GetParameters().Length)\n            .First();\n        // Resolve each parameter the same way, recursively\n        object[] args = ctor.GetParameters()\n            .Select(p => Resolve(p.ParameterType))\n            .ToArray();\n        return ctor.Invoke(args);\n    }\n}\n\ninterface IClock\n{\n    DateOnly Today { get; }\n}\n\nclass FixedClock : IClock\n{\n    public DateOnly Today => new(2026, 12, 20);\n}\n\ninterface IGreeter\n{\n    string Greet(string name);\n}\n\n// Its IClock dependency comes from the container\nclass Greeter(IClock clock) : IGreeter\n{\n    public string Greet(string name) =>\n        $\"Hello {name}, today is {clock.Today:yyyy-MM-dd}\";\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var container = new TinyContainer();\n        // Map each interface to the class that implements it\n        container.Register<IClock, FixedClock>();\n        container.Register<IGreeter, Greeter>();\n\n        var greeter = container.Resolve<IGreeter>();\n        Console.WriteLine(greeter.Greet(\"Ada\")); // Output 1: Hello Ada, today is 2026-12-20\n    }\n}",
+                                            "expectedOutput": "Hello Ada, today is 2026-12-20",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Calling Activator.CreateInstance on a type without a parameterless constructor: it throws MissingMethodException.",
+                                        "Creating instances of user-supplied type names: an attacker could pick a type with harmful side effects in its constructor. Allow-list the types."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write a method T CreateWith<T>(params object[] args) that finds a public constructor of T whose parameter types match the runtime types of args, and invokes it. Test it with a Point class that has constructors (int x, int y) and (int x, int y, string label).",
+                                        "starterCode": "class Point\n{\n    public Point(int x, int y)\n        : this(x, y, \"\") { }\n\n    public Point(int x, int y, string label) => (X, Y, Label) = (x, y, label);\n\n    public int X { get; }\n    public int Y { get; }\n    public string Label { get; }\n\n    public override string ToString() =>\n        $\"({X},{Y}){(Label == \"\" ? \"\" : \" \" + Label)}\";\n}\n\nclass Program\n{\n    static T CreateWith<T>(params object[] args)\n    {\n        // TODO: typeof(T).GetConstructor(args.Select(a => a.GetType()).ToArray())\n        throw new NotImplementedException();\n    }\n\n    static void Main()\n    {\n        var p1 = CreateWith<Point>(1, 2);\n        var p2 = CreateWith<Point>(3, 4, \"home\");\n        Console.WriteLine($\"{p1} / {p2}\");\n    }\n}",
+                                        "hints": [
+                                            "ConstructorInfo? ctor = typeof(T).GetConstructor(types); throw if it is null.",
+                                            "return (T)ctor.Invoke(args);"
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Activator class (API reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.activator",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Dynamically load and use types",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/reflection/dynamically-loading-and-using-types",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "17.1.3",
+                    "level": "topic",
+                    "title": "Reflection and Generics",
+                    "parentId": "17.1",
+                    "introduction": "Coming soon",
+                    "children": [
+                        {
+                            "id": "17.1.3.1",
+                            "level": "section",
+                            "title": "Generic types at run time",
+                            "parentId": "17.1.3",
+                            "children": [
+                                {
+                                    "id": "17.1.3.1.1",
+                                    "level": "subsection",
+                                    "title": "Open and closed generic types",
+                                    "parentId": "17.1.3.1",
+                                    "explanation": "Generic types appear in reflection in two forms:\n\n- The **generic type definition**, typeof(List<>) or typeof(Dictionary<,>), has unassigned type parameters and cannot be instantiated.\n- A **constructed type**, typeof(List<int>), is closed over arguments and behaves like any other type.\n\nThe runtime treats List<int> and List<string> as distinct types, each with its own static fields, which is why a static field in a generic class works as a per-type cache.\n\nIsGenericType is true for both forms, IsGenericTypeDefinition only for the definition.\n\nGetGenericTypeDefinition() goes back to the definition and GetGenericArguments() lists the arguments.\n\nA third state exists: a type that still contains unbound parameters without being the definition, such as the base type of class Repo<T> : Base<T>.\n\nContainsGenericParameters is the property to test before you try to create anything.\n\nThe common mistake is asking about **shape** with the wrong tool. typeof(List<int>) == typeof(List<>) is false.\n\ntypeof(IEnumerable<>).IsAssignableFrom(typeof(List<int>)) is false too, because no closed type derives from an open one.\n\nTo answer \"is this a sequence, and of what?\":\n\n1. Check the type itself first, since GetInterfaces() on IEnumerable<int> does not include IEnumerable<int>.\n2. Search the interfaces for one that is generic and whose definition is IEnumerable<>.\n\nA type may also implement the interface more than once, so decide what to do when there are two element types.\n\nstring is the classic special case: it implements IEnumerable<char>, and serializers must handle it before the collection branch.\n\nFor classes, walk BaseType and compare definitions to detect that something derives from a generic base such as AbstractValidator<T>.\n\nLibraries that register handlers or validators by scanning do exactly this to discover which T each class serves.\n\nNullable value types are ordinary constructed types, Nullable<int>, so Nullable.GetUnderlyingType returns int for them and null otherwise.\n\n.NET 11 also adds Type.GetNullableUnderlyingType() as an instance method.\n\n**Nullable reference types** are different: string? and string are the same Type at run time.\n\nThe annotation survives only as attribute metadata, which you read with NullabilityInfoContext. A validator that ignores this cannot tell a required string from an optional one.\n\nNames are also unfriendly: typeof(List<int>).Name is \"List`1\". Build display names yourself, recursively, if they reach logs or API documents.",
+                                    "declarations": [
+                                        {
+                                            "type": "Type",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "List<T>",
+                                            "namespace": "System.Collections.Generic",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "IEnumerable<T>",
+                                            "namespace": "System.Collections.Generic",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Dictionary<TKey, TValue>",
+                                            "namespace": "System.Collections.Generic",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Nullable<T>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Nullable",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Recognizing generic shapes",
+                                            "language": "csharp",
+                                            "code": "class Program\n{\n    static string Describe(Type t)\n    {\n        // List<> with no type argument is an open definition\n        if (t.IsGenericTypeDefinition)\n            return $\"{t.Name} is an open definition with {t.GetGenericArguments().Length} parameter(s)\";\n        // int? is really Nullable<int>\n        if (Nullable.GetUnderlyingType(t) is Type inner)\n            return $\"nullable {inner.Name}\";\n        // Compare the open definition to recognise List<T>\n        if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(List<>))\n            return $\"list of {t.GetGenericArguments()[0].Name}\";\n        if (\n            t.IsGenericType\n            && t.GetGenericTypeDefinition() == typeof(Dictionary<,>)\n        )\n            return $\"dictionary {t.GetGenericArguments()[0].Name} -> {t.GetGenericArguments()[1].Name}\";\n        return $\"{t.Name} (not generic)\";\n    }\n\n    static void Main()\n    {\n        foreach (\n            Type t in new[]\n            {\n                typeof(List<int>),\n                typeof(Dictionary<string, double>),\n                typeof(int?),\n                typeof(string),\n                typeof(List<>),\n            }\n        )\n            Console.WriteLine($\"{Describe(t)}\"); // Output 1: list of Int32\n        // Output 2: dictionary String -> Double\n        // Output 3: nullable Int32\n        // Output 4: String (not generic)\n        // Output 5: List`1 is an open definition with 1 parameter(s)\n    }\n}",
+                                            "expectedOutput": "list of Int32\ndictionary String -> Double\nnullable Int32\nString (not generic)\nList`1 is an open definition with 1 parameter(s)",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Comparing a closed type to typeof(List<>) with ==: they are never equal. Compare GetGenericTypeDefinition() instead.",
+                                        "Trying to create an instance of an open generic type: it throws. Close it first with MakeGenericType.",
+                                        "Treating int? as a plain int: its Type is Nullable<Int32>; use Nullable.GetUnderlyingType."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write IsEnumerableOf(Type t, out Type? elementType) that returns true if t implements IEnumerable<T> for some T, and outputs T. Test it with List<string>, int[], Dictionary<int, bool> and int.",
+                                        "starterCode": "class Program\n{\n    static bool IsEnumerableOf(Type t, out Type? elementType)\n    {\n        // TODO: search t.GetInterfaces() for a generic IEnumerable<>\n        elementType = null;\n        return false;\n    }\n\n    static void Main()\n    {\n        foreach (\n            Type t in new[]\n            {\n                typeof(List<string>),\n                typeof(int[]),\n                typeof(Dictionary<int, bool>),\n                typeof(int),\n            }\n        )\n            Console.WriteLine(\n                IsEnumerableOf(t, out var e)\n                    ? $\"{t.Name}: {e!.Name}\"\n                    : $\"{t.Name}: not enumerable\"\n            );\n    }\n}",
+                                        "hints": [
+                                            "i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEnumerable<>)",
+                                            "For Dictionary<int, bool> the element type is KeyValuePair`2."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Generics and reflection (C# programming guide)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/reflection-and-attributes/generics-and-reflection",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Reflection and generic types",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/reflection/reflection-and-generic-types",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "What is new in .NET 11 libraries",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/libraries",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "17.1.3.1.2",
+                                    "level": "subsection",
+                                    "title": "MakeGenericType and MakeGenericMethod",
+                                    "parentId": "17.1.3.1",
+                                    "explanation": "**MakeGenericType** closes a generic type definition at run time, and **MakeGenericMethod** does the same for a generic method.\n\ntypeof(List<>).MakeGenericType(elementType) yields List<elementType>, which you can instantiate and use through a non-generic interface such as IList.\n\nThis is the standard bridge from a Type object, which you have at run time, to generic code, which wants a type argument at compile time.\n\nThe tidiest form crosses the bridge **only once**:\n\n1. Write a generic class Handler<T> : IHandler with all the real logic strongly typed.\n2. Create it with MakeGenericType and Activator.\n3. Cache it in a ConcurrentDictionary<Type, IHandler>.\n4. Afterwards call it through IHandler.\n\nEach message then costs a dictionary lookup and a virtual call, with no MethodInfo.Invoke. ASP.NET Core, serializers and mediator libraries use this wrapper pattern.\n\n**Constraints** are enforced when you construct: arguments that violate a where clause make MakeGenericType or MakeGenericMethod throw ArgumentException.\n\nYou can inspect the rules beforehand with GetGenericParameterConstraints() and GenericParameterAttributes, but trying and catching at startup is usually simpler and more accurate.\n\nMakeGenericMethod also has no overload resolution of its own. If Parse has several generic overloads you must first pick the right open MethodInfo.\n\nFor instance, use Type.MakeGenericMethodParameter in the parameter list given to GetMethod.\n\nThe cost is paid in two places:\n\n- The first closing of a definition over a new value type makes the JIT compile specialized code, and every specialization stays in memory. Reference type arguments share one compiled body (M10.L2).\n- An API that closes over an unbounded set of types, for example one per tenant-defined schema through Reflection.Emit, grows the process forever.\n\nUnder **Native AOT** there is no JIT. Code for a combination must exist at publish time.\n\nReference type arguments can often reuse the shared form, but a value type combination the compiler never saw fails at run time.\n\nThe APIs are annotated with RequiresDynamicCode, so the build warns. Treat that warning as a real defect:\n\n- reference the closed types statically,\n- replace the dynamic construction with a generated switch or dictionary of factories, or\n- keep that component out of AOT builds.\n\nTesting only the JIT build will not reveal the problem, so publish and run the AOT binary in CI.",
+                                    "declarations": [
+                                        {
+                                            "type": "Type",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "MethodInfo",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ConcurrentDictionary<TKey, TValue>",
+                                            "namespace": "System.Collections.Concurrent",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ArgumentException",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Building generic types and calling generic methods dynamically",
+                                            "language": "csharp",
+                                            "code": "using System.Collections;\nusing System.Reflection;\n\nstatic class Parsers\n{\n    public static List<T> ParseAll<T>(string[] items)\n        where T : IParsable<T> => items.Select(s => T.Parse(s, null)).ToList();\n}\n\nclass Program\n{\n    static void Main()\n    {\n        // imagine this came from configuration\n        Type element = typeof(DateOnly);\n        Type listType = typeof(List<>).MakeGenericType(element);\n        var list = (IList)Activator.CreateInstance(listType)!;\n        list.Add(new DateOnly(2026, 1, 1));\n        Console.WriteLine(\n            $\"Created {listType.Name}<{listType.GetGenericArguments()[0].Name}> with {list.Count} item\"\n        ); // Output 1: Created List`1<DateOnly> with 1 item\n\n        MethodInfo open = typeof(Parsers).GetMethod(nameof(Parsers.ParseAll))!;\n        MethodInfo closed = open.MakeGenericMethod(typeof(int));\n        var numbers =\n            (List<int>)closed.Invoke(null, [new[] { \"1\", \"2\", \"3\" }])!;\n        Console.WriteLine($\"Parsed sum: {numbers.Sum()}\"); // Output 2: Parsed sum: 6\n    }\n}",
+                                            "expectedOutput": "Created List`1<DateOnly> with 1 item\nParsed sum: 6",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Crossing from Type to generic code once",
+                                            "language": "csharp",
+                                            "code": "interface IHandler\n{\n    string Handle(object message);\n}\n\nsealed class Handler<T> : IHandler\n    where T : notnull\n{\n    // Inside this class, T is known statically\n    public string Handle(object message) => Describe((T)message);\n\n    private static string Describe(T message) => message.ToString()!;\n}\n\nrecord Ping(int Id)\n{\n    public override string ToString() => $\"Ping {Id}\";\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var handlers = new Dictionary<Type, IHandler>();\n\n        string Dispatch(object message)\n        {\n            Type type = message.GetType();\n            if (!handlers.TryGetValue(type, out IHandler? handler))\n            {\n                // Reflection runs once for each message type\n                Type closed = typeof(Handler<>).MakeGenericType(type);\n                handler = (IHandler)Activator.CreateInstance(closed)!;\n                handlers[type] = handler;\n            }\n            // After that it is an ordinary interface call\n            return handler.Handle(message);\n        }\n\n        foreach (object message in new object[] { new Ping(1), new Ping(2) })\n            Console.WriteLine(Dispatch(message)); // Output 1: Ping 1\n        // Output 2: Ping 2\n    }\n}"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Calling MakeGenericType with arguments that violate constraints: it throws ArgumentException at run time.",
+                                        "Using MakeGenericType with value types in Native AOT apps: the needed code may not exist. Heed the trimming and AOT warnings."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write object CreateDictionary(Type key, Type value) that returns a new Dictionary<key, value>. Then write a generic method Describe<T>() that returns $\"{typeof(T).Name} has {typeof(T).GetProperties().Length} properties\", and call it through reflection for typeof(Uri) and typeof(Version).",
+                                        "starterCode": "using System.Reflection;\n\nclass Program\n{\n    static object CreateDictionary(Type key, Type value)\n    {\n        // TODO\n        throw new NotImplementedException();\n    }\n\n    static string Describe<T>() =>\n        $\"{typeof(T).Name} has {typeof(T).GetProperties().Length} properties\";\n\n    static void Main()\n    {\n        object dict = CreateDictionary(typeof(string), typeof(int));\n        Console.WriteLine(dict.GetType().Name);\n        // TODO: call Describe<T>() for Uri and Version via MakeGenericMethod\n    }\n}",
+                                        "hints": [
+                                            "Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(key, value))!",
+                                            "Local functions are compiled as private static methods, so it is easier to put Describe in a static class and use GetMethod on it."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Generics and reflection (C# programming guide)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/reflection-and-attributes/generics-and-reflection",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Reflection and generic types",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/reflection/reflection-and-generic-types",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "17.1.4",
+                    "level": "topic",
+                    "title": "Costs and Alternatives",
+                    "parentId": "17.1",
+                    "introduction": "Coming soon",
+                    "children": [
+                        {
+                            "id": "17.1.4.1",
+                            "level": "section",
+                            "title": "Performance and modern alternatives",
+                            "parentId": "17.1.4",
+                            "children": [
+                                {
+                                    "id": "17.1.4.1.1",
+                                    "level": "subsection",
+                                    "title": "Performance and caching",
+                                    "parentId": "17.1.4.1",
+                                    "explanation": "Reflection is **slower** than direct code for reasons that are easy to name:\n\n- Finding a member by name walks metadata and compares strings.\n- Invoke, GetValue and SetValue check the target and every argument, box value types, and may allocate an argument array.\n- The JIT cannot inline through any of it.\n\nA single call costs well under a millisecond, so reflection in startup code, tooling and tests is usually irrelevant.\n\nIt matters when it runs per row, per property or per request: serializing 10,000 objects with 30 properties is 300,000 reflective reads and as many boxes.\n\nThere are **two separate things to cache**:\n\n- **Metadata**: look up each PropertyInfo or MethodInfo once, keyed by Type.\n- **Invocation**: turn it into a delegate once.\n\nCreateDelegate on a property's GetMethod is the cheapest to build, but the delegate type must match exactly.\n\nSo generic helper code is needed to go from a runtime Type to Func<Item, decimal> and expose it as Func<object, object>.\n\nCompiled expression trees can do the boxing adapter for you, at a much higher one-time compile cost (M26.L1).\n\nMethodInvoker and ConstructorInvoker, added in .NET 8, help when the signature is unknown.\n\nChoose the cache carefully:\n\n- A **static generic class**, such as Accessors<T>, is fast and needs no locking because the runtime initializes it once, but it is only usable when T is known in the code.\n- A **ConcurrentDictionary** works with a runtime Type. Its value factory may run more than once under contention, so store Lazy<T> if building is expensive.\n\nEither kind keeps the types alive, which blocks unloading of a collectible AssemblyLoadContext. ConditionalWeakTable<Type, TPlan> avoids that.\n\nTrade startup for steady state deliberately. Compiling hundreds of expression delegates at boot can add seconds, which hurts in serverless or autoscaled services.\n\nCompiling lazily moves that delay onto the first requests instead. **Source generators** remove both.\n\n**Measure** before changing anything. Use BenchmarkDotNet with MemoryDiagnoser, or profile the running service.\n\nA Stopwatch loop like the example only shows direction, because it includes JIT warm-up and tiered compilation.\n\nThe runtime has made reflection substantially faster since .NET 7, so folklore numbers from older articles overstate the gap.",
+                                    "declarations": [
+                                        {
+                                            "type": "Func<in T, out TResult>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ConcurrentDictionary<TKey, TValue>",
+                                            "namespace": "System.Collections.Concurrent",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "PropertyInfo",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ConditionalWeakTable<TKey, TValue>",
+                                            "namespace": "System.Runtime.CompilerServices",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Type",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Lazy<T>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "MethodInfo",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Dictionary<TKey, TValue>",
+                                            "namespace": "System.Collections.Generic",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Comparing GetValue with a cached delegate",
+                                            "language": "csharp",
+                                            "code": "using System.Diagnostics;\nusing System.Reflection;\n\nclass Item\n{\n    public decimal Price { get; set; }\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var item = new Item { Price = 2.5m };\n        PropertyInfo prop = typeof(Item).GetProperty(nameof(Item.Price))!;\n        // built once\n        var getter = prop.GetMethod!.CreateDelegate<Func<Item, decimal>>();\n\n        const int N = 1_000_000;\n        decimal total1 = 0,\n            total2 = 0;\n\n        var sw = Stopwatch.StartNew();\n        for (int i = 0; i < N; i++)\n            // Each GetValue call goes through reflection and boxes\n            total1 += (decimal)prop.GetValue(item)!;\n        long reflectionMs = sw.ElapsedMilliseconds;\n\n        sw.Restart();\n        for (int i = 0; i < N; i++)\n            // The delegate calls the getter directly\n            total2 += getter(item);\n        long delegateMs = sw.ElapsedMilliseconds;\n\n        Console.WriteLine($\"Same results: {total1 == total2}\"); // Output 1: Same results: True\n        Console.WriteLine(\n            $\"Delegate faster than GetValue: {delegateMs < reflectionMs}\"\n        ); // Output 2: Delegate faster than GetValue: True\n    }\n}",
+                                            "expectedOutput": "Same results: True\nDelegate faster than GetValue: True",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Calling GetProperty or GetMethod inside a loop: cache the MemberInfo.",
+                                        "Micro-optimizing reflection that runs once at startup: the effort rarely pays off. Measure first.",
+                                        "Building expression trees for every call instead of caching the compiled delegate: compilation is expensive."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write a static generic class PropertyCache<T> that, in its static constructor, builds a Dictionary<string, Func<T, object?>> of getters for all public readable properties of T. Use it to print all properties of two different objects of the same type without calling GetProperty again.",
+                                        "starterCode": "using System.Reflection;\n\nrecord Planet(string Name, double RadiusKm);\n\nstatic class PropertyCache<T>\n{\n    public static readonly Dictionary<string, Func<T, object?>> Getters;\n\n    static PropertyCache()\n    {\n        Getters = new();\n        // TODO: for each readable property, store obj => prop.GetValue(obj) (or a faster delegate)\n    }\n}\n\nclass Program\n{\n    static void Main()\n    {\n        foreach (\n            var p in new[]\n            {\n                new Planet(\"Mars\", 3389.5),\n                new Planet(\"Venus\", 6051.8),\n            }\n        )\n        foreach (var (name, get) in PropertyCache<Planet>.Getters)\n            Console.WriteLine($\"{p.Name}.{name} = {get(p)}\");\n    }\n}",
+                                        "hints": [
+                                            "foreach (var prop in typeof(T).GetProperties().Where(p => p.CanRead)) Getters[prop.Name] = obj => prop.GetValue(obj);",
+                                            "A static generic class gets one static constructor run per T, which is a convenient per-type cache."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Reflection in .NET",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/reflection/overview",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "MethodInvoker class (API reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.reflection.methodinvoker",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "17.1.4.1.2",
+                                    "level": "subsection",
+                                    "title": "Trimming, AOT and alternatives to reflection",
+                                    "parentId": "17.1.4.1",
+                                    "explanation": "**Trimming** removes code that static analysis cannot prove is used. **Native AOT** goes further: it compiles everything ahead of time and ships no JIT.\n\nBoth conflict with reflection for the same reason. A member named by a string built at run time looks unused, so it may be removed.\n\nThe failure appears only in the published application: a null from GetMethod, a serializer that writes empty objects, a missing constructor.\n\nThe tools for library and application authors are **annotations**:\n\n- DynamicallyAccessedMembers on a Type or string parameter tells the trimmer which members callers' types must keep, and the requirement flows back through the call chain.\n- RequiresUnreferencedCode and RequiresDynamicCode mark APIs that cannot be made safe, and pass the warning to callers.\n- IsAotCompatible, set in a library, turns the analyzers on.\n\nSuppressing a warning with UnconditionalSuppressMessage is a claim you have to verify yourself, and a test of the published binary is the only proof.\n\n**Source generators** keep the convenience without the run-time analysis:\n\n- JsonSerializerContext generates serialization code.\n- GeneratedRegex generates the matcher.\n- LoggerMessage generates logging methods.\n- The configuration binding generator replaces the reflective binder.\n\nThe costs are longer builds, more generated code, and limits where the generator does not support a scenario.\n\n**UnsafeAccessor** (.NET 8) covers the other common case, reaching one known private member. You declare an extern method with the right signature.\n\nThe runtime binds it directly, with no lookup, boxing or AOT problem.\n\n.NET 9 extended it to members of generic types, and .NET 10 added UnsafeAccessorType for naming a type you cannot reference in C#.\n\nIt is still a dependency on private implementation: a renamed field shows up as MissingFieldException at the first call, so cover it with a test.\n\nThe practical order of preference is stable:\n\n1. Write plain typed code.\n2. Use generics and interfaces to express variation.\n3. Generate code at build time for repetitive mapping or serialization.\n4. Keep run-time reflection for real dynamism, such as plug-ins, and keep those components out of AOT builds.\n\nRetrofitting AOT onto a reflection-heavy service is rarely worth it; decide at the start whether startup time and memory footprint justify the restrictions.\n\nM24.L1 covers publishing and the warnings in detail.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "UnsafeAccessor: reaching a private member without reflection",
+                                            "language": "csharp",
+                                            "code": "using System.Runtime.CompilerServices;\n\nclass Counter\n{\n    private int _value;\n\n    public void Increment() => _value++;\n\n    public string Describe() => $\"Counter at {_value}\";\n\n    private string SecretName() => \"hidden\";\n}\n\nstatic class CounterAccess\n{\n    // The runtime binds this to the private _value field\n    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = \"_value\")]\n    public static extern ref int Value(Counter c);\n\n    // And this one to the private SecretName method\n    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = \"SecretName\")]\n    public static extern string Secret(Counter c);\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var counter = new Counter();\n        counter.Increment();\n        counter.Increment();\n\n        // Read and write a private field through a compile-time binding.\n        ref int value = ref CounterAccess.Value(counter);\n        Console.WriteLine($\"Private value: {value}\"); // Output 1: Private value: 2\n        value = 100;\n        Console.WriteLine($\"After write: {counter.Describe()}\"); // Output 2: After write: Counter at 100\n        Console.WriteLine($\"Private method: {CounterAccess.Secret(counter)}\"); // Output 3: Private method: hidden\n    }\n}",
+                                            "expectedOutput": "Private value: 2\nAfter write: Counter at 100\nPrivate method: hidden",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "A source-generated regular expression",
+                                            "language": "csharp",
+                                            "code": "using System.Text.RegularExpressions;\n\nstatic partial class Patterns\n{\n    // The regex engine code is generated at compile time: no run-time parsing or reflection emit.\n    [GeneratedRegex(@\"^\\d{4}-\\d{2}-\\d{2}$\")]\n    public static partial Regex IsoDate();\n}\n\nclass Program\n{\n    static void Main()\n    {\n        foreach (string s in new[] { \"2026-12-20\", \"20/12/2026\" })\n            Console.WriteLine(\n                $\"{s}: {(Patterns.IsoDate().IsMatch(s) ? \"ISO date\" : \"not ISO\")}\"\n            ); // Output 1: 2026-12-20: ISO date\n        // Output 2: 20/12/2026: not ISO\n    }\n}",
+                                            "expectedOutput": "2026-12-20: ISO date\n20/12/2026: not ISO",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Ignoring IL2026 or IL3050 warnings in trimmed or AOT builds: the reflection they point to may fail at run time.",
+                                        "Using UnsafeAccessor to depend on private members of libraries you don't control: it breaks silently when they rename the member.",
+                                        "Reaching for reflection when an interface or generic constraint would express the need."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Rewrite the reflection-based code below, which reads a private field, using [UnsafeAccessor] instead. Then replace the Regex constructor call with a [GeneratedRegex] method.",
+                                        "starterCode": "using System.Reflection;\nusing System.Text.RegularExpressions;\n\nclass Wallet\n{\n    private int _coins = 7;\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var wallet = new Wallet();\n        var field = typeof(Wallet).GetField(\n            \"_coins\",\n            BindingFlags.Instance | BindingFlags.NonPublic\n        )!;\n        // TODO: use UnsafeAccessor\n        Console.WriteLine($\"Coins: {field.GetValue(wallet)}\");\n\n        // TODO: use [GeneratedRegex]\n        var digits = new Regex(@\"^\\d+$\");\n        Console.WriteLine(digits.IsMatch(\"12345\"));\n    }\n}",
+                                        "hints": [
+                                            "[UnsafeAccessor(UnsafeAccessorKind.Field, Name = \"_coins\")] static extern ref int Coins(Wallet w);",
+                                            "Extern accessors and generated regex methods must live in a static (partial) class."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Prepare .NET libraries for trimming",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/deploying/trimming/prepare-libraries-for-trimming",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "UnsafeAccessorAttribute class (API reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.runtime.compilerservices.unsafeaccessorattribute",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": ".NET regular expression source generators",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/standard/base-types/regular-expression-source-generators",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Further reading: C# 14 and .NET 10 – Modern Cross-Platform Development Fundamentals (Mark J. Price, Packt), companion repository",
+                                            "url": "https://github.com/markjprice/cs14net10",
+                                            "license": "Book text © Packt; cited for further reading only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "17.2",
+            "level": "lesson",
+            "title": "Attributes",
+            "goal": "Attach information to code and act on it.",
+            "parentId": "17",
+            "introduction": "Coming soon",
+            "children": [
+                {
+                    "id": "17.2.1",
+                    "level": "topic",
+                    "title": "Using Attributes",
+                    "parentId": "17.2",
+                    "introduction": "Coming soon",
+                    "children": [
+                        {
+                            "id": "17.2.1.1",
+                            "level": "section",
+                            "title": "Applying attributes",
+                            "parentId": "17.2.1",
+                            "children": [
+                                {
+                                    "id": "17.2.1.1.1",
+                                    "level": "subsection",
+                                    "title": "Syntax and targets",
+                                    "parentId": "17.2.1.1",
+                                    "explanation": "An **attribute** attaches declarative data to a program element: an assembly, type, member, parameter, return value or generic parameter.\n\nThe compiler records it in metadata as a reference to an attribute constructor plus the argument values. Nothing runs at that point.\n\nThe attribute object is created only if something later asks for it through reflection. Some attributes are never instantiated because the compiler or runtime reads the metadata directly.\n\nThat design explains the restrictions. Arguments must be **constants**, typeof expressions, enum values or arrays of these, because they are serialized into the assembly.\n\nConstants are copied, so an attribute that refers to a const from another assembly keeps the old value until you rebuild.\n\nPositional arguments go to the constructor, named arguments set public properties or fields afterwards, and the Attribute suffix may be omitted when applying.\n\n**Target specifiers** resolve ambiguity:\n\n- Without one, an attribute on a method applies to the method, not its return value; write return: for that.\n- On an auto-property, field: reaches the backing field, which matters to field-based serializers.\n- C# 14's field keyword does not change this: it names the backing field inside accessors, while the attribute target still needs field:.\n\nPositional records are the usual surprise. An attribute on a primary constructor parameter applies to the parameter only, so a library that reads property attributes ignores it unless you write property:.\n\nThe reverse also happens: some validators, including ASP.NET Core's model validation for records, expect the attribute on the parameter.\n\nRead what the consumer inspects rather than guessing.\n\nAttributes can also be applied to local functions (C# 9) and lambdas (C# 10), which minimal APIs use for metadata on a route handler.\n\nAn attribute on one part of a partial type or member applies to the whole.\n\nKeep in mind what an attribute cannot do: it **does not intercept calls**.\n\nWriting [Retry] on a method changes nothing unless a framework builds a wrapper around it, by run-time proxying, by source generation or by middleware that reads endpoint metadata.\n\nReviewers should ask who reads each attribute. A misplaced [Authorize] on a helper method that no framework inspects looks protective and is not.\n\nThe only way to catch that is a test that calls the endpoint without credentials.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Positional and named arguments, and targets",
+                                            "language": "csharp",
+                                            "code": "using System.Reflection;\nusing System.Text.Json.Serialization;\n\nclass Api\n{\n    // positional, positional, named\n    [Obsolete(\"Use GetAsync instead\", error: false, DiagnosticId = \"TUT001\")]\n    public string OldGet() => \"data\";\n}\n\nrecord User([property: JsonPropertyName(\"user_id\")] int Id, string Name);\n\nclass Program\n{\n    static void Main()\n    {\n        var method = typeof(Api).GetMethod(nameof(Api.OldGet))!;\n        var obsolete = method.GetCustomAttribute<ObsoleteAttribute>()!;\n        Console.WriteLine(\n            $\"Message: {obsolete.Message}; error: {obsolete.IsError}; id: {obsolete.DiagnosticId}\"\n        ); // Output 1: Message: Use GetAsync instead; error: False; id: TUT001\n\n        PropertyInfo prop = typeof(User).GetProperty(nameof(User.Id))!;\n        Console.WriteLine(\n            $\"Record parameter attribute reached the property: {prop.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name}\"\n        ); // Output 2: Record parameter attribute reached the property: user_id\n    }\n}",
+                                            "expectedOutput": "Message: Use GetAsync instead; error: False; id: TUT001\nRecord parameter attribute reached the property: user_id",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Putting an attribute on a positional record parameter without property: it applies to the constructor parameter, and serializers looking at the property won't see it.",
+                                        "Passing non-constant values as attribute arguments: only constants, typeof expressions, enums and arrays of those are allowed.",
+                                        "Assuming attributes change behavior by themselves: most do nothing unless some code or tool reads them."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Mark a method as obsolete with an error so that calling it fails to compile, then change it to a warning with a custom DiagnosticId. Use reflection to print the attribute's message and whether it is an error.",
+                                        "starterCode": "using System.Reflection;\n\nclass Legacy\n{\n    // TODO: add [Obsolete(...)]\n    public int Compute() => 42;\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var attr = typeof(Legacy)\n            .GetMethod(nameof(Legacy.Compute))!\n            .GetCustomAttribute<ObsoleteAttribute>();\n        Console.WriteLine(\n            attr is null\n                ? \"not obsolete\"\n                : $\"{attr.Message} (error: {attr.IsError})\"\n        );\n    }\n}",
+                                        "hints": [
+                                            "[Obsolete(\"Use ComputeV2\", DiagnosticId = \"TUT002\")]",
+                                            "With error: true, any call to Compute in your code becomes a compile error."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Attributes (C# programming guide)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/reflection-and-attributes/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Apply attributes",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/standard/attributes/applying-attributes",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "17.2.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Common built-in attributes",
+                                    "parentId": "17.2.1.1",
+                                    "explanation": "A handful of attributes change what the compiler or runtime does, and each has a trade-off worth knowing.\n\n**Obsolete** makes call sites warn, or fail with error: true. For a public library, move in steps: warning first, error in the next major version, removal later.\n\nSet DiagnosticId so consumers can suppress your deprecation alone rather than all CS0618 warnings, and UrlFormat to point to migration notes.\n\nRemoving a member is still a binary break even after years of warnings.\n\n**Conditional** removes calls to a void method, including evaluation of the arguments, unless the symbol is defined where the call is compiled.\n\nThe symbol that counts is the caller's, so a NuGet package built in Release still logs from your Debug build if your project defines the symbol.\n\nNever put required work in the arguments.\n\n**Flags** changes formatting and parsing, not arithmetic:\n\n- Values should be powers of two, with 0 meaning none.\n- HasFlag(0) is always true.\n- Adding values to a public flags enum is compatible, but code that compares with == instead of testing bits will miss the new combinations.\n\nOther attributes to know:\n\n- **Experimental** (C# 12) makes any use a diagnostic with your own ID, so opting in is explicit and searchable.\n- **InternalsVisibleTo** grants a named assembly access to internals; with strong naming it must include the public key. It is fine for tests, but using it between production assemblies usually means the boundary is in the wrong place.\n- **MethodImpl** with AggressiveInlining is a hint the JIT may decline, and overusing it grows code and can slow a hot loop.\n- **SetsRequiredMembers** switches off the compiler's required-member check for that constructor without verifying anything, so a new required property added later is silently left unset by it.\n- **DebuggerDisplay** affects only the debugger, but its expressions are evaluated there, so avoid calls with side effects.\n\nTwo more are worth recognizing.\n\n- **OverloadResolutionPriority** (C# 13) lets a library author prefer a new overload, such as a span one, without breaking compiled consumers; recompiling moves source callers over.\n- **ModuleInitializer** runs a static method when the module loads, before other code in it: useful for generators, and a poor place for slow or failing work, since an exception there surfaces as a TypeInitializationException far from its cause.",
+                                    "declarations": [
+                                        {
+                                            "type": "ObsoleteAttribute",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "SerializableAttribute",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Conditional and Flags",
+                                            "language": "csharp",
+                                            "code": "using System.Diagnostics;\n\nstatic class Log\n{\n    [Conditional(\"TRACE_ON\")]\n    public static void Trace(string message) =>\n        Console.WriteLine($\"TRACE {message}\");\n\n    public static void Info(string message) =>\n        Console.WriteLine($\"INFO {message}\"); // Output 1: INFO running\n}\n\n[Flags]\nenum FileAccessRights\n{\n    None = 0,\n    Read = 1,\n    Write = 2,\n    Execute = 4,\n}\n\nclass Program\n{\n    static void Main()\n    {\n        // removed unless TRACE_ON is defined\n        Log.Trace(\"starting\");\n        Log.Info(\"running\");\n\n        var access = FileAccessRights.Read | FileAccessRights.Write;\n        Console.WriteLine($\"Rights: {access}\"); // Output 2: Rights: Read, Write\n        Console.WriteLine(\n            $\"Can write: {access.HasFlag(FileAccessRights.Write)}\"\n        ); // Output 3: Can write: True\n    }\n}",
+                                            "expectedOutput": "INFO running\nRights: Read, Write\nCan write: True",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "DebuggerDisplay and SetsRequiredMembers",
+                                            "language": "csharp",
+                                            "code": "using System.Diagnostics;\nusing System.Diagnostics.CodeAnalysis;\n\n// shown in the debugger's watch windows\n[DebuggerDisplay(\"{Name} ({Price})\")]\nclass Product\n{\n    public required string Name { get; init; }\n    public required decimal Price { get; init; }\n\n    [SetsRequiredMembers]\n    public Product(string name, decimal price) => (Name, Price) = (name, price);\n\n    public Product() { }\n}\n\nclass Program\n{\n    static void Main()\n    {\n        // allowed: the constructor promises to set required members\n        var p = new Product(\"pen\", 1.5m);\n        Console.WriteLine($\"{p.Name} costs {p.Price}\"); // Output 1: pen costs 1.5\n    }\n}",
+                                            "expectedOutput": "pen costs 1.5",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Putting side effects in the arguments of a [Conditional] method call: the whole call, arguments included, is removed when the symbol is undefined.",
+                                        "Using [Flags] with values that are not powers of two: combinations print and test incorrectly.",
+                                        "Marking a constructor [SetsRequiredMembers] when it doesn't actually set them: the compiler trusts you."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Create a [Flags] enum Days with Monday through Sunday as powers of two, plus Weekend and Weekdays combinations. Print Days.Saturday | Days.Sunday and check whether Weekdays contains Wednesday. Then add a [Conditional(\"VERBOSE\")] method and confirm that calling it prints nothing.",
+                                        "starterCode": "using System.Diagnostics;\n\n[Flags]\nenum Days\n{\n    None = 0,\n    Monday = 1,\n    // TODO: Tuesday..Sunday, Weekend, Weekdays\n}\n\nclass Program\n{\n    [Conditional(\"VERBOSE\")]\n    static void Verbose(string message) => Console.WriteLine(message);\n\n    static void Main()\n    {\n        // TODO: print combinations and HasFlag checks\n        Verbose(\"this should not appear\");\n    }\n}",
+                                        "hints": [
+                                            "Tuesday = 2, Wednesday = 4, Thursday = 8, Friday = 16, Saturday = 32, Sunday = 64.",
+                                            "Weekend = Saturday | Sunday; Weekdays = Monday | Tuesday | Wednesday | Thursday | Friday."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Miscellaneous attributes interpreted by the C# compiler",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/attributes/general",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "ConditionalAttribute class (API reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.diagnostics.conditionalattribute",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "17.2.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Caller information attributes",
+                                    "parentId": "17.2.1.1",
+                                    "explanation": "The **caller information attributes** let a method learn about its call site at no run-time cost.\n\nThey go on optional parameters, and when the caller omits the argument the compiler substitutes a constant:\n\n- **CallerMemberName** gives the calling member.\n- **CallerFilePath** gives the source path, CallerLineNumber the line.\n- **CallerArgumentExpression** (C# 10) gives the source text of another argument, which is how ArgumentNullException.ThrowIfNull(order.Customer) reports that exact expression.\n\nBecause substitution happens at **compile time**, there is no stack walk, it survives inlining, trimming and Native AOT, and it needs no symbols.\n\nCompare that with new StackTrace(), which is far slower and reports whatever frames are left after JIT optimization.\n\nThe same property creates the limits:\n\n- The values describe the immediate call site, so a wrapper must declare the same parameters and forward them.\n- Delegates, reflection and dynamic calls do not fill them in, so those paths see the declared defaults.\n- A virtual method can declare them too, and the defaults come from the static type used at the call site.\n\nThey are part of the method signature. Adding one to an existing public method is a **binary breaking change**, because compiled callers look for the old signature; add an overload instead.\n\nAlso check overload resolution: an overload with optional caller parameters can quietly lose to a params overload or capture a call meant to pass a real string.\n\nA logger with message, then CallerMemberName, accepts Log(\"failed\", \"OrderService\") and treats the second string as the member name.\n\nCallerFilePath is the full path on the build machine. It can leak user names or repository layout into logs and exception messages, and it differs between developers and CI.\n\nDeterministic build settings (ContinuousIntegrationBuild with source path mapping) normalize it, and Path.GetFileName helps, but remember that the other platform's separator may not be recognized.\n\nCaller expressions are captured as written, including line breaks, and renaming a variable changes the message, so do not parse them or assert on them too strictly in tests.\n\nIn production, these attributes suit guard clauses, assertion helpers and INotifyPropertyChanged.\n\nFor logging, note that ILogger does not capture them on its own, and the LoggerMessage generator with structured properties is usually the better tool.\n\nLine numbers make poor event identifiers because every edit moves them.",
+                                    "declarations": [
+                                        {
+                                            "type": "CallerMemberNameAttribute",
+                                            "namespace": "System.Runtime.CompilerServices",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "CallerFilePathAttribute",
+                                            "namespace": "System.Runtime.CompilerServices",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "CallerLineNumberAttribute",
+                                            "namespace": "System.Runtime.CompilerServices",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "CallerArgumentExpressionAttribute",
+                                            "namespace": "System.Runtime.CompilerServices",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ArgumentNullException",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Path",
+                                            "namespace": "System.IO",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Logging the caller and capturing expressions",
+                                            "language": "csharp",
+                                            "code": "using System.Runtime.CompilerServices;\n\nstatic class OrderService\n{\n    public static void ProcessOrder(int id) => Log($\"processing order {id}\");\n\n    static void Log(\n        string message,\n        // The compiler fills these in at each call site\n        [CallerMemberName] string member = \"\",\n        [CallerFilePath] string file = \"\",\n        [CallerLineNumber] int line = 0\n    ) =>\n        Console.WriteLine(\n            $\"[{member}, {Path.GetExtension(file)} file, line known: {line > 0}] {message}\"\n        ); // Output 1: [ProcessOrder, .cs file, line known: True] processing order 5\n}\n\nstatic class Guard\n{\n    public static void Positive(\n        int value,\n        // Receives the caller's argument as source text\n        [CallerArgumentExpression(nameof(value))] string? expression = null\n    )\n    {\n        if (value <= 0)\n            throw new ArgumentOutOfRangeException(\n                expression,\n                value,\n                $\"'{expression}' must be positive.\"\n            );\n    }\n}\n\nclass Program\n{\n    static void Main()\n    {\n        // The log line names ProcessOrder without passing it\n        OrderService.ProcessOrder(5);\n\n        int quantity = -3;\n        try\n        {\n            Guard.Positive(quantity * 2);\n        }\n        catch (ArgumentOutOfRangeException ex)\n        {\n            Console.WriteLine(ex.Message); // Output 2: 'quantity * 2' must be positive. (Parameter 'quantity * 2')\n            // Output 3: Actual value was -6.\n        }\n    }\n}",
+                                            "expectedOutput": "[ProcessOrder, .cs file, line known: True] processing order 5\n'quantity * 2' must be positive. (Parameter 'quantity * 2')\nActual value was -6.",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Passing an explicit argument to a caller-info parameter by accident: it overrides the compiler-supplied value.",
+                                        "Wrapping a logging method in another helper without forwarding the caller parameters: every log shows the helper as the caller.",
+                                        "Logging full CallerFilePath values in production: they reveal the build machine's directory structure.",
+                                        "Expecting [CallerMemberName] to report a local function's name: it reports the enclosing member (for top-level code, the generated <Main>$)."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Implement a ViewModel base class with an OnPropertyChanged([CallerMemberName] string name = \"\") method that prints \"Changed: name\". Create a Person view model whose Name setter calls OnPropertyChanged() with no arguments, set Name twice and check the output.",
+                                        "starterCode": "using System.Runtime.CompilerServices;\n\nclass ViewModel\n{\n    // TODO: protected void OnPropertyChanged([CallerMemberName] string name = \"\")\n}\n\nclass PersonViewModel : ViewModel\n{\n    private string _name = \"\";\n    public string Name\n    {\n        get => _name;\n        set\n        {\n            _name = value; /* TODO: call OnPropertyChanged() */\n        }\n    }\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var vm = new PersonViewModel();\n        vm.Name = \"Ada\";\n        vm.Name = \"Grace\";\n    }\n}",
+                                        "hints": [
+                                            "protected void OnPropertyChanged([CallerMemberName] string name = \"\") => Console.WriteLine($\"Changed: {name}\");",
+                                            "Inside the setter the caller member name is \"Name\"."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Determine caller information using attributes",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/attributes/caller-information",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "17.2.2",
+                    "level": "topic",
+                    "title": "Creating Custom Attributes",
+                    "parentId": "17.2",
+                    "introduction": "Coming soon",
+                    "children": [
+                        {
+                            "id": "17.2.2.1",
+                            "level": "section",
+                            "title": "Defining attributes",
+                            "parentId": "17.2.2",
+                            "children": [
+                                {
+                                    "id": "17.2.2.1.1",
+                                    "level": "subsection",
+                                    "title": "Writing an attribute class",
+                                    "parentId": "17.2.2.1",
+                                    "explanation": "A custom attribute is a class deriving from **System.Attribute**, conventionally named with the Attribute suffix.\n\nConstructor parameters become positional arguments and settable public properties or fields become named ones.\n\nA good rule for dividing them: what the attribute cannot work without is a constructor parameter, everything optional is a property with a sensible default.\n\nThe compiler does enforce required properties on an attribute application (CS9035), but a constructor parameter states the requirement more plainly and works for consumers on older language versions.\n\nThe **allowed types** are limited because values are encoded into metadata:\n\n- the primitive types, string, Type and enums\n- object holding one of those\n- one-dimensional arrays of them\n\nThat excludes decimal, DateTime, TimeSpan and delegates. The usual workarounds are a string parsed by the consumer, separate int components, or a Type that implements an interface the consumer calls.\n\nWith strings, validate at application startup so that a typo does not wait until a rare code path reads it.\n\nnameof is a constant and survives renaming, so prefer it to string literals that name members.\n\nEvery read through GetCustomAttribute runs the constructor and sets the properties again, returning a **new instance**. Three consequences follow:\n\n1. The constructor should be trivial and must not have side effects or depend on services.\n2. Mutating a returned instance changes nothing for the next reader.\n3. An exception in the constructor or a property setter surfaces in whatever code happens to reflect over the member, sometimes a serializer or test runner far from your code.\n\nSeal the class unless you intend a hierarchy. A sealed attribute type makes lookups slightly cheaper.\n\nAn unsealed one means GetCustomAttribute<BaseAttribute>() also returns derived attributes, which can be either a useful extension point or a source of AmbiguousMatchException.\n\nKeep attributes as **passive data**. An attribute with a Run method tempts people to inject dependencies into it, which attributes cannot receive.\n\nThe clean shape is attribute as description, plus a component that reads it and does the work with constructor-injected services.\n\nWhen metadata varies per environment or per customer, do not use an attribute at all: it is fixed at compile time.\n\nA schedule that operators need to change belongs in configuration, with the attribute at most naming the configuration key.",
+                                    "declarations": [
+                                        {
+                                            "type": "Attribute",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "TimeSpan",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "DateTime",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Type",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "A custom attribute with positional and named arguments",
+                                            "language": "csharp",
+                                            "code": "using System.Reflection;\n\n[AttributeUsage(AttributeTargets.Method)]\nsealed class ScheduledAttribute(int intervalMinutes) : Attribute\n{\n    // positional\n    public int IntervalMinutes { get; } = intervalMinutes;\n    // named\n    public int Retries { get; set; } = 0;\n    // named\n    public string? Owner { get; set; }\n}\n\nclass Reports\n{\n    [Scheduled(60, Retries = 3, Owner = \"ops\")]\n    public void Hourly() { }\n\n    [Scheduled(1440)]\n    public void Daily() { }\n\n    public void Manual() { }\n}\n\nclass Program\n{\n    static void Main()\n    {\n        foreach (\n            MethodInfo m in typeof(Reports)\n                .GetMethods()\n                .Where(m => m.IsDefined(typeof(ScheduledAttribute)))\n        )\n        {\n            var s = m.GetCustomAttribute<ScheduledAttribute>()!;\n            Console.WriteLine(\n                $\"{m.Name}: every {s.IntervalMinutes} min, retries {s.Retries}, owner {s.Owner ?? \"none\"}\"\n            ); // Output 1: Hourly: every 60 min, retries 3, owner ops\n            // Output 2: Daily: every 1440 min, retries 0, owner none\n        }\n    }\n}",
+                                            "expectedOutput": "Hourly: every 60 min, retries 3, owner ops\nDaily: every 1440 min, retries 0, owner none",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Trying to use decimal, DateTime or custom class types as attribute parameters: they aren't constant expressions and won't compile.",
+                                        "Doing expensive work in an attribute constructor: it runs every time the attribute is read.",
+                                        "Expecting the same attribute instance on each lookup: reflection creates a new one per call."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Define a sealed DescriptionAttribute-like attribute named HelpTextAttribute with a required text (positional) and an optional Example (named) property. Apply it to three properties of a CommandLineOptions class and print a help screen by reading the attributes.",
+                                        "starterCode": "using System.Reflection;\n\n// TODO: define HelpTextAttribute\n\nclass CommandLineOptions\n{\n    // TODO: apply [HelpText(...)] to each property\n    public string Input { get; set; } = \"\";\n    public int Threads { get; set; }\n    public bool Verbose { get; set; }\n}\n\nclass Program\n{\n    static void Main()\n    {\n        foreach (PropertyInfo p in typeof(CommandLineOptions).GetProperties())\n        {\n            // TODO: read HelpTextAttribute and print \"--name: text (e.g. example)\"\n        }\n    }\n}",
+                                        "hints": [
+                                            "sealed class HelpTextAttribute(string text) : Attribute { public string Text { get; } = text; public string? Example { get; set; } }",
+                                            "p.GetCustomAttribute<HelpTextAttribute>() returns null for properties without it."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Create custom attributes",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/reflection-and-attributes/creating-custom-attributes",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Writing custom attributes",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/standard/attributes/writing-custom-attributes",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "17.2.2.1.2",
+                                    "level": "subsection",
+                                    "title": "AttributeUsage: targets, multiplicity and inheritance",
+                                    "parentId": "17.2.2.1",
+                                    "explanation": "**AttributeUsage**, placed on an attribute class, controls where the compiler allows it:\n\n- **AttributeTargets** flags limit the kinds of element. The default is All.\n- **AllowMultiple** permits repetition. The default is false.\n- **Inherited** states whether lookups on a derived class or overriding member should find it. The default is true.\n\nRestricting targets is free error prevention. A validation attribute that only a property reader understands should reject classes and methods at build time.\n\nTargets cannot require that the property be a string, or that the class implement an interface.\n\nThose checks need an analyzer (M25.L1), a generic attribute with constraints, or a startup validation.\n\n**Inheritance** has more edges than the flag suggests:\n\n- Attributes on interfaces are never inherited by implementing classes, and attributes on interface members do not appear on the implementing members.\n- Teams that put [Authorize]-like markers on an interface often discover that nothing reads them. Frameworks that do honour interface attributes search the interfaces explicitly.\n\nThe reflection APIs also disagree:\n\n- Type.GetCustomAttributes(inherit: true) walks base classes and MethodInfo does the same for overrides.\n- PropertyInfo and EventInfo ignore the argument.\n- The static Attribute.GetCustomAttributes(member, inherit: true) does walk overridden properties and events.\n\nThe bug this causes is quiet: a derived entity overrides a property, and its [Required] seems to vanish for one tool and not another.\n\nWhen **AllowMultiple** is false and both a base and a derived class carry the attribute, the derived one wins in a lookup.\n\nWhen it is true, you get both, so a consumer must define what a combination means: union of tags, all policies required, or most derived first.\n\nWrite that rule down and test it, because the order of returned attributes is not guaranteed.\n\nChanging AttributeUsage in a published library is a **compatibility decision**. Narrowing targets breaks consumers' builds.\n\nChanging Inherited changes their run-time behaviour without any compile error, which is worse.\n\n- Choose **Inherited = false** for identity-like metadata such as a message name or table name, so that a subclass cannot silently claim its parent's identity and have two types registered under one key.\n- Choose **true** for behaviour that subclasses should keep, such as a security requirement.",
+                                    "declarations": [
+                                        {
+                                            "type": "AttributeUsageAttribute",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "AttributeTargets",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "PropertyInfo",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Targets, AllowMultiple and Inherited",
+                                            "language": "csharp",
+                                            "code": "using System.Reflection;\n\n// Tag may be used several times on one class or method\n[AttributeUsage(\n    AttributeTargets.Class | AttributeTargets.Method,\n    AllowMultiple = true\n)]\nsealed class TagAttribute(string name) : Attribute\n{\n    public string Name { get; } = name;\n}\n\n// Inherited = false: derived classes do not get it\n[AttributeUsage(AttributeTargets.Class, Inherited = false)]\nsealed class PluginIdAttribute(string id) : Attribute\n{\n    public string Id { get; } = id;\n}\n\n[Tag(\"news\"), Tag(\"featured\")]\n[PluginId(\"article-v1\")]\nclass Article;\n\n// Gets the Tag attributes, but not PluginId\nclass SpecialArticle : Article;\n\nclass Program\n{\n    static void Main()\n    {\n        Console.WriteLine(\n            \"Tags on Article: \"\n                + string.Join(\n                    \", \",\n                    typeof(Article)\n                        .GetCustomAttributes<TagAttribute>()\n                        .Select(t => t.Name)\n                )\n        ); // Output 1: Tags on Article: news, featured\n        Console.WriteLine(\n            $\"Plugin id inherited by SpecialArticle: {typeof(SpecialArticle).GetCustomAttribute<PluginIdAttribute>(inherit: true) is not null}\"\n        ); // Output 2: Plugin id inherited by SpecialArticle: False\n        Console.WriteLine(\n            $\"Tags inherited by SpecialArticle: {typeof(SpecialArticle).GetCustomAttributes<TagAttribute>(inherit: true).Count()}\"\n        ); // Output 3: Tags inherited by SpecialArticle: 2\n    }\n}",
+                                            "expectedOutput": "Tags on Article: news, featured\nPlugin id inherited by SpecialArticle: False\nTags inherited by SpecialArticle: 2",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Leaving AttributeTargets.All on an attribute that only makes sense on properties: misuse compiles silently.",
+                                        "Applying an attribute twice without AllowMultiple = true: compile error CS0579.",
+                                        "Using PropertyInfo.GetCustomAttributes(inherit: true) and expecting inherited attributes from overridden properties: use Attribute.GetCustomAttributes."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Create a [Role(\"name\")] attribute that can be applied multiple times to classes and methods, but not inherited. Apply two roles to an AdminController class and one to its Delete method. Print the roles for the class, the method and a derived class.",
+                                        "starterCode": "using System.Reflection;\n\n// TODO: [AttributeUsage(...)] sealed class RoleAttribute ...\n\nclass AdminController\n{\n    public void Delete() { }\n}\n\nclass SuperAdminController : AdminController;\n\nclass Program\n{\n    static void Main()\n    {\n        // TODO: print roles of AdminController, AdminController.Delete and SuperAdminController\n        Console.WriteLine(\"Roles:\");\n    }\n}",
+                                        "hints": [
+                                            "[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true, Inherited = false)]",
+                                            "The derived class should show no roles."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "AttributeUsageAttribute class (API reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.attributeusageattribute",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Create custom attributes",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/reflection-and-attributes/creating-custom-attributes",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "17.2.2.1.3",
+                                    "level": "subsection",
+                                    "title": "Generic attributes",
+                                    "parentId": "17.2.2.1",
+                                    "explanation": "Before C# 11, an attribute that needed a type took a System.Type argument, and nothing stopped a caller from passing an unrelated one: the mistake surfaced when a framework tried to use it.\n\nA **generic attribute** moves the type into a type argument, where constraints apply.\n\nWith class ConverterAttribute<T> : Attribute where T : IConverter, new(), an unsuitable type is a compile error, and consumers can create T without checking.\n\nThe type argument must be fully constructed where the attribute is applied. You cannot use the type parameter of the enclosing class.\n\nYou also cannot use types that have no distinct metadata form:\n\n- dynamic (use object)\n- a nullable reference type such as string? (use string)\n- a tuple with element names (use ValueTuple<...>)\n\nThe catch is on the **reading side**. Each closed form is a separate attribute type, so there is no single call that returns \"all CheckAttribute<T>, whatever T is\".\n\nYou must enumerate the attributes and compare GetGenericTypeDefinition(), then recover T with GetGenericArguments() and create it through reflection.\n\nThat gives up some of the safety you gained and draws trimming warnings.\n\nThe clean fix is a **non-generic abstract base class** that the generic attribute derives from:\n\n1. The reader asks for the base type, GetCustomAttributes<CheckAttribute>() when the generic class derives from a non-generic CheckAttribute.\n2. It calls a virtual member such as CreateCheck(), which the generic subclass implements as new T().\n\nNo MakeGenericType or Activator is needed, the closed types are visible to the trimmer because they are referenced statically, and Native AOT has the code it needs.\n\nAllowMultiple and attribute lookup also treat the generic definition as one attribute for usage rules: without AllowMultiple = true you cannot apply [Check<A>] and [Check<B>] to the same element.\n\nUse the generic form when the type is a strategy that must satisfy a contract, such as a validator or converter.\n\nKeep a Type parameter when you need an open generic such as typeof(Repository<>), which a type argument cannot express, or when the library still targets language versions before C# 11.\n\nFramework attributes often keep the Type form for that reason, so JsonConverter still takes typeof(...).\n\nAdding a generic variant beside an existing attribute is a compatible change; replacing the old one is not, so keep both and have them share the base class.",
+                                    "declarations": [
+                                        {
+                                            "type": "ValueTuple<T1, T2>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "A type-safe generic attribute",
+                                            "language": "csharp",
+                                            "code": "using System.Reflection;\n\ninterface IValueCheck\n{\n    bool IsValid(object? value);\n    string Error { get; }\n}\n\nclass EmailCheck : IValueCheck\n{\n    public bool IsValid(object? v) =>\n        v is string s && s.Contains('@') && s.Split('@')[1].Contains('.');\n\n    public string Error => \"not a valid email\";\n}\n\nclass AdultCheck : IValueCheck\n{\n    public bool IsValid(object? v) => v is int age && age >= 18;\n\n    public string Error => \"must be 18 or older\";\n}\n\n[AttributeUsage(AttributeTargets.Property, AllowMultiple = true)]\n// The constraint limits T to check classes\nsealed class CheckAttribute<T> : Attribute\n    where T : IValueCheck, new();\n\nclass Signup\n{\n    [Check<EmailCheck>]\n    public string Email { get; set; } = \"\";\n\n    [Check<AdultCheck>]\n    public int Age { get; set; }\n    // [Check<string>] would not compile: string does not implement IValueCheck\n}\n\nclass Program\n{\n    static void Main()\n    {\n        foreach (PropertyInfo p in typeof(Signup).GetProperties())\n        {\n            // The sample data fails both checks\n            object? value = p.GetValue(\n                new Signup { Email = \"ada@example\", Age = 15 }\n            );\n            foreach (Attribute a in p.GetCustomAttributes())\n            {\n                Type at = a.GetType();\n                // Match any closed form of CheckAttribute<T>\n                if (\n                    at.IsGenericType\n                    && at.GetGenericTypeDefinition() == typeof(CheckAttribute<>)\n                )\n                {\n                    // Create the check class named by T\n                    var check = (IValueCheck)\n                        Activator.CreateInstance(at.GetGenericArguments()[0])!;\n                    Console.WriteLine(\n                        $\"{p.Name}: {(check.IsValid(value) ? \"ok\" : check.Error)}\"\n                    ); // Output 1: Email: not a valid email\n                    // Output 2: Age: must be 18 or older\n                }\n            }\n        }\n    }\n}",
+                                            "expectedOutput": "Email: not a valid email\nAge: must be 18 or older",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "A non-generic base for easy reading",
+                                            "language": "csharp",
+                                            "code": "using System.Reflection;\n\ninterface IValueCheck\n{\n    bool IsValid(string value);\n}\n\n[AttributeUsage(AttributeTargets.Property, AllowMultiple = true)]\nabstract class CheckAttribute : Attribute\n{\n    public abstract IValueCheck Create();\n}\n\nsealed class CheckAttribute<T> : CheckAttribute\n    where T : IValueCheck, new()\n{\n    // No MakeGenericType or Activator call by name\n    public override IValueCheck Create() => new T();\n}\n\nclass NotEmpty : IValueCheck\n{\n    public bool IsValid(string value) => value.Length > 0;\n}\n\nclass HasAt : IValueCheck\n{\n    public bool IsValid(string value) => value.Contains('@');\n}\n\nclass Signup\n{\n    [Check<NotEmpty>]\n    [Check<HasAt>]\n    public string Email { get; set; } = \"\";\n}\n\nclass Program\n{\n    static void Main()\n    {\n        PropertyInfo email = typeof(Signup).GetProperty(nameof(Signup.Email))!;\n\n        // Ask for the base class: no open generic types to match\n        foreach (\n            CheckAttribute check in email.GetCustomAttributes<CheckAttribute>()\n        )\n        {\n            bool ok = check.Create().IsValid(\"ada@example.com\");\n            Console.WriteLine($\"{check.Create().GetType().Name}: {ok}\"); // Output 1: NotEmpty: True\n            // Output 2: HasAt: True\n        }\n    }\n}"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Using string? or a tuple with element names as a generic attribute argument: these annotations don't exist in metadata and are rejected.",
+                                        "Trying to use an open type parameter from an enclosing generic class as the attribute's argument: attributes need fully known types."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Convert the Type-based attribute below into a generic attribute FormatterAttribute<T> constrained to IFormatter, and update the reading code to use the generic type argument.",
+                                        "starterCode": "using System.Reflection;\n\ninterface IFormatter\n{\n    string Format(object o);\n}\n\nclass PlainFormatter : IFormatter\n{\n    public string Format(object o) => $\"[{o.GetType().Name}]\";\n}\n\n// TODO: replace with sealed class FormatterAttribute<T> : Attribute where T : IFormatter, new()\nsealed class FormatterAttribute(Type formatterType) : Attribute\n{\n    public Type FormatterType { get; } = formatterType;\n}\n\n[Formatter(typeof(PlainFormatter))]\nclass Invoice;\n\nclass Program\n{\n    static void Main()\n    {\n        var attr = typeof(Invoice).GetCustomAttribute<FormatterAttribute>()!;\n        var formatter = (IFormatter)\n            Activator.CreateInstance(attr.FormatterType)!;\n        Console.WriteLine(formatter.Format(new Invoice()));\n    }\n}",
+                                        "hints": [
+                                            "Apply it as [Formatter<PlainFormatter>].",
+                                            "Read it with typeof(Invoice).GetCustomAttribute<FormatterAttribute<PlainFormatter>>(), or search for the generic definition."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Generics and attributes",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/reflection-and-attributes/generics-and-attributes",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Create custom attributes",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/reflection-and-attributes/creating-custom-attributes",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "17.2.3",
+                    "level": "topic",
+                    "title": "Reading and Acting on Attributes",
+                    "parentId": "17.2",
+                    "introduction": "Coming soon",
+                    "children": [
+                        {
+                            "id": "17.2.3.1",
+                            "level": "section",
+                            "title": "Reflection over attributes",
+                            "parentId": "17.2.3",
+                            "children": [
+                                {
+                                    "id": "17.2.3.1.1",
+                                    "level": "subsection",
+                                    "title": "GetCustomAttribute and IsDefined",
+                                    "parentId": "17.2.3.1",
+                                    "explanation": "Attributes do nothing until something reads them.\n\nThe extension methods in System.Reflection.CustomAttributeExtensions are the usual way: **GetCustomAttribute<T>()** for one or none, GetCustomAttributes<T>() for all, and **IsDefined** for a presence check that creates no instance.\n\nThey work on Assembly, Module, MemberInfo and ParameterInfo. The methods differ in ways that matter:\n\n- GetCustomAttribute<T>() throws AmbiguousMatchException when more than one matching attribute is present, which also happens when T is a base class and two derived attributes are applied.\n- Asking for an interface works with GetCustomAttributes(true).OfType<IRouteMetadata>(), which is how frameworks accept user-defined attributes.\n- The extension methods search inherited attributes by default; pass inherit: false when you mean this element only.\n\nA third option, **GetCustomAttributesData()**, describes each attribute as a constructor plus argument values without running any attribute code.\n\nIt is what you need under MetadataLoadContext, where nothing may execute, and it is useful for tools that must not fail when an attribute constructor throws.\n\nLookup is not free: the runtime parses the metadata blob, constructs a new object, sets properties and builds an array, on every call.\n\nRead once per type and **cache** the derived decision, not the MemberInfo alone. For example, cache a bool RequiresAudit per endpoint method.\n\nA static generic class or a ConcurrentDictionary<MethodInfo, AuditPolicy> both work.\n\nWatch which member you ask:\n\n- In a proxy or decorator, the MethodInfo you hold may belong to the interface while the attribute sits on the implementation, or the reverse. Map between them with GetInterfaceMap.\n- In async code, attributes stay on the method you wrote, not on the generated state machine type, so reflecting over a stack frame's declaring type finds nothing.\n- For local functions and lambdas, use the delegate's Method property.\n\nA realistic failure: an authorization filter reads [RequirePermission] with inherit: false, a team introduces a base controller to share the attribute, and every derived endpoint becomes open.\n\nSecurity metadata should **fail closed**: if the reader finds no policy and no explicit allow-anonymous marker, deny.\n\nAdd a test that enumerates all endpoints and asserts each has one or the other.",
+                                    "declarations": [
+                                        {
+                                            "type": "CustomAttributeExtensions",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "AmbiguousMatchException",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ParameterInfo",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Assembly",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ConcurrentDictionary<TKey, TValue>",
+                                            "namespace": "System.Collections.Concurrent",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "MemberInfo",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "MethodInfo",
+                                            "namespace": "System.Reflection",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Reading attributes from members and the assembly",
+                                            "language": "csharp",
+                                            "code": "using System.Reflection;\n\n[AttributeUsage(AttributeTargets.Class)]\nsealed class RouteAttribute(string template) : Attribute\n{\n    public string Template { get; } = template;\n}\n\n[AttributeUsage(AttributeTargets.Method)]\nsealed class HttpPostAttribute : Attribute;\n\n[AttributeUsage(AttributeTargets.Method)]\nsealed class AllowAnonymousAttribute : Attribute;\n\n[Route(\"api/orders\")]\nclass OrdersController\n{\n    [AllowAnonymous]\n    public void List() { }\n\n    [HttpPost]\n    public void Create() { }\n}\n\nclass Program\n{\n    static void Main()\n    {\n        Type t = typeof(OrdersController);\n        Console.WriteLine(\n            $\"Route: {t.GetCustomAttribute<RouteAttribute>()?.Template}\"\n        ); // Output 1: Route: api/orders\n\n        foreach (\n            MethodInfo m in t.GetMethods(\n                BindingFlags.Public\n                    | BindingFlags.Instance\n                    | BindingFlags.DeclaredOnly\n            )\n        )\n        {\n            // IsDefined checks for an attribute without creating it\n            string verb = m.IsDefined(typeof(HttpPostAttribute))\n                ? \"POST\"\n                : \"GET\";\n            string auth = m.IsDefined(typeof(AllowAnonymousAttribute))\n                ? \"anonymous\"\n                : \"authenticated\";\n            Console.WriteLine($\"{verb} {m.Name} ({auth})\"); // Output 2: GET List (anonymous)\n            // Output 3: POST Create (authenticated)\n        }\n\n        AssemblyName name = Assembly.GetEntryAssembly()!.GetName();\n        Console.WriteLine(\n            $\"Entry assembly has a version: {name.Version is not null}\"\n        ); // Output 4: Entry assembly has a version: True\n    }\n}",
+                                            "expectedOutput": "Route: api/orders\nGET List (anonymous)\nPOST Create (authenticated)\nEntry assembly has a version: True",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Calling GetCustomAttribute<T>() when the attribute allows multiple instances: it throws AmbiguousMatchException if more than one is applied.",
+                                        "Reading attributes on every request: cache per type.",
+                                        "Using GetCustomAttribute just to test presence: IsDefined avoids creating instances."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write a tiny test runner: mark methods in a class with a custom [Test] attribute (and one with [Test(Skip = \"reason\")]). Use reflection to find them, invoke each non-skipped test inside try/catch, and print \"PASS\", \"FAIL: message\" or \"SKIP: reason\" for each.",
+                                        "starterCode": "using System.Reflection;\n\n[AttributeUsage(AttributeTargets.Method)]\nsealed class TestAttribute : Attribute\n{\n    public string? Skip { get; set; }\n}\n\nclass MathTests\n{\n    [Test]\n    public void AddsNumbers()\n    {\n        if (2 + 2 != 4)\n            throw new Exception(\"math is broken\");\n    }\n\n    [Test]\n    public void FailsOnPurpose() => throw new Exception(\"expected 5 but was 4\");\n\n    [Test(Skip = \"not implemented\")]\n    public void Divides() { }\n\n    public void Helper() { }\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var suite = new MathTests();\n        foreach (MethodInfo m in typeof(MathTests).GetMethods())\n        {\n            // TODO: read [Test], skip or invoke, print the outcome\n        }\n    }\n}",
+                                        "hints": [
+                                            "Unwrap TargetInvocationException to print the real failure message.",
+                                            "Order the methods by name so the output is stable."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Access attributes by using reflection",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/reflection-and-attributes/accessing-attributes-by-using-reflection",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Retrieving information stored in attributes",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/standard/attributes/retrieving-information-stored-in-attributes",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "17.2.3.1.2",
+                                    "level": "subsection",
+                                    "title": "Building attribute-driven behavior",
+                                    "parentId": "17.2.3.1",
+                                    "explanation": "Attributes become useful when a component reads them and acts: validators read Required and Range, test runners read Fact, serializers read JsonPropertyName and routers read HttpGet.\n\nThe pattern has **three parts**:\n\n1. The attribute states a fact about the element.\n2. A reader turns the attributes of a type into a plan, once.\n3. The plan is applied to each object or request.\n\nKeeping those apart lets you test the reader, cache the plan and replace run-time reflection with a source generator later without changing the annotations.\n\n**Data annotations** show both the strengths and the edges:\n\n- Validator.TryValidateObject checks only Required unless validateAllProperties is true.\n- It does not descend into nested objects or collection items, so a valid-looking request can carry an invalid address inside it.\n- Required is evaluated first, and type-level validation and IValidatableObject run only after the property rules pass, so users may see errors in two rounds.\n\nA custom rule receives a ValidationContext through which it can resolve services if the host supplied a provider.\n\nRules that need I/O, such as \"is this email taken\", used to force either blocking calls inside IsValid or validation outside the model.\n\n.NET 11 adds **AsyncValidationAttribute**, IAsyncValidatableObject and Validator.TryValidateObjectAsync.\n\nCalling the synchronous validator on a model that has an async-only rule is a mistake, so hosts must move to the async methods.\n\nA uniqueness check in validation is still only advisory: enforce it with a database constraint, because another request can insert between check and save.\n\nThe design trade-off is declaration versus **visibility**. Attributes keep simple rules next to the data.\n\nRules that span several fields, vary by tenant or need branching are clearer as code, in a validator class or a library such as FluentValidation.\n\nAttributes also bind the model to the consumer's vocabulary: a domain class covered in JSON, database and validation attributes changes for three unrelated reasons.\n\nSo mapping configuration or separate transfer types is often cleaner.\n\nWhen you build your own system, decide what happens with an unsupported combination, such as a length rule on a number.\n\nThrowing while the plan is built, at startup, is far better than ignoring the attribute, because ignored validation is discovered by bad data.",
+                                    "declarations": [
+                                        {
+                                            "type": "IAsyncValidatableObject",
+                                            "namespace": "System.ComponentModel.DataAnnotations",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Validator",
+                                            "namespace": "System.ComponentModel.DataAnnotations",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "AsyncValidationAttribute",
+                                            "namespace": "System.ComponentModel.DataAnnotations",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Validation with data annotations",
+                                            "language": "csharp",
+                                            "code": "using System.ComponentModel.DataAnnotations;\n\nclass Signup\n{\n    // Two rules on one property\n    [Required, StringLength(20, MinimumLength = 3)]\n    public string UserName { get; set; } = \"\";\n\n    [Required, EmailAddress]\n    public string Email { get; set; } = \"\";\n\n    [Range(13, 120, ErrorMessage = \"Age must be between 13 and 120.\")]\n    public int Age { get; set; }\n\n    [NoProfanity]\n    public string? Bio { get; set; } = \"hello\";\n}\n\n// A custom rule plugs into the same system.\nsealed class NoProfanityAttribute : ValidationAttribute\n{\n    protected override ValidationResult? IsValid(\n        object? value,\n        ValidationContext context\n    ) =>\n        value is string s\n        && s.Contains(\"darn\", StringComparison.OrdinalIgnoreCase)\n            ? new ValidationResult(\n                \"Please keep it polite.\",\n                [context.MemberName!]\n            )\n            : ValidationResult.Success;\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var signup = new Signup\n        {\n            UserName = \"a\",\n            Email = \"not-an-email\",\n            Age = 12,\n        };\n        var results = new List<ValidationResult>();\n        // Runs every validation attribute on every property\n        bool valid = Validator.TryValidateObject(\n            signup,\n            new ValidationContext(signup),\n            results,\n            validateAllProperties: true\n        );\n\n        Console.WriteLine($\"Valid: {valid}\"); // Output 1: Valid: False\n        foreach (var r in results.OrderBy(r => r.MemberNames.First()))\n            Console.WriteLine($\"{r.MemberNames.First()}: {r.ErrorMessage}\"); // Output 2: Age: Age must be between 13 and 120.\n        // Output 3: Email: The Email field is not a valid e-mail address.\n        // Output 4: UserName: The field UserName must be a string with a minimum length of 3 and a maximum length of 20.\n    }\n}",
+                                            "expectedOutput": "Valid: False\nAge: Age must be between 13 and 120.\nEmail: The Email field is not a valid e-mail address.\nUserName: The field UserName must be a string with a minimum length of 3 and a maximum length of 20.",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "A rule plan cached per type",
+                                            "language": "csharp",
+                                            "code": "using System.Reflection;\n\n[AttributeUsage(AttributeTargets.Property)]\nsealed class MustHaveValueAttribute : Attribute;\n\nrecord User(\n    [property: MustHaveValue] string Name,\n    [property: MustHaveValue] string City\n);\n\nstatic class Validator<T>\n{\n    // Built once per T, on first use\n    private static readonly (string Name, Func<T, string> Get)[] Plan =\n    [\n        .. typeof(T)\n            .GetProperties()\n            .Where(p => p.IsDefined(typeof(MustHaveValueAttribute)))\n            .OrderBy(p => p.MetadataToken)\n            .Select(p =>\n                (p.Name, p.GetMethod!.CreateDelegate<Func<T, string>>())\n            ),\n    ];\n\n    // Per object: no reflection, only delegate calls\n    public static IEnumerable<string> Missing(T item) =>\n        Plan.Where(rule => rule.Get(item).Length == 0)\n            .Select(rule => rule.Name);\n}\n\nclass Program\n{\n    static void Main()\n    {\n        foreach (var user in new[] { new User(\"Ada\", \"\"), new User(\"\", \"\") })\n            Console.WriteLine(string.Join(\", \", Validator<User>.Missing(user))); // Output 1: City\n        // Output 2: Name, City\n    }\n}"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Calling Validator.TryValidateObject without validateAllProperties: true: only [Required] is checked.",
+                                        "Putting business logic inside attribute constructors: keep attributes as data and do the work in the component that reads them.",
+                                        "Re-reading attributes for every object validated in a hot path: build and cache a per-type plan."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Add a custom ValidationAttribute called FutureDateAttribute that fails when a DateOnly value is not after today. Apply it to an Event.StartsOn property, then validate one event in the past and one in the future with Validator.TryValidateObject.",
+                                        "starterCode": "using System.ComponentModel.DataAnnotations;\n\nclass Event\n{\n    // TODO: [FutureDate]\n    public DateOnly StartsOn { get; set; }\n}\n\n// TODO: sealed class FutureDateAttribute : ValidationAttribute\n\nclass Program\n{\n    static void Main()\n    {\n        foreach (\n            var e in new[]\n            {\n                new Event { StartsOn = new DateOnly(2000, 1, 1) },\n                new Event { StartsOn = new DateOnly(2999, 1, 1) },\n            }\n        )\n        {\n            var results = new List<ValidationResult>();\n            bool ok = Validator.TryValidateObject(\n                e,\n                new ValidationContext(e),\n                results,\n                true\n            );\n            Console.WriteLine(ok ? \"valid\" : results[0].ErrorMessage);\n        }\n    }\n}",
+                                        "hints": [
+                                            "Override IsValid(object? value, ValidationContext context) and compare with DateOnly.FromDateTime(DateTime.Today).",
+                                            "Return new ValidationResult(\"The date must be in the future.\") on failure."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "System.ComponentModel.DataAnnotations namespace (API reference)",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.componentmodel.dataannotations",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Retrieving information stored in attributes",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/standard/attributes/retrieving-information-stored-in-attributes",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "What is new in .NET 11 libraries",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/libraries",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "17.2.4",
+                    "level": "topic",
+                    "title": "Attributes the Compiler Reads",
+                    "parentId": "17.2",
+                    "introduction": "Coming soon",
+                    "children": [
+                        {
+                            "id": "17.2.4.1",
+                            "level": "section",
+                            "title": "Static analysis attributes",
+                            "parentId": "17.2.4",
+                            "children": [
+                                {
+                                    "id": "17.2.4.1.1",
+                                    "level": "subsection",
+                                    "title": "Nullable analysis attributes",
+                                    "parentId": "17.2.4.1",
+                                    "explanation": "**Nullable reference types** are a compile-time flow analysis, and a plain ? cannot express contracts that depend on a result, a previous call or another argument.\n\nThe attributes in System.Diagnostics.CodeAnalysis describe them. They change no run-time behaviour; they only change what the compiler believes.\n\nThey split into **preconditions** and **postconditions**:\n\n- **AllowNull** and **DisallowNull** adjust what a caller may pass, for example a property that never returns null but accepts null to reset itself.\n- **NotNull** and **MaybeNull** describe the value after the call.\n- **NotNullWhen** and **MaybeNullWhen** tie that to a Boolean result, as in TryGetValue.\n- **NotNullIfNotNull** links a return value to a parameter, so normalizing a non-null string yields a non-null string.\n- **MemberNotNull** and **MemberNotNullWhen** say which fields a helper initializes, which keeps constructors that delegate to an Initialize method free of warnings.\n- **DoesNotReturn** and **DoesNotReturnIf** tell the analysis where execution stops.\n\nThe important property is that the compiler **trusts** some of these more than it checks them.\n\nIt does verify postconditions on your own method bodies to a degree, reporting when a path returns true while the out value may be null.\n\nBut DoesNotReturnIf or a null-forgiving operator inside the method can hide a false claim.\n\nA wrong annotation is worse than none, because it removes warnings at every call site. Test the contract at run time, especially for public libraries.\n\nGeneric code has its own case. With an unconstrained T, T? means \"may be default\".\n\nSo a TryGet<T> uses [MaybeNullWhen(false)] out T value, which reads correctly for both int and string.\n\nWarnings also stop at boundaries the analysis cannot see. Deserializers, reflection, ORMs and libraries compiled without nullable context can all put null into a non-nullable property.\n\nValidate external data at the edge; the annotation is not a guard. ThrowIfNull remains worthwhile in public APIs for the same reason.\n\nIn a real code base, adding these attributes to a few widely used helpers, such as Guard, TryFind and IsValid methods, usually removes a large share of the ! operators.\n\nTreat each remaining ! as a small unchecked cast. Once a project is clean, turn warnings into errors for the Nullable group, so that it stays that way.",
+                                    "declarations": [
+                                        {
+                                            "type": "NotNullWhenAttribute",
+                                            "namespace": "System.Diagnostics.CodeAnalysis",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "MaybeNullAttribute",
+                                            "namespace": "System.Diagnostics.CodeAnalysis",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "MemberNotNullAttribute",
+                                            "namespace": "System.Diagnostics.CodeAnalysis",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Nullable<T>",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "TryParse-style and guard methods",
+                                            "language": "csharp",
+                                            "code": "using System.Diagnostics.CodeAnalysis;\n\nrecord User(string Name);\n\nclass Cache\n{\n    private List<string> _items;\n\n    public Cache() => Reset();\n\n    // Promises that _items is set after Reset runs\n    [MemberNotNull(nameof(_items))]\n    public void Reset() => _items = [\"seed\"];\n\n    public int Count => _items.Count;\n}\n\nclass Program\n{\n    static bool TryFindUser(int id, [NotNullWhen(true)] out User? user)\n    {\n        user = id == 1 ? new User(\"Ada\") : null;\n        return user is not null;\n    }\n\n    static void EnsureNotNull([NotNull] object? value)\n    {\n        if (value is null)\n            Fail(\"value was null\");\n    }\n\n    // Tells the compiler that code after a call is unreachable\n    [DoesNotReturn]\n    static void Fail(string message) =>\n        throw new InvalidOperationException(message);\n\n    static void Main()\n    {\n        // After a true result the compiler knows user is not null\n        if (TryFindUser(1, out User? user))\n            Console.WriteLine($\"Found {user.Name}\"); // Output 1: Found Ada — no warning: user is known non-null here\n\n        string? input = Environment.GetEnvironmentVariable(\n            \"SURELY_NOT_SET_TUTORIAL_VAR\"\n        ) ?? \"fallback\";\n        // After this call the compiler treats input as not null\n        EnsureNotNull(input);\n        Console.WriteLine(input.Length); // Output 2: 8 — no warning after the guard\n\n        var cache = new Cache();\n        cache.Reset();\n        Console.WriteLine($\"Items: {cache.Count}\"); // Output 3: Items: 1\n    }\n}",
+                                            "expectedOutput": "Found Ada\n8\nItems: 1",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Expecting these attributes to perform checks at run time: they only guide compile-time analysis.",
+                                        "Annotating with [NotNullWhen(true)] and then returning true with a null value: callers will crash, and the compiler trusts you.",
+                                        "Silencing nullable warnings with ! instead of annotating the helper that guarantees non-null values."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write a method bool TryGetConfigValue(string key, [NotNullWhen(true)] out string? value) backed by a dictionary, and a guard method ThrowIfEmpty([NotNull] string? s). Use both and confirm the compiler issues no nullable warnings when you use the results.",
+                                        "starterCode": "using System.Diagnostics.CodeAnalysis;\n\nclass Program\n{\n    static bool TryGetConfigValue(\n        Dictionary<string, string> config,\n        string key,\n        out string? value\n    )\n    {\n        // TODO: add [NotNullWhen(true)] to value and implement\n        value = null;\n        return false;\n    }\n\n    static void Main()\n    {\n        var config = new Dictionary<string, string> { [\"mode\"] = \"fast\" };\n\n        if (TryGetConfigValue(config, \"mode\", out string? mode))\n            Console.WriteLine(mode.ToUpperInvariant());\n    }\n}",
+                                        "hints": [
+                                            "Dictionary.TryGetValue already uses [MaybeNullWhen(false)], so you can return config.TryGetValue(key, out value).",
+                                            "Without the attribute, the compiler warns about mode.ToUpperInvariant()."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Attributes for nullable static analysis",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/attributes/nullable-analysis",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Further reading: C# 14 and .NET 10 – Modern Cross-Platform Development Fundamentals (Mark J. Price, Packt), companion repository",
+                                            "url": "https://github.com/markjprice/cs14net10",
+                                            "license": "Book text © Packt; cited for further reading only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

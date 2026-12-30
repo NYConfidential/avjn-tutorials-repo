@@ -1,0 +1,218 @@
+{
+    "moduleId": "19",
+    "questions": [
+        {
+            "id": "19-iq-1",
+            "topicId": "19.1.1",
+            "question": "What does enabling unsafe code cost a team?",
+            "answer": "Memory safety bugs become possible, reviews need more skill, and some security policies forbid it.\n\nI isolate it in a small project or class with a safe API and focused tests.",
+            "keyPoints": [
+                "Memory corruption",
+                "Isolation",
+                "Review"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "19.1.1.1.1"
+            ]
+        },
+        {
+            "id": "19-iq-2",
+            "topicId": "19.1.1",
+            "question": "What does fixed do, and what is its effect on the GC?",
+            "answer": "It pins an object so it won't move while you hold a pointer. Short pins are cheap. Long or numerous pins fragment the heap.\n\nFor long-lived buffers use the pinned object heap or native memory.",
+            "keyPoints": [
+                "Pinning",
+                "Fragmentation",
+                "POH"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "19.1.1.1.2"
+            ]
+        },
+        {
+            "id": "19-iq-3",
+            "topicId": "19.1.1",
+            "question": "What bugs does pointer arithmetic invite?",
+            "answer": "Going out of bounds, using a pointer after the fixed block ends, and assuming element sizes or alignment.\n\nI prefer spans, assert lengths and test with edge sizes.",
+            "keyPoints": [
+                "Bounds",
+                "Dangling pointers",
+                "Prefer spans"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "19.1.1.1.2"
+            ]
+        },
+        {
+            "id": "19-iq-4",
+            "topicId": "19.1.1",
+            "question": "How does struct layout affect size and interop?",
+            "answer": "Padding aligns fields, so order changes size. StructLayout controls order, packing and offsets to match native definitions.\n\nI verify with SizeOf and compare against the native header on each target platform.",
+            "keyPoints": [
+                "Padding",
+                "StructLayout",
+                "Verify sizes"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "19.1.1.1.3"
+            ]
+        },
+        {
+            "id": "19-iq-5",
+            "topicId": "19.1.1",
+            "question": "What are inline arrays useful for?",
+            "answer": "A fixed number of elements stored inside a struct, usable as a span, with no separate allocation and no unsafe code.\n\nThey suit small fixed buffers; large ones make copies expensive.",
+            "keyPoints": [
+                "No allocation",
+                "Span access",
+                "Copy cost"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "19.1.1.1.3"
+            ]
+        },
+        {
+            "id": "19-iq-6",
+            "topicId": "19.1.2",
+            "question": "Walk me through calling a native library from .NET 10: DllImport versus LibraryImport, marshalling, and how you avoid leaks and crashes.",
+            "answer": "I'd use [LibraryImport] on a static partial method. A source generator writes the marshalling code at compile time, which makes it AOT-compatible, debuggable and free of runtime IL stubs, and it forces explicit choices like StringMarshalling.Utf8 instead of the old ANSI default. Under the hood it still calls a DllImport, but with only blittable types.\n\nMarshalling cost comes from non-blittable types: strings, bool (which has several native sizes), arrays of non-blittable structs and delegates all need conversion. I prefer blittable signatures, spans or pointers for buffers, and structs whose layout matches the native definition exactly, checked with sizeof tests. For native handles I use SafeHandle subclasses instead of IntPtr, so handles are released even on exceptions and can't be recycled while a call is in progress. Errors: SetLastError = true and Marshal.GetLastPInvokeError() immediately after the call.\n\nCrashes at that boundary are access violations that take down the process, so I keep the interop layer thin, test it on every target platform and architecture, and resolve library names with NativeLibrary.SetDllImportResolver when paths differ by platform.",
+            "keyPoints": [
+                "LibraryImport source generation; AOT; explicit string marshalling",
+                "Blittable signatures; matching struct layout",
+                "SafeHandle over IntPtr",
+                "SetLastError and GetLastPInvokeError immediately",
+                "Thin, tested interop layer; NativeLibrary resolver"
+            ],
+            "followUps": [
+                {
+                    "question": "Why is bool tricky in P/Invoke?",
+                    "answer": "C# bool is 1 byte in managed code, but the default marshalling treats it as a 4-byte Win32 BOOL. If the native side uses a C99 bool (1 byte), you must say so with MarshalAs(UnmanagedType.U1), or values get misread."
+                }
+            ],
+            "relatedIds": [
+                "19.1.2.1.1",
+                "19.1.1.1.3"
+            ]
+        },
+        {
+            "id": "19-iq-7",
+            "topicId": "19.1.2",
+            "question": "When is unsafe code justified in a modern C# codebase, and how do you keep it safe?",
+            "answer": "Rarely. Spans, MemoryMarshal, BinaryPrimitives, inline arrays, Vector128/256 and the JIT's bounds-check elimination now cover most of the cases that used to need pointers, while staying bounds-checked and GC-safe. I'd consider pointers for interop with native APIs that take pointers, for specific hot loops where a profiler shows bounds checks or pinning dominate and spans can't express it, or for wrapping memory that the GC doesn't own.\n\nTo keep it safe: isolate it in small, well-named helpers with a safe public API (usually span-based), so unsafe code isn't spread through the codebase. Pin with fixed for the shortest possible scope, or use the Pinned Object Heap for long-lived buffers. Validate lengths at the boundary, before entering unsafe code. Treat Unsafe.As, Unsafe.Add and MemoryMarshal.GetReference with the same suspicion as pointers, even though they don't require the unsafe keyword. Test with fuzzing and run tests under different architectures.\n\nAnd I'd require a benchmark showing the gain, because unsafe code is a permanent maintenance and security cost.",
+            "keyPoints": [
+                "Spans and friends cover most former pointer uses",
+                "Interop and proven hot spots",
+                "Isolate behind safe span-based APIs",
+                "Short pinning; validate before entering",
+                "Unsafe class is just as dangerous; benchmarks and fuzzing"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "19.1.2.2.1",
+                "19.1.1.1.1"
+            ]
+        },
+        {
+            "id": "19-iq-8",
+            "topicId": "19.1.2",
+            "question": "How do you manage native handles safely?",
+            "answer": "Wrap them in a SafeHandle so release is reliable even with exceptions and finalization, and so the handle can't be recycled during a call.\n\nThe wrapper type is disposable and owns the handle.",
+            "keyPoints": [
+                "SafeHandle",
+                "Deterministic release",
+                "Ownership"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "19.1.2.1.1"
+            ]
+        },
+        {
+            "id": "19-iq-9",
+            "topicId": "19.1.2",
+            "question": "When do function pointers beat delegates, and what do you give up?",
+            "answer": "They avoid delegate allocation and overhead, and match native callbacks directly. They only target static methods, need unsafe code and have no multicast or captured state.\n\nState is passed as a pointer or handle argument.",
+            "keyPoints": [
+                "No allocation",
+                "Static only",
+                "Explicit state"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "19.1.2.1.2"
+            ]
+        },
+        {
+            "id": "19-iq-10",
+            "topicId": "19.1.2",
+            "question": "What safe tools would you try before pointers?",
+            "answer": "Span, MemoryMarshal, BinaryPrimitives, inline arrays and hardware intrinsics over references.\n\nSome, like Unsafe and MemoryMarshal, can still break memory safety, so they deserve the same review.",
+            "keyPoints": [
+                "Span APIs",
+                "Not all are safe",
+                "Measure first"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "19.1.2.2.1"
+            ]
+        }
+    ],
+    "sources": [
+        {
+            "name": "Reflection in .NET",
+            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/reflection/overview",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Prepare .NET libraries for trimming",
+            "url": "https://learn.microsoft.com/en-us/dotnet/core/deploying/trimming/prepare-libraries-for-trimming",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Native AOT deployment",
+            "url": "https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Memory<T> and Span<T> usage guidelines",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/memory-and-spans/memory-t-usage-guidelines",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "stackalloc expression",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/stackalloc",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Attributes for null-state static analysis",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/attributes/nullable-analysis",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "P/Invoke source generation",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/native-interop/pinvoke-source-generation",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Native interoperability best practices",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/native-interop/best-practices",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Unsafe code, pointer types, and function pointers",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/unsafe-code",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Caller information attributes",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/attributes/caller-information",
+            "license": "CC BY 4.0"
+        }
+    ]
+}

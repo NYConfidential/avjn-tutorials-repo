@@ -1,0 +1,363 @@
+{
+    "moduleId": "19",
+    "quizzes": [
+        {
+            "id": "19-quiz-101",
+            "topicId": "19.1.1",
+            "title": "Pointers in C#",
+            "description": "Unsafe code, pinning, pointer arithmetic and layout.",
+            "questions": [
+                {
+                    "id": "19-quiz-101-q1",
+                    "kind": "single",
+                    "prompt": "What does the compiler stop guaranteeing inside unsafe code?",
+                    "options": [
+                        "Garbage collection of managed objects",
+                        "Type checking of all expressions",
+                        "Bounds and lifetime safety of pointer accesses",
+                        "Exception handling"
+                    ],
+                    "correct": [
+                        2
+                    ],
+                    "explanation": "A wrong pointer can corrupt memory silently. The code still compiles and runs as normal .NET.",
+                    "relatedIds": [
+                        "19.1.1.1.1"
+                    ]
+                },
+                {
+                    "id": "19-quiz-101-q2",
+                    "kind": "bug",
+                    "prompt": "The project allows unsafe blocks, but this does not compile. Why?",
+                    "code": "unsafe\n{\n    int[] values = [1, 2, 3];\n    int* first = &values[0];\n    Console.WriteLine(*first);\n}",
+                    "options": [
+                        "Arrays can't be used inside an unsafe block",
+                        "An array lives on the movable heap, so its element's address needs a fixed statement",
+                        "int* can only point to a constant",
+                        "The dereference must use the -> operator"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "The GC may move the array. Write fixed (int* first = values) so it is pinned while the pointer exists.",
+                    "relatedIds": [
+                        "19.1.1.1.1"
+                    ]
+                },
+                {
+                    "id": "19-quiz-101-q3",
+                    "kind": "output",
+                    "prompt": "The project sets AllowUnsafeBlocks to true. What does the program print?",
+                    "code": "int[] values = [10, 20, 30, 40];\n\nunsafe\n{\n    fixed (int* first = values)\n    {\n        int* third = first + 2;\n\n        Console.WriteLine(*third);\n        Console.WriteLine(third - first);\n        Console.WriteLine(*(first + 1) + third[1]);\n    }\n}",
+                    "options": [
+                        "30\n8\n60",
+                        "30\n2\n60",
+                        "20\n2\n50",
+                        "30\n2\n50"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "Pointer arithmetic is scaled by the size of the pointed-to type, so first + 2 moves 8 bytes to the third element, and subtracting two int* gives the element count (2), not the byte distance. third[1] is the same as *(third + 1), which is 40, and 20 + 40 is 60. fixed pins the array so the GC can't move it while pointers into it exist. None of this is bounds-checked, which is why it's restricted to unsafe contexts.",
+                    "relatedIds": [
+                        "19.1.1.1.2"
+                    ]
+                },
+                {
+                    "id": "19-quiz-101-q4",
+                    "kind": "single",
+                    "prompt": "A high-throughput socket server pins many receive buffers with GCHandle.Alloc(buffer, GCHandleType.Pinned) for the lifetime of each connection. GC pauses and memory use grow over time. What's a better approach on .NET 5+?",
+                    "options": [
+                        "Call GC.Collect more often.",
+                        "Allocate long-lived buffers that must stay put on the Pinned Object Heap with GC.AllocateArray<byte>(size, pinned: true) (or pool them), and keep fixed/pinning for short scopes.",
+                        "Use stackalloc for the receive buffers.",
+                        "Disable concurrent GC."
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "Pinned objects in the normal heap can't be moved, so the GC can't compact around them, which fragments the ephemeral generations and hurts every collection. The Pinned Object Heap keeps such buffers in a separate area designed for objects that never move. fixed is cheap for short, local pinning because the GC only sees it while the code is inside the statement.",
+                    "relatedIds": [
+                        "19.1.1.1.2",
+                        "19.1.1.1.1"
+                    ]
+                },
+                {
+                    "id": "19-quiz-101-q5",
+                    "kind": "output",
+                    "prompt": "What does the program print?",
+                    "code": "using System.Runtime.CompilerServices;\n\nstruct Padded\n{\n    public byte Flag;\n    public int Value;\n    public byte Kind;\n}\n\nstruct Packed\n{\n    public int Value;\n    public byte Flag;\n    public byte Kind;\n}\n\nclass Program\n{\n    static void Main()\n    {\n        Console.WriteLine(Unsafe.SizeOf<Padded>());\n        Console.WriteLine(Unsafe.SizeOf<Packed>());\n    }\n}",
+                    "options": [
+                        "6\n6",
+                        "12\n8",
+                        "8\n8",
+                        "12\n6"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "Structs use sequential layout by default, and each field is aligned to its size: the int must start at offset 4, so Padded has 3 padding bytes after Flag and 3 after Kind to keep the total a multiple of 4. Ordering fields from largest to smallest removes most padding. Layout matters for interop (it must match the native definition) and for memory-heavy arrays of structs; [StructLayout(LayoutKind.Auto)] lets the runtime reorder when interop doesn't matter.",
+                    "relatedIds": [
+                        "19.1.1.1.3"
+                    ]
+                },
+                {
+                    "id": "19-quiz-101-q6",
+                    "kind": "single",
+                    "prompt": "You need a fixed-length buffer of 16 ints inside a struct, without unsafe code. Which C# 12 feature fits?",
+                    "options": [
+                        "public fixed int Data[16];",
+                        "An [InlineArray(16)] struct with a single element field, used as a field of your struct; it can be indexed and converted to Span<int>.",
+                        "A private int[] field initialized to new int[16].",
+                        "A ReadOnlySpan<int> field."
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "Fixed-size buffers need unsafe and only work with primitive element types. Inline arrays (C# 12, .NET 8) let the runtime repeat a struct's single field N times; the compiler then allows indexing with bounds checks, foreach and conversion to Span<T>/ReadOnlySpan<T>. An array field is a separate heap object, and spans can't be fields of ordinary structs.",
+                    "relatedIds": [
+                        "19.1.1.1.3",
+                        "19.1.2.2.1"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "19-quiz-102",
+            "topicId": "19.1.2",
+            "title": "Interop and Safer Alternatives",
+            "description": "Calling native code and safer alternatives to pointers.",
+            "questions": [
+                {
+                    "id": "19-quiz-102-q1",
+                    "kind": "single",
+                    "prompt": "What does [LibraryImport] (.NET 7) change compared with [DllImport]?",
+                    "options": [
+                        "It loads native libraries lazily, while DllImport loads them at startup.",
+                        "A source generator produces the marshalling code at compile time, so it's visible, debuggable, and works with Native AOT without runtime IL stubs; you write a static partial method and must state string marshalling explicitly.",
+                        "It only works on Windows.",
+                        "It removes the need for blittable types."
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "DllImport relies on the runtime to generate marshalling stubs, which is opaque and doesn't fit AOT well. LibraryImport generates the wrapper that converts arguments, then calls an inner DllImport with only blittable types. You must declare the method partial and, for strings, choose StringMarshalling.Utf8 or Utf16 explicitly, which removes the old ANSI-by-default surprise. Analyzers offer to convert existing DllImports.",
+                    "relatedIds": [
+                        "19.1.2.1.1"
+                    ]
+                },
+                {
+                    "id": "19-quiz-102-q2",
+                    "kind": "single",
+                    "prompt": "A P/Invoke wrapper calls a Win32 function and, a few lines later after some logging, reads Marshal.GetLastWin32Error(). The error code is sometimes wrong. Why?",
+                    "options": [
+                        "GetLastWin32Error only works in unsafe code.",
+                        "The last error is thread-local and is overwritten by any later native call, including ones the runtime or the logging makes; declare SetLastError = true and read Marshal.GetLastPInvokeError() immediately after the call.",
+                        "The function must return an HRESULT for errors to work.",
+                        "Last errors are only available in Debug builds."
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "With SetLastError = true, the marshalling stub saves the native error right after the call, but anything that calls native code before you read it, such as logging, allocation or another P/Invoke, can replace it. Read it on the next line. GetLastPInvokeError (.NET 6) is the clearer name for the same value. SafeHandle-based wrappers are the next step to make native resources robust.",
+                    "relatedIds": [
+                        "19.1.2.1.1"
+                    ]
+                },
+                {
+                    "id": "19-quiz-102-q3",
+                    "kind": "single",
+                    "prompt": "When are function pointers (delegate* unmanaged[Cdecl]<int, int>) the right tool instead of delegates?",
+                    "options": [
+                        "Whenever you need a callback, since they're always better.",
+                        "For high-performance interop and callbacks to or from native code: they're just an address, with no allocation, no closure and an explicit calling convention, paired with [UnmanagedCallersOnly] for methods native code calls back into.",
+                        "When the callback needs to capture local variables.",
+                        "When you want to subscribe to .NET events."
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "Function pointers (C# 9) call through an address with a known signature, which avoids delegate allocation and the marshalling of delegates to native code, and they're required to pass [UnmanagedCallersOnly] methods to native APIs. They can't capture state, need unsafe code, and have no type safety at the native boundary, so ordinary C# code should keep using delegates.",
+                    "relatedIds": [
+                        "19.1.2.1.2"
+                    ]
+                },
+                {
+                    "id": "19-quiz-102-q4",
+                    "kind": "single",
+                    "prompt": "Native code stores a callback you passed as a delegate and calls it later. It crashes. What is the likely cause?",
+                    "options": [
+                        "The callback must be an instance method",
+                        "The delegate was garbage-collected because nothing on the managed side kept it alive",
+                        "The native library needs AllowUnsafeBlocks",
+                        "Delegates can't be passed to native code"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "Keep a reference for as long as native code may call, or use a static [UnmanagedCallersOnly] method with a function pointer.",
+                    "relatedIds": [
+                        "19.1.2.1.2"
+                    ]
+                },
+                {
+                    "id": "19-quiz-102-q5",
+                    "kind": "output",
+                    "prompt": "The program runs on a little-endian machine (x64 or Arm64). What does it print?",
+                    "code": "using System.Runtime.InteropServices;\n\nbyte[] bytes = [1, 0, 0, 0, 2, 0, 0, 0];\nSpan<int> ints = MemoryMarshal.Cast<byte, int>(bytes.AsSpan());\n\nConsole.WriteLine(ints.Length);\nConsole.WriteLine(ints[1]);\n\nints[0] = 256;\nConsole.WriteLine(bytes[1]);",
+                    "options": [
+                        "8\n0\n0",
+                        "2\n2\n1",
+                        "2\n33554432\n0",
+                        "2\n2\n0"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "MemoryMarshal.Cast reinterprets the same memory without copying: 8 bytes become 2 ints, each read in the machine's byte order, so bytes 2, 0, 0, 0 give 2. Writing 256 (0x100) to ints[0] stores bytes 00 01 00 00, so bytes[1] becomes 1. It's fast and safe from buffer overruns, but byte order is the machine's; for file or network formats use BinaryPrimitives.ReadInt32LittleEndian and friends, which state the order explicitly.",
+                    "relatedIds": [
+                        "19.1.2.2.1"
+                    ]
+                },
+                {
+                    "id": "19-quiz-102-q6",
+                    "kind": "trueFalse",
+                    "prompt": "Code that uses System.Runtime.CompilerServices.Unsafe and MemoryMarshal.GetReference but never the unsafe keyword is memory-safe, because the compiler would require unsafe for anything dangerous.",
+                    "options": [
+                        "True",
+                        "False"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "The Unsafe class and parts of MemoryMarshal compile without the unsafe keyword but skip bounds and type checks: Unsafe.Add can walk off the end of an array, Unsafe.As can reinterpret one reference type as another, and both can corrupt the GC heap. Review them as carefully as pointer code, keep them in small, well-tested helpers, and prefer spans and BinaryPrimitives, which stay checked.",
+                    "relatedIds": [
+                        "19.1.2.2.1"
+                    ]
+                }
+            ]
+        }
+    ],
+    "sources": [
+        {
+            "name": "Reflection in .NET",
+            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/reflection/overview",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Type.GetType method",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.type.gettype",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "BindingFlags enum",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.reflection.bindingflags",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Reflection and generic types",
+            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/reflection/reflection-and-generic-types",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Prepare .NET libraries for trimming",
+            "url": "https://learn.microsoft.com/en-us/dotnet/core/deploying/trimming/prepare-libraries-for-trimming",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "UnsafeAccessorAttribute class",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.runtime.compilerservices.unsafeaccessorattribute",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Attributes (C#)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/reflection-and-attributes/",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Caller information attributes",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/attributes/caller-information",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Attributes interpreted by the compiler: Conditional, Obsolete and more",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/attributes/general",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Attributes for null-state static analysis",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/attributes/nullable-analysis",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Memory<T> and Span<T> usage guidelines",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/memory-and-spans/memory-t-usage-guidelines",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "ref struct types",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/ref-struct",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "stackalloc expression",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/stackalloc",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "ArrayPool<T> class",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.buffers.arraypool-1",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "What's new in C# 14",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/csharp-14",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "C# compiler breaking changes in .NET 10",
+            "url": "https://github.com/dotnet/roslyn/blob/main/docs/compilers/CSharp/Compiler%20Breaking%20Changes%20-%20DotNet%2010.md",
+            "license": "MIT"
+        },
+        {
+            "name": "Unsafe code, pointer types, and function pointers",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/unsafe-code",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Pinned Object Heap (GC.AllocateArray)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.gc.allocatearray",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Inline arrays",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/struct#inline-arrays",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "P/Invoke source generation",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/native-interop/pinvoke-source-generation",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Marshal.GetLastPInvokeError method",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.runtime.interopservices.marshal.getlastpinvokeerror",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "MemoryMarshal class",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.runtime.interopservices.memorymarshal",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Native AOT deployment",
+            "url": "https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Native interoperability best practices",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/native-interop/best-practices",
+            "license": "CC BY 4.0"
+        }
+    ]
+}

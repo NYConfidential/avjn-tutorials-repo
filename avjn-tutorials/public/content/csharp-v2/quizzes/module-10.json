@@ -1,0 +1,923 @@
+{
+    "moduleId": "10",
+    "quizzes": [
+        {
+            "id": "10-quiz-101",
+            "topicId": "10.1.1",
+            "title": "Why Generics Exist",
+            "description": "Covers Object-based collections, casting, and boxing and Type parameters, type arguments, and naming.",
+            "questions": [
+                {
+                    "id": "10-quiz-101-q1",
+                    "kind": "single",
+                    "prompt": "Format(IFormattable value) and Format<T>(T value) where T : IFormattable both call value.ToString(\"N2\", null). What changes when you pass a decimal to each?",
+                    "options": [
+                        "Nothing; both box the decimal, because interface calls always need an object.",
+                        "The non-generic version boxes the decimal to pass it as an interface; the generic one is compiled per value type and calls ToString through a constrained call without boxing.",
+                        "The generic version boxes and the non-generic one doesn't.",
+                        "Both avoid boxing, because decimal is a readonly struct."
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "Converting a struct to an interface type allocates a box on the heap. With a type parameter constrained to the interface, the JIT generates specialised code for each value type and uses a constrained call, which invokes the struct's method directly. This is why generic APIs like List<T> and EqualityComparer<T> avoid the boxing that ArrayList and object-based code suffer. In hot paths, prefer a constrained generic over an interface-typed parameter when callers pass structs.",
+                    "relatedIds": [
+                        "10.1.1.1.1",
+                        "10.1.3.1.2"
+                    ]
+                },
+                {
+                    "id": "10-quiz-101-q2",
+                    "kind": "single",
+                    "prompt": "Which problem of object-based collections does boxing describe?",
+                    "options": [
+                        "Items cannot be removed",
+                        "Value types are wrapped in heap objects to be stored as object",
+                        "Items must be sorted",
+                        "Strings cannot be stored"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "Boxing allocates a heap object for each value-type item.",
+                    "relatedIds": [
+                        "10.1.1.1.1"
+                    ]
+                },
+                {
+                    "id": "10-quiz-101-q3",
+                    "kind": "single",
+                    "prompt": "A hot path stores a million ints in an ArrayList and reads them back. Compared with List<int>, what extra cost matters most?",
+                    "options": [
+                        "Each int is boxed into its own heap object and unboxed with a cast on every read",
+                        "The JIT refuses to compile loops over ArrayList",
+                        "The ArrayList copies the whole array on every read",
+                        "Each int is converted to a string internally"
+                    ],
+                    "correct": [
+                        0
+                    ],
+                    "explanation": "ArrayList stores object, so every value type is boxed: an allocation, GC pressure and poor locality. List<int> keeps the ints inline in an int[].",
+                    "relatedIds": [
+                        "10.1.1.1.1"
+                    ]
+                },
+                {
+                    "id": "10-quiz-101-q4",
+                    "kind": "trueFalse",
+                    "prompt": "The JIT shares one compiled body of a generic method for all reference-type arguments, but generates separate specialised code for each value-type argument.",
+                    "options": [
+                        "True",
+                        "False"
+                    ],
+                    "correct": [
+                        0
+                    ],
+                    "explanation": "True. All reference types have the same size and layout from the JIT's point of view, so List<string> and List<Customer> share code (with a hidden parameter or dictionary for type-specific lookups). Each value type has a different size, so List<int> and List<Guid> get their own native code, which is what lets them avoid boxing. The trade-off is more native code for many struct instantiations.",
+                    "relatedIds": [
+                        "10.1.1.1.2",
+                        "10.1.2.1.1"
+                    ]
+                },
+                {
+                    "id": "10-quiz-101-q5",
+                    "kind": "single",
+                    "prompt": "In Dictionary<string, int>, what are string and int?",
+                    "options": [
+                        "Type parameters",
+                        "Type arguments",
+                        "Constraints",
+                        "Generic methods"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "The declared placeholders TKey and TValue are the parameters; the supplied types are the arguments.",
+                    "relatedIds": [
+                        "10.1.1.1.2"
+                    ]
+                },
+                {
+                    "id": "10-quiz-101-q6",
+                    "kind": "output",
+                    "prompt": "Box<T> has a static int field Count. Code increments Box<int>.Count twice and Box<string>.Count once. What does it print?",
+                    "code": "class Box<T>\n{\n    public static int Count;\n}\n\nclass Program\n{\n    static void Main()\n    {\n        Box<int>.Count++;\n        Box<int>.Count++;\n        Box<string>.Count++;\n        Console.WriteLine($\"{Box<int>.Count} {Box<string>.Count}\");\n    }\n}",
+                    "options": [
+                        "3 3",
+                        "2 2",
+                        "2 1",
+                        "1 1"
+                    ],
+                    "correct": [
+                        2
+                    ],
+                    "explanation": "Each closed generic type has its own statics, so Box<int> and Box<string> do not share Count.",
+                    "relatedIds": [
+                        "10.1.1.1.2"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "10-quiz-102",
+            "topicId": "10.1.2",
+            "title": "Writing Generic Types and Methods",
+            "description": "Covers Defining a generic class, Generic interfaces, Generic methods and type inference and default(T) and the default literal.",
+            "questions": [
+                {
+                    "id": "10-quiz-102-q1",
+                    "kind": "output",
+                    "prompt": "What does the program print?",
+                    "code": "static class Counter<T>\n{\n    private static int _count;\n\n    public static int Next() => ++_count;\n}\n\nclass Program\n{\n    static void Main()\n    {\n        Console.WriteLine(\n            $\"{Counter<int>.Next()} {Counter<int>.Next()} {Counter<string>.Next()}\"\n        );\n    }\n}",
+                    "options": [
+                        "1 2 3",
+                        "1 2 1",
+                        "1 1 1",
+                        "It doesn't compile: static fields aren't allowed in generic types"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "Each closed generic type, such as Counter<int> or Counter<string>, is a separate type at run time with its own static fields. That's useful for per-type caches (EqualityComparer<T>.Default works this way), and a surprise when someone expects one shared counter. If you need a value shared across all T, put it in a non-generic class.",
+                    "relatedIds": [
+                        "10.1.2.1.1"
+                    ]
+                },
+                {
+                    "id": "10-quiz-102-q2",
+                    "kind": "single",
+                    "prompt": "For class Cache<T> { public static int Hits; }, how many Hits fields exist after using Cache<int> and Cache<string>?",
+                    "options": [
+                        "One shared field",
+                        "Two, one per constructed type",
+                        "None until assigned",
+                        "It does not compile"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "Static fields belong to each constructed type.",
+                    "relatedIds": [
+                        "10.1.2.1.1"
+                    ]
+                },
+                {
+                    "id": "10-quiz-102-q3",
+                    "kind": "single",
+                    "prompt": "Why prefer IComparable<T> over the non-generic IComparable?",
+                    "options": [
+                        "It sorts faster in all cases",
+                        "It is type-safe and avoids boxing for value types",
+                        "It is required by foreach",
+                        "It supports descending order"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "The generic version takes a T, so no casting or boxing is needed.",
+                    "relatedIds": [
+                        "10.1.2.1.2"
+                    ]
+                },
+                {
+                    "id": "10-quiz-102-q4",
+                    "kind": "single",
+                    "prompt": "Which interface do List<T>.Contains and Dictionary use, when available, to compare items without boxing?",
+                    "options": [
+                        "IComparable<T>",
+                        "IEquatable<T>",
+                        "IEnumerable<T>",
+                        "ICloneable"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "EqualityComparer<T>.Default uses IEquatable<T> if the type implements it.",
+                    "relatedIds": [
+                        "10.1.2.1.2"
+                    ]
+                },
+                {
+                    "id": "10-quiz-102-q5",
+                    "kind": "single",
+                    "prompt": "When must you write a generic method's type argument explicitly?",
+                    "options": [
+                        "Always",
+                        "When the compiler cannot infer it from the arguments",
+                        "When T is a value type",
+                        "When the method is static"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "Inference uses arguments, so a T that appears only in the return type must be given.",
+                    "relatedIds": [
+                        "10.1.2.2.1"
+                    ]
+                },
+                {
+                    "id": "10-quiz-102-q6",
+                    "kind": "single",
+                    "prompt": "Can a non-generic class contain a generic method?",
+                    "options": [
+                        "No",
+                        "Yes",
+                        "Only if it is static",
+                        "Only in C# 14"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "Methods can declare their own type parameters in any class.",
+                    "relatedIds": [
+                        "10.1.2.2.1"
+                    ]
+                },
+                {
+                    "id": "10-quiz-102-q7",
+                    "kind": "output",
+                    "prompt": "What does the program print?",
+                    "code": "class Program\n{\n    static bool IsDefault<T>(T value) =>\n        EqualityComparer<T>.Default.Equals(value, default);\n\n    static void Main()\n    {\n        Console.WriteLine(\n            $\"{IsDefault(0)} {IsDefault<string?>(null)} {IsDefault(\"\")} {IsDefault<int?>(null)}\"\n        );\n    }\n}",
+                    "options": [
+                        "True True False True",
+                        "True False False True",
+                        "False True False False",
+                        "True True True True"
+                    ],
+                    "correct": [
+                        0
+                    ],
+                    "explanation": "default(T) is 0 for int, null for string and for int?, and EqualityComparer<T>.Default compares correctly for each without boxing. The empty string isn't null, so it isn't the default. Note that you can't write value == default in an unconstrained generic method, because == isn't defined for every T; EqualityComparer<T>.Default is the idiomatic way.",
+                    "relatedIds": [
+                        "10.1.2.2.2"
+                    ]
+                },
+                {
+                    "id": "10-quiz-102-q8",
+                    "kind": "single",
+                    "prompt": "What is default(T) when T is string?",
+                    "options": [
+                        "\"\"",
+                        "null",
+                        "\"default\"",
+                        "It does not compile"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "string is a reference type, so its default is null.",
+                    "relatedIds": [
+                        "10.1.2.2.2"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "10-quiz-103",
+            "topicId": "10.1.3",
+            "title": "Constraints",
+            "description": "Covers class, struct, notnull, and new(), Base class and interface constraints, Static abstract members and generic math and Multiple type parameters and constraint design.",
+            "questions": [
+                {
+                    "id": "10-quiz-103-q1",
+                    "kind": "single",
+                    "prompt": "A generic repository uses where T : new() and calls new T() for every row it reads. In a profile this shows up as surprisingly slow. Why, and what's a common fix?",
+                    "options": [
+                        "new() forces boxing of every T; switch to where T : class.",
+                        "new T() compiles to Activator.CreateInstance<T>(), which is slower than a direct constructor call; accept a Func<T> factory (or use a static abstract Create in an interface) so the caller supplies a direct call.",
+                        "The new() constraint makes T a reference type, so each row allocates.",
+                        "The JIT can't inline generic methods; mark the method AggressiveInlining."
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "The compiler can't know the concrete constructor, so new T() goes through Activator.CreateInstance<T>(). It's been optimised over the years but is still slower than calling a constructor directly. Passing a Func<T> (often a cached lambda like () => new Customer()) or using a static abstract factory member in a constraint interface gives the JIT a direct call. Constructors with parameters can't be expressed with new() at all, which is another reason to prefer a factory.",
+                    "relatedIds": [
+                        "10.1.3.1.1"
+                    ]
+                },
+                {
+                    "id": "10-quiz-103-q2",
+                    "kind": "multiple",
+                    "prompt": "Which statements about generic constraints are true?",
+                    "options": [
+                        "where T : struct doesn't accept int? as a type argument.",
+                        "where T : unmanaged implies the struct constraint.",
+                        "Two methods with the same name and parameters can overload each other if their constraints differ.",
+                        "where T : allows ref struct (C# 13) lets a type argument such as Span<int> be used, as long as the generic code follows ref struct rules.",
+                        "where T : notnull is enforced as a hard compile error for nullable arguments."
+                    ],
+                    "correct": [
+                        0,
+                        1,
+                        3
+                    ],
+                    "explanation": "The struct constraint means a non-nullable value type, so Nullable<T> is excluded. unmanaged is struct plus 'no references anywhere inside'. Constraints aren't part of the signature, so methods that differ only in constraints are a duplicate definition (CS0111). allows ref struct is an anti-constraint: it widens what T can be, and the compiler then stops you from boxing T or storing it on the heap. notnull only produces nullable warnings, not errors.",
+                    "relatedIds": [
+                        "10.1.3.1.1",
+                        "10.1.3.2.2"
+                    ]
+                },
+                {
+                    "id": "10-quiz-103-q3",
+                    "kind": "single",
+                    "prompt": "What does where T : IComparable<T> allow inside the method?",
+                    "options": [
+                        "Creating a T with new T()",
+                        "Calling CompareTo on values of type T",
+                        "Comparing T to null",
+                        "Using T as an array index"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "The constraint guarantees that every T has CompareTo.",
+                    "relatedIds": [
+                        "10.1.3.1.2"
+                    ]
+                },
+                {
+                    "id": "10-quiz-103-q4",
+                    "kind": "single",
+                    "prompt": "In which order must a base class constraint, interface constraints and new() appear?",
+                    "options": [
+                        "new(), interfaces, base class",
+                        "Base class, interfaces, new()",
+                        "Interfaces, base class, new()",
+                        "Any order"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "The base class comes first and new() comes last.",
+                    "relatedIds": [
+                        "10.1.3.1.2"
+                    ]
+                },
+                {
+                    "id": "10-quiz-103-q5",
+                    "kind": "output",
+                    "prompt": "Sum uses generic math (.NET 7 and later). What does the program print?",
+                    "code": "using System.Numerics;\n\nclass Program\n{\n    static T Sum<T>(ReadOnlySpan<T> values)\n        where T : INumber<T>\n    {\n        T total = T.Zero;\n        foreach (T value in values)\n        {\n            total += value;\n        }\n\n        return total;\n    }\n\n    static void Main()\n    {\n        Console.WriteLine(\n            $\"{Sum([1, 2, 3])} {Sum([0.5, 0.25])} {Sum<byte>([200, 100])}\"\n        );\n    }\n}",
+                    "options": [
+                        "6 0.75 300",
+                        "6 0.75 44",
+                        "6 0 44",
+                        "It throws OverflowException for the bytes"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "INumber<T> gives access to static abstract members such as T.Zero and operator +, so one method works for int, double and byte. Arithmetic is unchecked by default, so 200 + 100 in a byte wraps to 300 - 256 = 44 rather than throwing. Generic math doesn't change overflow rules; use checked or T.CreateChecked when overflow must be detected, or accumulate in a wider type.",
+                    "relatedIds": [
+                        "10.1.3.2.1"
+                    ]
+                },
+                {
+                    "id": "10-quiz-103-q6",
+                    "kind": "single",
+                    "prompt": "What made generic math possible in C# 11?",
+                    "options": [
+                        "Dynamic typing",
+                        "Static abstract members in interfaces",
+                        "Extension methods",
+                        "Reflection emit"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "Interfaces such as INumber<T> declare static abstract operators that each numeric type implements.",
+                    "relatedIds": [
+                        "10.1.3.2.1"
+                    ]
+                },
+                {
+                    "id": "10-quiz-103-q7",
+                    "kind": "single",
+                    "prompt": "Why is where TKey : notnull used on dictionary-like generics?",
+                    "options": [
+                        "To make keys sortable",
+                        "Because keys must not be null",
+                        "To allow value types",
+                        "To enable new TKey()"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "notnull rules out nullable types as keys.",
+                    "relatedIds": [
+                        "10.1.3.2.2"
+                    ]
+                },
+                {
+                    "id": "10-quiz-103-q8",
+                    "kind": "single",
+                    "prompt": "What is a good rule for adding constraints?",
+                    "options": [
+                        "Add as many as possible for safety",
+                        "Add only those the generic's body needs",
+                        "Always add class",
+                        "Always add new()"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "Each constraint restricts callers, so it should pay for itself.",
+                    "relatedIds": [
+                        "10.1.3.2.2"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "10-quiz-104",
+            "topicId": "10.1.4",
+            "title": "Variance",
+            "description": "Covers out and in on generic interfaces and Why List<T> and arrays behave differently.",
+            "questions": [
+                {
+                    "id": "10-quiz-104-q1",
+                    "kind": "single",
+                    "prompt": "Which assignment compiles?",
+                    "options": [
+                        "List<object> x = new List<string>();",
+                        "IList<object> x = new List<string>();",
+                        "IReadOnlyList<object> x = new List<string>();",
+                        "IEnumerable<object> x = new List<int>();"
+                    ],
+                    "correct": [
+                        2
+                    ],
+                    "explanation": "Variance works only on interfaces and delegates whose type parameters are marked in or out, and only for reference-type arguments. IReadOnlyList<out T> only hands T out, so it's covariant. IList<T> both accepts and returns T (the setter and Add), so it must be invariant, and classes such as List<T> can never be variant. int is a value type, so List<int> isn't an IEnumerable<object> without boxing each element, for example with Cast<object>().",
+                    "relatedIds": [
+                        "10.1.4.1.1",
+                        "10.1.4.1.2"
+                    ]
+                },
+                {
+                    "id": "10-quiz-104-q2",
+                    "kind": "single",
+                    "prompt": "Why is IEnumerable<Cat> assignable to IEnumerable<Animal>?",
+                    "options": [
+                        "Because Cat derives from Animal and T is declared out",
+                        "Because all generic types are variant",
+                        "Because of an implicit conversion operator",
+                        "It is not assignable"
+                    ],
+                    "correct": [
+                        0
+                    ],
+                    "explanation": "Covariance requires both an out declaration and a reference conversion between the arguments.",
+                    "relatedIds": [
+                        "10.1.4.1.1"
+                    ]
+                },
+                {
+                    "id": "10-quiz-104-q3",
+                    "kind": "single",
+                    "prompt": "An interface is declared as IHandler<in T> with void Handle(T item). Which assignment compiles?",
+                    "options": [
+                        "IHandler<object> h = an IHandler<int>",
+                        "IHandler<int> h = an IHandler<long>",
+                        "IHandler<string> h = an IHandler<object>",
+                        "IHandler<object> h = an IHandler<string>"
+                    ],
+                    "correct": [
+                        2
+                    ],
+                    "explanation": "in makes the interface contravariant: a handler of any object can handle strings. The reverse would let an int reach a string-only handler. Variance never applies to value types.",
+                    "relatedIds": [
+                        "10.1.4.1.1"
+                    ]
+                },
+                {
+                    "id": "10-quiz-104-q4",
+                    "kind": "output",
+                    "prompt": "What does the program print?",
+                    "code": "IEnumerable<object> items = new List<string> { \"a\" };\nobject[] array = new string[1];\n\ntry\n{\n    array[0] = 1;\n    Console.Write(\"stored \");\n}\ncatch (ArrayTypeMismatchException)\n{\n    Console.Write(\"mismatch \");\n}\n\nConsole.WriteLine(items is IEnumerable<string>);",
+                    "options": [
+                        "stored True",
+                        "mismatch True",
+                        "mismatch False",
+                        "It doesn't compile: string[] can't be assigned to object[]"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "Array covariance (from the earliest .NET days) lets a string[] be used as object[], so storing an int has to be checked at run time and throws ArrayTypeMismatchException. That check costs something on every store to an array of a non-sealed reference type. IEnumerable<out T> is covariant safely, because it only returns T, so IEnumerable<object> can refer to a List<string> and the is test sees it's still an IEnumerable<string>.",
+                    "relatedIds": [
+                        "10.1.4.1.2",
+                        "10.1.4.1.1"
+                    ]
+                },
+                {
+                    "id": "10-quiz-104-q5",
+                    "kind": "single",
+                    "prompt": "Why is List<T> invariant?",
+                    "options": [
+                        "For performance only",
+                        "Because T is used for both input and output, so variance would be unsafe",
+                        "Because it is a class and classes cannot be generic",
+                        "It is covariant"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "A covariant list would let you add the wrong type of item.",
+                    "relatedIds": [
+                        "10.1.4.1.2"
+                    ]
+                },
+                {
+                    "id": "10-quiz-104-q6",
+                    "kind": "output",
+                    "prompt": "What does this program print?",
+                    "code": "object[] items = new string[1];\ntry\n{\n    items[0] = 42;\n    Console.WriteLine(items[0]);\n}\ncatch (Exception ex)\n{\n    Console.WriteLine(ex.GetType().Name);\n}",
+                    "options": [
+                        "InvalidCastException",
+                        "ArrayTypeMismatchException",
+                        "It does not compile",
+                        "42"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "Array covariance lets a string[] be viewed as object[], but the runtime checks each store and rejects a boxed int. List<T> is invariant so this mistake cannot compile.",
+                    "relatedIds": [
+                        "10.1.4.1.2"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "10-quiz-105",
+            "topicId": "10.2.1",
+            "title": "Specialization",
+            "description": "What the JIT does with generic code.",
+            "questions": [
+                {
+                    "id": "10-quiz-105-q1",
+                    "kind": "output",
+                    "prompt": "What does this print?",
+                    "code": "static class C<T>\n{\n    public static int N;\n}\n\nclass Program\n{\n    static void Main()\n    {\n        C<int>.N = 1;\n        C<string>.N = 2;\n        Console.WriteLine($\"{C<int>.N} {C<string>.N} {C<object>.N}\");\n    }\n}",
+                    "options": [
+                        "1 2 0",
+                        "0 0 0",
+                        "1 2 2",
+                        "2 2 2"
+                    ],
+                    "correct": [
+                        0
+                    ],
+                    "explanation": "Every closed type has its own statics, even when reference types share code.",
+                    "relatedIds": [
+                        "10.2.1.1.1"
+                    ]
+                },
+                {
+                    "id": "10-quiz-105-q2",
+                    "kind": "single",
+                    "prompt": "Which type arguments usually share one compiled method body?",
+                    "options": [
+                        "string and object",
+                        "double and decimal",
+                        "int and uint",
+                        "int and long"
+                    ],
+                    "correct": [
+                        0
+                    ],
+                    "explanation": "Reference types share canonical code; each value type gets its own.",
+                    "relatedIds": [
+                        "10.2.1.1.1"
+                    ]
+                },
+                {
+                    "id": "10-quiz-105-q3",
+                    "kind": "single",
+                    "prompt": "Why can MakeGenericType with a struct fail under Native AOT?",
+                    "options": [
+                        "Structs cannot be type arguments",
+                        "The code for that combination may never have been generated",
+                        "AOT removes all generics",
+                        "Reflection is disabled entirely"
+                    ],
+                    "correct": [
+                        1
+                    ],
+                    "explanation": "There is no JIT to create it at run time.",
+                    "relatedIds": [
+                        "10.2.1.1.1"
+                    ]
+                },
+                {
+                    "id": "10-quiz-105-q4",
+                    "kind": "output",
+                    "prompt": "What does this print?",
+                    "code": "class Program\n{\n    static string Twice<T>(T v)\n        where T : IEnumerable<char> => string.Concat(v) + string.Concat(v);\n\n    static void Main()\n    {\n        Console.WriteLine(Twice<string>(\"ab\"));\n    }\n}",
+                    "options": [
+                        "It does not compile",
+                        "ab",
+                        "System.String",
+                        "abab"
+                    ],
+                    "correct": [
+                        3
+                    ],
+                    "explanation": "The constraint allows string, and Concat joins its characters.",
+                    "relatedIds": [
+                        "10.2.1.1.2"
+                    ]
+                },
+                {
+                    "id": "10-quiz-105-q5",
+                    "kind": "single",
+                    "prompt": "How is a static abstract member called?",
+                    "options": [
+                        "Through reflection only",
+                        "Through an instance of the interface",
+                        "Through the interface name",
+                        "Through a type parameter, such as T.Create"
+                    ],
+                    "correct": [
+                        3
+                    ],
+                    "explanation": "The interface has no implementation of its own to call.",
+                    "relatedIds": [
+                        "10.2.1.1.2"
+                    ]
+                },
+                {
+                    "id": "10-quiz-105-q6",
+                    "kind": "single",
+                    "prompt": "Draw(IShape s) is changed to Draw<T>(T s) where T : IShape. What is gained for a struct argument?",
+                    "options": [
+                        "Lazy evaluation",
+                        "Thread safety",
+                        "No boxing and a direct call",
+                        "A smaller binary"
+                    ],
+                    "correct": [
+                        2
+                    ],
+                    "explanation": "The JIT specialises for the struct.",
+                    "relatedIds": [
+                        "10.2.1.1.2"
+                    ]
+                }
+            ]
+        }
+    ],
+    "sources": [
+        {
+            "name": "Arrays (C# language reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/arrays",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Indices and ranges",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/tutorials/ranges-indexes",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Array class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.array",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "List<T> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.list-1",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Collection expressions (C# language reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/collection-expressions",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Method parameters: the params modifier",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/method-parameters#params-modifier",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "What's new in C# 13",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/csharp-13",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Dictionary<TKey,TValue> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.dictionary-2",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "StringComparer class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.stringcomparer",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "SortedList<TKey,TValue> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.sortedlist-2",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "OrderedDictionary<TKey,TValue> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.ordereddictionary-2",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "FrozenDictionary<TKey,TValue> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.frozen.frozendictionary-2",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "HashSet<T> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.hashset-1",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "SortedSet<T> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.sortedset-1",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "ReadOnlySet<T> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.objectmodel.readonlyset-1",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Generics in .NET",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/generics/",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Constraints on type parameters",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/generics/constraints-on-type-parameters",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Generic math",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/generics/math",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Covariance and contravariance in generics",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/generics/covariance-and-contravariance",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "PriorityQueue<TElement,TPriority> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.priorityqueue-2",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Stack<T> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.stack-1",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "LinkedList<T> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.linkedlist-1",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "yield statement (C# language reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/yield",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Selecting a collection class",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/collections/selecting-a-collection-class",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Work with syntax",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/roslyn-sdk/work-with-syntax",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Work with semantics",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/roslyn-sdk/work-with-semantics",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Incremental generators",
+            "url": "https://github.com/dotnet/roslyn/blob/main/docs/features/incremental-generators.md",
+            "license": "MIT"
+        },
+        {
+            "name": "Incremental generators cookbook",
+            "url": "https://github.com/dotnet/roslyn/blob/main/docs/features/incremental-generators.cookbook.md",
+            "license": "MIT"
+        },
+        {
+            "name": "Source generators overview",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/roslyn-sdk/source-generators-overview",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Write your first analyzer and code fix",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/roslyn-sdk/tutorials/how-to-write-csharp-analyzer-code-fix",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Code analysis configuration files",
+            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/configuration-files",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Expression trees",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/expression-trees/",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Expression tree restrictions",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/compiler-messages/expression-tree-restrictions",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Build expression trees",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/expression-trees/expression-trees-building",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Translate expression trees",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/expression-trees/expression-trees-translating",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "ExpressionVisitor class",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.linq.expressions.expressionvisitor",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Expression<TDelegate>.Compile",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.linq.expressions.expression-1.compile",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Native AOT deployment",
+            "url": "https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Iterators",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/iterators",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Deferred execution and lazy evaluation",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/linq/deferred-execution-lazy-evaluation",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "TryGetNonEnumeratedCount",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.linq.enumerable.trygetnonenumeratedcount",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Performance improvements in .NET 10",
+            "url": "https://devblogs.microsoft.com/dotnet/performance-improvements-in-net-10/",
+            "license": "© Microsoft"
+        },
+        {
+            "name": "IQueryable<T>",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.linq.iqueryable-1",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Query based on run-time state",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/linq/how-to-build-dynamic-queries",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Client vs. server evaluation",
+            "url": "https://learn.microsoft.com/en-us/ef/core/querying/client-eval",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Collations and case sensitivity",
+            "url": "https://learn.microsoft.com/en-us/ef/core/miscellaneous/collations-and-case-sensitivity",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Generics in the runtime",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/generics/generics-in-the-run-time",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Shared generics design",
+            "url": "https://github.com/dotnet/runtime/blob/main/docs/design/coreclr/botr/shared-generics.md",
+            "license": "MIT"
+        },
+        {
+            "name": "Static abstract interface members",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/interface-implementation/static-virtual-interface-members",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Performance improvements in .NET 11",
+            "url": "https://devblogs.microsoft.com/dotnet/performance-improvements-in-net-11/",
+            "license": "© Microsoft"
+        }
+    ]
+}

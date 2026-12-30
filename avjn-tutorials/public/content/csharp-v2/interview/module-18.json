@@ -1,0 +1,315 @@
+{
+    "moduleId": "18",
+    "questions": [
+        {
+            "id": "18-iq-1",
+            "topicId": "18.1.1",
+            "question": "Explain Span<T>: what problem it solves, why it's a ref struct, and what it costs you.",
+            "answer": "Span<T> is a type-safe, bounds-checked view over contiguous memory, which can be part of an array, a string's characters, stack memory from stackalloc or native memory, behind one API. It lets you slice and parse without allocating substrings or copies, so code like parsing a header or a CSV line can run with zero allocations, and the same method works for all memory kinds.\n\nIt's a ref struct because it contains a managed reference that can point into the middle of an object or onto the stack. If a span could escape to the heap, for example by boxing, being a class field or living in a lambda closure or async state machine, it could outlive the stack frame it points into, or create interior pointers the GC can't track. The ref struct rules make that impossible at compile time.\n\nThe cost is those rules: no fields in classes, no capture, no use across await or yield, and until C# 13 no generic arguments or interfaces. When you need to store or carry a buffer across awaits, you use Memory<T>, and get a span from it in synchronous sections.",
+            "keyPoints": [
+                "View over arrays, strings, stack and native memory",
+                "Slicing without allocations",
+                "ref struct: stack-only so it can't outlive what it points to",
+                "Restrictions: no heap storage, capture, await",
+                "Memory<T> for heap and async scenarios"
+            ],
+            "code": {
+                "title": "Parsing key=value pairs without allocating substrings",
+                "language": "csharp",
+                "code": "ReadOnlySpan<char> header = \"timeout=30; retries=3; mode=fast\";\nint total = 0;\n\n// Split on spans yields ranges, not new strings\nforeach (Range part in header.Split(';'))\n{\n    // Slicing a span copies nothing\n    ReadOnlySpan<char> pair = header[part].Trim();\n    int equals = pair.IndexOf('=');\n    ReadOnlySpan<char> key = pair[..equals];\n    ReadOnlySpan<char> value = pair[(equals + 1)..];\n\n    if (int.TryParse(value, out int number))\n    {\n        total += number;\n        Console.WriteLine($\"{key}: {number}\");\n    }\n}\n// Output 1: timeout: 30\n// Output 2: retries: 3\n\nConsole.WriteLine(total);\n// Output 3: 33",
+                "expectedOutput": "timeout: 30\nretries: 3\n33",
+                "runnable": true
+            },
+            "followUps": [
+                {
+                    "question": "What changed for ref structs in C# 13?",
+                    "answer": "They can implement interfaces (used through constrained generics, not by conversion), generic parameters can accept them with allows ref struct, and they can be locals in async methods and iterators if not used across await or yield. That let the BCL add span-friendly generic APIs."
+                }
+            ],
+            "relatedIds": [
+                "18.1.1.1.1",
+                "18.1.2.1.2",
+                "18.1.2.1.3"
+            ]
+        },
+        {
+            "id": "18-iq-2",
+            "topicId": "18.1.1",
+            "question": "How do Span<T>, arrays and ArraySegment differ?",
+            "answer": "An array owns memory on the heap. ArraySegment is a storable view over an array only. Span can view arrays, stack or native memory with no allocation, but lives only on the stack.\n\nFor storage or async code I use Memory<T>.",
+            "keyPoints": [
+                "Views",
+                "Memory kinds",
+                "Stack-only"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "18.1.1.1.1"
+            ]
+        },
+        {
+            "id": "18-iq-3",
+            "topicId": "18.1.1",
+            "question": "What aliasing bugs can slicing cause?",
+            "answer": "A slice shares memory, so writing through it changes the original, and a kept view sees later writes. With pooled buffers a slice can outlive the rental.\n\nI return ReadOnlySpan when callers shouldn't write and copy when they need their own data.",
+            "keyPoints": [
+                "Shared memory",
+                "Lifetime",
+                "Copy when needed"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "18.1.1.1.2"
+            ]
+        },
+        {
+            "id": "18-iq-4",
+            "topicId": "18.1.1",
+            "question": "When is rewriting string parsing with spans worth it?",
+            "answer": "On hot paths where profiling shows allocation from Split and Substring. Span code is longer and easier to get wrong.\n\nI benchmark both and use helpers such as span Split and SearchValues.",
+            "keyPoints": [
+                "Measure allocations",
+                "Readability cost",
+                "Built-in helpers"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "18.1.1.1.3"
+            ]
+        },
+        {
+            "id": "18-iq-5",
+            "topicId": "18.1.1",
+            "question": "How do you write a method that accepts both strings and buffers?",
+            "answer": "Take ReadOnlySpan<char>. Strings and char arrays convert implicitly, slices work too, and nothing is copied.\n\nThe method can't keep the span, so if it must store text it creates a string.",
+            "keyPoints": [
+                "One span parameter",
+                "Implicit conversion",
+                "No storing"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "18.1.1.1.3"
+            ]
+        },
+        {
+            "id": "18-iq-6",
+            "topicId": "18.1.2",
+            "question": "When is stackalloc appropriate, and how do you use it safely?",
+            "answer": "stackalloc gives you a temporary buffer with no GC involvement: allocation is a stack pointer bump, and it's freed when the method returns. It's appropriate for small, short-lived scratch space on hot paths: formatting a number, hashing a small input, decoding a short string. Assigned to a Span<T>, it's bounds-checked and needs no unsafe code.\n\nThe rules I follow: the size must be small and bounded by a constant, never derived directly from input, because a stack overflow terminates the process and can't be caught. I use the threshold pattern, stackalloc up to, say, 256 or 512 bytes, otherwise rent from ArrayPool, and slice to the real length. I never stackalloc in a loop, since nothing is freed until the method returns. And I'm careful with [SkipLocalsInit]: it makes stackalloc faster by skipping zeroing, but then the buffer starts with garbage, so code must write before it reads.\n\nI'd only do this after a profile shows allocation in that path matters; otherwise a plain array is simpler.",
+            "keyPoints": [
+                "Small, short-lived, bounded by a constant",
+                "Stack overflow is uncatchable",
+                "Threshold plus ArrayPool fallback",
+                "No stackalloc in loops",
+                "SkipLocalsInit means uninitialized memory"
+            ],
+            "code": {
+                "title": "Threshold pattern: stack for small inputs, pool for large",
+                "language": "csharp",
+                "code": "using System.Buffers;\nusing System.Text;\n\nclass Program\n{\n    static int CountVowels(string text)\n    {\n        // The most bytes the text could need in UTF-8\n        int max = Encoding.UTF8.GetMaxByteCount(text.Length);\n        byte[]? rented = null;\n\n        // Small inputs use the stack, large ones a pooled array\n        Span<byte> buffer =\n            max <= 256\n                ? stackalloc byte[256]\n                : (rented = ArrayPool<byte>.Shared.Rent(max));\n\n        try\n        {\n            int length = Encoding.UTF8.GetBytes(text, buffer);\n            int count = 0;\n\n            // only the bytes actually written\n            foreach (byte b in buffer[..length])\n            {\n                if (\"aeiou\"u8.Contains(b))\n                    count++;\n            }\n\n            return count;\n        }\n        finally\n        {\n            // Only pooled arrays go back to the pool\n            if (rented is not null)\n                ArrayPool<byte>.Shared.Return(rented);\n        }\n    }\n\n    static void Main()\n    {\n        Console.WriteLine(CountVowels(\"stackalloc\"));\n        // Output 1: 3\n        Console.WriteLine(CountVowels(new string('a', 10_000)));\n        // Output 2: 10000\n    }\n}",
+                "expectedOutput": "3\n10000",
+                "runnable": true
+            },
+            "followUps": [],
+            "relatedIds": [
+                "18.1.2.1.1"
+            ]
+        },
+        {
+            "id": "18-iq-7",
+            "topicId": "18.1.2",
+            "question": "What happens on stack overflow, and how does that shape your stackalloc code?",
+            "answer": "The process terminates; it can't be caught. So sizes must be small constants or capped, never taken straight from input.\n\nA common pattern is stackalloc up to a threshold and a rented array above it.",
+            "keyPoints": [
+                "Fatal",
+                "Cap sizes",
+                "Pool fallback"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "18.1.2.1.1"
+            ]
+        },
+        {
+            "id": "18-iq-8",
+            "topicId": "18.1.2",
+            "question": "Why can't a span be a field, be boxed or cross an await?",
+            "answer": "Each would let it live on the heap, past the memory it points to, possibly stack memory. The GC and compiler rely on it staying on the stack.\n\nUse Memory<T> to store or await, and take .Span for the synchronous part.",
+            "keyPoints": [
+                "Lifetime safety",
+                "No heap",
+                "Memory<T>"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "18.1.2.1.2"
+            ]
+        },
+        {
+            "id": "18-iq-9",
+            "topicId": "18.1.2",
+            "question": "What is allows ref struct and why does it matter?",
+            "answer": "An anti-constraint in C# 13 that lets a generic accept ref structs such as spans. Inside, the compiler applies the same restrictions.\n\nIt lets APIs like dictionary alternate lookups work with spans.",
+            "keyPoints": [
+                "Anti-constraint",
+                "Restrictions apply",
+                "Alternate lookup"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "18.1.2.1.2"
+            ]
+        },
+        {
+            "id": "18-iq-10",
+            "topicId": "18.1.2",
+            "question": "Can upgrading the C# version change which overload runs?",
+            "answer": "Yes. params span overloads and C# 14 implicit span conversions can make a span overload win.\n\nUsually it behaves the same, but in-place span methods or expression trees can differ, so I run tests and read the breaking change notes.",
+            "keyPoints": [
+                "Better overloads",
+                "Behaviour differences",
+                "Test upgrades"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "18.1.2.1.3"
+            ]
+        },
+        {
+            "id": "18-iq-11",
+            "topicId": "18.1.3",
+            "question": "How do you manage buffer ownership with ArrayPool and Memory<T> in a pipeline that passes buffers between components?",
+            "answer": "Pooling only works if exactly one party owns each buffer at a time and returns it exactly once, after the last use. Use-after-return is the dangerous bug, because the pool hands the same array to someone else and two components silently overwrite each other's data. Double return is just as bad, since two callers then rent the same array.\n\nSo I make ownership explicit in the types. Within a method, I rent and return in try/finally. Across components, I pass an IMemoryOwner<T> (from MemoryPool<T>, or a small wrapper over ArrayPool) whose Dispose returns the buffer, and transfer means passing the owner and not touching it again. Consumers that only borrow get a Memory<T> or Span<T> with a documented lifetime, usually \"valid until the call returns\". I always track the valid length separately, because Rent can return a bigger array, and I clear buffers that held secrets.\n\nIn tests I'd use a debug pool that poisons returned arrays or detects double returns, because these bugs rarely show up under light load.",
+            "keyPoints": [
+                "One owner, return exactly once, after last use",
+                "Use-after-return and double return",
+                "IMemoryOwner<T> for transfer; Memory/Span for borrowing",
+                "Track the real length; clear secrets",
+                "Test with a checking pool"
+            ],
+            "followUps": [
+                {
+                    "question": "When is pooling not worth it?",
+                    "answer": "For small or infrequent buffers the GC's gen0 allocations are cheap, and pooling adds complexity and bugs. I pool large buffers (especially above the 85 KB large object threshold) or very hot paths, and confirm with allocation profiles."
+                }
+            ],
+            "relatedIds": [
+                "18.1.3.1.2",
+                "18.1.3.1.1"
+            ]
+        },
+        {
+            "id": "18-iq-12",
+            "topicId": "18.1.3",
+            "question": "How do you choose between Span<T> and Memory<T> in an API?",
+            "answer": "Span for synchronous processing, because it accepts the most sources. Memory when the data must be stored or used across awaits.\n\nReadOnly variants state intent.",
+            "keyPoints": [
+                "Span by default",
+                "Memory for storage",
+                "ReadOnly"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "18.1.3.1.1"
+            ]
+        },
+        {
+            "id": "18-iq-13",
+            "topicId": "18.1.3",
+            "question": "What is IMemoryOwner<T> for?",
+            "answer": "It makes ownership explicit: whoever holds the owner disposes it, which returns the buffer. Passing the owner transfers responsibility.\n\nNobody may use the Memory after disposal.",
+            "keyPoints": [
+                "Ownership",
+                "Dispose returns",
+                "Transfer"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "18.1.3.1.1"
+            ]
+        },
+        {
+            "id": "18-iq-14",
+            "topicId": "18.1.3",
+            "question": "When does pooling help, and when does it hurt?",
+            "answer": "It helps with frequent large or medium temporary buffers where GC shows up in profiles. For small short-lived arrays the GC is already cheap.\n\nIt adds risk: double return and use after return corrupt data. I measure.",
+            "keyPoints": [
+                "GC pressure",
+                "Corruption risk",
+                "Measure"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "18.1.3.1.2"
+            ]
+        },
+        {
+            "id": "18-iq-15",
+            "topicId": "18.1.3",
+            "question": "How would you track down a bug where pooled buffer data is sometimes corrupted?",
+            "answer": "Look for use after return, double return and views kept across awaits. In tests I wrap the pool to poison returned buffers and check each is returned once.\n\nClear ownership rules remove most cases.",
+            "keyPoints": [
+                "Use after return",
+                "Poison in tests",
+                "Single owner"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "18.1.3.1.2"
+            ]
+        }
+    ],
+    "sources": [
+        {
+            "name": "Reflection in .NET",
+            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/reflection/overview",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Prepare .NET libraries for trimming",
+            "url": "https://learn.microsoft.com/en-us/dotnet/core/deploying/trimming/prepare-libraries-for-trimming",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Native AOT deployment",
+            "url": "https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Memory<T> and Span<T> usage guidelines",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/memory-and-spans/memory-t-usage-guidelines",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "stackalloc expression",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/stackalloc",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Attributes for null-state static analysis",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/attributes/nullable-analysis",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "P/Invoke source generation",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/native-interop/pinvoke-source-generation",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Native interoperability best practices",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/native-interop/best-practices",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Unsafe code, pointer types, and function pointers",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/unsafe-code",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Caller information attributes",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/attributes/caller-information",
+            "license": "CC BY 4.0"
+        }
+    ]
+}
