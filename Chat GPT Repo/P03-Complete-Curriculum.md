@@ -2,7 +2,7 @@
 
 P04 expands the approved 24-module names and sequence into a five-level hierarchy. Editorial labels map to dotted numeric IDs in the review edition. Each outline-only module has a complete title tree. Implemented modules include lessons and assessments as shown below.
 
-**Inventory** — 24 modules, 28 lessons, 52 topics, 59 sections, 146 subsections.
+**Inventory** — 24 modules, 28 lessons, 52 topics, 59 sections, 152 subsections.
 
 ## M01 — ChatGPT Architecture and Ecosystem
 
@@ -281,45 +281,51 @@ Prerequisites — M13–M14. Content implemented.
 
 ## M16 — Agents, Automation and Task Orchestration
 
-Prerequisites — M09, M13, M15. Outline only.
+Prerequisites — M09, M13, M15. Content implemented.
 
 - **M16.L01** Orchestrating multi-step work
   - **M16.L01.T01** Agent boundaries
     - **M16.L01.T01.S01** Control loop
       - **M16.L01.T01.S01.SS01** State, budgets and stop conditions
       - **M16.L01.T01.S01.SS02** Approval gates and idempotent effects
+      - **M16.L01.T01.S01.SS03** Choose deterministic and delegated steps deliberately
   - **M16.L01.T02** Scheduled workflows
     - **M16.L01.T02.S01** Operational ownership
       - **M16.L01.T02.S01.SS01** Triggers and recurring tasks
       - **M16.L01.T02.S01.SS02** Retries, handoff and monitoring
+      - **M16.L01.T02.S01.SS03** Use a canary schedule and a stop mechanism
 
 ## M17 — OpenAI API and Programmatic Integration
 
-Prerequisites — M02, M12, M14. Outline only.
+Prerequisites — M02, M12, M14. Content implemented.
 
 - **M17.L01** Integrating an application
   - **M17.L01.T01** Responses API
     - **M17.L01.T01.S01** Lifecycle
       - **M17.L01.T01.S01.SS01** Requests, responses and streaming
       - **M17.L01.T01.S01.SS02** Identity, configuration and telemetry
+      - **M17.L01.T01.S01.SS03** Consume stream events as a state machine
   - **M17.L01.T02** .NET integration
     - **M17.L01.T02.S01** Adapter design
       - **M17.L01.T02.S01.SS01** Cancellation, rate limits and retries
       - **M17.L01.T02.S01.SS02** Fixture adapters and integration tests
+      - **M17.L01.T02.S01.SS03** Set adapter telemetry and service budgets
 
 ## M18 — Structured Outputs and Function Calling
 
-Prerequisites — M16–M17. Outline only.
+Prerequisites — M16–M17. Content implemented.
 
 - **M18.L01** Typed interaction
   - **M18.L01.T01** Structured output contracts
     - **M18.L01.T01.S01** Schema consumption
       - **M18.L01.T01.S01.SS01** Strict schemas and deserialization
       - **M18.L01.T01.S01.SS02** Refusals, incomplete output and versioning
+      - **M18.L01.T01.S01.SS03** Test contract compatibility across layers
   - **M18.L01.T02** Tool calls
     - **M18.L01.T02.S01** Execution protocol
       - **M18.L01.T02.S01.SS01** Correlation and result submission
       - **M18.L01.T02.S01.SS02** Validation, authorization and effect handling
+      - **M18.L01.T02.S01.SS03** Control parallelism, retries and effect reconciliation
 
 ## M19 — Retrieval-Augmented Generation (RAG)
 
