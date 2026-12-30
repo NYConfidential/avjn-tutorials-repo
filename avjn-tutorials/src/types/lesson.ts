@@ -20,6 +20,8 @@ export interface BranchNode extends NodeBase {
     level: BranchLevel;
     /** A lesson's goal in one sentence. Kept in the content, not shown in the app. */
     goal?: string;
+    /** Introduces a module, lesson or topic. Kept in the content, not shown in the app yet. */
+    introduction?: string;
     /** Standalone prose on a section with no children. */
     explanation?: string;
     children: ContentNode[];
