@@ -1799,6 +1799,50 @@
                                     ]
                                 }
                             ]
+                        },
+                        {
+                            "id": "14.2.2.3",
+                            "title": "Acquire, release and publication",
+                            "level": "section",
+                            "parentId": "14.2.2",
+                            "children": [
+                                {
+                                    "id": "14.2.2.3.1",
+                                    "title": "Acquire, release and publication",
+                                    "level": "subsection",
+                                    "parentId": "14.2.2.3",
+                                    "explanation": "A release publication orders preceding writes before the published flag or reference. An acquire observation orders subsequent reads after that observation. The reader must see the published value on the same synchronization location; independent volatile variables are no substitute for a consistent protocol. A lock establishes an ordering relationship between a release and a subsequent acquisition of the same lock. Interlocked can perform a read-modify-write atomically; volatile alone does not make x++ atomic or make several fields a transaction.\n\nPrefer a lock or immutable state published as a single reference for ordinary designs. If using CAS, document its linearization point and how it retries. An ABA problem can occur when a value goes from A to B and back to A while another participant holds an A observation. Lock-free progress does not guarantee fairness or per-thread completion.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Acquire, release and publication",
+                                            "language": "csharp",
+                                            "code": "using System.Threading;\nvar state = new Shared();\nstate.Publish(\"ready\");\nSystem.Console.WriteLine(state.Read()); // Output 1: ready\n\nsealed class Shared\n{\n    private string? value;\n    public void Publish(string result) => Volatile.Write(ref value, result);\n    public string? Read() => Volatile.Read(ref value);\n}",
+                                            "expectedOutput": "ready"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A volatile flag cannot repair a later unsynchronized mutation of the object it published."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Design a two-thread handoff with an immutable payload and single release/acquire reference; explain how to test it without treating stress tests as a proof.",
+                                        "starterCode": "",
+                                        "hints": []
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Volatile reads and writes",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.volatile",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Interlocked",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.interlocked",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
                         }
                     ]
                 },
@@ -2618,6 +2662,45 @@
                                             "name": "Overview of synchronization primitives",
                                             "url": "https://learn.microsoft.com/en-us/dotnet/standard/threading/overview-of-synchronization-primitives",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "14.3.2.3",
+                            "title": "From managed synchronization to the scheduler",
+                            "level": "section",
+                            "parentId": "14.3.2",
+                            "children": [
+                                {
+                                    "id": "14.3.2.3.1",
+                                    "title": "From managed synchronization to the scheduler",
+                                    "level": "subsection",
+                                    "parentId": "14.3.2.3",
+                                    "explanation": "An uncontended monitor can often acquire in user mode using atomic operations. Under contention, the runtime may spin briefly and then park the thread. A parked thread needs scheduling to resume and can pay context-switch and cache costs. An operating-system mutex or semaphore provides a different contract, including useful interprocess scenarios. SemaphoreSlim coordinates inside one process and supports asynchronous waits; accessing AvailableWaitHandle exposes a wait handle and can involve kernel resources. Exact paths differ by operating system and runtime release.\n\nChoose by ownership and waiting style. A monitor is thread-affine and reentrant, a semaphore manages permits without thread ownership, and async waiting does not tie up a worker while waiting for a permit. Do not hold a synchronous lock across work that can block on I/O.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "From managed synchronization to the scheduler",
+                                            "language": "csharp",
+                                            "code": "using System.Threading;\n\nusing var gate = new SemaphoreSlim(1);\nawait gate.WaitAsync();\ntry\n{\n    System.Console.WriteLine(gate.CurrentCount); // Output 1: 0\n}\nfinally\n{\n    gate.Release();\n}\nSystem.Console.WriteLine(gate.CurrentCount); // Output 2: 1",
+                                            "expectedOutput": "0\n1"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Oversubscribing threads just to wait can worsen tail latency."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Measure one asynchrony-friendly gate and one blocking gate under contention, recording worker count and p95 latency.",
+                                        "starterCode": "",
+                                        "hints": []
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Synchronization primitives",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/standard/threading/overview-of-synchronization-primitives",
+                                            "license": "Reference only"
                                         }
                                     ]
                                 }
@@ -6037,6 +6120,50 @@
                                             "name": "Task-based asynchronous programming",
                                             "url": "https://learn.microsoft.com/en-us/dotnet/standard/parallel-programming/task-based-asynchronous-programming",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "14.7.1.3",
+                            "title": "Scheduling, work stealing and inline execution",
+                            "level": "section",
+                            "parentId": "14.7.1",
+                            "children": [
+                                {
+                                    "id": "14.7.1.3.1",
+                                    "title": "Scheduling, work stealing and inline execution",
+                                    "level": "subsection",
+                                    "parentId": "14.7.1.3",
+                                    "explanation": "TaskScheduler chooses where tasks execute. Task.Run targets the default scheduler, while StartNew uses the current scheduler unless one is supplied. The default scheduler normally uses the thread pool. Pool workers can keep locally queued work and steal when idle; queue details and fairness are runtime policies. A scheduler may inline an eligible task, for instance to avoid leaving a worker blocked waiting for queued work. Inline execution affects reentrancy, stack depth and assumed thread ownership. It does not supply a new thread per task.\n\nA custom scheduler must define QueueTask, TryExecuteTaskInline and a safe GetScheduledTasks implementation, and call TryExecuteTask for the execution bookkeeping. Use it only for a meaningful constraint such as affinity or bounded concurrency, and test its cancellation, shutdown and caller-thread behavior.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Scheduling, work stealing and inline execution",
+                                            "language": "csharp",
+                                            "code": "using System.Threading.Tasks;\nvar pair = new ConcurrentExclusiveSchedulerPair();\nvar work = Task.Factory.StartNew(\n    () => System.Console.WriteLine(\"scheduled\"), // Output 1: scheduled\n    System.Threading.CancellationToken.None,\n    TaskCreationOptions.None,\n    pair.ExclusiveScheduler);\nawait work;\npair.Complete();\nawait pair.Completion;",
+                                            "expectedOutput": "scheduled"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "StartNew with an async lambda can produce Task<Task>."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Schedule two pieces of work on an exclusive scheduler and compare their behavior with Task.Run; record exceptions and completion order.",
+                                        "starterCode": "",
+                                        "hints": []
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TaskScheduler",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.taskscheduler",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Task parallel library",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/standard/parallel-programming/task-based-asynchronous-programming",
+                                            "license": "Reference only"
                                         }
                                     ]
                                 }

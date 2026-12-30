@@ -464,6 +464,50 @@
                                     ]
                                 }
                             ]
+                        },
+                        {
+                            "id": "29.1.2.3",
+                            "title": "Five patterns as small executable contracts",
+                            "level": "section",
+                            "parentId": "29.1.2",
+                            "children": [
+                                {
+                                    "id": "29.1.2.3.1",
+                                    "title": "Five patterns as small executable contracts",
+                                    "level": "subsection",
+                                    "parentId": "29.1.2.3",
+                                    "explanation": "An Adapter translates one interface into the application's preferred shape. Here it converts legacy cents to decimal currency. A Composite evaluates leaf and nested nodes through the same interface. A Command represents a request as an object that can be scheduled and, when its contract allows, undone. A State delegates behavior to the current state and returns the permitted successor. A Chain of Responsibility lets ordered handlers accept or pass along a request. The example returns null to signal that a handler declined.\n\nThese patterns solve different variation points. Adapter is useful at a compatibility boundary but must own unit conversion and failure mapping. Composite relies on a meaningful common operation and benefits from cycle detection when its inputs can form a graph. Durable command queues need versioning and idempotency. A state machine should make forbidden transitions observable. Order matters in a chain; distinguish a handler that declines from one that fails, and avoid broad catch-all handlers before specific handlers.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Five patterns as small executable contracts",
+                                            "language": "csharp",
+                                            "code": "using System;\nusing System.Linq;\n\nIPrice adapter = new PriceAdapter(new LegacyPrice());\nConsole.WriteLine(adapter.Total() == 12.50m); // Output 1: True\n\nIPrice composite = new Bundle(adapter, new FixedPrice(2m));\nConsole.WriteLine(composite.Total() == 14.50m); // Output 2: True\n\nvar cart = new Cart();\nICommand command = new AddItem(cart);\ncommand.Execute();\nConsole.WriteLine(cart.Count); // Output 3: 1\ncommand.Undo();\nConsole.WriteLine(cart.Count); // Output 4: 0\n\nIOrderState state = new Pending();\nstate = state.Approve();\nConsole.WriteLine(state.Name); // Output 5: approved\n\nHandler router = new PrefixHandler(\"invoice:\", new PrefixHandler(\"order:\"));\nConsole.WriteLine(router.Handle(\"order:42\")); // Output 6: order:\n\ninterface IPrice { decimal Total(); }\nsealed class LegacyPrice { public int Cents => 1250; }\nsealed record PriceAdapter(LegacyPrice Legacy) : IPrice\n{\n    public decimal Total() => Legacy.Cents / 100m;\n}\nsealed record FixedPrice(decimal Price) : IPrice\n{\n    public decimal Total() => Price;\n}\nsealed class Bundle(params IPrice[] children) : IPrice\n{\n    public decimal Total() => children.Sum(x => x.Total());\n}\n\nsealed class Cart { public int Count { get; set; } }\ninterface ICommand { void Execute(); void Undo(); }\nsealed class AddItem(Cart cart) : ICommand\n{\n    private bool applied;\n\n    public void Execute()\n    {\n        if (applied) throw new InvalidOperationException(\"Already executed\");\n        cart.Count++;\n        applied = true;\n    }\n\n    public void Undo()\n    {\n        if (!applied) throw new InvalidOperationException(\"Not executed\");\n        cart.Count--;\n        applied = false;\n    }\n}\n\ninterface IOrderState { string Name { get; } IOrderState Approve(); }\nsealed class Pending : IOrderState\n{\n    public string Name => \"pending\";\n    public IOrderState Approve() => new Approved();\n}\nsealed class Approved : IOrderState\n{\n    public string Name => \"approved\";\n    public IOrderState Approve() => throw new InvalidOperationException(\"Already approved\");\n}\n\nabstract class Handler(Handler? next)\n{\n    public string? Handle(string request) => TryHandle(request) ?? next?.Handle(request);\n    protected abstract string? TryHandle(string request);\n}\nsealed class PrefixHandler(string prefix, Handler? next = null) : Handler(next)\n{\n    protected override string? TryHandle(string request)\n        => request.StartsWith(prefix, StringComparison.Ordinal) ? prefix : null;\n}",
+                                            "expectedOutput": "True\nTrue\n1\n0\napproved\norder:"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Do not assume an arbitrary command can always be undone. External effects may require compensation."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Add a handler that recognizes refunds, add a rejected order state, and test that unrelated requests reach the fallback without repeated side effects.",
+                                        "starterCode": "",
+                                        "hints": []
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": ".NET layered architecture and patterns",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "C# interfaces",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/interface",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
                         }
                     ]
                 }
@@ -808,6 +852,50 @@
                                             "name": "Domain events: design and implementation",
                                             "url": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/domain-events-design-implementation",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "29.2.2.3",
+                            "title": "Invariants, optimistic concurrency and recovery",
+                            "level": "section",
+                            "parentId": "29.2.2",
+                            "children": [
+                                {
+                                    "id": "29.2.2.3.1",
+                                    "title": "Invariants, optimistic concurrency and recovery",
+                                    "level": "subsection",
+                                    "parentId": "29.2.2.3",
+                                    "explanation": "Put an invariant inside the aggregate that can evaluate it and make the corresponding state change. A domain rule such as a maximum debit belongs at the mutation boundary, even when UI validation already exists. Optimistic concurrency requires both the update and its expected revision to be checked atomically by the resource owner. Zero rows updated means the snapshot is stale or the row is gone; retry only after re-reading and re-evaluating the invariant. Intra-process locking does not protect two separate service instances.\n\nWhen a successful transaction must also notify another service, persist an outbox record in the same transaction as the aggregate change, then publish it separately. A crash after delivery and before marking sent can repeat an event, so consumers need stable operation IDs and deduplication. Decide which failures can be retried, which require compensation and who reconciles unknown outcomes.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Invariants, optimistic concurrency and recovery",
+                                            "language": "csharp",
+                                            "code": "var account = new Account(10m);\nSystem.Console.WriteLine(account.TryDebit(0, 7m)); // Output 1: True\nSystem.Console.WriteLine(account.TryDebit(0, 3m)); // Output 2: False\nSystem.Console.WriteLine(account.TryDebit(1, 4m)); // Output 3: False\n\nsealed class Account(decimal balance)\n{\n    private readonly object gate = new();\n    private decimal pending = balance;\n    private int revision;\n\n    public bool TryDebit(int expectedRevision, decimal amount)\n    {\n        lock (gate)\n        {\n            if (revision != expectedRevision || amount <= 0m || amount > pending) return false;\n            pending -= amount;\n            revision++;\n            return true;\n        }\n    }\n}",
+                                            "expectedOutput": "True\nFalse\nFalse (single-process illustration of an atomic compare-and-update)"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Do not publish an irreversible event before the transaction that owns its state commits."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Design a two-client write test and crash a publisher between delivery and marking the outbox sent. Describe observable outcomes and recovery.",
+                                        "starterCode": "",
+                                        "hints": []
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Domain model validation",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/domain-model-layer-validations",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Transactional outbox architecture",
+                                            "url": "https://learn.microsoft.com/en-us/azure/architecture/databases/guide/transactional-outbox-cosmos",
+                                            "license": "Reference only"
                                         }
                                     ]
                                 }

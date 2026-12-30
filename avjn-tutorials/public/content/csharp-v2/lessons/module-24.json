@@ -250,6 +250,48 @@
                                     ]
                                 }
                             ]
+                        },
+                        {
+                            "id": "24.1.1.3",
+                            "title": "Metadata, method tables and devirtualization",
+                            "level": "section",
+                            "parentId": "24.1.1",
+                            "children": [
+                                {
+                                    "id": "24.1.1.3.1",
+                                    "title": "Metadata, method tables and devirtualization",
+                                    "level": "subsection",
+                                    "parentId": "24.1.1.3",
+                                    "explanation": "CLI type and member metadata supply identity, names, signatures and relationships independently of native code. CoreCLR builds per-type runtime structures, including method tables and interface dispatch machinery. A virtual call selects behavior using the actual type and the selected slot. An interface call starts from the interface identity and member, then resolves a concrete target. These are CoreCLR implementation concepts and should not be interpreted as a fixed object layout across runtimes.\n\nThe JIT may devirtualize when a target is provably fixed, such as a sealed class, or generate a guarded fast path using profile data and fall back when the guard fails. That can enable inlining, but benchmarks with only one receiver type can exaggerate the benefit. Check generated assembly under the same runtime and tiering configuration as production.",
+                                    "codeExamples": [],
+                                    "pitfalls": [
+                                        "Seeing callvirt in IL is not proof there is an indirect call in optimized native code."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Compare a sealed receiver, a monomorphic interface call and a mixed-type call. Inspect the native output and measure each case.",
+                                        "starterCode": "",
+                                        "hints": []
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "C# virtual calls",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/classes",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "CoreCLR MethodTable",
+                                            "url": "https://github.com/dotnet/runtime/blob/main/src/coreclr/vm/methodtable.h",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": ".NET 11 JIT",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/overview",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
                         }
                     ]
                 },
@@ -475,6 +517,50 @@
                                             "name": "Native AOT deployment",
                                             "url": "https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "24.1.3.2",
+                            "title": "Reading IL without mistaking it for native code",
+                            "level": "section",
+                            "parentId": "24.1.3",
+                            "children": [
+                                {
+                                    "id": "24.1.3.2.1",
+                                    "title": "Reading IL without mistaking it for native code",
+                                    "level": "subsection",
+                                    "parentId": "24.1.3.2",
+                                    "explanation": "A typical object construction uses newobj for allocation and constructor invocation, while the constructor's base call commonly uses call to a known target. Callvirt can express virtual dispatch and is also used for null checking on some nonvirtual instance calls. The constrained prefix helps a generic receiver dispatch correctly without unnecessary boxing when the concrete value implementation can be selected. Box and unbox.any expose conversion mechanics; source-level boxing cannot be inferred merely from the presence of an interface type.\n\nException regions are separate IL metadata. Leave transfers control out of a protected region and runs intervening finally handlers; endfinally completes a handler. Inspect a small release build and compare IL to the generated native code before concluding that an allocation, check or dispatch cost reaches runtime.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Reading IL without mistaking it for native code",
+                                            "language": "csharp",
+                                            "code": "static string Describe<T>(T item) => item!.ToString()!;\ntry\n{\n    System.Console.WriteLine(Describe(8)); // Output 1: 8\n}\nfinally\n{\n    System.Console.WriteLine(\"cleanup\"); // Output 2: cleanup\n}",
+                                            "expectedOutput": "8\ncleanup"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Opcode patterns can vary with compiler optimization and target release."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Inspect the constrained call and the exception regions in Release IL. Compare a direct call through object.",
+                                        "starterCode": "",
+                                        "hints": []
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "ECMA-335 CLI standard",
+                                            "url": "https://ecma-international.org/publications-and-standards/standards/ecma-335/",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "IL opcodes",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.reflection.emit.opcodes",
+                                            "license": "Reference only"
                                         }
                                     ]
                                 }
@@ -860,6 +946,55 @@
                                             "name": "Fundamentals of garbage collection",
                                             "url": "https://learn.microsoft.com/en-us/dotnet/standard/garbage-collection/fundamentals",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "24.2.1.3",
+                            "title": "Tracing roots, barriers and pinned storage",
+                            "level": "section",
+                            "parentId": "24.2.1",
+                            "children": [
+                                {
+                                    "id": "24.2.1.3.1",
+                                    "title": "Tracing roots, barriers and pinned storage",
+                                    "level": "subsection",
+                                    "parentId": "24.2.1.3",
+                                    "explanation": "GC roots include runtime-tracked live references in registers and stacks, statics and GC handles. The collector traces reachable objects; unreachable cycles are collectible. A generational collector usually examines young generations more often. When older objects acquire references to young objects, write barriers record information used to find those references during young collections without rescanning every older object. That mechanism is distinct from a user-level synchronization protocol.\n\nCompaction can move ordinary live objects and update references. Pinning prevents relocation and can fragment the heap if pinned intervals are long-lived or scattered. Pinned-at-allocation arrays can use the pinned object heap via GC.AllocateArray with pinned true on supported runtimes. Pinning an existing object does not migrate it there. Large-object treatment is separate; its compaction policy differs from small allocations. Choose short pins or explicitly bounded ownership and use GC counters and dumps to measure.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Tracing roots, barriers and pinned storage",
+                                            "language": "csharp",
+                                            "code": "byte[] buffer = System.GC.AllocateArray<byte>(128, pinned: true);\nbuffer[0] = 7;\nSystem.Console.WriteLine(buffer[0]); // Output 1: 7",
+                                            "expectedOutput": "7"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Pinning an existing object does not turn it into a pinned-object-heap allocation."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Compare rare short pins with a long-lived pinned-buffer pool and record allocation rate, fragmentation and pause behavior.",
+                                        "starterCode": "",
+                                        "hints": []
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "GC fundamentals",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/standard/garbage-collection/fundamentals",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Large object heap",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/standard/garbage-collection/large-object-heap",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "GC.AllocateArray",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.gc.allocatearray",
+                                            "license": "Reference only"
                                         }
                                     ]
                                 }
@@ -1898,6 +2033,43 @@
                                             "name": "dotnet-counters",
                                             "url": "https://learn.microsoft.com/en-us/dotnet/core/diagnostics/dotnet-counters",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "24.4.2.2",
+                            "title": "Diagnose with counters, traces and dump evidence",
+                            "level": "section",
+                            "parentId": "24.4.2",
+                            "children": [
+                                {
+                                    "id": "24.4.2.2.1",
+                                    "title": "Diagnose with counters, traces and dump evidence",
+                                    "level": "subsection",
+                                    "parentId": "24.4.2.2",
+                                    "explanation": "Start with a hypothesis and measure at the production symptom's time scale. Compare request percentiles, CPU, exception rate, allocation rate, thread-pool queue length and GC pauses before deciding whether the bottleneck is throughput, saturation or retention. Use dotnet-counters monitor --process-id PID --counters System.Runtime as a first process view. Use dotnet-trace collect --process-id PID --duration 00:00:30 for a bounded trace when you need stacks or runtime events. Confirm these options against the installed diagnostic-tools version.\n\nIf retained memory continues rising after representative collections, collect an authorized dump with dotnet-dump collect --process-id PID and inspect dumpheap -stat, then gcroot for a suspected object. Heap size alone cannot show which owner retained it. Dumps and traces can contain personal data and secrets; limit capture scope and store with controlled access. Compare a repaired build under the same traffic shape and report improvement with uncertainty.",
+                                    "codeExamples": [],
+                                    "pitfalls": [
+                                        "Never assume high allocations are a leak until live retention or root paths support the claim."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "A service's p99 latency rises and private bytes increase. Choose one counter, one trace and one dump observation that would distinguish a queue from retained data.",
+                                        "starterCode": "",
+                                        "hints": []
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Diagnostics tools",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/diagnostics/",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Debug a memory leak tutorial",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/diagnostics/debug-memory-leak",
+                                            "license": "Reference only"
                                         }
                                     ]
                                 }
