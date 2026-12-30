@@ -4,7 +4,7 @@ The technical lead conditionally approved the reference architecture at [5f1973c
 
 ## Current coverage
 
-21 of 24 modules contain lesson and assessment content. The [complete hierarchy](P03-Complete-Curriculum.md) contains 24 modules, 28 lessons, 52 topics, 62 sections, 158 subsections. Planned modules remain outline-only.
+24 of 24 modules contain lesson and assessment content. The [complete hierarchy](P03-Complete-Curriculum.md) contains 24 modules, 28 lessons, 52 topics, 66 sections, 163 subsections. Planned modules remain outline-only.
 
 | Module | Title | Written subsections | Explanation words | Quiz questions | Interview questions |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -29,6 +29,9 @@ The technical lead conditionally approved the reference architecture at [5f1973c
 | M19 | Retrieval-Augmented Generation (RAG) | 6 | 1,143 | 12 | 2 |
 | M20 | Model Context Protocol (MCP) | 6 | 1,143 | 12 | 2 |
 | M21 | Enterprise Security, Privacy and Governance | 6 | 1,080 | 12 | 2 |
+| M22 | Reliability, Evaluation and Optimization | 6 | 1,059 | 12 | 2 |
+| M23 | Advanced Engineering Workflows | 6 | 1,061 | 12 | 2 |
+| M24 | Practical Enterprise Projects | 7 | 1,363 | 14 | 3 |
 
 ## Batch verification
 
@@ -41,6 +44,10 @@ The technical lead conditionally approved the reference architecture at [5f1973c
 - Batch 7 · M13–M15. Implemented codebase intake, scoped patch and regression procedures, ASP.NET Core/React boundaries, typed domain status and cancellation, compatibility rollout, diagnostic hypotheses, and independent review gates. Content validation and production build with TypeScript passed. The 11 outline notices are expected; the three baseline C# references remain. Code snippets are presented as named fixtures or fragments and were not compiled as separate sample projects.
 - Batch 8 · M16–M18. Implemented agent state and approval gates, recurring operations and recovery, Responses HTTP and streaming examples, .NET cancellation and fixture adapters, strict schemas, and function-call correlation with guarded side effects. Content validation and production build with TypeScript passed. The eight outline notices are expected; three baseline C# references remain. Live OpenAI requests and account-specific scheduled tasks were not executed during authoring.
 - Batch 9 · M19–M21. Implemented tenant-scoped retrieval, vector-store queries and index cutover, MCP current and legacy protocol boundaries, scoped handles, defensive permissions and retention, incident response, and governance rollback. Content validation and production build with TypeScript passed. The five outline notices are expected; three baseline C# references remain. Live provider and enterprise settings were not exercised. MCP examples explicitly identify protocol revision and are not claims of interoperability with every host.
+- Batch 10 · M22–M24 and course-wide verification. Implemented evaluation, reliability, cross-repository release coordination, the grounded runbook capstone and the IT Tutorial capstone. All 24 modules have lessons, quizzes and interview files. The course contains 52 topics, 163 written subsections, 339 quiz questions and 63 interview questions.
+- Final structural and build checks passed. The repository content validator reported zero warnings, TypeScript and Vite passed, and 26 targeted Vitest tests passed. The prose reference scan found the same three pre-existing C# links as P06. No new reference failures were reported.
+- Final Chromium checks loaded all 52 topic routes from built assets served through request fixtures. Verified a full-course search hit for the final capstone, bookmark reload and namespace isolation in the same browser profile, the capstone quiz score after reload, the interview follow-up and rating persistence, and capstone rendering on fresh pages at 390, 768 and 1440 CSS pixels. The tests used local fixtures, not a deployed site. A responsive check that changed viewport with an assessment already open timed out; the fresh-page checks passed and do not cover that mid-assessment resize transition.
+- The M24 C# source compiled and passed its .NET 10 domain self-test. Local HTTP calls verified the grounded and abstention payloads. The React example typechecked under strict TypeScript; it was not mounted as a standalone app. Live OpenAI API calls, authenticated ChatGPT/Codex account configuration and production behavior were not exercised.
 
 
 ## Compatibility and limits

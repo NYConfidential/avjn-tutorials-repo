@@ -2,7 +2,7 @@
 
 P04 expands the approved 24-module names and sequence into a five-level hierarchy. Editorial labels map to dotted numeric IDs in the review edition. Each outline-only module has a complete title tree. Implemented modules include lessons and assessments as shown below.
 
-**Inventory** — 24 modules, 28 lessons, 52 topics, 62 sections, 158 subsections.
+**Inventory** — 24 modules, 28 lessons, 52 topics, 66 sections, 163 subsections.
 
 ## M01 — ChatGPT Architecture and Ecosystem
 
@@ -380,35 +380,42 @@ Prerequisites — M09, M16–M20. Content implemented.
 
 ## M22 — Reliability, Evaluation and Optimization
 
-Prerequisites — M15, M17–M21. Outline only.
+Prerequisites — M15, M17–M21. Content implemented.
 
 - **M22.L01** Measuring product behavior
   - **M22.L01.T01** Offline and online evaluation
     - **M22.L01.T01.S01** Evaluation design
       - **M22.L01.T01.S01.SS01** Representative datasets and rubrics
       - **M22.L01.T01.S01.SS02** Release gates and drift signals
+    - **M22.L01.T01.S02** Evaluation execution
+      - **M22.L01.T01.S02.SS01** Compute separate quality and latency summaries
   - **M22.L01.T02** Operational budgets
     - **M22.L01.T02.S01** Optimization
       - **M22.L01.T02.S01.SS01** Quality, cost and latency
       - **M22.L01.T02.S01.SS02** Reliability, fallback and recovery
+    - **M22.L01.T02.S02** Budget ownership
+      - **M22.L01.T02.S02.SS01** Profile the bottleneck before tuning
 
 ## M23 — Advanced Engineering Workflows
 
-Prerequisites — M11–M16, M21–M22. Outline only.
+Prerequisites — M11–M16, M21–M22. Content implemented.
 
 - **M23.L01** Scaling engineering collaboration
   - **M23.L01.T01** Multi-repository delivery
     - **M23.L01.T01.S01** Coordinated releases
       - **M23.L01.T01.S01.SS01** Interface migrations and compatibility windows
       - **M23.L01.T01.S01.SS02** Ownership and dependency sequencing
+    - **M23.L01.T01.S02** Release controls
+      - **M23.L01.T01.S02.SS01** Pin workflow definitions and preview behavior
   - **M23.L01.T02** Specialized review workflows
     - **M23.L01.T02.S01** Repeatable quality systems
       - **M23.L01.T02.S01.SS01** Review evidence and triage
       - **M23.L01.T02.S01.SS02** Reusable automation and human checkpoints
+      - **M23.L01.T02.S01.SS03** Hand off parallel work with revision-aware checkpoints
 
 ## M24 — Practical Enterprise Projects
 
-Prerequisites — M13–M23. Outline only.
+Prerequisites — M13–M23. Content implemented.
 
 - **M24.L01** Build a grounded internal assistant
   - **M24.L01.T01** C# and React capstone
@@ -423,6 +430,8 @@ Prerequisites — M13–M23. Outline only.
     - **M24.L02.T01.S01** Content lifecycle
       - **M24.L02.T01.S01.SS01** Course fixtures and stable IDs
       - **M24.L02.T01.S01.SS02** Preview, independent review and rollback
+    - **M24.L02.T01.S02** Independent acceptance
+      - **M24.L02.T01.S02.SS01** Create a capstone evidence package
 
 ## Terminology and maintenance
 
