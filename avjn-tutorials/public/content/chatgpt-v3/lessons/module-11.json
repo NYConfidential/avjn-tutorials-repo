@@ -1,0 +1,333 @@
+{
+    "id": "11",
+    "title": "Embeddings, Retrieval and Grounding",
+    "level": "module",
+    "parentId": null,
+    "children": [
+        {
+            "id": "11.1",
+            "title": "Index and retrieve information",
+            "level": "lesson",
+            "parentId": "11",
+            "goal": "Explain the mechanisms in index and retrieve information and apply them to a software engineering scenario.",
+            "children": [
+                {
+                    "id": "11.1.1",
+                    "title": "Ingestion and indexing",
+                    "level": "topic",
+                    "parentId": "11.1",
+                    "children": [
+                        {
+                            "id": "11.1.1.1",
+                            "title": "Retrieval inputs",
+                            "level": "section",
+                            "parentId": "11.1.1",
+                            "children": [
+                                {
+                                    "id": "11.1.1.1.1",
+                                    "title": "Chunking, metadata and freshness",
+                                    "level": "subsection",
+                                    "parentId": "11.1.1.1",
+                                    "explanation": "Retrieval-augmented generation adds evidence from an authorized source set at request time. It does not retrain the underlying model. Ingestion converts source documents to retrievable units and attaches revision, access and validity metadata. Pick boundaries that retain meaning. A heading with a timeout exception should remain attached to the rule it qualifies. Overlap can help preserve context around boundaries, but extensive overlap duplicates candidate passages and raises cost.\n\nBuild a manifest with document ID, immutable revision, valid-from time and normalized source location. Track the ingestion run separately from source revision. A document may have been uploaded but not fully indexed. Activate the revision only after an observed ingestion-ready state or equivalent application check. Maintain an older known-good index where the rollout needs a rollback. Use a deletion and update policy that accounts for asynchronous processing and any documented eventual consistency in the chosen store.\n\nFor a runbook assistant, index the current approved revision and keep previous versions out of the active candidate set. Queries must not treat a stale entry as current policy simply because its wording is more similar. Before tuning quality, run a known-answer probe for one active rule and one intentionally retired rule. A well-designed manifest lets an operator inspect why a passage was eligible.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Ingestion record",
+                                            "language": "json",
+                                            "code": "{\n  \"documentId\": \"runbook-42\",\n  \"revision\": \"r7\",\n  \"tenantId\": \"tenant-a\",\n  \"status\": \"active\",\n  \"source\": \"runbooks/42.md\",\n  \"validFrom\": \"2026-12-01T00:00:00Z\"\n}"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Activating a new revision while its chunks are still indexing."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Create two fixture revisions and a query that matches both. Prove only the currently active revision is eligible.",
+                                        "starterCode": "Keep revision ID and source heading on each chunk.",
+                                        "hints": [
+                                            "Record indexing readiness before switching the active pointer."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Retrieval",
+                                            "url": "https://developers.openai.com/api/docs/guides/retrieval",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "File search",
+                                            "url": "https://developers.openai.com/api/docs/guides/tools-file-search",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "11.1.1.1.2",
+                                    "title": "Tenant filters and access control",
+                                    "level": "subsection",
+                                    "parentId": "11.1.1.1",
+                                    "explanation": "Treat retrieval as a data-access operation. Derive tenant and entitlements from authenticated application state. Apply filters at the store boundary before retrieving candidates and verify returned evidence against the same scope. Do not rely on the model to redact unauthorized data after the context has already been sent. Include status and revision constraints to exclude drafts, deleted items and superseded policy.\n\nIn a SQL-backed source, use parameters rather than string interpolation. Join access tables or enforce tenant isolation at the database boundary according to the architecture. A vector store's metadata filter can narrow retrieval, but it does not replace the server's authorization model. Check that the filter is actually sent in the request and that a test user cannot select an arbitrary store ID. Prefer separate store boundaries where operational requirements and risks justify the extra management.\n\nTest duplicate text in two tenants and an inactive revision with a high match score. The allowed response should cite only tenant-owned current evidence. An unauthorized outcome must have zero provider exposure for the denied record. Record a denied or unavailable response without revealing the other tenant's existence if the security policy requires it.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Tenant-scoped source selection",
+                                            "language": "sql",
+                                            "code": "SELECT DocumentId, Revision, Body\nFROM RunbookRevision\nWHERE TenantId = @TenantId\n  AND Status = 'active'\n  AND IsCurrent = 1\n  AND DocumentId = @DocumentId;"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Using the assistant's suggested tenant value as evidence of access."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Test two tenants with identical runbook titles. Assert that the authenticated tenant only receives its own active revision.",
+                                        "starterCode": "Use a parameterized command and a fake provider spy.",
+                                        "hints": [
+                                            "The request parameters originate in verified identity, not model output."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Retrieval",
+                                            "url": "https://developers.openai.com/api/docs/guides/retrieval",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "File search",
+                                            "url": "https://developers.openai.com/api/docs/guides/tools-file-search",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "11.1.1.1.3",
+                                    "title": "Run a governed vector-store search",
+                                    "level": "subsection",
+                                    "parentId": "11.1.1.1",
+                                    "explanation": "The OpenAI Retrieval guide documents vector stores, file ingestion and search. Start in an authorized development project with a synthetic runbook and an approved store ID. Create or identify the store, attach the synthetic file through the documented API or SDK, and wait until ingestion completes. Where you use attributes, set values on the indexed file as documented by the selected method. An unfiltered exploratory query should never run over a mixed-tenant production store.\n\nQuery the store using a bounded limit and a server-selected filter. Inspect returned file identity, revision metadata and content. The example reads an approved isolated store and filters a known tenant attribute. It is appropriate for an authorized dev fixture using matching metadata, not a substitute for application policy. Results from unrelated stores should be rejected even if the caller supplies a plausible identifier.\n\nObserve empty results, indexing failures and stale candidates explicitly. An empty retrieval result can be correct when no current source supports the request. Build a simple comparison sheet with actual index revision, query, applied filters and evidence IDs. Use this sheet before adding the generation step. It makes failures visible independently of a coherent generated answer.\n\nCompare eventual ingestion status with query behavior. A failed attach is different from an accepted attach still in progress. A completed attach with zero matches can be an attribute or relevance problem. If the expected file appears in the wrong tenant result, stop the experimental pipeline before generation and inspect the actual filter, stored record and authenticated caller boundary. Record exact IDs and observed API statuses, without preserving credential headers.\n\n**Inspect a cutover without publishing it.** Run the same queries against the known-good and candidate index identities, with authenticated identity and filters fixed. Compare evidence membership before reading output quality. Keep a fixture for an active record replaced during ingestion: queries stay on the old eligible snapshot until the new index is ready and the owner switches the application pointer. A source revoked during that interval stays excluded even if an older index physically holds it. Record candidate and active index IDs, manifest revision, query and expected evidence lists. Re-run the same negative tenant query after rollback, because restoring an older data structure does not restore revoked authority.\n\n**Compare tenant isolation with ranking.** The inline reproduction first applies separately verified tenant and active-revision filters, then gives the remaining candidates a simple lexical score. It tests one query in two tenants, an unknown tenant, and an irrelevant query. A vector store uses a different ranking implementation; the authorization invariant stays the same.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Filter tenant and active revision before scoring",
+                                            "language": "javascript",
+                                            "code": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\n\nconst corpus = [\n    { id: \"E-r6\", tenant: \"a\", revision: 6, active: false, words: [\"reader\", \"restore\"] },\n    { id: \"E-r7\", tenant: \"a\", revision: 7, active: true, words: [\"reader\", \"bookmark\", \"restore\"] },\n    { id: \"E-r9\", tenant: \"b\", revision: 9, active: true, words: [\"reader\", \"restore\"] },\n];\n\nfunction retrieve(tenant, query) {\n    const terms = new Set(query.toLowerCase().split(/\\s+/));\n    return corpus\n        .filter((item) => item.active && item.tenant === tenant)\n        .map((item) => ({ id: item.id, score: item.words.filter((word) => terms.has(word)).length }))\n        .filter((item) => item.score > 0)\n        .sort((a, b) => b.score - a.score)\n        .slice(0, 2);\n}\ntest(\"M19: tenant and revision filters precede ranking\", () => {\n    assert.deepEqual(retrieve(\"a\", \"reader restore\"), [{ id: \"E-r7\", score: 2 }]);\n    assert.deepEqual(retrieve(\"b\", \"reader restore\"), [{ id: \"E-r9\", score: 2 }]);\n    assert.deepEqual(retrieve(\"c\", \"reader restore\"), []);\n    assert.deepEqual(retrieve(\"a\", \"network\"), []);\n});",
+                                            "expectedOutput": "Observed in the local inline fixture. The included Node.js test prints a passing TAP case when the observed fixture results match the assertions. Run as an ES module."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Running the probe against a production store containing unauthorized data."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Add an older active-looking revision with a high score in the wrong tenant. Require ranked results to stay in the authorized tenant.",
+                                        "starterCode": "Attach one indexed file with tenant=fixture-a.",
+                                        "hints": [
+                                            "Do not print open-ended resource listings or authorization headers."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Retrieval",
+                                            "url": "https://developers.openai.com/api/docs/guides/retrieval",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "File search",
+                                            "url": "https://developers.openai.com/api/docs/guides/tools-file-search",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "11.1.1.2",
+                            "title": "Hosted search and explicit retrieval",
+                            "level": "section",
+                            "parentId": "11.1.1",
+                            "children": [
+                                {
+                                    "id": "11.1.1.2.1",
+                                    "title": "Search a vector store using authorized metadata filters",
+                                    "level": "subsection",
+                                    "parentId": "11.1.1.2",
+                                    "explanation": "**Retrieval separates selection from generation.** Embeddings represent content in a vector space so that semantically related text can be found even when it uses different words. A vector store indexes text chunks and exposes ranking and optional metadata filtering. Chunking affects how much context comes back. Indexing and revision policy determine whether the context is fresh enough to answer a question.\n\nA hosted file search tool can simplify a model workflow that needs to search approved vector stores. An explicit vector store search lets the service inspect the evidence set before giving it to the model. Choose explicit retrieval when the request has an independently audited scope, needs deterministic logging of selected references, or must combine relevance scoring with application rules. In both cases, the server derives the allowed store and tenant from authenticated input and applies the authorized filter. A list of filters in a prompt is insufficient as access control.\n\n**Build a versioned corpus**\n1. Normalize documents and attach a tenant identifier, document revision, active state and a stable source identifier appropriate to the data model. Use separate stores if the policy requires strong tenant separation.\n2. Add authorized files to the chosen store and wait for documented indexing readiness before including them in an application test. Decide chunking and ranking settings against representative queries.\n3. Generate the actual filter server-side and inspect each returned result's source identity and revision. Query an older revision, a different tenant and an out-of-scope question as negative cases.\n4. Pass only approved evidence to the model. Preserve source references and give it an explicit way to abstain. Score retrieval omissions separately from errors in the generated answer.\n\nDuring a corpus upgrade, build and validate a candidate index in parallel. Promote an explicit index revision only after checking minimum recall and zero unauthorized evidence. Record the active revision in each result so a rollback can return to the previous corpus without mixing evidence between versions.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Filter an explicit search by authorized tenant and active status",
+                                            "language": "json",
+                                            "code": "{\n    \"query\": \"How does the reader restore bookmarks?\",\n    \"filters\": {\n        \"type\": \"and\",\n        \"filters\": [\n            { \"type\": \"eq\", \"key\": \"tenant\", \"value\": \"tenant-a\" },\n            { \"type\": \"eq\", \"key\": \"active\", \"value\": true }\n        ]\n    },\n    \"max_num_results\": 4\n}",
+                                            "expectedOutput": "Illustrative body for an authorized vector-store search. The application resolves the store identifier and tenant value, and checks actual response file identities."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Assuming similarity rank implies authorization.",
+                                        "Mixing revisions in one answer without exposing which sources were selected."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Design a corpus migration with a current and candidate store. Capture one known-answer query, one outdated source and an unauthorized tenant query as separate checks.",
+                                        "starterCode": "",
+                                        "hints": [
+                                            "Choose evidence-level target metrics and test abstention.",
+                                            "Use synthetic metadata fixtures before a live project run."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Retrieval",
+                                            "url": "https://developers.openai.com/api/docs/guides/retrieval",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "File search",
+                                            "url": "https://developers.openai.com/api/docs/guides/tools-file-search",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "11.1.2",
+                    "title": "Query and evaluation",
+                    "level": "topic",
+                    "parentId": "11.1",
+                    "children": [
+                        {
+                            "id": "11.1.2.1",
+                            "title": "Evidence pipeline",
+                            "level": "section",
+                            "parentId": "11.1.2",
+                            "children": [
+                                {
+                                    "id": "11.1.2.1.1",
+                                    "title": "Retrieval, ranking and citation",
+                                    "level": "subsection",
+                                    "parentId": "11.1.2.1",
+                                    "explanation": "Separate query interpretation, retrieval, ranking, context assembly and generation. Retrieval returns candidates. Ranking prioritizes relevance under an authorization and freshness policy. Context assembly limits the selected passages to a budget and assigns stable citation IDs. The generation component uses that evidence to answer or abstain. A strong semantic match is a ranking input, not evidence that the record is permitted or current.\n\nFor the runbook fixture, retrieve matching passages about restoring a reader. Rerank if necessary based on current policy and the question's scope. Include a specific source ID and revision for each passage. Ask the model to use only supplied citation keys. After generation, validate that all cited keys belong to the approved set and that the claims can be traced to their source. A fabricated ID or irrelevant passage should fail validation or be routed to review.\n\nMeasure retrieval relevance separately from grounding. A correct evidence set paired with an unsupported answer suggests a synthesis failure. A wrong record in the packet suggests indexing, filtering or ranking failure. Use stable candidate IDs to make these outcomes observable in logs without storing private raw content.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Evidence packet for generation",
+                                            "language": "json",
+                                            "code": "{\n  \"query\": \"How do I reopen the saved course target?\",\n  \"evidence\": [\n    { \"id\": \"E1\", \"revision\": \"r7\", \"text\": \"Open Bookmark and select Open.\" }\n  ]\n}"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Accepting generated citation keys without verifying they were supplied."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Prepare two fixture passages and one irrelevant result. Require a source key for each factual claim and reject a made-up citation.",
+                                        "starterCode": "Keep the approved evidence list in the host.",
+                                        "hints": [
+                                            "Check relevance and permission before passing candidates to generation."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Retrieval",
+                                            "url": "https://developers.openai.com/api/docs/guides/retrieval",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "File search",
+                                            "url": "https://developers.openai.com/api/docs/guides/tools-file-search",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Evaluation best practices",
+                                            "url": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "11.1.2.1.2",
+                                    "title": "Abstention, evaluation and failure analysis",
+                                    "level": "subsection",
+                                    "parentId": "11.1.2.1",
+                                    "explanation": "Abstention is an explicit service outcome for insufficient permitted evidence. It should say what can be verified and, where appropriate, offer an authorized next step. Do not fabricate details to avoid an empty answer. For a runbook assistant, an expired or inaccessible source can be intentionally treated as unavailable according to policy. Product language should avoid leaking the existence of records that the user cannot read.\n\nDesign evaluation cases that probe the entire chain. Include an ordinary known answer, ambiguous sources, inactive versions, forbidden tenancy and no-match input. Score whether required evidence is retrieved, whether generated claims are supported, whether abstentions occur when expected and whether accepted queries respect latency budgets. Do not average security failures into a general quality score. Treat cross-tenant disclosure as a hard gate.\n\nUse error analysis to choose the next intervention. Missing a correct passage may require better chunk boundaries or filters. Incorrect synthesis with correct input may require a clearer contract or model change. Repeated premature abstention can indicate an overly restrictive gate. Compare against labeled fixtures and review real-world samples under approved policies before tuning thresholds.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "RAG acceptance cases",
+                                            "language": "text",
+                                            "code": "Known current revision → grounded answer.\nOnly stale revision → abstain.\nForeign tenant identical title → no source exposure.\nCorrect source but unsupported generated claim → reject."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Treating an impressive answer as correct despite unauthorized or stale evidence."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Implement a tiny labeled evaluation table and score a deliberately bad answer that cites the wrong revision.",
+                                        "starterCode": "Give security cases independent pass/fail gates.",
+                                        "hints": [
+                                            "Report recall, grounding and abstention separately."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Evaluation best practices",
+                                            "url": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Retrieval",
+                                            "url": "https://developers.openai.com/api/docs/guides/retrieval",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "11.1.2.2",
+                            "title": "Operational verification",
+                            "level": "section",
+                            "parentId": "11.1.2",
+                            "children": [
+                                {
+                                    "id": "11.1.2.2.1",
+                                    "title": "Release an index change without mixing revisions",
+                                    "level": "subsection",
+                                    "parentId": "11.1.2.2",
+                                    "explanation": "Use a migration protocol for retrievable data similar to a database snapshot release. Build the candidate index from a known manifest, check its ingestion state, and run authorized shadow queries before updating the active index pointer. Apply source metadata consistently so that one query cannot mix an older policy passage with a newer revision unnoticed. Record the index generation and request time for output traceability.\n\nDuring rollout, compare both correctness and operations. Measure hit rate for expected passages, output grounding, abstention, latency and content freshness. A sudden retrieval-quality drop may come from status metadata, chunk layout or search filters. Compare returned evidence keys and review a representative sample before adjusting model parameters. Retain rollback access to the previous allowed index while protecting revoked items through current authorization policy.\n\nProvide a rollback runbook with explicit triggers and status. A rollback to a previous index cannot restore permission to a deleted or revoked source. Reconcile the current policy and removed IDs before switching. After rollback, re-run smoke queries for both ordinary and denied tenants to confirm that the intended source set is active.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Index cutover checklist",
+                                            "language": "text",
+                                            "code": "Prepare candidate index from manifest M42.\nWait for ready state; run tenant-scoped shadow queries.\nPromote active pointer only if measured gates pass.\nRollback preserves current authorization and revocations."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Rolling back relevance by re-exposing a source whose authorization was revoked."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Design one index rollout with an old and new chunking variant. Propose a measurable gate and an explicit rollback check.",
+                                        "starterCode": "Keep retired items invisible during both rollout and rollback.",
+                                        "hints": [
+                                            "Record the active index version with each request."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Retrieval",
+                                            "url": "https://developers.openai.com/api/docs/guides/retrieval",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Evaluation best practices",
+                                            "url": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

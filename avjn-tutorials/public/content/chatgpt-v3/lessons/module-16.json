@@ -1,0 +1,638 @@
+{
+    "id": "16",
+    "title": "Enterprise Implementation Projects",
+    "level": "module",
+    "parentId": null,
+    "children": [
+        {
+            "id": "16.1",
+            "title": "Design an enterprise integration",
+            "level": "lesson",
+            "parentId": "16",
+            "goal": "Explain the mechanisms in design an enterprise integration and apply them to a software engineering scenario.",
+            "children": [
+                {
+                    "id": "16.1.1",
+                    "title": "Architectural constraints",
+                    "level": "topic",
+                    "parentId": "16.1",
+                    "children": [
+                        {
+                            "id": "16.1.1.1",
+                            "title": "System design",
+                            "level": "section",
+                            "parentId": "16.1.1",
+                            "children": [
+                                {
+                                    "id": "16.1.1.1.1",
+                                    "title": "Contracts, boundaries and failure handling",
+                                    "level": "subsection",
+                                    "parentId": "16.1.1.1",
+                                    "explanation": "Design a vertical slice around an explicit contract. In the reference runbook service, a caller asks for a summary by ID. The API controls caller identity and authorization. A domain service retrieves only approved material. A provider adapter summarizes the bounded source. The React screen renders the application's result contract, without learning how a vendor represents tokens, tool calls or response errors.\n\nSeparate absence from failure. A runbook that does not exist or is inaccessible should follow the service's agreed disclosure policy. A provider timeout should not look like a successful empty result. An unanswerable question can be a valid domain result when its source exists. Document separate status branches and test them. Use ASP.NET Core's Problem Details mechanism for API errors where it fits the application contract, and keep the error shape stable for existing clients.\n\nDefine observable system invariants first. The provider receives no cross-tenant data, a source citation refers to an allowed item, cancellation propagates through dependencies, and a valid request returns a readable result or a typed fallback. A boundary with these tests is easier to review than a large agent-generated implementation with implicit behavior.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Application result shape",
+                                            "language": "csharp",
+                                            "code": "public sealed record RunbookSummary(\n    string RunbookId,\n    string Status,\n    string? Summary,\n    string? SourceTitle);",
+                                            "expectedOutput": "Illustrative listing. A completed result has evidence and text. An abstained result has an explicit status."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Returning a success status with an empty string when the provider actually failed."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Define positive, inaccessible, abstained and timeout cases. Decide which outcomes are domain results versus HTTP errors.",
+                                        "starterCode": "Assume application authentication already exists.",
+                                        "hints": [
+                                            "Keep provider response codes out of the React view contract."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "ASP.NET Core error handling",
+                                            "url": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/error-handling-api?view=aspnetcore-10.0",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "IHttpClientFactory",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/extensions/httpclient-factory",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Codex prompting guidance",
+                                            "url": "https://learn.chatgpt.com/docs/prompting",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "16.1.1.1.2",
+                                    "title": "Architecture decisions and trade-offs",
+                                    "level": "subsection",
+                                    "parentId": "16.1.1.1",
+                                    "explanation": "An architecture decision record should connect alternatives to constraints and measurable trade-offs. Consider generating a runbook summary on demand versus asynchronously after an approved revision. On-demand generation gives the latest source and avoids computing unused content, while exposing user latency and transient provider failures. A background summarizer can cache verified results, but adds freshness, authorization, job and invalidation complexity.\n\nCompare alternatives using real workload assumptions: expected requests, document revisions, acceptable staleness, time to first useful result and potential tenant leakage. A background job must own idempotency and invalidation at revision changes. A synchronous endpoint can use cancellation and bounded retries, but should not perform long retries in the UI request path. For either choice define an observable fallback if summary generation is unavailable.\n\nAsk an AI design assistant to expose uncertainties and propose counterexamples, then verify the actual service contracts. Record the decision, constraints that led to it and indicators that should cause reconsideration. If a context or permissions assumption is unverified, leave it explicit. Treat the decision record as guidance that changes only through a reviewed update, not an implementation shaped by an offhand chat recommendation.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Architecture decision fixture",
+                                            "language": "text",
+                                            "code": "Decision: synchronous first release; deterministic source fallback\nConstraint: pilot volume low; fresh documents frequent\nRisk: user sees provider timeout\nGate: measured p95 and zero unauthorized sources\nRevisit: sustained latency or provider availability miss"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Choosing background processing without defining freshness and status semantics."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Compare synchronous and asynchronous alternatives for 100 read requests and frequent document changes. Define a test that could reverse your recommendation.",
+                                        "starterCode": "Include both cancellation and invalidation implications.",
+                                        "hints": [
+                                            "Count the implications for service ownership."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "IHttpClientFactory",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/extensions/httpclient-factory",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Codex prompting guidance",
+                                            "url": "https://learn.chatgpt.com/docs/prompting",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "16.1.1.1.3",
+                                    "title": "Keep provider failures outside the domain contract",
+                                    "level": "subsection",
+                                    "parentId": "16.1.1.1",
+                                    "explanation": "A provider adapter translates transport and provider-specific outcomes into a domain response. Keep HTTP client configuration, response parsing, retry handling and incomplete output validation inside the adapter. The application layer should depend on a small interface whose statuses reflect domain needs. In ASP.NET Core, register a typed client through IHttpClientFactory when appropriate and use the request cancellation token. Supply provider secrets through the approved secret mechanism.\n\nDefine explicit failure mapping before generation. A validation error in application input should return the application error. A provider rate limit or timeout may return a temporary fallback according to the service policy. An unauthorized tenant request should be rejected before the adapter is called. Avoid blindly forwarding provider errors with internal details. Where retries are appropriate, use a bounded policy keyed to observed transient classes and never multiply retries across layers without accounting for the total deadline.\n\nTest the adapter with a fake HTTP handler and one opt-in live smoke test. Validate JSON shape and status handling separately. Inject the adapter into the endpoint service so a deterministic unit test can confirm zero provider calls for an unauthorized source.\n\n**Trace a runbook service boundary.** GET /api/runbooks/reader/summary enters through authenticated identity. For a permitted current revision the service passes only the source excerpt into IRunbookSummarizer and validates evidenceId against that result set before returning a domain summary. A denied source returns the documented not-found outcome without calling the adapter. A provider 429 is a dependency failure: map it to the agreed fallback or error and count the attempt. With request cancellation, stop reading the upstream response and keep that cancellation distinct from a provider error. Start from the runnable the capstone Program.cs fixture, inject the deterministic adapter first and replace it in one isolated integration test. Verify the React rendering after every status mapping.\n\n**Exercise the local boundary first.** Use the inline C# fragment as part of your existing test host. Supply controlled responses through a fake provider and check the service’s typed outputs. A separate integration test exercises authentication, middleware and serialization. The listing is illustrative in this edition.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Provider boundary interface",
+                                            "language": "csharp",
+                                            "code": "public interface IRunbookSummarizer\n{\n    Task<RunbookSummary> SummarizeAsync(\n        string runbookId,\n        string approvedExcerpt,\n        CancellationToken cancellationToken);\n}",
+                                            "expectedOutput": "Illustrative listing."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Leaking raw upstream errors into a client-facing problem response."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Add a fake summarizer that records calls. Exercise denied access and provider timeout as separate tests.",
+                                        "starterCode": "Denied access should produce zero calls; timeout should map to the chosen fallback.",
+                                        "hints": [
+                                            "Pass request cancellation to the adapter."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "IHttpClientFactory",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/extensions/httpclient-factory",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "ASP.NET Core error handling",
+                                            "url": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/error-handling-api?view=aspnetcore-10.0",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "16.1.2",
+                    "title": "Generating across layers",
+                    "level": "topic",
+                    "parentId": "16.1",
+                    "children": [
+                        {
+                            "id": "16.1.2.1",
+                            "title": "Full-stack slices",
+                            "level": "section",
+                            "parentId": "16.1.2",
+                            "children": [
+                                {
+                                    "id": "16.1.2.1.1",
+                                    "title": "ASP.NET Core service and React client",
+                                    "level": "subsection",
+                                    "parentId": "16.1.2.1",
+                                    "explanation": "Implement the smallest end-to-end vertical slice before asking for more features. Register the API endpoint and its domain service, provide a deterministic summarizer fixture, and render the result in React. Use an authenticated request path in the real application. Define the result shape before generating TypeScript UI code. The service should apply policy, fetch the allowed content and deliver a typed response. The client should render loading, success, abstention and failure explicitly.\n\nThe minimal API fragment assumes an existing RunbookService registered in DI. It illustrates a bounded endpoint invoking the service through request cancellation. The domain service decides what source is authorized, and not-found handling follows your disclosure policy. For production, register Problem Details, configure authentication and verify the requested endpoint's authorization policy. Do not wire the artificial summarizer as a real provider accidentally.\n\nTest the slice using a fake service and browser action. First assert the actual HTTP response for allowed and inaccessible sources. Then assert the UI displays the matching visible state from deterministic data. A browser fetch abort can prevent obsolete updates when the route changes. Avoid depending on a live model response for an ordinary UI regression test.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Minimal API route fragment",
+                                            "language": "csharp",
+                                            "code": "app.MapGet(\"/api/runbooks/{id}/summary\", async (\n    string id, RunbookService service, CancellationToken ct) =>\n{\n    var summary = await service.GetAsync(id, ct);\n    return summary is null ? Results.NotFound() : Results.Ok(summary);\n}).RequireAuthorization();",
+                                            "expectedOutput": "Illustrative listing. An allowed fixture returns the domain DTO. An unavailable source follows the declared not-found policy."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Testing only the frontend mock and concluding authorization passed."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Wire one test route with an injected fake summarizer. Verify 200 and 404 branches and one UI state.",
+                                        "starterCode": "Assume an existing configured authentication scheme in the test host.",
+                                        "hints": [
+                                            "Assert that an inaccessible source cannot trigger provider input."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "ASP.NET Core error handling",
+                                            "url": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/error-handling-api?view=aspnetcore-10.0",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "React Effects",
+                                            "url": "https://react.dev/reference/react/useEffect",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "IHttpClientFactory",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/core/extensions/httpclient-factory",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "16.1.2.1.2",
+                                    "title": "Typed contracts, error shapes and persistence",
+                                    "level": "subsection",
+                                    "parentId": "16.1.2.1",
+                                    "explanation": "TypeScript types describe what the client expects. HTTP responses still need runtime checks when a faulty or evolving server may return unexpected data. Treat the JSON response as unknown at the boundary and validate discriminants, required values and identity before rendering. If the API returns Problem Details or another error contract, distinguish it from successful domain objects. Persist only what your change requires and honor the same scope on restore.\n\nIn a runbook viewer, verify that the received record refers to the route the user currently opened. If they navigate from A to B while A is still loading, abort A or ignore its result. Otherwise a valid response for A can render under B's header. Persist any cached result with its runbook, tenant and source revision identity. A single persisted score or summary across editions can violate both correctness and isolation.\n\nFor compatibility, protect existing type discriminants and required fields, and introduce new fields in a way that older clients can tolerate. Use fixture cases for missing, malformed and stale results. A React view needs testable loading, empty, stale and error outcomes.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Typed result guard fragment",
+                                            "language": "typescript",
+                                            "code": "type Summary = { runbookId: string; status: 'completed'; summary: string };\n\nfunction isSummary(value: unknown, id: string): value is Summary {\n    if (typeof value !== 'object' || value === null) return false;\n    const record = value as Record<string, unknown>;\n    return record.runbookId === id && record.status === 'completed'\n        && typeof record.summary === 'string';\n}"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Assuming successful TypeScript compilation validates arbitrary network JSON."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Test a valid response for the wrong record and a response missing text. Ensure neither reaches the success renderer.",
+                                        "starterCode": "Use request IDs A and B; route currently points at B.",
+                                        "hints": [
+                                            "Test runtime shape independently of TypeScript compilation."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "React Effects",
+                                            "url": "https://react.dev/reference/react/useEffect",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "ASP.NET Core error handling",
+                                            "url": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/error-handling-api?view=aspnetcore-10.0",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "16.1.2.1.3",
+                                    "title": "Coordinate an incremental full-stack release",
+                                    "level": "subsection",
+                                    "parentId": "16.1.2.1",
+                                    "explanation": "When a change crosses API, UI and storage, choose a compatible order. A new optional field can ship on the server before a client uses it, provided the client tolerates absence during the rollout. A required incompatible field change can require versioning and a transition window. Verify old and new clients at the overlap. Keep any migration scoped, reversible where practical, and backed by a known-good rollback plan.\n\nStart by generating the server contract and one fixture under an isolated branch. Ask a reviewer to inspect documented responses before wiring UI behavior. Then render each agreed state on the client. Add a typed integration in the preview environment, followed by regression tests for existing routes and state. Keep contract and storage migrations independent where possible so you can identify which boundary failed.\n\nIn an AI-assisted implementation, each handoff should report actual changes, remaining assumptions and a proof per layer. A proposed migration does not become approved simply because a compiled API and UI are available. Require the ownership and release authorization that the change's effects need.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Compatibility rollout matrix",
+                                            "language": "text",
+                                            "code": "Old client + old server: baseline\nOld client + updated server: ignores optional field\nNew client + old server: fallback for absent field\nNew client + updated server: renders evidence label"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Requiring synchronized deployment without testing partial rollout or rollback."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Design a migration adding a source revision to summaries. Write all four compatibility assertions and identify the release order.",
+                                        "starterCode": "Keep the field optional until both versions are compatible.",
+                                        "hints": [
+                                            "Test single-version rollback, not only simultaneous rollout."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Codex prompting guidance",
+                                            "url": "https://learn.chatgpt.com/docs/prompting",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "ASP.NET Core error handling",
+                                            "url": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/error-handling-api?view=aspnetcore-10.0",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "React Effects",
+                                            "url": "https://react.dev/reference/react/useEffect",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "16.2",
+            "title": "Build a grounded assistant",
+            "level": "lesson",
+            "parentId": "16",
+            "goal": "Explain the mechanisms in build a grounded assistant and apply them to a software engineering scenario.",
+            "children": [
+                {
+                    "id": "16.2.1",
+                    "title": "C# and React capstone",
+                    "level": "topic",
+                    "parentId": "16.2",
+                    "children": [
+                        {
+                            "id": "16.2.1.1",
+                            "title": "Implementation",
+                            "level": "section",
+                            "parentId": "16.2.1",
+                            "children": [
+                                {
+                                    "id": "16.2.1.1.1",
+                                    "title": "ASP.NET Core adapter and typed UI",
+                                    "level": "subsection",
+                                    "parentId": "16.2.1.1",
+                                    "explanation": "The project builds a small internal runbook assistant. Begin with a reproducible local fixture and a contract that can survive a provider change. The complete C# sample runs on .NET 10 in a stock ASP.NET Core empty web project. Create an empty directory, run dotnet new web -f net10.0, and replace Program.cs with the sample. Run dotnet run -- --self-test to test policy and grounding without the network. Run dotnet run to serve the fixture on localhost port 5196 when your environment permits it.\n\nThe API returns a grounded answer for one approved current source and an explicit abstention otherwise. It uses a fixed synthetic tenant and a deterministic summary to isolate the application contract. No production authentication or external API is configured. A real deployment must derive the tenant from authenticated server context, enforce data access before retrieval and pass only the permitted excerpt to a provider adapter. The typed UI should depend on the domain fields rather than provider responses.\n\nKeep the deterministic adapter in CI as a control. Once the source pipeline and contract are verified, replace only the summarization component in an approved development environment and reuse the same evaluation cases. Verify that exact evidence IDs survive the change. A provider smoke test can supplement the fixture; it cannot remove the need for local deterministic policy checks.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Complete Program.cs for the local fixture",
+                                            "language": "csharp",
+                                            "code": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing Microsoft.AspNetCore.Builder;\nusing Microsoft.AspNetCore.Http;\n\ninternal sealed record Runbook(\n    string Id, string Tenant, string Revision, bool Active, string Body);\n\ninternal sealed record SummaryDto(\n    string Status, string? Text, string? EvidenceId);\n\ninternal static class Program\n{\n    private static readonly Runbook[] Fixtures =\n    [\n        new(\"reader\", \"fixture-a\", \"r6\", false, \"Old instructions.\"),\n        new(\"reader\", \"fixture-a\", \"r7\", true, \"Open Bookmark, then Open.\"),\n        new(\"reader\", \"fixture-b\", \"r9\", true, \"Foreign tenant fixture.\")\n    ];\n\n    private static SummaryDto Summarize(\n        IEnumerable<Runbook> sources, string tenant, string id)\n    {\n        var matches = sources.Where(x =>\n            x.Tenant == tenant && x.Id == id && x.Active).Take(2).ToArray();\n        return matches.Length == 1\n            ? new(\"grounded\", matches[0].Body, $\"{id}@{matches[0].Revision}\")\n            : new(\"abstain\", null, null);\n    }\n\n    private static void SelfTest()\n    {\n        var ok = Summarize(Fixtures, \"fixture-a\", \"reader\");\n        var missing = Summarize(Fixtures, \"fixture-c\", \"reader\");\n        if (ok is not { Status: \"grounded\", EvidenceId: \"reader@r7\",\n                        Text: \"Open Bookmark, then Open.\" }\n            || missing is not { Status: \"abstain\", EvidenceId: null, Text: null })\n        {\n            throw new InvalidOperationException(\"Grounding or isolation failed.\");\n        }\n        Console.WriteLine(\"PASS: active approved source; unknown tenant abstains.\");\n    }\n\n    public static void Main(string[] args)\n    {\n        if (args.Contains(\"--self-test\"))\n        {\n            SelfTest();\n            return;\n        }\n\n        var builder = WebApplication.CreateBuilder(args);\n        var app = builder.Build();\n        app.MapGet(\"/api/runbooks/{id}/summary\", (string id) =>\n            Results.Ok(Summarize(Fixtures, \"fixture-a\", id)));\n        app.Run(\"http://127.0.0.1:5196\");\n    }\n}",
+                                            "expectedOutput": "Illustrative listing. PASS: active approved source; unknown tenant abstains."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Using the fixed fixture tenant as if it authenticated production requests."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Build the sample in a new .NET 10 empty web project and run the self-test. If local HTTP is available, query reader and missing as separate IDs.",
+                                        "starterCode": "dotnet new web -f net10.0\n# Replace Program.cs with the example.\ndotnet run -- --self-test\n# Then run dotnet run for the local HTTP fixture.",
+                                        "hints": [
+                                            "Expect reader@r7 for the known source and an abstain payload for missing."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "ASP.NET Core Minimal APIs",
+                                            "url": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis?view=aspnetcore-10.0",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Retrieval",
+                                            "url": "https://developers.openai.com/api/docs/guides/retrieval",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "16.2.1.1.2",
+                                    "title": "Tenant-scoped retrieval and abstention",
+                                    "level": "subsection",
+                                    "parentId": "16.2.1.1",
+                                    "explanation": "The fixture selects the single active revision for an exact tenant and runbook ID. It treats zero or multiple matches as abstention, which avoids choosing arbitrary policy when records are absent or inconsistent. Real retrieval adds ranking and access controls. Carry tenant identity from the authenticated application context, gate the query at the store, and pass only eligible results to the summarization adapter. Never accept a model-proposed tenant identifier as authority.\n\nVerify four cases before enabling a real provider: the one allowed current source, a stale revision with the same title, a foreign tenant containing identical words, and a query with insufficient evidence. Assert both the returned status and the evidence IDs. In the denied path, instrument the provider adapter and require zero inputs from forbidden sources. Treat ambiguous multiple active versions as an operational incident or an abstention with a narrow diagnostic for authorized operators.\n\nCall the fixture endpoint locally with PowerShell when allowed. The response shows a deterministic text field and evidence key. This verifies the HTTP shape separately from the built-in self-test. When building a real UI, use the domain status to render a clear no-evidence state and avoid exposing other tenant identity or records.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "HTTP contract check",
+                                            "language": "powershell",
+                                            "code": "$origin = 'http://127.0.0.1:5196'\n$found = Invoke-RestMethod \"$origin/api/runbooks/reader/summary\"\n$absent = Invoke-RestMethod \"$origin/api/runbooks/missing/summary\"\nif ($found.evidenceId -ne 'reader@r7' -or $absent.status -ne 'abstain') {\n    throw 'Unexpected grounding contract'\n}\n$found; $absent",
+                                            "expectedOutput": "Illustrative listing. reader grounds on reader@r7; missing returns abstain with null text and evidenceId."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Letting a retired or foreign tenant source enter the generation packet."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Add a second active revision for the same synthetic tenant and verify the selection abstains.",
+                                        "starterCode": "Run the existing self-test before modifying and add a new assertion for ambiguity.",
+                                        "hints": [
+                                            "Do not change the rule to return the highest string revision if the policy is undefined."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "ASP.NET Core Minimal APIs",
+                                            "url": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis?view=aspnetcore-10.0",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Retrieval",
+                                            "url": "https://developers.openai.com/api/docs/guides/retrieval",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Evaluation best practices",
+                                            "url": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "16.2.1.2",
+                            "title": "Release verification",
+                            "level": "section",
+                            "parentId": "16.2.1",
+                            "children": [
+                                {
+                                    "id": "16.2.1.2.1",
+                                    "title": "Fixtures and acceptance tests",
+                                    "level": "subsection",
+                                    "parentId": "16.2.1.2",
+                                    "explanation": "Turn the local fixture into a testable slice. Keep the C# self-test as a quick domain check, add HTTP contract tests against the route, and exercise the React view using a deterministic response. For an authentic production plan, add tests of tenant claims and allowed source retrieval before any provider call. Use a browser to verify loading, success, abstention and error rendering. A static type declaration does not prove runtime JSON compatibility.\n\nThe provided React example assumes an existing React/TypeScript Vite project, with a development proxy from /api to the fixture on 127.0.0.1:5196. Configure server.proxy for that prefix in vite.config.ts or serve the UI and backend under one origin. Mount the component with runbookId reader or missing. The fetch validates the response's runtime discriminants. The cleanup cancels the old request when the ID changes. In a production version use your usual typed fetch wrapper and an authenticated same-origin route. Do not expose a provider key or raw restricted evidence in the browser.\n\nRecord checks separately. A .NET compile and self-test exercise domain logic. A local HTTP probe verifies route and JSON behavior. A React browser check tests visible transitions and cancellation. A live provider run verifies approved endpoint/model availability and should use synthetic input.\n\nThe keyed wrapper scopes component state to the route identity synchronously. Changing A to B remounts the request state, so the already loaded A summary cannot appear during the first B render. Abort cleanup still matters when A is in flight. Test both an already loaded A and a late A response.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "React summary reader",
+                                            "language": "tsx",
+                                            "code": "import { useEffect, useState } from \"react\";\n\ntype Summary = { text: string; evidenceId: string };\n\nfunction RunbookSummaryRequest({ runbookId }: { runbookId: string }) {\n    const [message, setMessage] = useState(\"Loading…\");\n    const [summary, setSummary] = useState<Summary | null>(null);\n\n    useEffect(() => {\n        const controller = new AbortController();\n        setSummary(null);\n        setMessage(\"Loading…\");\n\n        async function load() {\n            try {\n                const id = encodeURIComponent(runbookId);\n                const response = await fetch(`/api/runbooks/${id}/summary`, {\n                    signal: controller.signal,\n                });\n                if (!response.ok) throw new Error(\"Summary not available\");\n                const result: unknown = await response.json();\n                if (controller.signal.aborted) return;\n                if (typeof result !== \"object\" || result === null) {\n                    throw new Error(\"Invalid response\");\n                }\n\n                const data = result as Record<string, unknown>;\n                if (data.status === \"abstain\") {\n                    setMessage(\"No approved evidence was found.\");\n                } else if (\n                    data.status === \"grounded\"\n                    && typeof data.text === \"string\"\n                    && typeof data.evidenceId === \"string\"\n                ) {\n                    setSummary({ text: data.text, evidenceId: data.evidenceId });\n                } else {\n                    throw new Error(\"Invalid response\");\n                }\n            } catch {\n                if (!controller.signal.aborted) {\n                    setMessage(\"The summary is temporarily unavailable.\");\n                }\n            }\n        }\n\n        void load();\n        return () => controller.abort();\n    }, [runbookId]);\n\n    return summary ? <p>{summary.text} <cite>{summary.evidenceId}</cite></p>\n        : <p role=\"status\">{message}</p>;\n}\n\nexport function RunbookSummary({ runbookId }: { runbookId: string }) {\n    return <RunbookSummaryRequest key={runbookId} runbookId={runbookId} />;\n}",
+                                            "expectedOutput": "reader displays the fixture answer and reader@r7; missing displays the abstention message."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Using a live API response as the sole UI regression fixture."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Mount the reader with a fake fetch. After A loads, switch to B and verify A disappears before B resolves. Repeat with A unresolved, resolve it after switching, and verify it cannot render.",
+                                        "starterCode": "A: {status: \"grounded\", text: \"Old A\", evidenceId: \"A@r7\"}\nB: {status: \"abstain\", text: null, evidenceId: null}",
+                                        "hints": [
+                                            "Key the child by runbookId and abort the older request."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "ASP.NET Core Minimal APIs",
+                                            "url": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis?view=aspnetcore-10.0",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "React useEffect",
+                                            "url": "https://react.dev/reference/react/useEffect",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Vite server proxy options",
+                                            "url": "https://vite.dev/config/server-options.html#server-proxy",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "16.2.1.2.2",
+                                    "title": "Rollout, ownership and incident drill",
+                                    "level": "subsection",
+                                    "parentId": "16.2.1.2",
+                                    "explanation": "A production rollout of the capstone requires explicit authorization, verified workspace and API policies, tested real identity and a rollback path. Separate the deterministic local acceptance from the production readiness checklist. Assign owners for access policy, content freshness, provider configuration, evaluation and handoff. Start with a narrow test cohort that uses only approved documents.\n\nSet hard gates for cross-tenant disclosure and ungrounded critical instructions, and measured gates for latency and availability. Treat the existing deterministic source lookup as a fallback when provider summarization is disabled. Use a feature flag or an equivalent release control that can stop summary generation without withdrawing access to the approved reader. Test the flag and inspect active requests before relying on it operationally.\n\nFor a tabletop drill, introduce a synthetic high-ranking expired runbook. The system should flag or abstain rather than cite it. If it slips through, contain the feature according to approved procedure, preserve non-sensitive evidence and identify whether eligibility filtering or answer validation failed. Re-run the regression and gated smoke checks before resuming.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Capstone release gate",
+                                            "language": "text",
+                                            "code": "Hard gate: zero unauthorized or expired evidence in fixture outputs.\nQuality gate: grounded answer and appropriate abstention.\nOperations: timeout and fallback verified.\nRollback: disable model summary while source retrieval remains scoped."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Treating a working demo as approval to deploy an unauthenticated fixture API."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Perform a tabletop exercise for a stale source that passes ranking. Record containment, owner, regression fixture and release criteria.",
+                                        "starterCode": "Use only synthetic runbooks.",
+                                        "hints": [
+                                            "Don't claim production readiness from the local fixture alone."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Evaluation best practices",
+                                            "url": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Retrieval",
+                                            "url": "https://developers.openai.com/api/docs/guides/retrieval",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "GitHub deployment environments",
+                                            "url": "https://docs.github.com/en/actions/concepts/workflows-and-actions/deployment-environments",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "16.3",
+            "title": "Maintain the IT Tutorial",
+            "level": "lesson",
+            "parentId": "16",
+            "goal": "Explain the mechanisms in maintain the it tutorial and apply them to a software engineering scenario.",
+            "children": [
+                {
+                    "id": "16.3.1",
+                    "title": "IT Tutorial capstone",
+                    "level": "topic",
+                    "parentId": "16.3",
+                    "children": [
+                        {
+                            "id": "16.3.1.1",
+                            "title": "Content lifecycle",
+                            "level": "section",
+                            "parentId": "16.3.1",
+                            "children": [
+                                {
+                                    "id": "16.3.1.1.1",
+                                    "title": "Course fixtures and stable IDs",
+                                    "level": "subsection",
+                                    "parentId": "16.3.1.1",
+                                    "explanation": "The second project maintains a tutorial edition using the existing application contracts. Start from a pinned feature branch and study the entry in the tutorial registry. The public content directory contains separate files for outline, lessons, quizzes and interviews. A tutorial ID provides its route and namespace for persisted reader state. Dotted runtime IDs identify the content tree. Do not renumber stable learning targets to correct cosmetic numbering after users save progress.\n\nMake one scoped instructional improvement in an isolated checkout. Pick a topic, preserve its ID if the learning objective is equivalent, and attach a realistic example and exercise. Update nearby assessments so related IDs point to the verified topic or subsection. If the topic meaning changes, record that mapping decision and avoid recycling an ID that carries earlier state. Use the documented title-only mechanism for content that remains unimplemented.\n\nRun the validator and inspect the resulting candidate path list. Verify the reader can reach the topic and assessment routes. Test global search and bookmark behavior against the preview edition. Observe saved score isolation if the same numeric module ID exists in the legacy edition. Record the expected baseline warnings and confirm that no new candidate errors are hidden in a long output.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Validate a narrow content change",
+                                            "language": "powershell",
+                                            "code": "Set-Location .\\avjn-tutorials\nnpm run validate:content\nif ($LASTEXITCODE -ne 0) { throw 'Content checks failed' }\ngit diff --check\ngit diff --name-status -- public/content/chatgpt-v3",
+                                            "expectedOutput": "Illustrative listing."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Renumbering stable IDs because a new title has changed the learning sequence."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Edit one fixture teaching example and keep its learning ID stable. Update one assessment reference and prove it still resolves.",
+                                        "starterCode": "Run the validator before and after in an isolated checkout.",
+                                        "hints": [
+                                            "Verify original tutorial asset paths do not appear in the diff."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Codex best practices",
+                                            "url": "https://learn.chatgpt.com/guides/best-practices",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "GitHub deployment environments",
+                                            "url": "https://docs.github.com/en/actions/concepts/workflows-and-actions/deployment-environments",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "16.3.1.1.2",
+                                    "title": "Preview, independent review and rollback",
+                                    "level": "subsection",
+                                    "parentId": "16.3.1.1",
+                                    "explanation": "Use the course rubric, candidate commit and explicit review roles. The author supplies code and content evidence. An independent reviewer exercises the actual reader and compares the content to the approved hierarchy. Start a local preview in the authorized checkout and use the review-edition query. Test topic navigation, quiz and interview display, search, and save/reopen a bookmark in the same browser context. Open the legacy course to verify both coexist.\n\nWrite a consolidated report that lists implemented modules and verifies their lesson, quiz and interview file relationships. Include exact candidate and base commits and relevant warnings. Mark units, browser checks, live product actions and deployment separately. If the browser cannot reach the loopback service, use an authorized test fixture or report that network verification remains unrun. Give the reviewer enough inputs to reproduce the checks.\n\nPublish only the named review feature ref when authorized. Check workflow triggers and grant neither merging nor deployment by implication. Keep the known-good baseline so the team can withdraw a candidate or revert an approved release through normal repository controls. A rollback to the legacy edition must preserve users' state and existing content.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Review instructions",
+                                            "language": "text",
+                                            "code": "Start: npm run dev -- --host 127.0.0.1\nReview route: ?tutorial=chatgpt-v3#/16.3.1\nChecks: search, bookmark reload, quiz score, interview rating, legacy route.\nDeliver: candidate SHA, test results and observed limitations."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Comparing persisted state across a different profile and calling it a reload test."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Run one independent UI review at a pinned candidate and report reproducible evidence. Leave all deployment actions outside the preview task.",
+                                        "starterCode": "Use an authorized existing checklist and exact route.",
+                                        "hints": [
+                                            "If screenshots are permitted, capture only the controlled test content."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Codex best practices",
+                                            "url": "https://learn.chatgpt.com/guides/best-practices",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "GitHub deployment environments",
+                                            "url": "https://docs.github.com/en/actions/concepts/workflows-and-actions/deployment-environments",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "16.3.1.2",
+                            "title": "Independent acceptance",
+                            "level": "section",
+                            "parentId": "16.3.1",
+                            "children": [
+                                {
+                                    "id": "16.3.1.2.1",
+                                    "title": "Create a capstone evidence package",
+                                    "level": "subsection",
+                                    "parentId": "16.3.1.2",
+                                    "explanation": "A capstone is complete when another engineer can reproduce both the artifact and its acceptance result. Provide inputs, commands, requirements, exact output and failure limitations. For the runbook fixture report the .NET SDK, result of the self-test, HTTP status and payload if the server was tested, and React behavior if the view was exercised. For the tutorial exercise report the validator, build, assessment links and browser persistence checks.\n\nBuild a compact evidence matrix with pass, fail, blocked and not run statuses. An implementation passed against deterministic fixtures can be ready for a technical review while live account configuration remains unverified. Explicitly distinguish synthetic tests from provider interactions. Include source citations for the current documented procedures and verify that references open at the intended revision.\n\nClose the handoff by naming outstanding compatibility and deployment decisions. Identify which coordinator can approve the next effect. An immutable artifact link lets the reviewer reference the same work rather than a moving branch. Keep original reports and audit trail. This creates a reproducible template for follow-on work without broadening scope beyond the capstone.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Evidence package outline",
+                                            "language": "text",
+                                            "code": "Base and candidate commits\nRunbook: .NET self-test, HTTP checks, React checks\nTutorial: validator, build, browser assertions and legacy state\nUnexecuted: live API, authenticated production, deployment\nOwner: independent technical reviewer"
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Marking a runnable sample as executed when it was only inspected."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Build one evidence package for each capstone. Ask a reviewer to reproduce one input/result pair using only the package.",
+                                        "starterCode": "Include both a deterministic assertion and a documented limitation.",
+                                        "hints": [
+                                            "Report actual outcomes and do not infer missing execution."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Codex best practices",
+                                            "url": "https://learn.chatgpt.com/guides/best-practices",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Evaluation best practices",
+                                            "url": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "GitHub deployment environments",
+                                            "url": "https://docs.github.com/en/actions/concepts/workflows-and-actions/deployment-environments",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
