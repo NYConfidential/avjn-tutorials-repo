@@ -4,7 +4,7 @@ The technical lead conditionally approved the reference architecture at [5f1973c
 
 ## Current coverage
 
-10 of 24 modules contain lesson and assessment content. The [complete hierarchy](P03-Complete-Curriculum.md) contains 24 modules, 28 lessons, 52 topics, 59 sections, 136 subsections. Planned modules remain outline-only.
+12 of 24 modules contain lesson and assessment content. The [complete hierarchy](P03-Complete-Curriculum.md) contains 24 modules, 28 lessons, 52 topics, 59 sections, 140 subsections. Planned modules remain outline-only.
 
 | Module | Title | Written subsections | Explanation words | Quiz questions | Interview questions |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -18,6 +18,8 @@ The technical lead conditionally approved the reference architecture at [5f1973c
 | M08 | Context Engineering | 6 | 1,136 | 12 | 2 |
 | M09 | Tools, Plugins and External Integrations | 9 | 1,730 | 18 | 3 |
 | M10 | Files, Documents and Artifacts | 6 | 1,184 | 12 | 2 |
+| M11 | GitHub Integration and Repository Management | 6 | 1,121 | 12 | 2 |
+| M12 | Local Development Environment Integration | 6 | 1,164 | 12 | 2 |
 
 ## Batch verification
 
@@ -26,6 +28,7 @@ The technical lead conditionally approved the reference architecture at [5f1973c
 - Batch 3 · M04–M06. Implemented conversation checkpoints, Responses continuation boundaries, memory controls, Temporary Chat experiments, projects, source revisioning and approval handoffs. Content validation and production build with TypeScript passed. The 20 expected outline notices remain; the same three existing C# prose reference misses were reported. Product configuration steps are documented, with account-specific behavior left for the reader's authorized environment.
 - Batch 4 · M07–M08. Implemented prompt contracts, negative cases, typed-output verification, scoped retrieval, context budgeting and durable checkpoint recovery. Content validation and production build with TypeScript passed. The 18 outline notices are expected; the same three existing C# prose references remain unresolved. Prompt and context fixtures are instructional examples.
 - Batch 5 · M09–M10. Implemented plugin and app configuration, approval boundaries, search and deep research, browser verification, custom GPT migration and skills, file ingestion, and export integrity. Content validation and production build with TypeScript passed. The 16 outline notices are expected; three baseline C# references remain unresolved. Provider-specific procedures were checked against official documentation, not executed with an account.
+- Batch 6 · M11–M12. Implemented GitHub permissions and refs, local versus hosted comparisons, worktree and scoped publication procedures, Windows and WebStorm/Vite debugger configuration, dependency restore and verification evidence. Content validation and production build with TypeScript passed. The 14 outline notices are expected; the three baseline C# references remain unresolved. IDE and provider UI procedures use documented behavior and were not exercised in an authenticated production environment.
 
 
 ## Compatibility and limits

@@ -2,7 +2,7 @@
 
 P04 expands the approved 24-module names and sequence into a five-level hierarchy. Editorial labels map to dotted numeric IDs in the review edition. Each outline-only module has a complete title tree. Implemented modules include lessons and assessments as shown below.
 
-**Inventory** — 24 modules, 28 lessons, 52 topics, 59 sections, 136 subsections.
+**Inventory** — 24 modules, 28 lessons, 52 topics, 59 sections, 140 subsections.
 
 ## M01 — ChatGPT Architecture and Ecosystem
 
@@ -201,31 +201,35 @@ Prerequisites — M06, M09. Content implemented.
 
 ## M11 — GitHub Integration and Repository Management
 
-Prerequisites — M03, M09. Outline only.
+Prerequisites — M03, M09. Content implemented.
 
 - **M11.L01** Repository workflows
   - **M11.L01.T01** Connecting and identifying repositories
     - **M11.L01.T01.S01** Identity and access
       - **M11.L01.T01.S01.SS01** Repository permissions and refs
       - **M11.L01.T01.S01.SS02** Local versus hosted state
+      - **M11.L01.T01.S01.SS03** Diagnose connector lookup and stale references
   - **M11.L01.T02** Reviewable changes
     - **M11.L01.T02.S01** Git workflow
       - **M11.L01.T02.S01.SS01** Feature branches and worktrees
       - **M11.L01.T02.S01.SS02** PR evidence, reviews and rollback
+      - **M11.L01.T02.S01.SS03** Publish with a scoped, race-aware branch update
 
 ## M12 — Local Development Environment Integration
 
-Prerequisites — M03, M11. Outline only.
+Prerequisites — M03, M11. Content implemented.
 
 - **M12.L01** Preparing a reproducible workspace
   - **M12.L01.T01** Local developer tools
     - **M12.L01.T01.S01** Environment setup
       - **M12.L01.T01.S01.SS01** Desktop, CLI and IDE workflows
       - **M12.L01.T01.S01.SS02** Windows paths, shells and project roots
+      - **M12.L01.T01.S01.SS03** Start and attach a WebStorm Vite debugger
   - **M12.L01.T02** Dependency and test execution
     - **M12.L01.T02.S01** Verification environment
       - **M12.L01.T02.S01.SS01** SDKs, lockfiles and restore
       - **M12.L01.T02.S01.SS02** Debugging permissions and dependency drift
+      - **M12.L01.T02.S01.SS03** Make a reproducible developer evidence packet
 
 ## M13 — AI-Assisted Software Development
 
