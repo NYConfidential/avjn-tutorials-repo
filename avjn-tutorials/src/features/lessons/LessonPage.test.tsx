@@ -74,36 +74,34 @@ describe("LessonPage", () => {
         expect(selected(store)).toBe("1.1");
     });
 
-    it("shows a prose section in a collapsible heading and reopens it when picked", () => {
+    it("shows introductions on the module, lesson and topic pages without a separate section", () => {
         const content = structuredClone(CONTENT);
+        content.introduction = "Overview of the module.";
         const lesson = content.children[0];
         if (lesson.level !== "lesson") throw new Error("Expected a lesson");
+        lesson.introduction = "Overview of the lesson.";
         const topic = lesson.children[0];
         if (topic.level !== "topic") throw new Error("Expected a topic");
+        topic.introduction = "Overview of the topic.";
+        topic.children.shift();
 
-        topic.children[0] = {
-            id: "1.1.1.1",
-            title: "Topic Introduction",
-            level: "section",
-            parentId: topic.id,
-            explanation: "Overview of the topic.",
-            children: [],
-        };
+        const { store, container } = open(content.id, loadedStore(CURRICULUM, content));
+        expect(screen.getByText("Overview of the module.")).toBeVisible();
 
-        const { store } = open(topic.id, loadedStore(CURRICULUM, content));
-        const heading = screen.getByRole("button", { name: "Topic Introduction" });
-        const prose = screen.getByText("Overview of the topic.");
-        expect(heading).toHaveAttribute("aria-expanded", "true");
-        expect(prose).toBeVisible();
+        act(() => void store.dispatch(nodeSelected(lesson.id)));
+        expect(screen.getByText("Overview of the lesson.")).toBeVisible();
+        expect(screen.queryByText("Overview of the module.")).not.toBeInTheDocument();
 
-        fireEvent.click(heading);
-        expect(heading).toHaveAttribute("aria-expanded", "false");
-        expect(prose).not.toBeVisible();
+        act(() => void store.dispatch(nodeSelected(topic.id)));
+        expect(screen.getByText("Overview of the topic.")).toBeVisible();
+        expect(screen.queryByText("Overview of the lesson.")).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Topic Introduction" })).not.toBeInTheDocument();
+        expect(container.querySelector('[id="1.1.1.1"]')).toBeNull();
         expect(screen.getByText("Explains 1.1.1.2.1.")).toBeVisible();
 
-        act(() => void store.dispatch(nodeSelected("1.1.1.1")));
-        expect(heading).toHaveAttribute("aria-expanded", "true");
-        expect(prose).toBeVisible();
+        scrolled.mockClear();
+        act(() => void store.dispatch(nodeSelected("1.1.1.2.1")));
+        expect(scrolled).toHaveBeenCalledWith({ block: "start" });
     });
 
     it("scrolls to the part picked below the page's title", () => {

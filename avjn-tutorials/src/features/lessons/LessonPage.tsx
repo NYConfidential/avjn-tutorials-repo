@@ -18,7 +18,6 @@ import { usePractices } from "../practices/usePractices";
 import { Introduction } from "./Introduction";
 import { LessonOverview, ModuleOverview } from "./LessonOverview";
 import { ModuleLoading } from "./ModuleLoading";
-import { SectionView } from "./SectionView";
 import { SubsectionView } from "./SubsectionView";
 import { topicTypes } from "./topicTypes.ts";
 import { TopicTypes } from "./TopicTypes.tsx";
@@ -43,10 +42,6 @@ interface NodeProps {
 function NodeView({ node, types, onPick }: NodeProps) {
     if (node.level === "subsection") {
         return <SubsectionView node={node} topicTypes={types} onPick={onPick} />;
-    }
-
-    if (node.level === "section" && node.explanation?.trim()) {
-        return <SectionView id={node.id} title={node.title} explanation={node.explanation} />;
     }
 
     return (

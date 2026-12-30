@@ -11,7 +11,7 @@ const contentRoot = path.join(import.meta.dirname, "..", "public", "content");
 /** Fields that are not prose the app shows with links. */
 const NOT_PROSE = new Set(["id", "parentId", "topicId", "relatedIds", "code", "starterCode", "expectedOutput", "sources"]);
 /** The fields whose references the app turns into links. */
-const PROSE = new Set(["explanation", "pitfalls", "prompt", "goal", "answer", "keyPoints"]);
+const PROSE = new Set(["introduction", "explanation", "pitfalls", "prompt", "goal", "answer", "keyPoints"]);
 
 /** Keys that hold no text of ours: IDs, and the names and addresses of sources and libraries. */
 const NOT_SHOWN = new Set([
