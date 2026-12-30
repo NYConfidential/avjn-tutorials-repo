@@ -9,9 +9,11 @@ test("renders the V3 operating lesson and keeps its edition separate", async ({ 
     await expect(main.getByText("Choose the surface after the Chat and Work rollout", { exact: true })).toBeVisible();
     await expect(main.locator(".explanation strong").first()).toBeVisible();
     await expect(main.locator(".explanation ol").first().getByRole("listitem")).toHaveCount(4);
+
     const surface = main.getByRole("article").filter({
         has: page.getByRole("heading", { name: "Choose the surface after the Chat and Work rollout" }),
     });
+
     const example = surface.getByRole("figure", { name: /^Example 1\b/ });
     await example.getByRole("button", { name: "Example 1", exact: true }).click();
     await expect(example.getByText("Compare explanation, artifact and code-review paths", { exact: true })).toBeVisible();
