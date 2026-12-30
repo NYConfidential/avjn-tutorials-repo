@@ -13,10 +13,10 @@ Initial V2 counts · 0 complete, 38 partial, 5 missing, 1 outdated, 0 excluded, 
 | CTX-01 | 4.1.1,5.1.1 | partial | 2.1.1.1.1 · authored in module-02.json, final review pending | Separate active transcript, saved memory sources, history, settings and deletion workflows. |
 | CTX-02 | 6.1.1,6.1.2 | partial | 2.2.1.1.1 · authored in module-02.json, final review pending | Add a two-project isolation exercise, source visibility and instruction lifecycle. |
 | CTX-03 | 7.1.1,8.1.1,8.1.2 | partial | 2.2.2.1.1 · authored in module-02.json, final review pending | Teach source precedence, bounded evidence requests, adversarially misleading document text and structured handoff tests defensively. |
-| ART-01 | 9.1.2 | partial | 3.1.1.1.1 · outline only | Teach source selection, plan review, provenance and independent verification. |
-| ART-02 | 10.1.1,10.1.2 | partial | 3.1.2.1.1 · outline only | Use a reproducible extraction and reconciliation example with row-level checks. |
-| ART-03 | 9.1.2,3.1.2 | partial | 3.2.1.1.1 · outline only | Compare cloud browser, desktop browser and extension, including sign-in boundaries and read-only acceptance. |
-| ART-04 | 9.1.2 | partial | 3.2.1.2.1 · outline only | Add OS-specific setup, control handoff and safe verification. |
+| ART-01 | 9.1.2 | partial | 3.1.1.1.1 · authored in module-03.json, final review pending | Teach source selection, plan review, provenance and independent verification. |
+| ART-02 | 10.1.1,10.1.2 | partial | 3.1.2.1.1 · authored in module-03.json, final review pending | Use a reproducible extraction and reconciliation example with row-level checks. |
+| ART-03 | 9.1.2,3.1.2 | partial | 3.2.1.1.1 · authored in module-03.json, final review pending | Compare cloud browser, desktop browser and extension, including sign-in boundaries and read-only acceptance. |
+| ART-04 | 9.1.2 | partial | 3.2.1.2.1 · authored in module-03.json, final review pending | Add OS-specific setup, control handoff and safe verification. |
 | EXT-01 | 9.2.1 | partial | 4.1.1.1.1 · outline only | Cover instructions, knowledge, capabilities, validation and controlled sharing. |
 | EXT-02 | 9.1.1,11.1.1 | partial | 4.1.2.1.1 · outline only | Differentiate repository lookup, permission scope and a write-capable development workflow. |
 | EXT-03 | 9.2.1 | partial | 4.2.1.1.1 · outline only | Teach installation scope, file structure, trigger testing and custom-prompt migration. |
@@ -42,8 +42,8 @@ Initial V2 counts · 0 complete, 38 partial, 5 missing, 1 outdated, 0 excluded, 
 | MCP-01 | 20.1.1 | partial | 12.1.1.1.1 · authored in module-02.json, final review pending | Add protocol fixtures for lifecycle, list changes and unsupported capability paths. |
 | MCP-02 | 20.1.2 | partial | 12.1.2.1.1 · outline only | Teach standard metadata, audience and tool checks using approved libraries. |
 | MCP-03 | 9.1.1,20.1.2 | missing | 12.2.1.1.1 · authored in module-02.json, final review pending | Add standards-first UI, compatibility detection, typed channel and no-UI contract. |
-| AG-01 | 16.1.1,17.1.1 | partial | 13.1.1.1.1 · outline only | Separate deterministic orchestration, self-managed SDK loops and managed sessions. |
-| AG-02 | 16.1.1 | missing | 13.1.2.1.1 · outline only | Map existing workflow steps, state, approvals and tests to supported runtimes. |
+| AG-01 | 16.1.1,17.1.1 | partial | 13.1.1.1.1 · authored in module-03.json, final review pending | Separate deterministic orchestration, self-managed SDK loops and managed sessions. |
+| AG-02 | 16.1.1 | missing | 13.1.2.1.1 · authored in module-03.json, final review pending | Map existing workflow steps, state, approvals and tests to supported runtimes. |
 | GOV-01 | 21.1.1,21.1.2 | partial | 14.1.1.1.1 · outline only | Add policy boundary inventory, negative verification and retention checks by surface. |
 | GOV-02 | 21.1.2 | partial | 14.1.2.1.1 · outline only | Design managed rollout evidence and distinguish Cloud and Local enforcement. |
 | REL-01 | 22.1.1 | partial | 15.1.1.1.1 · outline only | Teach how to separate metrics by layer, use failure cohorts and read migration guidance. |
@@ -51,7 +51,7 @@ Initial V2 counts · 0 complete, 38 partial, 5 missing, 1 outdated, 0 excluded, 
 | CAP-01 | 24.1.1 | partial | 16.1.1.1.1 · outline only | Produce an end-to-end fixture-backed repository with no paid side effects, exercise denials and aborts. |
 | CAP-02 | 24.2.1 | partial | 16.1.2.1.1 · outline only | Run structural, editorial, browser and persistence checks with reproducible release evidence. |
 
-V3 working disposition · seven capabilities partially implemented pending broader evidence. The other 37 targets are outline only.
+V3 working disposition · eleven capabilities partially implemented pending broader evidence. The other 33 targets are outline only.
 
 ## V2 corpus inventory
 
@@ -67,3 +67,12 @@ The first batch examined how V2 represents product surfaces, reasoning, executio
 | CTX-01 | 5.1.1.1.2 covers memory inspection, correction and deletion. 5.1.1.1.3 uses Temporary Chat. | Explain the documented source list and distinct deletion operations. Add a Temporary Chat personalization choice and contrast observed behavior with account-level retention. |
 | CTX-02 | 6.1.1.1.2 covers shared projects and project-only memory. 6.1.1.1.3 tests onboarding. | Add current memory-mode controls for new and eligible existing projects, shared-project behavior, the documented propagation delay and a test with two independent synthetic projects. |
 | CTX-03 | 7.1.1.1.1, 7.1.1.1.3 and 8.1.2.1.3 cover contracts, untrusted inputs and pinned checkpoints. | Preserve these concepts and add a repeatable evidence record that identifies the artifact revision and rejects unsupported observations. |
+
+## Research and artifact subsection comparison
+
+| Capability | V2 evidence | V3 addition |
+| --- | --- | --- |
+| ART-01 | 9.1.2.1.1 and 9.1.2.1.3 explain search, research and citations. | Scope the research plan and classify source applicability by account, policy and date. |
+| ART-02 | 10.1.1 and 10.1.2 cover extraction and delivery. | Run a synthetic row-level reconciliation with duplicate rejection and a case whose total matches despite wrong rows. |
+| ART-03 | 3.1.2.3.2 and 9.1.2.1.2 describe the desktop browser and browser boundaries. | Compare the desktop, extension and cloud browser's identity, approval and test evidence behavior. |
+| ART-04 | 9.1.2.1.2 introduces computer use boundaries. | Exercise a reversible native interaction under the documented OS-specific permissions and foreground behavior. |

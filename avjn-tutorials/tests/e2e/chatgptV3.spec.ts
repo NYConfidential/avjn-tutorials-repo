@@ -52,3 +52,25 @@ test("checks a Module 2 project-boundary answer and opens the matching interview
     await card.getByRole("button", { name: "Show answer", exact: true }).first().click();
     await expect(card.getByText(/Use two disposable projects and one unique synthetic identifier/)).toBeVisible();
 });
+
+test("renders the artifact reconciliation example and its assessment", async ({ page }) => {
+    await openPlace(page, "3.1.2", "chatgpt-v3");
+
+    const article = page.getByRole("article").filter({
+        has: page.getByRole("heading", { name: "Audit a generated table against a fixture" }),
+    });
+
+    const example = article.getByRole("figure", { name: /^Example 1\b/ });
+    await example.getByRole("button", { name: "Example 1", exact: true }).click();
+    await expect(example.getByText("Reconcile JSON exports by stable row ID", { exact: true })).toBeVisible();
+    await expect(example.getByText("node reconcile-artifact.mjs --self-test", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Quiz on T2, 6 questions", exact: true }).click();
+
+    const question = page
+        .getByRole("dialog", { name: /^Quiz:/ })
+        .locator(".quiz-question")
+        .first();
+
+    await question.getByLabel("Join both sets by stable ID and compare missing, extra and mismatched rows").click();
+    await expect(question.getByText("Correct.", { exact: true })).toBeVisible();
+});
