@@ -84,3 +84,13 @@ The module adds four subsections, four examples and exercises, 24 quiz questions
 Lint, both type checks, content validation, build and budget passed. Global Prettier still identifies the existing V2 fixture. The content check shows the same three C# reference warnings and the expected pending outlines. All 20 focused Chromium checks passed. The added route /?tutorial=chatgpt-v3#/5.2.2 verifies the rules lesson heading and opens its lab example at 290, 360, 800 and 1440 pixels. F08 evidence remains from the first batch. The full release suite awaits the complete candidate.
 
 V3 now contains 19 authored subsections, 90 quiz questions, 22 interviews and five locally executed labs. Eleven modules remain outline-only. Workspace policy and account exercises are documented for authorized learners and have not been run in the production workspace.
+
+## Sixth batch · Codex Environments and Repository Engineering
+
+Reviewed local revision · 9b560d652ef8e34a0abd3ff079be9ace3d1cbec8. GitHub implementation revision · a814d80f94406bfbe79ddf9899080698808b5131. Identical tree · 7be1a05398e32092e79bdc1b594472f763ae1eaf.
+
+Three subsections cover manual and managed worktrees, current Cloud publication and setup, and independent CI and code review evidence. The batch adds 18 quiz questions, three interviews and a disposable linked-worktree lab. The lab passed four checks covering branch ownership, independent working files and status, shared refs without a primary HEAD change, and clean removal retaining the candidate ref. The example made no external writes. The authenticated Cloud environment exercise is provided as an operating procedure for an eligible learner.
+
+Application/test type checks, content validation, production build and budget passed. Lint passed after correcting test whitespace. Global Prettier still reports the existing V2 fixture. The initial Playwright run exercised the previous 20 V3 tests successfully. The new worktree quiz case had two timeout failures due to expecting six questions on a topic whose two sections supply twelve. After correcting the test's expected count, its four production-build browser variants passed. Representative route · /?tutorial=chatgpt-v3#/6.1.1. The final correction changed an expectation in the test only.
+
+The cumulative course has 22 authored subsections, 108 quiz questions, 25 interviews and six runnable fixture labs. Ten modules remain outline-only. Complete R07 and release-time integration validation remain open.
