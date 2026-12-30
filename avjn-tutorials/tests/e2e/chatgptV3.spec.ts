@@ -38,7 +38,7 @@ test("renders the V3 operating lesson and keeps its edition separate", async ({ 
 });
 
 test("checks a Module 2 project-boundary answer and opens the matching interview", async ({ page }) => {
-    await openPlace(page, "2.2.1", "chatgpt-v3");
+    await openPlace(page, "4.1.1.2.1", "chatgpt-v3");
     await expect(page.getByRole("heading", { name: "Verify project boundaries with synthetic sources" })).toBeVisible();
 
     const opener = page.getByRole("button", { name: "Quiz on T1, 6 questions", exact: true });
@@ -80,7 +80,7 @@ test("renders the artifact reconciliation example and its assessment", async ({ 
 });
 
 test("opens the Enterprise migration subsection and its linked quiz", async ({ page }) => {
-    await openPlace(page, "4.1.1.2.1", "chatgpt-v3");
+    await openPlace(page, "7.1.1.3.1", "chatgpt-v3");
     await expect(page.getByRole("heading", { name: "Replace a legacy custom action and verify parity" })).toBeVisible();
 
     const quiz = page.getByRole("button", { name: "Quiz on s2.1, 3 questions", exact: true });
@@ -93,7 +93,7 @@ test("opens the Enterprise migration subsection and its linked quiz", async ({ p
 });
 
 test("renders the Codex static rules lab and distinguishes a denied rule decision", async ({ page }) => {
-    await openPlace(page, "5.2.2", "chatgpt-v3");
+    await openPlace(page, "9.2.2.2.1", "chatgpt-v3");
     const heading = page.getByRole("heading", { name: "Diagnose blocked actions without weakening policy" });
     await expect(heading).toBeVisible();
 
@@ -103,7 +103,7 @@ test("renders the Codex static rules lab and distinguishes a denied rule decisio
 });
 
 test("opens the linked-worktree exercise and its verification question", async ({ page }) => {
-    await openPlace(page, "6.1.1", "chatgpt-v3");
+    await openPlace(page, "9.3.1.2.1", "chatgpt-v3");
     await expect(page.getByRole("heading", { name: "Create and verify a disposable worktree" })).toBeVisible();
 
     const example = page.getByRole("figure", { name: /^Example 1\b/ }).first();
