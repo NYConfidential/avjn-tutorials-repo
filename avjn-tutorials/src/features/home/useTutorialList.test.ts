@@ -15,7 +15,12 @@ vi.mock("../../app/data/api", () => ({
     },
 }));
 
-const listed = [{ id: "csharp", title: "From the database" }];
+const listed = [
+    { id: "csharp", title: "From the database" },
+    { id: "chatgpt", title: "Retired ChatGPT tutorial" },
+    { id: "chatgpt-v2", title: "Retired review edition" },
+    { id: "chatgpt-v3", title: "Old database title for the current tutorial" },
+];
 
 beforeEach(() => {
     fails = false;
@@ -23,7 +28,7 @@ beforeEach(() => {
 });
 
 describe("useTutorialList", () => {
-    it("shows the files' list until the API's arrives", async () => {
+    it("replaces the files list with registered API tutorials and the current static edition", async () => {
         const { result } = renderHook(() => useTutorialList());
 
         expect(result.current.source).toBe("asking-api");
@@ -34,6 +39,9 @@ describe("useTutorialList", () => {
         const filesOnly = TUTORIALS.filter((entry) => entry.staticOnly).map((entry) => entry.id);
         expect(result.current.tutorials.map((entry) => entry.id)).toEqual(["csharp", ...filesOnly]);
         expect(result.current.tutorials[0]).toEqual(listed[0]);
+        expect(result.current.tutorials.filter((entry) => entry.id.startsWith("chatgpt"))).toEqual([
+            expect.objectContaining({ id: "chatgpt-v3", title: "ChatGPT Tutorial" }),
+        ]);
     });
 
     it("stays with the files' list when the API fails", async () => {
