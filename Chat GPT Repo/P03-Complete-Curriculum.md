@@ -2,7 +2,7 @@
 
 P04 expands the approved 24-module names and sequence into a five-level hierarchy. Editorial labels map to dotted numeric IDs in the review edition. Each outline-only module has a complete title tree. Implemented modules include lessons and assessments as shown below.
 
-**Inventory** — 24 modules, 28 lessons, 52 topics, 59 sections, 122 subsections.
+**Inventory** — 24 modules, 28 lessons, 52 topics, 59 sections, 128 subsections.
 
 ## M01 — ChatGPT Architecture and Ecosystem
 
@@ -83,45 +83,51 @@ Prerequisites — M01–M02. Content implemented.
 
 ## M04 — Conversation and Context Management
 
-Prerequisites — M03. Outline only.
+Prerequisites — M03. Content implemented.
 
 - **M04.L01** Managing a long-lived task
   - **M04.L01.T01** Conversation state
     - **M04.L01.T01.S01** Context lifecycle
       - **M04.L01.T01.S01.SS01** Messages and attachments
       - **M04.L01.T01.S01.SS02** Summaries, truncation and fresh context
+      - **M04.L01.T01.S01.SS03** Chain API turns with explicit state ownership
   - **M04.L01.T02** Decision continuity
     - **M04.L01.T02.S01** Revisable work
       - **M04.L01.T02.S01.SS01** Decision logs and assumptions
       - **M04.L01.T02.S01.SS02** Corrections and resuming interrupted work
+      - **M04.L01.T02.S01.SS03** Pass a minimal reproducible handoff
 
 ## M05 — Memory and Personalization
 
-Prerequisites — M04. Outline only.
+Prerequisites — M04. Content implemented.
 
 - **M05.L01** Personal settings and continuity
   - **M05.L01.T01** Memory controls
     - **M05.L01.T01.S01** Behavior and boundaries
       - **M05.L01.T01.S01.SS01** Saved personalization and prior context
       - **M05.L01.T01.S01.SS02** Inspecting, correcting and removing remembered information
+      - **M05.L01.T01.S01.SS03** Use Temporary Chat for a bounded experiment
   - **M05.L01.T02** Organizational use
     - **M05.L01.T02.S01** Context hygiene
       - **M05.L01.T02.S01.SS01** Personal versus project context
       - **M05.L01.T02.S01.SS02** Managing sensitive preferences
+      - **M05.L01.T02.S01.SS03** Audit personalization as an operational change
 
 ## M06 — Projects, Instructions and Knowledge Sources
 
-Prerequisites — M04–M05. Outline only.
+Prerequisites — M04–M05. Content implemented.
 
 - **M06.L01** Project organization
   - **M06.L01.T01** Project context
     - **M06.L01.T01.S01** Project setup
       - **M06.L01.T01.S01.SS01** Instructions, resources and scope
       - **M06.L01.T01.S01.SS02** Shared projects and project-only memory
+      - **M06.L01.T01.S01.SS03** Verify onboarding with a known-answer task
   - **M06.L01.T02** Knowledge sources
     - **M06.L01.T02.S01** Source governance
       - **M06.L01.T02.S01.SS01** Versioned references and snapshots
       - **M06.L01.T02.S01.SS02** Precedence and conflicts
+      - **M06.L01.T02.S01.SS03** Maintain provenance through a revision change
 
 ## M07 — Advanced Prompt Engineering
 
