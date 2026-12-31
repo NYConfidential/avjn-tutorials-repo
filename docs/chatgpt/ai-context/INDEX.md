@@ -29,7 +29,10 @@ For the full project instructions, see [PROJECT-INSTRUCTIONS.md](PROJECT-INSTRUC
 
 Manual review baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e`.
 
-No monitored semantic changes detected since the manual baseline.
+**Semantic review required** — 2 changed input(s) since the manual baseline. Generated facts are current, but architectural/contract prose is not certified.
+
+- `.github/workflows/ai-context.yml` — `29ce66bfb3025f9b24b0fff0e25f097645e37fbe`
+- `.github/workflows/deploy.yml` — `63983b8dae5f08d8d4539e2cee11a72db9015c2d`
 
 Run the refresh/check commands from the application directory. Generated sections are factual inventories, not semantic review. Only an authorized reviewer can advance the manual baseline after checking affected prose.
 <!-- END GENERATED AI CONTEXT -->
