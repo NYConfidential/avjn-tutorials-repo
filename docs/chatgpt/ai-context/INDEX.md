@@ -12,7 +12,7 @@ Start here for Chat, Work or Codex. This is a retrieval aid, not a token cache o
 | Tutorial JSON, assessment or visual changes | [DATA-CONTRACTS.md](DATA-CONTRACTS.md) |
 | Git, validation, deployment or status | [DEVELOPMENT-STATE.md](DEVELOPMENT-STATE.md) |
 
-Existing authoritative guidance: [root CLAUDE.md](../../CLAUDE.md), [app rules](../../avjn-tutorials/CLAUDE.md), [content guide](../../avjn-tutorials/docs/CONTENT-GUIDE.md), [tutorial rules](../../avjn-tutorials/docs/tutorial-rules.json), [component tags](../../avjn-tutorials/docs/component-tags.md).
+Existing authoritative guidance: [root CLAUDE.md](../../../CLAUDE.md), [app rules](../../../avjn-tutorials/CLAUDE.md), [content guide](../../../avjn-tutorials/docs/CONTENT-GUIDE.md), [tutorial rules](../../../avjn-tutorials/docs/tutorial-rules.json), [component tags](../../../avjn-tutorials/docs/component-tags.md).
 
 ## Retrieval and maintenance
 
@@ -22,4 +22,4 @@ Existing authoritative guidance: [root CLAUDE.md](../../CLAUDE.md), [app rules](
 4. Do not store credentials, private runtime data, or full copies of code. Do not trigger a deployment solely to refresh knowledge unless authorized.
 5. Do not assume feature-branch content is present on dev. Check refs separately.
 
-For project instructions, reference this directory on dev; no separate ChatGPT upload is required if the GitHub connection can read it.
+For the full project instructions, see [PROJECT-INSTRUCTIONS.md](PROJECT-INSTRUCTIONS.md). Reference this directory on dev; no separate ChatGPT upload is required if the GitHub connection can read it.
