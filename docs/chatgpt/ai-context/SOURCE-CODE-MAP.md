@@ -23,3 +23,41 @@ Source baseline: see [INDEX.md](INDEX.md). Paths below are relative to repositor
 | Deployment | `.github/workflows/{deploy,api,database,sync}.yml` |
 
 This is a navigation map, not a complete component inventory. Inspect the affected directory before assuming a new component is required.
+
+<!-- BEGIN GENERATED AI CONTEXT -->
+## Generated frontend directory inventory
+
+Counts exclude colocated test/spec files. Each directory is grouped at its listed level.
+
+| Path | Files |
+| --- | ---: |
+| `avjn-tutorials/src/app/` | 11 |
+| `avjn-tutorials/src/app/data/` | 7 |
+| `avjn-tutorials/src/components/` | 20 |
+| `avjn-tutorials/src/components/headerColor/` | 16 |
+| `avjn-tutorials/src/components/searchBox/` | 4 |
+| `avjn-tutorials/src/features/assessments/` | 19 |
+| `avjn-tutorials/src/features/bookmark/` | 8 |
+| `avjn-tutorials/src/features/code/` | 13 |
+| `avjn-tutorials/src/features/content/` | 4 |
+| `avjn-tutorials/src/features/curriculum/` | 12 |
+| `avjn-tutorials/src/features/discuss/` | 4 |
+| `avjn-tutorials/src/features/home/` | 4 |
+| `avjn-tutorials/src/features/layout/` | 4 |
+| `avjn-tutorials/src/features/lessons/` | 25 |
+| `avjn-tutorials/src/features/narration/` | 5 |
+| `avjn-tutorials/src/features/navigation/` | 5 |
+| `avjn-tutorials/src/features/options/` | 34 |
+| `avjn-tutorials/src/features/outline/` | 5 |
+| `avjn-tutorials/src/features/practices/` | 5 |
+| `avjn-tutorials/src/features/progress/` | 2 |
+| `avjn-tutorials/src/features/quiz/` | 2 |
+| `avjn-tutorials/src/features/refs/` | 4 |
+| `avjn-tutorials/src/features/search/` | 24 |
+| `avjn-tutorials/src/features/settings/` | 12 |
+| `avjn-tutorials/src/features/testStatus/` | 3 |
+| `avjn-tutorials/src/features/usage/` | 2 |
+| `avjn-tutorials/src/features/visuals/` | 7 |
+| `avjn-tutorials/src/features/warnings/` | 8 |
+| `avjn-tutorials/src/types/` | 5 |
+<!-- END GENERATED AI CONTEXT -->

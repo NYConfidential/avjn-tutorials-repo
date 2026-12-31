@@ -1,0 +1,15 @@
+# AI context maintenance
+
+From the `avjn-tutorials/` application directory, run:
+
+- `npm run ai:context:refresh` — regenerate factual sections in the five knowledge files.
+- `npm run ai:context:check` — read-only; exit 0 means current, 1 means stale or execution error, 2 means generated facts are current but semantic review is still needed.
+- `npm run ai:context:test` — isolated temporary Git repository regression test (Node built-ins only).
+
+Use a complete Git history containing the manual review baseline in INDEX.md. The script reads the working tree, including nonignored untracked files, and compares monitored source paths against the manual baseline. It does not perform a Git fetch, commit, push or deployment. It needs Node.js and Git; no extra dependencies, authentication or AI API.
+
+Generated sections are delimited by HTML comments. Outside those sections, manual prose is preserved (line endings normalized when writing). PROJECT-INSTRUCTIONS.md is never modified. Review the Git diff before committing. Unchanged inputs produce no writes. Changes to content prose alone do not trigger semantic review, but registry and content-file inventories are refreshed.
+
+When semantic changes are listed, use ChatGPT Work/Codex or a human reviewer to examine those paths, revise the affected narrative, and only then update the manual source baseline in INDEX.md and the corresponding snapshot in DEVELOPMENT-STATE.md. Run refresh again. Do not simply advance the baseline to silence the warning.
+
+The script deliberately does not install a Git hook, alter CI gates, or invoke an AI service. It uses a shared implementation for refresh and check to prevent drift.

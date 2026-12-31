@@ -25,3 +25,102 @@ Root CLAUDE.md documents the user's explicit "Implement and deploy" approval for
 ## Maintenance decisions
 
 Keep knowledge separate from runtime files; do not duplicate existing guides. Use focused validation proportional to the change. Recheck target ref, relevant source and workflow filters before an implementation or release. Update affected knowledge files with reviewed source revision and limitations. No standing authorization is granted by this document.
+
+<!-- BEGIN GENERATED AI CONTEXT -->
+## Generated tutorial registry and commands
+
+| ID | Title | Flags |
+| --- | --- | --- |
+| csharp | C# Tutorial | Default |
+| csharp-v2 | C# Tutorial V2 | staticOnly |
+| claude | Claude Tutorial | Default |
+| react | React TypeScript Tutorial | topicPractice |
+| chatgpt-v3 | ChatGPT Tutorial | staticOnly, topicPractice |
+
+### npm commands
+
+- `ai:context:check`: `node ../docs/chatgpt/scripts/refresh-context.mjs --check`
+- `ai:context:refresh`: `node ../docs/chatgpt/scripts/refresh-context.mjs`
+- `ai:context:test`: `node --test ../docs/chatgpt/scripts/refresh-context.test.mjs`
+- `build`: `run-s -s typecheck build:vite`
+- `build:vite`: `vite build`
+- `check:budget`: `node scripts/check-budget.mjs`
+- `dev`: `vite`
+- `dev:browser`: `start chrome http://localhost:5173`
+- `dev:network`: `vite --host 0.0.0.0 --port 5173 --strictPort`
+- `dev:run`: `vite --port 5173 --strictPort`
+- `dev:start`: `run-s -s dev:stop dev:browser dev:run`
+- `dev:stop`: `kill-port 5173 \|\| cd .`
+- `format:csharp`: `node scripts/format-csharp.mjs`
+- `format:csharp:check`: `node scripts/format-csharp.mjs --check`
+- `git:add`: `run-s -s git:branch git:add:run`
+- `git:add:run`: `git add -A`
+- `git:all:in`: `run-s -s dev:stop git:guard git:fetch git:pull git:install git:check git:status`
+- `git:all:in:status`: `run-s --print-label --print-name dev:stop git:guard git:fetch git:pull git:install git:check git:status`
+- `git:all:out`: `run-s -s git:check git:add git:commit git:push git:status`
+- `git:branch`: `node scripts/check-branch.mjs`
+- `git:check`: `run-s -s git:branch lint validate:content prettier:check build check:budget`
+- `git:commit`: `run-s -s git:branch git:commit:run`
+- `git:commit:run`: `git commit`
+- `git:fetch`: `run-s -s git:branch git:fetch:run`
+- `git:fetch:run`: `git fetch origin`
+- `git:guard`: `run-s -s git:branch git:guard:clean`
+- `git:guard:clean`: `node scripts/guard-clean.mjs`
+- `git:install`: `npm ci`
+- `git:pull`: `run-s -s git:branch git:pull:run`
+- `git:pull:run`: `git pull --rebase origin dev`
+- `git:push`: `run-s -s git:branch git:push:run`
+- `git:push:run`: `git push -u origin dev`
+- `git:status`: `run-s -s git:branch git:status:show`
+- `git:status:show`: `git status -sb`
+- `git:switchToDev`: `git switch dev`
+- `lint`: `eslint .`
+- `lint:fix`: `eslint . --fix`
+- `prettier:check`: `prettier --check .`
+- `prettier:fix`: `prettier --write .`
+- `preview`: `vite preview`
+- `test`: `vitest run`
+- `test:coverage`: `vitest run --coverage`
+- `test:e2e`: `playwright test`
+- `test:e2e:install`: `playwright install chromium`
+- `test:watch`: `vitest`
+- `typecheck`: `tsc -b`
+- `typecheck:tests`: `tsc -p tsconfig.test.json`
+- `validate:content`: `node scripts/validate-content.cjs && node scripts/check-refs.mjs`
+
+### Tooling dependencies
+
+- `@eslint-react/eslint-plugin`: `^5.30.9`
+- `@eslint/js`: `^10.0.1`
+- `@playwright/test`: `^1.66.1`
+- `@stylistic/eslint-plugin`: `^6.1.0`
+- `@testing-library/dom`: `^10.4.2`
+- `@testing-library/jest-dom`: `^8.0.0`
+- `@testing-library/react`: `^16.3.3`
+- `@testing-library/user-event`: `^14.6.15`
+- `@types/node`: `^26.6.12`
+- `@types/react`: `^19.3.3`
+- `@types/react-dom`: `^19.3.0`
+- `@vitejs/devtools`: `^0.9.2`
+- `@vitejs/devtools-rolldown`: `^0.9.2`
+- `@vitejs/devtools-vite`: `^0.9.2`
+- `@vitejs/devtools-vitest`: `^0.9.2`
+- `@vitejs/plugin-react`: `^6.3.1`
+- `@vitest/coverage-v8`: `^5.1.2`
+- `@vitest/ui`: `^5.1.2`
+- `eslint`: `^10.17.0`
+- `eslint-config-prettier`: `^10.1.0`
+- `eslint-plugin-react-hooks`: `^7.1.1`
+- `eslint-plugin-react-refresh`: `^0.5.8`
+- `eslint-plugin-simple-import-sort`: `^12.1.0`
+- `eslint-plugin-unused-imports`: `^4.1.0`
+- `globals`: `^17.15.0`
+- `jsdom`: `^31.3.0`
+- `kill-port`: `^2.0.1`
+- `npm-run-all2`: `^9.1.0`
+- `prettier`: `^3.10.3`
+- `typescript`: `~6.0.3`
+- `typescript-eslint`: `^8.75.0`
+- `vite`: `^8.4.3`
+- `vitest`: `^5.1.2`
+<!-- END GENERATED AI CONTEXT -->

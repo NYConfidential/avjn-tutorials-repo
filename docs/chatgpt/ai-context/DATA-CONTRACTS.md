@@ -21,3 +21,25 @@ Frontend `src/app/data/types.ts` defines ListedTutorial with optional contentHas
 ## Validation
 
 Use `npm run validate:content` from avjn-tutorials for content and cross-reference checks; consult existing tests and content guide for examples. For database contract changes, consider `dotnet run database/sync/Sync.cs -- --check` from root. Preserve application code for JSON-only assignments unless separately authorized.
+
+<!-- BEGIN GENERATED AI CONTEXT -->
+## Generated contract declaration index
+
+Names detected in exported TypeScript declarations (not a schema parser):
+
+- `avjn-tutorials/src/types/curriculum.ts`: `Curriculum`, `CurriculumLesson`, `CurriculumModule`, `CurriculumTopic`
+- `avjn-tutorials/src/types/lesson.ts`: `BranchLevel`, `BranchNode`, `CodeExample`, `ContentLevel`, `ContentNode`, `Exercise`, `ModuleContent`, `QuizQuestion`, `Source`, `SubsectionNode`, `TypeDeclaration`
+- `avjn-tutorials/src/types/assessment.ts`: `AssessmentKind`, `AssessmentQuestion`, `InterviewFile`, `InterviewFollowUp`, `InterviewQuestion`, `QuestionKind`, `Quiz`, `QuizFile`
+- `avjn-tutorials/src/features/visuals/visualModel.ts`: `ChartVisual`, `DiagramVisual`, `ImageVisual`, `Point`, `Visual`
+- `avjn-tutorials/src/app/data/types.ts`: `ListedTutorial`
+
+### Tutorial content inventory
+
+| Tutorial | Lesson JSON files | Quiz JSON files | Interview JSON files |
+| --- | ---: | ---: | ---: |
+| csharp | 27 | 27 | 27 |
+| csharp-v2 | 30 | 30 | 30 |
+| claude | 23 | 23 | 23 |
+| react | 16 | 16 | 16 |
+| chatgpt-v3 | 18 | 18 | 18 |
+<!-- END GENERATED AI CONTEXT -->

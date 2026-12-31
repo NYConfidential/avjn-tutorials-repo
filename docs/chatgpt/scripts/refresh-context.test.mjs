@@ -1,0 +1,52 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { tmpdir } from "node:os";
+import { run } from "./refresh-context.mjs";
+
+test("refresh is deterministic; check is read-only; semantic changes remain flagged", () => {
+    const root=mkdtempSync(join(tmpdir(),"avjn-ai-context-"));
+    const git=(...args)=>execFileSync("git",args,{cwd:root,encoding:"utf8"}).trim();
+    const put=(p,s)=>{mkdirSync(dirname(join(root,p)),{recursive:true});writeFileSync(join(root,p),s);};
+    const read=(p)=>readFileSync(join(root,p),"utf8");
+    const dir="docs/chatgpt/ai-context/";
+    const names=["INDEX.md","ARCHITECTURE.md","SOURCE-CODE-MAP.md","DATA-CONTRACTS.md","DEVELOPMENT-STATE.md"];
+    const pkg="avjn-tutorials/package.json";
+    const source="avjn-tutorials/src/types/lesson.ts";
+    const quiet=()=>{};
+    try {
+        git("init","-q");git("config","user.name","Test");git("config","user.email","test@example.invalid");git("config","core.autocrlf","false");
+        put(pkg,JSON.stringify({scripts:{dev:"vite"},dependencies:{react:"19"}}));
+        put("avjn-tutorials/src/app/tutorials.json",JSON.stringify([{id:"demo",title:"Demo"}]));
+        put(source,"export interface Lesson {}\n");
+        git("add",".");git("commit","-qm","source");const baseline=git("rev-parse","HEAD");
+        for(const name of names)put(dir+name,"# Manual prose\n"+(name==="INDEX.md"?"\nAnalyzed source baseline: `"+baseline+"` (dev).\n":""));
+        put(dir+"PROJECT-INSTRUCTIONS.md","Never overwrite this.\n");
+        assert.equal(run(root,true,quiet),1);
+        assert.equal(read(dir+"ARCHITECTURE.md"),"# Manual prose\n");
+        assert.equal(run(root,false,quiet),0);
+        assert.equal(run(root,true,quiet),0);
+        const clean=names.map(n=>read(dir+n));
+        assert.equal(run(root,false,quiet),0);
+        assert.deepEqual(names.map(n=>read(dir+n)),clean);
+        assert.equal(read(dir+"PROJECT-INSTRUCTIONS.md"),"Never overwrite this.\n");
+        put(source,"export interface Lesson { title: string }\n");
+        assert.equal(run(root,true,quiet),1);
+        assert.deepEqual(names.map(n=>read(dir+n)),clean);
+        assert.equal(run(root,false,quiet),0);
+        assert.equal(run(root,true,quiet),2);
+        assert.match(read(dir+"INDEX.md"),/Semantic review required/);
+        assert.ok(read(dir+"INDEX.md").includes(baseline));
+        put(source,"export interface Lesson { title: number }\n");
+        assert.equal(run(root,true,quiet),1);
+        put(source,"export interface Lesson {}\n");
+        assert.equal(run(root,false,quiet),0);
+        assert.equal(run(root,true,quiet),0);
+        assert.deepEqual(names.map(n=>read(dir+n)),clean);
+        put(dir+"DATA-CONTRACTS.md","# Manual prose\n<!-- BEGIN GENERATED AI CONTEXT -->\n");
+        assert.throws(()=>run(root,false,quiet),/Invalid generated markers/);
+        assert.equal(read(dir+"INDEX.md"),clean[0]);
+    } finally {rmSync(root,{recursive:true,force:true});}
+});

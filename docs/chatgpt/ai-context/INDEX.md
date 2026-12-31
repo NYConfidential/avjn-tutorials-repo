@@ -23,3 +23,13 @@ Existing authoritative guidance: [root CLAUDE.md](../../../CLAUDE.md), [app rule
 5. Do not assume feature-branch content is present on dev. Check refs separately.
 
 For the full project instructions, see [PROJECT-INSTRUCTIONS.md](PROJECT-INSTRUCTIONS.md). Reference this directory on dev; no separate ChatGPT upload is required if the GitHub connection can read it.
+
+<!-- BEGIN GENERATED AI CONTEXT -->
+## Generated knowledge status
+
+Manual review baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e`.
+
+No monitored semantic changes detected since the manual baseline.
+
+Run the refresh/check commands from the application directory. Generated sections are factual inventories, not semantic review. Only an authorized reviewer can advance the manual baseline after checking affected prose.
+<!-- END GENERATED AI CONTEXT -->

@@ -22,3 +22,33 @@ Reusable visuals (reviewed baseline commit adds them) live in `src/features/visu
 ## Boundaries to preserve
 
 Do not bypass owner checks, rate limits, content validation or the existing database synchronization process. Do not infer secrets or operational configuration from documentation. Use the actual target revision for implementation details.
+
+<!-- BEGIN GENERATED AI CONTEXT -->
+## Generated runtime dependency inventory
+
+From avjn-tutorials/package.json:
+
+- `@fontsource-variable/atkinson-hyperlegible-next`: `^5.3.1`
+- `@fontsource-variable/fira-code`: `^5.3.1`
+- `@fontsource-variable/inter`: `^5.3.2`
+- `@fontsource-variable/jetbrains-mono`: `^5.3.1`
+- `@fontsource-variable/lexend`: `^5.3.1`
+- `@fontsource-variable/literata`: `^5.3.1`
+- `@fontsource-variable/source-code-pro`: `^5.3.2`
+- `@fontsource-variable/source-serif-4`: `^5.3.2`
+- `@mermaid-js/diagram-architecture`: `13.0.0`
+- `@mermaid-js/diagram-class`: `13.0.0`
+- `@mermaid-js/diagram-flowchart`: `13.0.0`
+- `@mermaid-js/diagram-sequence`: `13.0.0`
+- `@mermaid-js/diagram-state`: `13.0.0`
+- `@mermaid-js/mermaid-base`: `13.0.0`
+- `@reduxjs/toolkit`: `^2.16.0`
+- `@tailwindcss/vite`: `^4.3.5`
+- `highlight.js`: `^11.13.0`
+- `react`: `^19.3.1`
+- `react-dom`: `^19.3.1`
+- `react-redux`: `^9.3.2`
+- `tailwindcss`: `^4.3.5`
+
+This inventory does not infer dependency relationships or certify architecture.
+<!-- END GENERATED AI CONTEXT -->
