@@ -149,6 +149,7 @@ test("C# V2 lessons without authored positions get numbered jumps after the expl
     await page.route("**/csharp-v2/lessons/module-24.json", async (route) => {
         const response = await route.fetch();
         const content: ModuleContent = await response.json();
+
         const removeExamples = (node: ContentNode) => {
             if (node.level !== "subsection") {
                 node.children.forEach(removeExamples);
