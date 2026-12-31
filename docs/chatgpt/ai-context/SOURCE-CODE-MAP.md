@@ -57,7 +57,7 @@ Counts exclude colocated test/spec files. Each directory is grouped at its liste
 | `avjn-tutorials/src/features/settings/` | 12 |
 | `avjn-tutorials/src/features/testStatus/` | 3 |
 | `avjn-tutorials/src/features/usage/` | 2 |
-| `avjn-tutorials/src/features/visuals/` | 7 |
+| `avjn-tutorials/src/features/visuals/` | 9 |
 | `avjn-tutorials/src/features/warnings/` | 8 |
 | `avjn-tutorials/src/types/` | 5 |
 <!-- END GENERATED AI CONTEXT -->

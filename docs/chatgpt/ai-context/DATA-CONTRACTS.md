@@ -34,7 +34,7 @@ Names detected in exported TypeScript declarations (not a schema parser):
 - `avjn-tutorials/src/types/curriculum.ts`: `Curriculum`, `CurriculumLesson`, `CurriculumModule`, `CurriculumTopic`
 - `avjn-tutorials/src/types/lesson.ts`: `BranchLevel`, `BranchNode`, `CodeExample`, `ContentLevel`, `ContentNode`, `Exercise`, `ModuleContent`, `QuizQuestion`, `Source`, `SubsectionNode`, `TypeDeclaration`
 - `avjn-tutorials/src/types/assessment.ts`: `AssessmentKind`, `AssessmentQuestion`, `InterviewFile`, `InterviewFollowUp`, `InterviewQuestion`, `QuestionKind`, `Quiz`, `QuizFile`
-- `avjn-tutorials/src/features/visuals/visualModel.ts`: `ChartVisual`, `DiagramVisual`, `ImageVisual`, `Point`, `Visual`
+- `avjn-tutorials/src/features/visuals/visualModel.ts`: `ChartVisual`, `DiagramVisual`, `ImageVisual`, `Point`, `TableVisual`, `Visual`
 - `avjn-tutorials/src/app/data/types.ts`: `ListedTutorial`
 
 ### Tutorial content inventory
