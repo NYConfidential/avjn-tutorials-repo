@@ -14,7 +14,8 @@ test("threading pilot diagrams and SVG illustrations render with their accessibl
         await openPlace(page, topic, edition);
         const diagram = page.locator(".tutorial-diagram-image").first();
         await expectImageLoaded(diagram);
-        await expect(diagram).toHaveCSS("max-inline-size", "none");
+        // Narrow screens shrink a diagram to the lesson column; wide ones leave it at its own size.
+        await expect(diagram).toHaveCSS("max-inline-size", page.viewportSize()!.width <= 800 ? "100%" : "none");
     }
 
     const diagram = page.locator(".tutorial-diagram-image").first();
@@ -38,18 +39,22 @@ test("all chart variants and comparison tables stay within the lesson column", a
 
     for (const { topic, plot } of samples) {
         await openPlace(page, topic, edition);
-        const chart = page.locator('[data-visual-type="chart"]');
-        await expect(chart.getByRole("img")).toHaveAccessibleName(/\S/);
-        await expect(chart.locator("svg " + plot).first()).toBeVisible();
-        await expect(chart.getByText("Illustrative data", { exact: true })).toBeVisible();
+        const charts = page.locator('[data-visual-type="chart"]');
+        await expect(charts.locator("svg " + plot).first()).toBeVisible();
 
-        const dataToggle = chart.getByText("View chart data", { exact: true });
-        if (await dataToggle.count()) {
-            await dataToggle.click();
-            await expect(chart.getByRole("columnheader", { name: "Series" })).toBeVisible();
+        // A topic can hold more than one chart, and each one has to pass.
+        for (const chart of await charts.all()) {
+            await expect(chart.getByRole("img")).toHaveAccessibleName(/\S/);
+            await expect(chart.getByText("Illustrative data", { exact: true })).toBeVisible();
+
+            const dataToggle = chart.getByText("View chart data", { exact: true });
+            if (await dataToggle.count()) {
+                await dataToggle.click();
+                await expect(chart.getByRole("columnheader", { name: "Series" })).toBeVisible();
+            }
+
+            expect(await chart.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
         }
-
-        expect(await chart.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     }
 
     await openPlace(page, "9.3.3", edition);
@@ -60,13 +65,10 @@ test("all chart variants and comparison tables stay within the lesson column", a
     const figure = page.locator('[data-visual-type="table"]');
     expect(await figure.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
 
-    const scroll = figure.getByRole("region", { name: "Choose for the dominant operation" });
-    if (page.viewportSize()!.width <= 360) {
-        await expect(scroll).toHaveAttribute("tabindex", "0");
-        await scroll.focus();
-        await expect(scroll).toBeFocused();
-        await page.keyboard.press("ArrowRight");
-        await expect.poll(() => scroll.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+    // Narrow screens fit the table to the column, so there is nothing to scroll sideways.
+    if (page.viewportSize()!.width <= 800) {
+        const scroll = figure.locator(".tutorial-visual-scroll");
+        expect(await scroll.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     }
 });
 
