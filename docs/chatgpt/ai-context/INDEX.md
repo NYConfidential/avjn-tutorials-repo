@@ -29,11 +29,16 @@ For the full project instructions, see [PROJECT-INSTRUCTIONS.md](PROJECT-INSTRUC
 
 Manual review baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e`.
 
-**Semantic review required** — 11 changed input(s) since the manual baseline. Generated facts are current, but architectural/contract prose is not certified.
+**Semantic review required** — 17 changed input(s) since the manual baseline. Generated facts are current, but architectural/contract prose is not certified.
 
 - `.github/workflows/ai-context.yml` — `29ce66bfb3025f9b24b0fff0e25f097645e37fbe`
 - `.github/workflows/deploy.yml` — `63983b8dae5f08d8d4539e2cee11a72db9015c2d`
-- `avjn-tutorials/docs/CONTENT-GUIDE.md` — `81e6801d535826a9688cb44304a23919d8cf0fa9`
+- `avjn-tutorials/docs/CONTENT-GUIDE.md` — `5e9d5b838d755bc81d1bc0f8c7ac92f8da3ebeac`
+- `avjn-tutorials/src/features/code/CodePanel.tsx` — `7c9f5141a43b0ec85992c3109a37adf16ecae669`
+- `avjn-tutorials/src/features/code/useShowBox.ts` — `d2f8ee1abfda1800e37141cc21e41eaee044bc3f`
+- `avjn-tutorials/src/features/lessons/SubsectionView.tsx` — `aafc54f8e6a734cf44b0d7061562fe7da10f65e0`
+- `avjn-tutorials/src/features/lessons/compact.css` — `f18125865af8913530e6bd0aa5c91e5ba9b0c005`
+- `avjn-tutorials/src/features/navigation/history.ts` — `6883ab548d806de007a382a766dab636de01ae29`
 - `avjn-tutorials/src/features/visuals/TutorialChart.tsx` — `be05b997d2a590865ccd3d4679a7105314c3a421`
 - `avjn-tutorials/src/features/visuals/TutorialDiagram.tsx` — `d40a27ce1998547463898af695a54600625e8e8d`
 - `avjn-tutorials/src/features/visuals/TutorialImage.tsx` — `59bd7c5131f1821f63c1378d586883754ac13dc4`
@@ -42,6 +47,7 @@ Manual review baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e`.
 - `avjn-tutorials/src/features/visuals/VisualScroll.tsx` — `dd8695a865e3da7d7b23d41eb4d408b98258c1a6`
 - `avjn-tutorials/src/features/visuals/visualModel.ts` — `61152309a932ca8a49527e2b2fabf673d435629d`
 - `avjn-tutorials/src/features/visuals/visuals.css` — `83a8a3a222bfb87d7c78c1a75cf27474bea3652b`
+- `avjn-tutorials/src/types/lesson.ts` — `4d52d5c7f0bf0f0d58f6c485ccc7dbeac4ca0679`
 
 Run the refresh/check commands from the application directory. Generated sections are factual inventories, not semantic review. Only an authorized reviewer can advance the manual baseline after checking affected prose.
 <!-- END GENERATED AI CONTEXT -->
