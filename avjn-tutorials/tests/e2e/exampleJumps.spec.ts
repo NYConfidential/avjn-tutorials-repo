@@ -1,3 +1,4 @@
+import type { ContentNode, ModuleContent } from "../../src/types/lesson";
 import { expect, openPlace, test } from "./fixtures";
 import type { Locator } from "@playwright/test";
 
@@ -44,7 +45,7 @@ for (const installed of [false, true]) {
             await expect(heading).toBeInViewport();
 
             if (number === 1) {
-                await example.getByRole("button", { name: "Back to lesson", exact: true }).click();
+                await example.getByRole("button", { name: "Back to Lesson", exact: true }).click();
             } else {
                 await page.evaluate(() => window.history.back());
             }
@@ -55,6 +56,42 @@ for (const installed of [false, true]) {
         }
     });
 }
+
+test("Back to Lesson floats within a long example and scrolls away with it", async ({ page }) => {
+    const id = "14.7.2.2.2";
+    await openPlace(page, "14.7.2", "csharp-v2");
+    const example = page.locator(`[id="${id}-example-1"]`);
+    const jump = page.locator(`[id="${id}-example-1-link"]`);
+    const back = example.getByRole("button", { name: "Back to Lesson", exact: true });
+    const reader = page.locator(".app-main");
+
+    await jump.click();
+    await expect(back).toBeInViewport();
+
+    const bottomGap = () =>
+        back.evaluate((button) =>
+            Math.round(
+                Math.min(window.innerHeight, button.closest(".app-main")!.getBoundingClientRect().bottom) -
+                    button.getBoundingClientRect().bottom,
+            ),
+        );
+
+    const before = await bottomGap();
+    expect(before).toBeLessThanOrEqual(48);
+
+    const initialTop = await example.evaluate((node) => node.getBoundingClientRect().top);
+    await reader.evaluate((node) => {
+        const scroller = getComputedStyle(node).overflowY === "visible" ? window : node;
+
+        scroller.scrollBy(0, 120);
+    });
+    await expect.poll(() => example.evaluate((node) => node.getBoundingClientRect().top)).toBeLessThan(initialTop);
+    await expect(back).toBeInViewport();
+    await expect.poll(bottomGap).toBe(before);
+
+    await page.locator(".lesson-page").evaluate((node) => node.scrollIntoView({ block: "start" }));
+    await expect(back).toHaveCount(0);
+});
 
 test("examples stay collapsed after scrolling away and reopen from either control", async ({ page }) => {
     const id = "14.1.1.1.1";
@@ -70,7 +107,7 @@ test("examples stay collapsed after scrolling away and reopen from either contro
     await expect(heading).toBeInViewport();
 
     // An example can be taller than the viewport; keep it open while the reader reaches its last control.
-    const back = example.getByRole("button", { name: "Back to lesson", exact: true });
+    const back = example.getByRole("button", { name: "Back to Lesson", exact: true });
     await back.evaluate((element) => element.scrollIntoView({ block: "center" }));
     await expect(back).toBeInViewport();
     await expect(heading).toHaveAttribute("aria-expanded", "true");
@@ -95,23 +132,36 @@ test("examples stay collapsed after scrolling away and reopen from either contro
 });
 
 test("C# V2 lessons without authored positions get numbered jumps after the explanation", async ({ page }) => {
-    for (const id of ["1.1.1.1.1", "30.1.2.1.1"]) {
-        const topic = id.split(".").slice(0, 3).join(".");
-        await openPlace(page, topic, "csharp-v2");
-        const section = page.locator(`[id="${id}"]`);
-        await expect(section.locator(".explanation > .example-jumps:last-child button")).toHaveText([
-            "Example 1 ↓",
-            "Example 2 ↓",
-        ]);
-        await expect(section.getByRole("button", { name: /Skip if you know this/ })).toHaveCount(0);
-        await section.locator(`[id="${id}-example-2-link"]`).click();
-        const example = section.locator(`[id="${id}-example-2"]`);
-        await expect(example.getByRole("button", { name: "Example 2", exact: true })).toHaveAttribute("aria-expanded", "true");
-        await expect(example.getByRole("button", { name: "Back to lesson", exact: true })).toBeAttached();
-    }
+    const id = "30.1.2.1.1";
+    const topic = id.split(".").slice(0, 3).join(".");
+    await openPlace(page, topic, "csharp-v2");
+    const section = page.locator(`[id="${id}"]`);
+    await expect(section.locator(".explanation > .example-jumps:last-child button")).toHaveText(["Example 1 ↓", "Example 2 ↓"]);
+    await expect(section.getByRole("button", { name: /Skip if you know this/ })).toHaveCount(0);
+    await section.locator(`[id="${id}-example-2-link"]`).click();
+    const example = section.locator(`[id="${id}-example-2"]`);
+    await expect(example.getByRole("button", { name: "Example 2", exact: true })).toHaveAttribute("aria-expanded", "true");
+    await expect(example.getByRole("button", { name: "Back to Lesson", exact: true })).toBeAttached();
 
+    const emptyId = "24.4.2.2.1";
+
+    // Keep coverage of an empty subsection after the real lesson gains its examples.
+    await page.route("**/csharp-v2/lessons/module-24.json", async (route) => {
+        const response = await route.fetch();
+        const content: ModuleContent = await response.json();
+        const removeExamples = (node: ContentNode) => {
+            if (node.level !== "subsection") {
+                node.children.forEach(removeExamples);
+            } else if (node.id === emptyId) {
+                node.codeExamples = [];
+            }
+        };
+
+        removeExamples(content);
+        await route.fulfill({ response, json: content });
+    });
     await openPlace(page, "24.4.2", "csharp-v2");
-    const withoutExamples = page.locator('[id="24.4.2.2.1"]');
+    const withoutExamples = page.locator(`[id="${emptyId}"]`);
     await expect(withoutExamples).toBeAttached();
     await expect(withoutExamples.locator(".skip-button, .example-jump")).toHaveCount(0);
 

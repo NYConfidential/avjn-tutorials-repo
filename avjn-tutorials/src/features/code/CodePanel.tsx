@@ -1,4 +1,5 @@
 import { useAppSelector } from "../../app/hooks";
+import { BackBadge } from "../../components/BackBadge";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { LoadFailed } from "../../components/LoadFailed";
 import { Tag } from "../../components/Tag";
@@ -199,10 +200,8 @@ export function CodePanel({
                         {showBox && shown && (
                             <Tag name="CollapseButton">
                                 {lessonJump ? (
-                                    <div className="example-jumps">
-                                        <button type="button" className="button example-jump" onClick={lessonJump.back}>
-                                            <span aria-hidden="true">↑</span> Back to lesson
-                                        </button>
+                                    <div className="example-back">
+                                        <BackBadge label="Back to Lesson" onClick={lessonJump.back} />
                                     </div>
                                 ) : (
                                     <button type="button" className="button box-collapse" onClick={hide}>
