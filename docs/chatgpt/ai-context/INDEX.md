@@ -46,7 +46,7 @@ Manual review baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e`.
 - `avjn-tutorials/src/features/visuals/TutorialVisual.tsx` — `255d65f543223d152f03fc3747b9fc65f54b006e`
 - `avjn-tutorials/src/features/visuals/VisualScroll.tsx` — `dd8695a865e3da7d7b23d41eb4d408b98258c1a6`
 - `avjn-tutorials/src/features/visuals/visualModel.ts` — `61152309a932ca8a49527e2b2fabf673d435629d`
-- `avjn-tutorials/src/features/visuals/visuals.css` — `83a8a3a222bfb87d7c78c1a75cf27474bea3652b`
+- `avjn-tutorials/src/features/visuals/visuals.css` — `1ad0180b4aeede9261f15666c2679c5896ac1766`
 - `avjn-tutorials/src/types/lesson.ts` — `4d52d5c7f0bf0f0d58f6c485ccc7dbeac4ca0679`
 
 Run the refresh/check commands from the application directory. Generated sections are factual inventories, not semantic review. Only an authorized reviewer can advance the manual baseline after checking affected prose.
