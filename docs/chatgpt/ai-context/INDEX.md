@@ -33,10 +33,10 @@ Manual review baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e`.
 
 - `.github/workflows/ai-context.yml` — `29ce66bfb3025f9b24b0fff0e25f097645e37fbe`
 - `.github/workflows/deploy.yml` — `63983b8dae5f08d8d4539e2cee11a72db9015c2d`
-- `avjn-tutorials/docs/CONTENT-GUIDE.md` — `5e9d5b838d755bc81d1bc0f8c7ac92f8da3ebeac`
-- `avjn-tutorials/src/features/code/CodePanel.tsx` — `7c9f5141a43b0ec85992c3109a37adf16ecae669`
+- `avjn-tutorials/docs/CONTENT-GUIDE.md` — `8e8f837f81c6e920f619df510b9d521496a9328a`
+- `avjn-tutorials/src/features/code/CodePanel.tsx` — `4f0f8a96e9ae6cdd7dde3084bace620b2a62bf26`
 - `avjn-tutorials/src/features/code/useShowBox.ts` — `d2f8ee1abfda1800e37141cc21e41eaee044bc3f`
-- `avjn-tutorials/src/features/lessons/SubsectionView.tsx` — `aafc54f8e6a734cf44b0d7061562fe7da10f65e0`
+- `avjn-tutorials/src/features/lessons/SubsectionView.tsx` — `1b9399a1db0b22d61e695d7e0dd3a77ec8318acb`
 - `avjn-tutorials/src/features/lessons/compact.css` — `f18125865af8913530e6bd0aa5c91e5ba9b0c005`
 - `avjn-tutorials/src/features/navigation/history.ts` — `6883ab548d806de007a382a766dab636de01ae29`
 - `avjn-tutorials/src/features/visuals/TutorialChart.tsx` — `be05b997d2a590865ccd3d4679a7105314c3a421`
