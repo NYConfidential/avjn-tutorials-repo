@@ -81,5 +81,7 @@ Maximize productive results while minimizing usage consumption. Keep planning, i
 - Run `npm run ai:context:refresh` from the application directory to regenerate factual inventories locally; use `npm run ai:context:check` for a read-only freshness check.
 - Review semantic changes flagged by INDEX.md before treating manually maintained architecture or data-contract explanations as current. Do not advance the manual review baseline unless the affected prose has been verified.
 - The refresh script must not modify this project instructions document, commit, push, deploy, or use an AI API. Changes to instructions require explicit user approval.
+- The authorized independent GitHub Actions workflow `.github/workflows/ai-context.yml` refreshes the latest dev revision after source pushes and commits only changed generated knowledge documents. This automation does not grant authorization for any other repository changes.
+- Keep local builds, commits and Azure deployment independent of automatic knowledge refresh. Do not wait for refresh before deploying. Documentation-only changes under `docs/chatgpt/` are excluded from Azure Static Web Apps CI/CD.
 
 This file is the version-controlled reference for project instructions. It does not automatically change ChatGPT Project Settings or grant authorization beyond the active user instructions. Follow the active project instructions and explicit user authorization when they differ; keep this document synchronized through authorized updates.

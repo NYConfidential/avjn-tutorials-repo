@@ -1,0 +1,62 @@
+name: Refresh AI repository knowledge
+
+on:
+  push:
+    branches:
+      - dev
+    paths-ignore:
+      - "docs/chatgpt/ai-context/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ai-context-dev
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test refresh tooling
+        run: node --test docs/chatgpt/scripts/refresh-context.test.mjs
+      - name: Refresh latest dev and publish changed knowledge only
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch --no-tags origin refs/heads/dev
+            git switch --detach FETCH_HEAD
+            node docs/chatgpt/scripts/refresh-context.mjs
+            git add -- docs/chatgpt/ai-context/{INDEX,ARCHITECTURE,SOURCE-CODE-MAP,DATA-CONTRACTS,DEVELOPMENT-STATE}.md
+            if git diff --cached --quiet; then
+              echo "Knowledge is already current."
+              exit 0
+            fi
+            git commit -m "docs: refresh AI repository knowledge"
+            if git push origin HEAD:refs/heads/dev; then
+              exit 0
+            fi
+            # Retry against the new remote head, never force-push.
+            previous=$(git rev-parse HEAD^)
+            git fetch --no-tags origin refs/heads/dev
+            if [[ "$(git rev-parse FETCH_HEAD)" == "$previous" ]]; then
+              echo "::error::Push failed without a newer dev revision; check repository permissions or branch rules."
+              exit 1
+            fi
+            git switch --detach FETCH_HEAD
+          done
+          echo "::error::Dev moved during all refresh attempts; rerun this workflow."
+          exit 1

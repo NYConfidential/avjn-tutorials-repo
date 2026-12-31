@@ -13,3 +13,9 @@ Generated sections are delimited by HTML comments. Outside those sections, manua
 When semantic changes are listed, use ChatGPT Work/Codex or a human reviewer to examine those paths, revise the affected narrative, and only then update the manual source baseline in INDEX.md and the corresponding snapshot in DEVELOPMENT-STATE.md. Run refresh again. Do not simply advance the baseline to silence the warning.
 
 The script deliberately does not install a Git hook, alter CI gates, or invoke an AI service. It uses a shared implementation for refresh and check to prevent drift.
+
+## Automatic dev refresh
+
+The independent GitHub Actions workflow `.github/workflows/ai-context.yml` runs after pushes to dev other than AI-context-only changes, or via manual dispatch on dev. It checks out the latest dev, runs the regression test and refreshes factual inventories without npm installation. It stages only the five generated-knowledge documents and pushes only if they changed. It uses the built-in GitHub Actions token with contents write permission; repository rules must permit that push. The workflow serializes refresh runs and retries non-fast-forward races against the latest dev, never force-pushing. Bot pushes using the built-in token do not recursively trigger normal push workflows. Azure deployment excludes ChatGPT documentation-only and refresh-workflow-only changes. The existing local Git commands are unchanged.
+
+A refresh failure is reported in GitHub Actions independently of Azure deployment. Semantic review warnings still require an authorized reviewer; generated facts are not a certification of manual prose.

@@ -20,7 +20,7 @@ Run frontend npm commands inside `avjn-tutorials/`. Current scripts: `npm ci`, `
 
 ## Deployment
 
-Root CLAUDE.md documents the user's explicit "Implement and deploy" approval for dev pushes; master is restricted. Follow active project instructions and explicit authorization. Never force push. `.github/workflows/deploy.yml` builds/deploys the Static Web App on applicable dev pushes and runs tests against the deployed site afterwards. Root docs changes are not excluded by its current path filters, so they can trigger frontend deployment. API/database workflows are separate; inspect their filters. Content synchronization is manually initiated using the site's Sync now function or the sync workflow, not automatically implied by a JSON push. See `api/README.md`, `database/README.md`.
+Root CLAUDE.md documents the user's explicit "Implement and deploy" approval for dev pushes; master is restricted. Follow active project instructions and explicit authorization. Never force push. `.github/workflows/deploy.yml` builds/deploys the Static Web App on applicable dev pushes and runs tests against the deployed site afterwards. ChatGPT documentation-only changes and the independent refresh workflow file are excluded by the Static Web App path filters. Mixed application/documentation changes still deploy. The independent AI context workflow refreshes generated knowledge after dev pushes without waiting for or blocking Azure. API/database workflows are separate; inspect their filters. Content synchronization is manually initiated using the site's Sync now function or the sync workflow, not automatically implied by a JSON push. See `api/README.md`, `database/README.md`.
 
 ## Maintenance decisions
 
