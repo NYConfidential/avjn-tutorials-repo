@@ -1,0 +1,652 @@
+{
+    "moduleId": "10",
+    "questions": [
+        {
+            "id": "10-iq-1",
+            "topicId": "10.1.1",
+            "question": "How are generics implemented at run time in .NET, and how does that compare with Java's type erasure? What does it mean for performance?",
+            "answer": ".NET generics are reified: the runtime knows the actual type arguments. typeof(T), is T and new T() work, List<int> and List<string> are distinct types, and each closed type has its own static fields. Java erases type arguments to Object at compile time, so a List<Integer> stores boxed integers and the runtime can't tell a List<String> from a List<Integer>.\n\nFor code generation, the JIT shares one native body for all reference-type arguments, since references are all the same size, and passes a hidden generic context for type-specific lookups. For each value-type argument it generates specialised code, so List<int> stores ints inline and calls their methods without boxing. Constrained calls on a T : IComparable<T> become direct calls, and the JIT can often inline them.\n\nThe practical effects: generic collections of structs avoid the boxing and casting of object-based code, and generic math is as fast as hand-written code. The cost is more native code for many struct instantiations, and shared code for reference types can be a little slower when it needs runtime lookups. Native AOT has to know the instantiations ahead of time, so heavy use of reflection with MakeGenericType can fail there.",
+            "keyPoints": [
+                "Reified generics vs Java erasure",
+                "Shared code for reference types, specialised code per value type",
+                "No boxing for struct type arguments; constrained calls",
+                "Per-closed-type statics, useful for caches",
+                "AOT caveat for runtime-created instantiations"
+            ],
+            "followUps": [
+                {
+                    "question": "How would you use per-type statics on purpose?",
+                    "answer": "As a cache that's computed once per type with no dictionary lookup, for example static class Cache<T> { public static readonly Func<T> Factory = Build(); }. EqualityComparer<T>.Default and Comparer<T>.Default work this way."
+                }
+            ],
+            "relatedIds": [
+                "10.1.1.1.1",
+                "10.1.1.1.2"
+            ]
+        },
+        {
+            "id": "10-iq-2",
+            "topicId": "10.1.1",
+            "question": "What problems did generics solve compared with object-based collections?",
+            "answer": "Before generics a collection stored object, so the compiler could not stop you adding the wrong type, every read needed a cast that could fail at run time, and value types were boxed.\n\nGenerics move those checks to compile time and store value types inline. That means fewer allocations, better locality and self-documenting signatures. The non-generic collections remain only for old code.",
+            "keyPoints": [
+                "Compile-time safety",
+                "No casts",
+                "No boxing",
+                "Clearer APIs"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.1.1.1.1"
+            ]
+        },
+        {
+            "id": "10-iq-3",
+            "topicId": "10.1.1",
+            "question": "A method takes IComparable rather than a type parameter constrained to IComparable<T>. Why might a reviewer object?",
+            "answer": "Passing a struct as an interface boxes it, and the non-generic interface takes object, so comparisons box the argument too and a wrong type fails only at run time.\n\nA generic method with where T : IComparable<T> is type-checked, and for value types the JIT specialises the code and calls CompareTo directly, without boxing. I would mention the gain matters on hot paths; elsewhere the type safety is reason enough.",
+            "keyPoints": [
+                "Interface conversion boxes",
+                "Constrained call avoids boxing",
+                "Compile-time checking",
+                "Matters most on hot paths"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.1.1.1.1"
+            ]
+        },
+        {
+            "id": "10-iq-4",
+            "topicId": "10.1.1",
+            "question": "How would you explain an open versus a closed generic type, and where does the difference matter?",
+            "answer": "List<T> with its parameter unsupplied is an open definition; List<int> is a closed type you can instantiate. Each closed type is distinct, with its own static fields and static constructor run, so a static cache in Cache<T> is per T. That is a useful trick and an occasional surprise.\n\nOpen forms appear in reflection and dependency injection, such as registering typeof(IRepository<>) once for every entity type.",
+            "keyPoints": [
+                "Closed types are distinct",
+                "Statics per closed type",
+                "Open generics in DI and reflection"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.1.1.1.2"
+            ]
+        },
+        {
+            "id": "10-iq-5",
+            "topicId": "10.1.1",
+            "question": "Does the runtime create separate native code for every type argument?",
+            "answer": "For value types, yes in general: each gets a specialised body, so there is no boxing and calls can be inlined, at the cost of more code. Reference type arguments share one canonical body, because all references look the same, with a hidden type context where the exact type is needed.\n\nThat matters for startup and size with many struct instantiations, especially under ahead-of-time compilation. Type information is not erased, so typeof(T) works at run time.",
+            "keyPoints": [
+                "Specialised for value types",
+                "Shared for reference types",
+                "Reified, not erased",
+                "Code size trade-off"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.1.1.1.2"
+            ]
+        },
+        {
+            "id": "10-iq-6",
+            "topicId": "10.1.2",
+            "question": "What should go into designing a reusable generic class?",
+            "answer": "Ask what the class actually needs from T and constrain only that. Use EqualityComparer<T>.Default, or accept a comparer, rather than == or Equals on object. Think about null: whether T can be a nullable reference type, and what default(T) means.\n\nKeep type-independent members in a non-generic base or helper, so their statics are not duplicated per T, and name parameters meaningfully when there is more than one, such as TKey and TValue.",
+            "keyPoints": [
+                "Minimal constraints",
+                "Comparers instead of ==",
+                "Null and default(T)",
+                "Per-T statics"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.1.2.1.1"
+            ]
+        },
+        {
+            "id": "10-iq-7",
+            "topicId": "10.1.2",
+            "question": "When do you publish a generic interface, and what does it buy consumers?",
+            "answer": "When the contract is the same across types but the types must stay visible to the compiler, such as IRepository<T> or IValidator<T>. Callers get typed members, implementations can be resolved by closed type from a container, and tests can substitute fakes.\n\nI avoid making an interface generic just in case: the parameter spreads through every consumer. If a parameter only appears in outputs or only in inputs, I mark it out or in so callers gain variance.",
+            "keyPoints": [
+                "Typed contract",
+                "DI by closed type",
+                "Do not over-generalise",
+                "Mark variance"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.1.2.1.2"
+            ]
+        },
+        {
+            "id": "10-iq-8",
+            "topicId": "10.1.2",
+            "question": "How does type inference for generic methods work, and where does it stop?",
+            "answer": "The compiler infers type arguments from the types of the arguments, including lambda return types once their inputs are known. It never infers from the return type or the variable you assign to, and it cannot infer only some of the arguments: you supply all or none.\n\nSo APIs are shaped so that every parameter appears in an argument, or they are split into a generic type that fixes one argument and a generic method that infers the rest.",
+            "keyPoints": [
+                "Inferred from arguments",
+                "Not from the return type",
+                "All or none",
+                "API shaping"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.1.2.2.1"
+            ]
+        },
+        {
+            "id": "10-iq-9",
+            "topicId": "10.1.2",
+            "question": "What is default(T), and why can it cause bugs?",
+            "answer": "It is the zeroed value of T: null for reference types, 0, false or an all-zero struct for value types. Generic code often returns it for not found, which is ambiguous for value types and can push null into code that does not expect it.\n\nI prefer a Try pattern with a bool result and an out parameter, annotated with MaybeNullWhen(false), so callers cannot confuse absence with a real zero.",
+            "keyPoints": [
+                "null or zero",
+                "Ambiguous not-found",
+                "Try pattern",
+                "Nullable annotations"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.1.2.2.2"
+            ]
+        },
+        {
+            "id": "10-iq-10",
+            "topicId": "10.1.2",
+            "question": "How do you write a generic method that behaves differently for certain types, and should you?",
+            "answer": "You can test typeof(T) or pattern match on the value; for value types the JIT removes the branches that cannot apply, so this is used in performance code. Overloads are resolved at compile time from the static type, so inside a generic method they will not dispatch on the runtime T.\n\nUsually a type switch in generic code is a design smell. I would rather pass a delegate or an interface, or add a constraint with static abstract members, and reserve special-casing for measured optimisations.",
+            "keyPoints": [
+                "typeof(T) checks",
+                "Overloads bind at compile time",
+                "Prefer strategy or constraints",
+                "Optimisation only"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.1.2.2.2"
+            ]
+        },
+        {
+            "id": "10-iq-11",
+            "topicId": "10.1.3",
+            "question": "Explain the common constraints and what each one lets the generic code do.",
+            "answer": "class and struct restrict T to reference types or non-nullable value types, notnull excludes nullable types, new() allows calling a parameterless constructor, unmanaged allows pointer-style work, and an interface or base class gives access to its members.\n\nConstraints are a two-way deal: they unlock operations inside and reject types at call sites. Adding one to a public API later is a breaking change, so I constrain what I need now and no more. new() can be slower than a factory delegate, so I often accept Func<T>.",
+            "keyPoints": [
+                "What each unlocks",
+                "Call-site restriction",
+                "Tightening is breaking",
+                "Factory over new()"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.1.3.1.1"
+            ]
+        },
+        {
+            "id": "10-iq-12",
+            "topicId": "10.1.3",
+            "question": "Why does calling an interface method through a constraint perform differently from taking the interface as a parameter?",
+            "answer": "With void M<T>(T x) where T : IThing and a struct argument, the JIT compiles a specialised version and calls the method directly, often inlining it, with no boxing. With void M(IThing x) the struct is boxed and the call is virtual dispatch through the interface.\n\nFor reference types the difference is small because they share one compiled body. So I use constraints for struct-heavy hot paths and plain interface parameters elsewhere for simplicity.",
+            "keyPoints": [
+                "No boxing with constraints",
+                "Specialised code for structs",
+                "Shared code for references",
+                "Use where it matters"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.1.3.1.2"
+            ]
+        },
+        {
+            "id": "10-iq-13",
+            "topicId": "10.1.3",
+            "question": "What are static abstract interface members and generic math, and when would you use them in application code rather than just in libraries?",
+            "answer": "Since C# 11 an interface can declare static abstract members, including operators, that implementing types must provide. Combined with a constraint, generic code can call T.Zero, T.Parse or a + b on a type parameter. .NET 7 built generic math on this: INumber<T>, IAdditionOperators<TSelf, TOther, TResult> and friends, implemented by all the built-in numeric types.\n\nIn application code I'd use it when the same algorithm really applies to several numeric types, such as statistics helpers over int, long, decimal and double, or a Money type that should work with the same aggregation code. It's also useful outside math for static factories: an interface with static abstract T Create(string) lets a generic parser build instances without reflection or new().\n\nThe caveats: the constraint interfaces are verbose, error messages get long, and operators are unchecked by default, so overflow rules don't change. Interfaces with static abstract members can't be used as ordinary variable types. If only one or two types are ever used, plain overloads are easier for the team to read.",
+            "keyPoints": [
+                "Static abstract (and virtual) members in interfaces, C# 11",
+                "INumber<T> and operator interfaces in .NET 7",
+                "Calls like T.Zero and a + b are resolved per type, no boxing",
+                "Static factory pattern instead of new() or reflection",
+                "Overflow is still unchecked; readability trade-off"
+            ],
+            "code": {
+                "title": "One average for every numeric type",
+                "language": "csharp",
+                "code": "using System.Numerics;\n\nclass Program\n{\n    // T is the input type, TResult the result type\n    static TResult Average<T, TResult>(ReadOnlySpan<T> values)\n        where T : INumber<T>\n        where TResult : INumber<TResult>\n    {\n        TResult sum = TResult.Zero;\n        foreach (T value in values)\n        {\n            // Convert each value to TResult before adding\n            sum += TResult.CreateChecked(value);\n        }\n\n        return sum / TResult.CreateChecked(values.Length);\n    }\n\n    static void Main()\n    {\n        Console.WriteLine(Average<int, double>([1, 2, 4]));\n        // Output 1: 2.3333333333333335\n        Console.WriteLine(Average<decimal, decimal>([1.5m, 2.5m]));\n        // Output 2: 2.0\n    }\n}",
+                "expectedOutput": "2.3333333333333335\n2.0",
+                "runnable": true
+            },
+            "followUps": [
+                {
+                    "question": "How would you make the Sum example detect overflow?",
+                    "answer": "Wrap the addition in checked(...), which works with generic math operators that implement checked versions, or accumulate in a wider type, for example with TResult.CreateChecked."
+                }
+            ],
+            "relatedIds": [
+                "10.1.3.2.1"
+            ]
+        },
+        {
+            "id": "10-iq-14",
+            "topicId": "10.1.3",
+            "question": "What are static abstract members for?",
+            "answer": "They let an interface require static members, including operators and factory methods, and generic code call them through the type parameter, such as T.Parse or a + b with INumber<T>. That made generic math possible from C# 11 and .NET 7.\n\nThe call is resolved per type argument at compile or JIT time, so there is no instance or boxing. I use it for numeric and parsing abstractions; for ordinary services an instance interface is simpler and easier to fake.",
+            "keyPoints": [
+                "Static contract through T",
+                "Generic math and parsing",
+                "No instance needed",
+                "Not for ordinary services"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.1.3.2.1"
+            ]
+        },
+        {
+            "id": "10-iq-15",
+            "topicId": "10.1.3",
+            "question": "A generic method has grown four constraints. How do you decide whether that is right?",
+            "answer": "Each constraint should be used by the body. Unused ones only exclude callers. If several exist to reach a few operations, I may replace them with a comparer or delegate parameter, which lets callers adapt types they cannot modify.\n\nSeveral parameters that constrain each other can also defeat inference and force callers to spell out every argument. I check real call sites; if they are painful, the design is wrong.",
+            "keyPoints": [
+                "Every constraint earns its place",
+                "Delegates adapt foreign types",
+                "Inference and call-site ergonomics"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.1.3.2.2"
+            ]
+        },
+        {
+            "id": "10-iq-16",
+            "topicId": "10.1.4",
+            "question": "Explain covariance and contravariance in C#. Why is array covariance considered a mistake, and why can't List<T> be covariant?",
+            "answer": "Covariance lets you use a more derived type argument where a less derived one is expected: an IEnumerable<string> is an IEnumerable<object>. Contravariance is the opposite direction: an IComparer<object> or Action<object> can be used where an IComparer<string> or Action<string> is needed. In C# it's declared with out and in on interface and delegate type parameters, and it only applies to reference-type arguments, because no conversion code is run.\n\nIt's safe only when the type parameter flows in one direction: out T can only be returned, in T can only be accepted. IList<T> both accepts and returns T, so if IList<string> could be treated as IList<object>, someone could Add an int to a list of strings. That's why IList<T> and every class, including List<T>, are invariant, while IReadOnlyList<out T> is covariant.\n\nArrays were made covariant in .NET 1.0, before generics, so a string[] passes as an object[]. To stay type-safe, the runtime checks every store into an array of a non-sealed reference type and throws ArrayTypeMismatchException at run time. That's a run-time failure for something that should be a compile error, plus a small cost on every write. In API design I expose IReadOnlyList<T> or IEnumerable<T> instead of arrays when I want covariance.",
+            "keyPoints": [
+                "out = covariant (produced only), in = contravariant (consumed only)",
+                "Only interfaces and delegates; only reference-type arguments",
+                "IList<T> and classes are invariant because T flows both ways",
+                "Array covariance needs run-time store checks: ArrayTypeMismatchException",
+                "Expose IReadOnlyList<T>/IEnumerable<T> to get safe covariance"
+            ],
+            "code": {
+                "title": "Safe and unsafe variance side by side",
+                "language": "csharp",
+                "code": "// Covariance: IReadOnlyList<out T>\nIReadOnlyList<object> safe = new List<string> { \"a\", \"b\" };\nConsole.WriteLine(safe.Count);\n// Output 1: 2\n\nIComparer<object> byText = Comparer<object>.Create(\n    (x, y) =>\n        string.Compare(x.ToString(), y.ToString(), StringComparison.Ordinal)\n);\n// Contravariance: IComparer<in T>.\nIComparer<string> forStrings = byText;\nvar words = new List<string> { \"pear\", \"apple\" };\nwords.Sort(forStrings);\nConsole.WriteLine(string.Join(\",\", words));\n// Output 2: apple,pear\n\n// Arrays are covariant too, but unsafely\nobject[] unsafeArray = new string[1];\ntry\n{\n    // Compiles, fails at run time.\n    unsafeArray[0] = 42;\n}\ncatch (ArrayTypeMismatchException)\n{\n    Console.WriteLine(\"ArrayTypeMismatchException\");\n    // Output 3: ArrayTypeMismatchException\n}",
+                "expectedOutput": "2\napple,pear\nArrayTypeMismatchException",
+                "runnable": true
+            },
+            "followUps": [
+                {
+                    "question": "Can a List<int> be passed as IEnumerable<object>?",
+                    "answer": "No. Variance doesn't apply to value types, because each int would need boxing, which is a representation change. Use Cast<object>() or Select(x => (object)x) and accept the allocations."
+                }
+            ],
+            "relatedIds": [
+                "10.1.4.1.1",
+                "10.1.4.1.2"
+            ]
+        },
+        {
+            "id": "10-iq-17",
+            "topicId": "10.1.4",
+            "question": "How do you decide whether to mark your own interface's type parameter out or in?",
+            "answer": "out is possible when T only comes out: return values and get-only properties. in is possible when T only goes in: method parameters. The compiler checks the positions, including nested generic types.\n\nMarking it is a promise. Adding a member later that uses T the other way would force removing the variance, which breaks callers. So I add it when the interface is naturally a producer or consumer. Variance applies to interfaces and delegates with reference type arguments only.",
+            "keyPoints": [
+                "out for producers, in for consumers",
+                "Compiler checks positions",
+                "A long-term promise",
+                "Reference types only"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.1.4.1.1"
+            ]
+        },
+        {
+            "id": "10-iq-18",
+            "topicId": "10.1.4",
+            "question": "Why can you pass an Action<object> where an Action<string> is expected, but not the reverse?",
+            "answer": "Action<in T> is contravariant: something able to handle any object can certainly handle strings. The reverse would let a caller pass any object to code written for strings.\n\nFunc<out TResult> is the mirror image: a factory of strings is a factory of objects. In practice this lets one general handler or comparer serve many specific types, such as using an IComparer<Animal> to sort a list of cats.",
+            "keyPoints": [
+                "Contravariant inputs",
+                "Covariant results",
+                "Reuse general handlers"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.1.4.1.1"
+            ]
+        },
+        {
+            "id": "10-iq-19",
+            "topicId": "10.1.4",
+            "question": "A method takes List<Animal> and a colleague wants to pass a List<Cat>. What do you suggest?",
+            "answer": "It cannot be allowed, because the method could add a Dog to the list of cats. If the method only reads, its parameter should be IEnumerable<Animal> or IReadOnlyList<Animal>, which are covariant and accept the cats.\n\nIf it adds animals, make it generic, void M<T>(List<T> items) where T : Animal, so the element type stays consistent. Converting with a copy works but changes which list gets mutated.",
+            "keyPoints": [
+                "List<T> is invariant",
+                "Accept read-only covariant interfaces",
+                "Or make the method generic",
+                "Copying changes semantics"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.1.4.1.2"
+            ]
+        },
+        {
+            "id": "10-iq-20",
+            "topicId": "10.1.4",
+            "question": "Why is array covariance considered a design flaw?",
+            "answer": "It lets a Cat[] be used as an Animal[], so writing a Dog compiles and then throws ArrayTypeMismatchException. The check also costs something on stores of reference types.\n\nIt exists for historical reasons. In new APIs I accept IReadOnlyList<T> or ReadOnlySpan<T> for read access, which keeps the safety at compile time. Sealed element types let the JIT skip some checks.",
+            "keyPoints": [
+                "Unsafe writes fail at run time",
+                "Store checks cost",
+                "Prefer read-only interfaces or spans"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.1.4.1.2"
+            ]
+        },
+        {
+            "id": "10-iq-21",
+            "topicId": "10.2.1",
+            "question": "How do .NET generics differ from Java's?",
+            "answer": "They are reified: type arguments exist at run time, value types get specialised code without boxing, and reference types share code with a dictionary lookup where needed. Java erases to Object or the bound.\n\nThat is why typeof(T) and new T[n] work.",
+            "keyPoints": [
+                "Reified",
+                "Specialisation",
+                "Shared reference code",
+                "No boxing"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.2.1.1.1"
+            ]
+        },
+        {
+            "id": "10-iq-22",
+            "topicId": "10.2.1",
+            "question": "Why is a generic static class a good cache?",
+            "answer": "Each closed type has its own static fields, initialised once and thread-safely. Reading it needs no hashing or locking.\n\nThe entries live as long as the type's load context, so it cannot be cleared.",
+            "keyPoints": [
+                "Per closed type",
+                "Thread-safe init",
+                "No lookup",
+                "Never evicted"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.2.1.1.1"
+            ]
+        },
+        {
+            "id": "10-iq-23",
+            "topicId": "10.2.1",
+            "question": "What are static abstract members for?",
+            "answer": "They let generic code call operators and factories on the type parameter, which enables generic math and parsing without reflection or instances.\n\nThe target is fixed at compile time per type argument.",
+            "keyPoints": [
+                "Generic math",
+                "Factories",
+                "No instance",
+                "IParsable"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.2.1.1.2"
+            ]
+        },
+        {
+            "id": "10-iq-24",
+            "topicId": "10.2.1",
+            "question": "What helps the JIT devirtualise a call?",
+            "answer": "Knowing the exact type: sealed classes, struct type arguments, local allocations, and dynamic PGO for the common case.\n\nI only restructure for it with a benchmark in hand.",
+            "keyPoints": [
+                "Exact type",
+                "Sealed",
+                "Constrained generics",
+                "Dynamic PGO"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.2.1.1.2"
+            ]
+        },
+        {
+            "id": "10-iq-25",
+            "topicId": "10.2.1",
+            "question": "What are the costs of heavy generic use?",
+            "answer": "Code size and JIT time grow with value type combinations, and shared code can pay for dictionary lookups. Under AOT it affects binary size and unseen combinations can fail.\n\nI check size and startup when generic layers nest deeply.",
+            "keyPoints": [
+                "Code bloat",
+                "JIT time",
+                "Dictionary lookups",
+                "AOT limits"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "10.2.1.1.1"
+            ]
+        },
+        {
+            "id": "10-iq-26",
+            "topicId": "10.2.1",
+            "question": "How can reference-type instantiations share code and still behave differently?",
+            "answer": "Metadata and runtime dictionaries preserve instantiation identity and operations while compatible code can share a machine-code body.",
+            "keyPoints": [
+                "Code sharing",
+                "Runtime type identity",
+                "Per-type statics"
+            ],
+            "followUps": [
+                {
+                    "question": "When does representation require specialization?",
+                    "answer": "Value-type size, layout or operations often need a specialized path per constructed type."
+                }
+            ],
+            "relatedIds": [
+                "10.2.1.2.1"
+            ]
+        }
+    ],
+    "sources": [
+        {
+            "name": "Generics in the runtime",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/generics/generics-in-the-run-time",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Constraints",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/generics/constraints-on-type-parameters",
+            "license": "Reference only"
+        },
+        {
+            "name": "Dictionary<TKey,TValue> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.dictionary-2",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Object.GetHashCode method (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.object.gethashcode",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "List<T> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.list-1",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Selecting a collection class",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/collections/selecting-a-collection-class",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "OrderedDictionary<TKey,TValue> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.ordereddictionary-2",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Covariance and contravariance in generics",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/generics/covariance-and-contravariance",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Generics in .NET",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/generics/",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Generic math",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/generics/math",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Static abstract interface members",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/interface-implementation/static-virtual-interface-members",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "ReadOnlyCollection<T> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.objectmodel.readonlycollection-1",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Collection expressions (C# language reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/collection-expressions",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Iterators (C#)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/building-software/iterators",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "PriorityQueue<TElement,TPriority> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.priorityqueue-2",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Work with syntax",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/roslyn-sdk/work-with-syntax",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Work with semantics",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/roslyn-sdk/work-with-semantics",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Incremental generators",
+            "url": "https://github.com/dotnet/roslyn/blob/main/docs/features/incremental-generators.md",
+            "license": "MIT"
+        },
+        {
+            "name": "Incremental generators cookbook",
+            "url": "https://github.com/dotnet/roslyn/blob/main/docs/features/incremental-generators.cookbook.md",
+            "license": "MIT"
+        },
+        {
+            "name": "Source generators overview",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/roslyn-sdk/source-generators-overview",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Write your first analyzer and code fix",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/roslyn-sdk/tutorials/how-to-write-csharp-analyzer-code-fix",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Code analysis configuration files",
+            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/configuration-files",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Expression trees",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/expression-trees/",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Expression tree restrictions",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/compiler-messages/expression-tree-restrictions",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Build expression trees",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/expression-trees/expression-trees-building",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Translate expression trees",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/expression-trees/expression-trees-translating",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "ExpressionVisitor class",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.linq.expressions.expressionvisitor",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Expression<TDelegate>.Compile",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.linq.expressions.expression-1.compile",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Native AOT deployment",
+            "url": "https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Iterators",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/iterators",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Deferred execution and lazy evaluation",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/linq/deferred-execution-lazy-evaluation",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "TryGetNonEnumeratedCount",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.linq.enumerable.trygetnonenumeratedcount",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Performance improvements in .NET 10",
+            "url": "https://devblogs.microsoft.com/dotnet/performance-improvements-in-net-10/",
+            "license": "© Microsoft"
+        },
+        {
+            "name": "IQueryable<T>",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.linq.iqueryable-1",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Query based on run-time state",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/linq/how-to-build-dynamic-queries",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Client vs. server evaluation",
+            "url": "https://learn.microsoft.com/en-us/ef/core/querying/client-eval",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Collations and case sensitivity",
+            "url": "https://learn.microsoft.com/en-us/ef/core/miscellaneous/collations-and-case-sensitivity",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Shared generics design",
+            "url": "https://github.com/dotnet/runtime/blob/main/docs/design/coreclr/botr/shared-generics.md",
+            "license": "MIT"
+        },
+        {
+            "name": "Performance improvements in .NET 11",
+            "url": "https://devblogs.microsoft.com/dotnet/performance-improvements-in-net-11/",
+            "license": "© Microsoft"
+        }
+    ]
+}

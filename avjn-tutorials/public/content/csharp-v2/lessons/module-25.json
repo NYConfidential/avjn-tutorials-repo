@@ -1,0 +1,484 @@
+{
+    "id": "25",
+    "level": "module",
+    "title": "Roslyn and Metaprogramming",
+    "parentId": null,
+    "introduction": "Use Roslyn to inspect code and build compiler-integrated tools. Distinguish syntax from semantics, compose incremental generators and verify diagnostics and code fixes.",
+    "children": [
+        {
+            "id": "25.1",
+            "level": "lesson",
+            "title": "Source Generators and Analyzers",
+            "goal": "Write code that inspects and writes code at build time.",
+            "parentId": "25",
+            "introduction": "Write code that inspects and writes code at build time. The lesson covers roslyn Basics, source Generators, and Analyzers.",
+            "children": [
+                {
+                    "id": "25.1.1",
+                    "level": "topic",
+                    "title": "Roslyn Basics",
+                    "parentId": "25.1",
+                    "introduction": "Roslyn, the C# compiler, is also a library. Work through syntax Trees and Symbols.",
+                    "children": [
+                        {
+                            "id": "25.1.1.1",
+                            "level": "section",
+                            "title": "The Compiler Model",
+                            "parentId": "25.1.1",
+                            "children": [
+                                {
+                                    "id": "25.1.1.1.1",
+                                    "level": "subsection",
+                                    "title": "Syntax Trees and Symbols",
+                                    "parentId": "25.1.1.1",
+                                    "explanation": "**Roslyn**, the C# compiler, is also a library. It turns source text into a pipeline of objects that you can query:\n\n1. **Parsing** produces syntax trees.\n2. **Declaration and binding** produce symbols.\n3. **Emit** produces IL.\n\nAnalyzers, source generators, IDE refactorings and code fixes all sit on top of the same objects the compiler itself uses.\n\nA **syntax tree** is a faithful picture of the text. It is made of:\n\n- **nodes**: declarations, statements, expressions\n- **tokens**: keywords, identifiers, punctuation\n- **trivia**: whitespace, comments, directives\n\nNothing is thrown away, so ToFullString() on the root gives back the original file byte for byte.\n\nTrees are also **immutable**: \"changing\" a node with ReplaceNode or a With... method builds a new tree that shares the untouched parts with the old one. That is what lets an IDE keep many versions of a file cheaply and read them from several threads without locks.\n\nThe tree does not know what anything means. In x.Length, the parser cannot tell whether x is a local, a type or a namespace.\n\nFor that you need a **Compilation** (all the trees plus the references) and its **SemanticModel** for one tree. The model returns **symbols** (INamedTypeSymbol, IMethodSymbol, IPropertySymbol) and type information.\n\nSymbols represent the declared entity wherever it came from, source or a referenced DLL.\n\nThe trade-off is **cost**. Walking syntax is cheap; binding is not, and a semantic model caches a lot of memory. Good tools filter on syntax first and ask semantic questions only for the few nodes that survive.\n\nCompare symbols with **SymbolEqualityComparer.Default**, never with == or by name, because two types named Task in different namespaces or assemblies are different symbols.\n\nA real case: a team writes a check that bans DateTime.Now. A text search flags comments and strings, and misses using Clock = System.DateTime;. The symbol answers correctly, because the alias resolves to the same type.",
+                                    "declarations": [
+                                        {
+                                            "type": "SyntaxTree",
+                                            "namespace": "Microsoft.CodeAnalysis",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ISymbol",
+                                            "namespace": "Microsoft.CodeAnalysis",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "DateTime",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "The tree and the semantic model",
+                                            "language": "csharp",
+                                            "code": "#:package Microsoft.CodeAnalysis.CSharp@5.13.0\nusing Microsoft.CodeAnalysis;\nusing Microsoft.CodeAnalysis.CSharp;\nusing Microsoft.CodeAnalysis.CSharp.Syntax;\n\nvar tree = CSharpSyntaxTree.ParseText(\"class C { int Twice(int x) => x * 2; }\");\nvar core = MetadataReference.CreateFromFile(typeof(object).Assembly.Location);\nvar compilation = CSharpCompilation.Create(\"demo\", [tree], [core]);\nvar model = compilation.GetSemanticModel(tree);\n\nvar method = tree.GetRoot()\n    .DescendantNodes()\n    .OfType<MethodDeclarationSyntax>()\n    .Single();\n// The tree knows only what was typed.\nConsole.WriteLine(method.ReturnType); // Output 1: int\n// The semantic model knows what it means.\nIMethodSymbol symbol = model.GetDeclaredSymbol(method)!;\nConsole.WriteLine(\n    symbol.ReturnType.ToDisplayString(\n        SymbolDisplayFormat.CSharpErrorMessageFormat\n    )\n); // Output 2: int\nConsole.WriteLine(symbol.ReturnType.SpecialType); // Output 3: System_Int32\nConsole.WriteLine(symbol.ContainingType.Name); // Output 4: C",
+                                            "expectedOutput": "int\nint\nSystem_Int32\nC",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Editing an immutable tree",
+                                            "language": "csharp",
+                                            "code": "#:package Microsoft.CodeAnalysis.CSharp@5.13.0\nusing Microsoft.CodeAnalysis;\nusing Microsoft.CodeAnalysis.CSharp;\nusing Microsoft.CodeAnalysis.CSharp.Syntax;\n\nvar tree = CSharpSyntaxTree.ParseText(\"var total = 1 + 2; // sum\");\nvar root = tree.GetRoot();\nvar literal = root.DescendantNodes().OfType<LiteralExpressionSyntax>().First();\nvar changed = root.ReplaceNode(\n    literal,\n    SyntaxFactory.ParseExpression(\"40\").WithTriviaFrom(literal)\n);\n\n// Trees are immutable: the original is untouched.\nConsole.WriteLine(root.ToFullString()); // Output 1: var total = 1 + 2; // sum\n// Spaces and comments survive as trivia.\nConsole.WriteLine(changed.ToFullString()); // Output 2: var total = 40 + 2; // sum",
+                                            "expectedOutput": "var total = 1 + 2; // sum\nvar total = 40 + 2; // sum",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Matching by identifier text instead of by symbol, which breaks on aliases, using static and same-named types.",
+                                        "Expecting ReplaceNode to modify the tree. It returns a new root; the old one is unchanged.",
+                                        "Asking the semantic model about every node in a file, which makes a build or the IDE noticeably slow."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Parse a class with two methods and print the name and return type symbol of each, using the semantic model.",
+                                        "starterCode": "using Microsoft.CodeAnalysis.CSharp;\n\nvar tree = CSharpSyntaxTree.ParseText(\n    \"class C { int A() => 1; string B() => \\\"\\\"; }\"\n);\n// Build a compilation, then query the model.",
+                                        "hints": [
+                                            "Filter DescendantNodes() to MethodDeclarationSyntax.",
+                                            "GetDeclaredSymbol returns an IMethodSymbol."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Work with syntax",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/roslyn-sdk/work-with-syntax",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Work with semantics",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/roslyn-sdk/work-with-semantics",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "25.1.2",
+                    "level": "topic",
+                    "title": "Source Generators",
+                    "parentId": "25.1",
+                    "introduction": "Use an incremental generator when the output can be derived from stable inputs. Work through writing a Generator and incremental compiler pipelines and verification.",
+                    "children": [
+                        {
+                            "id": "25.1.2.1",
+                            "level": "section",
+                            "title": "Incremental Generators",
+                            "parentId": "25.1.2",
+                            "children": [
+                                {
+                                    "id": "25.1.2.1.1",
+                                    "level": "subsection",
+                                    "title": "Writing a Generator",
+                                    "parentId": "25.1.2.1",
+                                    "explanation": "A **source generator** is a component that runs inside the compiler, reads your compilation and adds new C# files to it.\n\nIt can **only add**: it cannot rewrite or delete the code you wrote. That restriction is deliberate. It keeps your source meaning what it says, and it lets several generators run without fighting over the same text.\n\nThe usual partner is **partial**: you declare public partial class Order and the generator supplies the other part.\n\nWhy bother, when reflection can do the same at run time? Generated code is ordinary code:\n\n- It has no startup scanning cost.\n- It works with trimming and Native AOT.\n- Mistakes show up as build errors.\n- You can step through it.\n\nThe price is build complexity and a harder authoring model.\n\nWrite **IIncrementalGenerator**, not the older ISourceGenerator, which is deprecated because it regenerated everything on every keystroke.\n\nInitialize runs once and does not generate anything itself. It describes a **pipeline**:\n\n- **inputs**: syntax, the compilation, additional files, analyzer options\n- **transforms**: Select, Where, Combine and Collect\n- **outputs**\n\nThe host runs the pipeline later, as often as needed.\n\nFor attribute-driven generators use **ForAttributeWithMetadataName**. It indexes attribute usage, so your predicate sees only candidate nodes and it is far cheaper than a hand-written CreateSyntaxProvider filter.\n\nShip the attribute itself with RegisterPostInitializationOutput, so user code compiles against it before your pipeline runs.\n\nReport problems (a missing partial, an unsupported type) with **diagnostics** instead of throwing. An exception disables the generator for that build, and the user sees only a vague warning plus a pile of missing-member errors.\n\nPackaging matters. The generator assembly targets **netstandard2.0**, because it must load into Visual Studio as well as the .NET SDK, and it is referenced with OutputItemType=\"Analyzer\".\n\nThe example below hosts a generator in a console app only to show the moving parts.",
+                                    "declarations": [
+                                        {
+                                            "type": "IIncrementalGenerator",
+                                            "namespace": "Microsoft.CodeAnalysis",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "IncrementalGeneratorInitializationContext",
+                                            "namespace": "Microsoft.CodeAnalysis",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "A minimal attribute-driven generator",
+                                            "language": "csharp",
+                                            "code": "#:package Microsoft.CodeAnalysis.CSharp@5.13.0\nusing Microsoft.CodeAnalysis;\nusing Microsoft.CodeAnalysis.CSharp;\nusing Microsoft.CodeAnalysis.CSharp.Syntax;\n\n[Generator]\npublic sealed class DescribeGenerator : IIncrementalGenerator\n{\n    public void Initialize(IncrementalGeneratorInitializationContext context)\n    {\n        // The marker attribute ships with the generator.\n        context.RegisterPostInitializationOutput(static ctx =>\n            ctx.AddSource(\n                \"DescribeAttribute.g.cs\",\n                \"internal sealed class DescribeAttribute : System.Attribute { }\"\n            )\n        );\n\n        // Extract a small value with equality, not a symbol or a node.\n        var names = context.SyntaxProvider.ForAttributeWithMetadataName(\n            \"DescribeAttribute\",\n            static (node, _) => node is ClassDeclarationSyntax,\n            static (ctx, _) => ctx.TargetSymbol.Name\n        );\n\n        context.RegisterSourceOutput(names, static (spc, name) =>\n            spc.AddSource(\n                $\"{name}.g.cs\",\n                $$\"\"\"public partial class {{name}} { public static string Describe() => \"{{name}}\"; }\"\"\"\n            )\n        );\n    }\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var code = \"\"\"\n            [Describe]\n            public partial class Order { }\n            \"\"\";\n        var compilation = CSharpCompilation.Create(\n            \"demo\",\n            [CSharpSyntaxTree.ParseText(code)],\n            [\n                MetadataReference.CreateFromFile(\n                    typeof(object).Assembly.Location\n                ),\n            ],\n            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)\n        );\n\n        var driver = CSharpGeneratorDriver.Create(new DescribeGenerator());\n        var result = driver.RunGenerators(compilation).GetRunResult();\n        foreach (var generated in result.Results[0].GeneratedSources)\n        {\n            Console.WriteLine(generated.HintName); // Output 1: DescribeAttribute.g.cs, then Order.g.cs\n        }\n    }\n}",
+                                            "expectedOutput": "DescribeAttribute.g.cs\nOrder.g.cs",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Referencing a generator project",
+                                            "language": "xml",
+                                            "code": "<ItemGroup>\n  <!-- Runs in the compiler; not copied to the output. -->\n  <ProjectReference\n    Include=\"../Describe.Generator/Describe.Generator.csproj\"\n    OutputItemType=\"Analyzer\"\n    ReferenceOutputAssembly=\"false\" />\n</ItemGroup>",
+                                            "runnable": false
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Targeting net10.0 or net11.0: the generator may load in one host and fail silently in another.",
+                                        "Forgetting partial on the target type and producing a confusing duplicate-type error instead of your own diagnostic.",
+                                        "Emitting type names without global::, so a user namespace with the same name hijacks them."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Extend the generator so that the output goes in the same namespace as the annotated class.",
+                                        "starterCode": "// In the transform, also capture the namespace:\n// ctx.TargetSymbol.ContainingNamespace",
+                                        "hints": [
+                                            "Return a record with the name and the namespace.",
+                                            "Check IsGlobalNamespace before writing a namespace line."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Incremental generators",
+                                            "url": "https://github.com/dotnet/roslyn/blob/main/docs/features/incremental-generators.md",
+                                            "license": "MIT"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "25.1.2.1.2",
+                                    "level": "subsection",
+                                    "title": "Caching and Performance",
+                                    "parentId": "25.1.2.1",
+                                    "explanation": "A generator runs in the IDE while you type, so its speed is your editor's speed.\n\nThe incremental pipeline helps only if its values can be compared. After each step the driver compares the new output with the previous one; when they are equal, it stops there and reuses everything downstream.\n\nThat makes **equality** the heart of generator design. Extract a small model as early as possible, usually a record of strings, booleans and other records, and let the rest of the pipeline see only that.\n\nNever put these in the model:\n\n- a SyntaxNode\n- a SemanticModel\n- a Compilation\n- an ISymbol\n\nThey do not compare equal across edits, and holding them keeps old compilations alive in memory, which shows up as an IDE using gigabytes.\n\nRecords are not enough on their own. An array, List<T> or ImmutableArray<T> member compares **by reference**, so a record that holds one is never equal to a freshly built copy. Wrap collections in a type that implements sequence equality, or pass a comparer with WithComparer.\n\n**Locations** are another trap: a Location changes when you add a line above it, so store the file path and span as values if you need them for diagnostics.\n\nCombine with **CompilationProvider** is the most common mistake. The compilation changes on every edit, so everything after the combine reruns. Select the one fact you need from it first, such as whether a type exists or the assembly name, and combine with that.\n\nCheck it, do not assume it:\n\n1. Give steps names with WithTrackingName.\n2. Create the driver with trackIncrementalGeneratorSteps: true.\n3. Run twice with an unrelated edit in between.\n4. Assert that the output reasons are Cached or Unchanged.\n\n- **Unchanged** means the step ran again and produced an equal value, so work after it was skipped.\n- **Cached** means the step did not run at all.\n- A **Modified** after an unrelated edit is a cache bug.",
+                                    "declarations": [
+                                        {
+                                            "type": "List<T>",
+                                            "namespace": "System.Collections.Generic",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ImmutableArray<T>",
+                                            "namespace": "System.Collections.Immutable",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "ISymbol",
+                                            "namespace": "Microsoft.CodeAnalysis",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Proving a step is cached",
+                                            "language": "csharp",
+                                            "code": "#:package Microsoft.CodeAnalysis.CSharp@5.13.0\nusing Microsoft.CodeAnalysis;\nusing Microsoft.CodeAnalysis.CSharp;\nusing Microsoft.CodeAnalysis.CSharp.Syntax;\n\n[Generator]\npublic sealed class NameGenerator : IIncrementalGenerator\n{\n    public void Initialize(IncrementalGeneratorInitializationContext context)\n    {\n        var names = context\n            .SyntaxProvider.CreateSyntaxProvider(\n                static (node, _) => node is ClassDeclarationSyntax,\n                static (ctx, _) =>\n                    ((ClassDeclarationSyntax)ctx.Node).Identifier.Text\n            )\n            .WithTrackingName(\"Names\");\n\n        context.RegisterSourceOutput(names, static (spc, name) =>\n            spc.AddSource($\"{name}.g.cs\", $\"// {name}\")\n        );\n    }\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var options = new CSharpCompilationOptions(\n            OutputKind.DynamicallyLinkedLibrary\n        );\n        var core = MetadataReference.CreateFromFile(\n            typeof(object).Assembly.Location\n        );\n        var compilation = CSharpCompilation.Create(\n            \"demo\",\n            [CSharpSyntaxTree.ParseText(\"class Order { }\")],\n            [core],\n            options\n        );\n\n        GeneratorDriver driver = CSharpGeneratorDriver.Create(\n            [new NameGenerator().AsSourceGenerator()],\n            driverOptions: new GeneratorDriverOptions(\n                default,\n                trackIncrementalGeneratorSteps: true\n            )\n        );\n        driver = driver.RunGenerators(compilation);\n\n        // An unrelated edit: a new file with no class in it.\n        var edited = compilation.AddSyntaxTrees(\n            CSharpSyntaxTree.ParseText(\"// note\")\n        );\n        driver = driver.RunGenerators(edited);\n\n        var steps = driver.GetRunResult().Results[0].TrackedSteps[\"Names\"];\n        Console.WriteLine(\n            string.Join(\n                \", \",\n                steps.SelectMany(s => s.Outputs).Select(o => o.Reason)\n            )\n        ); // Output 1: Unchanged\n    }\n}",
+                                            "expectedOutput": "Unchanged",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Why a record with an array misses",
+                                            "language": "csharp",
+                                            "code": "record Model(string Name, string[] Properties);\n\nclass Program\n{\n    static void Main()\n    {\n        var first = new Model(\"Order\", new[] { \"Id\", \"Total\" });\n        var second = new Model(\"Order\", new[] { \"Id\", \"Total\" });\n        // The array member compares by reference, so the cache misses.\n        Console.WriteLine(first == second); // Output 1: False\n        Console.WriteLine(first.Properties.SequenceEqual(second.Properties)); // Output 2: True\n    }\n}",
+                                            "expectedOutput": "False\nTrue",
+                                            "runnable": true
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Putting an ISymbol in the model: caching never hits and old compilations stay in memory.",
+                                        "Combining with the whole CompilationProvider, which reruns the output step on every keystroke.",
+                                        "Using ImmutableArray<T> in a record and assuming record equality compares the elements."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write an EquatableArray<T> record struct that compares element by element and use it in a model.",
+                                        "starterCode": "readonly record struct EquatableArray<T>(T[] Items)\n{\n    // Add Equals and GetHashCode.\n}",
+                                        "hints": [
+                                            "SequenceEqual does the comparison.",
+                                            "Combine element hashes with HashCode."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Incremental generators cookbook",
+                                            "url": "https://github.com/dotnet/roslyn/blob/main/docs/features/incremental-generators.cookbook.md",
+                                            "license": "MIT"
+                                        },
+                                        {
+                                            "name": "Incremental generators",
+                                            "url": "https://github.com/dotnet/roslyn/blob/main/docs/features/incremental-generators.md",
+                                            "license": "MIT"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "25.1.2.2",
+                            "level": "section",
+                            "title": "Using Output",
+                            "parentId": "25.1.2",
+                            "children": [
+                                {
+                                    "id": "25.1.2.2.1",
+                                    "level": "subsection",
+                                    "title": "Testing and Debugging Generators",
+                                    "parentId": "25.1.2.2",
+                                    "explanation": "A generator is a function from a compilation to source text, so it can be tested like one:\n\n1. Build a small CSharpCompilation from a test snippet.\n2. Run it through **CSharpGeneratorDriver**.\n3. Inspect the results.\n\nThe most valuable assertion is not about text: it is that the updated compilation has **no errors**. RunGeneratorsAndUpdateCompilation gives you that compilation, plus the diagnostics the generator itself reported.\n\nThen add a few exact-output tests. **Snapshot** tools such as Verify, or the Microsoft.CodeAnalysis.Testing packages, compare generated files with approved copies.\n\nFull snapshots catch accidental changes but become noisy when the template changes, so keep them few. Make most tests about behaviour: compile the output, load it, and call the generated member.\n\nTest the unhappy paths too:\n\n- a class that is not partial\n- a nested or generic type\n- a type in the global namespace\n- a keyword used as a name (@class)\n- two types with the same name in different namespaces\n\nThe last one catches duplicate **hint names**, which make AddSource throw. Also test incrementality, as the previous subsection describes.\n\nDebugging is unusual because the code runs inside the compiler process.\n\n- The easiest route is the test itself: set a breakpoint and debug the test, which hosts the driver in your own process.\n- To debug a real build, set IsRoslynComponent on the generator project and use the Visual Studio \"Roslyn Component\" debug profile.\n- As a last resort, System.Diagnostics.Debugger.Launch() works, but remove it before committing.\n\nThe build server caches analyzer assemblies, so after changing a generator run dotnet build-server shutdown if the old behaviour persists.\n\nTo see what was generated, set **EmitCompilerGeneratedFiles** to true. The files are written under obj/. They are for reading only: if you also include them in compilation, every type is defined twice.\n\nIn CI, treat the generator like any other library. Run its tests against the oldest SDK you support as well as the newest, since a generator built against a newer Roslyn package will not load in an older compiler and the only symptom is missing members.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Asserting that the result compiles",
+                                            "language": "csharp",
+                                            "code": "#:package Microsoft.CodeAnalysis.CSharp@5.13.0\nusing Microsoft.CodeAnalysis;\nusing Microsoft.CodeAnalysis.CSharp;\n\n[Generator]\npublic sealed class HelloGenerator : IIncrementalGenerator\n{\n    public void Initialize(IncrementalGeneratorInitializationContext context) =>\n        context.RegisterPostInitializationOutput(static ctx =>\n            ctx.AddSource(\n                \"Order.g.cs\",\n                \"public partial class Order { public int Id => 1; }\"\n            )\n        );\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var core = MetadataReference.CreateFromFile(\n            typeof(object).Assembly.Location\n        );\n        var runtime = MetadataReference.CreateFromFile(\n            Path.Combine(\n                Path.GetDirectoryName(typeof(object).Assembly.Location)!,\n                \"System.Runtime.dll\"\n            )\n        );\n        var compilation = CSharpCompilation.Create(\n            \"demo\",\n            [CSharpSyntaxTree.ParseText(\"public partial class Order { }\")],\n            [core, runtime],\n            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)\n        );\n\n        GeneratorDriver driver = CSharpGeneratorDriver.Create(\n            new HelloGenerator()\n        );\n        driver.RunGeneratorsAndUpdateCompilation(\n            compilation,\n            out var output,\n            out var diagnostics\n        );\n\n        // Check both: the generator's own diagnostics and the compiled result.\n        Console.WriteLine(diagnostics.Length); // Output 1: 0\n        var errors = output\n            .GetDiagnostics()\n            .Count(d => d.Severity == DiagnosticSeverity.Error);\n        Console.WriteLine(errors); // Output 2: 0\n        Console.WriteLine(output.SyntaxTrees.Count()); // Output 3: 2\n    }\n}",
+                                            "expectedOutput": "0\n0\n2",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Writing generated files to disk",
+                                            "language": "xml",
+                                            "code": "<PropertyGroup>\n  <!-- Writes generator output under obj/ so you can read it. -->\n  <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>\n</PropertyGroup>",
+                                            "runnable": false
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Testing only the generated text, so output that does not compile still passes.",
+                                        "Debugging against a stale generator held by the build server and concluding the fix did not work.",
+                                        "Using only the class name as the hint name, which throws when two namespaces declare it."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write a test harness method that runs a generator on a snippet and returns any compile errors.",
+                                        "starterCode": "static string[] Errors(string source, IIncrementalGenerator generator)\n{\n    // Build a compilation, run the driver, return error messages.\n    return [];\n}",
+                                        "hints": [
+                                            "Use RunGeneratorsAndUpdateCompilation.",
+                                            "Filter diagnostics to DiagnosticSeverity.Error."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Incremental generators cookbook",
+                                            "url": "https://github.com/dotnet/roslyn/blob/main/docs/features/incremental-generators.cookbook.md",
+                                            "license": "MIT"
+                                        },
+                                        {
+                                            "name": "Source generators overview",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/roslyn-sdk/source-generators-overview",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "declarations": [
+                                        {
+                                            "type": "Debugger",
+                                            "namespace": "System.Diagnostics",
+                                            "language": "csharp"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "25.1.2.3",
+                            "title": "Incremental compiler pipelines and verification",
+                            "level": "section",
+                            "parentId": "25.1.2",
+                            "children": [
+                                {
+                                    "id": "25.1.2.3.1",
+                                    "title": "Incremental compiler pipelines and verification",
+                                    "level": "subsection",
+                                    "parentId": "25.1.2.3",
+                                    "explanation": "Use an incremental generator when the output can be derived from stable inputs. Filter syntax cheaply, bind symbols only for candidates, then project into small equatable values with the information code generation needs. Combining every candidate with the full compilation can invalidate work on unrelated edits. Avoid retaining SemanticModel and other compilation objects in long-lived caches. Generated sources add new declarations; a generator does not rewrite the user's input tree.\n\nAn analyzer reports diagnostics against syntax or operations using semantic information where necessary. A code fix is a separate workspace action; it should preserve trivia and avoid changing semantics unrelated to the diagnostic. Verify generated code with compilation and diagnostic assertions, plus an incremental test that changes an irrelevant file and inspects tracked reasons. Use a pinned Roslyn package and treat timing in the IDE separately from clean builds.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Incremental compiler pipelines and verification",
+                                            "language": "csharp",
+                                            "code": "using Microsoft.CodeAnalysis;\nusing Microsoft.CodeAnalysis.Text;\nusing System.Text;\n\n[Generator]\npublic sealed class BuildStamp : IIncrementalGenerator\n{\n    public void Initialize(IncrementalGeneratorInitializationContext context)\n    {\n        context.RegisterPostInitializationOutput(output =>\n            output.AddSource(\"BuildStamp.g.cs\", SourceText.From(\n                \"internal static class BuildStamp { internal const string Value = \\\"course\\\"; }\",\n                Encoding.UTF8)));\n    }\n}",
+                                            "expectedOutput": "Requires a generator class library with Microsoft.CodeAnalysis.CSharp. A consuming compilation gets BuildStamp.Value equal to course."
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Do not introduce a nondeterministic timestamp into generated output unless inputs and reproducibility policy explicitly require it."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Compile the generated source through GeneratorDriver, assert the symbol, then add unrelated source and verify the output is unchanged.",
+                                        "starterCode": "",
+                                        "hints": []
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Incremental generator design",
+                                            "url": "https://github.com/dotnet/roslyn/blob/main/docs/features/incremental-generators.md",
+                                            "license": "Reference only"
+                                        },
+                                        {
+                                            "name": "Roslyn SDK",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/roslyn-sdk/",
+                                            "license": "Reference only"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "25.1.3",
+                    "level": "topic",
+                    "title": "Analyzers",
+                    "parentId": "25.1",
+                    "introduction": "An analyzer is a compiler plug-in that reports diagnostics. Work through writing an Analyzer and code Fixes.",
+                    "children": [
+                        {
+                            "id": "25.1.3.1",
+                            "level": "section",
+                            "title": "Rules of Your Own",
+                            "parentId": "25.1.3",
+                            "children": [
+                                {
+                                    "id": "25.1.3.1.1",
+                                    "level": "subsection",
+                                    "title": "Writing an Analyzer",
+                                    "parentId": "25.1.3.1",
+                                    "explanation": "An **analyzer** is a compiler plug-in that reports diagnostics. It never produces code.\n\n- A generator answers \"what code is missing?\".\n- An analyzer answers \"what code is wrong?\", with a squiggle in the editor and a warning or error in CI.\n\nThat makes it the right tool for rules a reviewer keeps repeating: no DateTime.Now, no .Result in request code, every handler must pass its CancellationToken.\n\nTo write one:\n\n1. Declare a **DiagnosticDescriptor** (ID, title, message, category, default severity).\n2. List it in SupportedDiagnostics.\n3. Register callbacks in Initialize.\n\nChoose the narrowest callback that answers the question:\n\n- **RegisterSyntaxNodeAction** fits rules about how code is written.\n- **RegisterOperationAction** works on the language-neutral operation tree, after binding, so DateTime.Now, Now under using static and an aliased type all look the same.\n- **RegisterSymbolAction** fits naming and API-shape rules.\n- **RegisterCompilationStartAction** looks up the types you care about once, and can register nothing when the library is not referenced.\n\nTwo lines belong in almost every analyzer:\n\n- **EnableConcurrentExecution()** lets the host run callbacks in parallel, which means the analyzer must not keep mutable state in fields.\n- **ConfigureGeneratedCodeAnalysis** says whether generated files are checked; usually they should not be, because the user cannot fix them.\n\n**Severity is policy**, so leave it configurable. Consumers change it in .editorconfig with dotnet_diagnostic.APP001.severity = error, and TreatWarningsAsErrors can turn your warning into a broken build.\n\nA rule with false positives gets suppressed everywhere, and then it protects nothing. Before writing one, check whether a built-in CA rule or BannedApiAnalyzers already covers it.\n\nTest analyzers in **both directions**: sources that must report, and near misses that must stay silent. Markup such as [|...|] in the testing packages marks the expected span, so a test also proves that the squiggle lands where the user needs it.\n\nThen run the rule over a large real solution before release. That shows both false positives and speed. dotnet build -p:ReportAnalyzer=true with detailed verbosity reports how long each analyzer took, which is the first thing to check when builds slow down after adding rules.",
+                                    "declarations": [
+                                        {
+                                            "type": "DiagnosticAnalyzer",
+                                            "namespace": "Microsoft.CodeAnalysis.Diagnostics",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "DateTime",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "Task<TResult>",
+                                            "namespace": "System.Threading.Tasks",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Banning DateTime.Now by symbol",
+                                            "language": "csharp",
+                                            "code": "#:package Microsoft.CodeAnalysis.CSharp@5.13.0\nusing System.Collections.Immutable;\nusing Microsoft.CodeAnalysis;\nusing Microsoft.CodeAnalysis.CSharp;\nusing Microsoft.CodeAnalysis.Diagnostics;\nusing Microsoft.CodeAnalysis.Operations;\n\n[DiagnosticAnalyzer(LanguageNames.CSharp)]\npublic sealed class NoLocalNowAnalyzer : DiagnosticAnalyzer\n{\n    private static readonly DiagnosticDescriptor Rule = new(\n        \"APP001\",\n        \"Avoid DateTime.Now\",\n        \"Use TimeProvider instead of DateTime.Now\",\n        \"Reliability\",\n        DiagnosticSeverity.Warning,\n        isEnabledByDefault: true\n    );\n\n    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>\n        [Rule];\n\n    public override void Initialize(AnalysisContext context)\n    {\n        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);\n        context.EnableConcurrentExecution();\n        context.RegisterCompilationStartAction(start =>\n        {\n            // Resolve the type once per compilation.\n            var dateTime = start.Compilation.GetTypeByMetadataName(\n                \"System.DateTime\"\n            );\n            start.RegisterOperationAction(\n                ctx =>\n                {\n                    var property = (\n                        (IPropertyReferenceOperation)ctx.Operation\n                    ).Property;\n                    if (\n                        property.Name == \"Now\"\n                        && SymbolEqualityComparer.Default.Equals(\n                            property.ContainingType,\n                            dateTime\n                        )\n                    )\n                    {\n                        ctx.ReportDiagnostic(\n                            Diagnostic.Create(\n                                Rule,\n                                ctx.Operation.Syntax.GetLocation()\n                            )\n                        );\n                    }\n                },\n                OperationKind.PropertyReference\n            );\n        });\n    }\n}\n\nclass Program\n{\n    static async Task Main()\n    {\n        var code = \"\"\"\n            class Job\n            {\n                void Run() { var now = System.DateTime.Now; }\n            }\n            \"\"\";\n        var compilation = CSharpCompilation.Create(\n            \"demo\",\n            [CSharpSyntaxTree.ParseText(code)],\n            [\n                MetadataReference.CreateFromFile(\n                    typeof(object).Assembly.Location\n                ),\n            ],\n            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)\n        );\n\n        var found = await compilation\n            .WithAnalyzers([new NoLocalNowAnalyzer()])\n            .GetAnalyzerDiagnosticsAsync();\n        foreach (var d in found)\n        {\n            var line = d.Location.GetLineSpan().StartLinePosition.Line + 1;\n            Console.WriteLine($\"{d.Id} line {line}\"); // Output 1: APP001 line 3\n        }\n    }\n}",
+                                            "expectedOutput": "APP001 line 3",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Setting severity for a team",
+                                            "language": "text",
+                                            "code": "# .editorconfig\n[*.cs]\ndotnet_diagnostic.APP001.severity = error",
+                                            "runnable": false
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Storing results from one callback in a mutable field while concurrent execution is enabled.",
+                                        "Reporting from a whole-compilation action what a node or operation action could, which delays feedback in the IDE.",
+                                        "Shipping a noisy rule as an error, so teams disable it completely."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Write an analyzer rule that warns on Task.Result.",
+                                        "starterCode": "// Start from NoLocalNowAnalyzer.\n// Which type declares Result?",
+                                        "hints": [
+                                            "Look up System.Threading.Tasks.Task<TResult>.",
+                                            "Compare property.ContainingType.OriginalDefinition."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Write your first analyzer and code fix",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/roslyn-sdk/tutorials/how-to-write-csharp-analyzer-code-fix",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Code analysis configuration files",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/configuration-files",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "25.1.3.1.2",
+                                    "level": "subsection",
+                                    "title": "Code Fixes",
+                                    "parentId": "25.1.3.1",
+                                    "explanation": "A **code fix** is the second half of a rule: the analyzer finds the problem and a **CodeFixProvider** offers to repair it.\n\nThey are separate classes, usually in separate assemblies, because the fix needs the Workspaces APIs, which the command-line compiler does not load. The analyzer must run in every build; the fix only runs in an editor or in dotnet format.\n\nThe provider works like this:\n\n1. It names the diagnostic IDs it handles in FixableDiagnosticIds.\n2. In RegisterCodeFixesAsync it finds the node at the diagnostic's span.\n3. It registers a **CodeAction**.\n\nThe action's delegate is lazy: it runs when the user previews or applies the fix, and returns a new Document or Solution. Nothing is edited in place, which is why the IDE can show a diff first.\n\nBuild the change with DocumentEditor or SyntaxNode replacement, not string concatenation.\n\n- Carry over the original **trivia**, or comments and indentation vanish.\n- Add **Formatter.Annotation** to new nodes so they are formatted to the user's settings.\n- Add **Simplifier.Annotation** so that fully qualified names are shortened where a using allows. Generate fully qualified names and let the simplifier trim them; a short name may not be in scope.\n\nThink about **\"Fix all\"**. Returning WellKnownFixAllProviders.BatchFixer from GetFixAllProvider and giving each action a stable equivalenceKey lets a user apply the fix across a solution.\n\nThe batch fixer computes each fix against the original document and merges the results, so overlapping edits are dropped. Fixes that add members or usings in the same place may need a custom provider.\n\nA fix must **preserve meaning**. Replacing DateTime.Now with a TimeProvider call changes the type from DateTime to DateTimeOffset, so a blind rewrite can break the build or behaviour. Offer only changes you can verify, and test them with before and after sources.\n\nCode fixes are also how a library **migrates its users**. Ship an analyzer that flags the obsolete call and a fix that writes the replacement, and an upgrade across hundreds of files becomes one reviewed pull request.",
+                                    "declarations": [
+                                        {
+                                            "type": "CodeFixProvider",
+                                            "namespace": "Microsoft.CodeAnalysis.CodeFixes",
+                                            "language": "csharp",
+                                            "code": "namespace Microsoft.CodeAnalysis.CodeFixes;\n\npublic abstract class CodeFixProvider\n{\n    protected CodeFixProvider();\n\n    public abstract ImmutableArray<string> FixableDiagnosticIds { get; }\n    public CodeActionRequestPriority RequestPriority { get; }\n\n    public abstract Task RegisterCodeFixesAsync(CodeFixContext context);\n\n    public virtual FixAllProvider? GetFixAllProvider();\n\n    protected virtual CodeActionRequestPriority ComputeRequestPriority();\n}"
+                                        },
+                                        {
+                                            "type": "DateTimeOffset",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        },
+                                        {
+                                            "type": "TimeProvider",
+                                            "namespace": "System",
+                                            "language": "csharp"
+                                        }
+                                    ],
+                                    "codeExamples": [
+                                        {
+                                            "title": "Applying an edit to a document",
+                                            "language": "csharp",
+                                            "code": "#:package Microsoft.CodeAnalysis.CSharp.Workspaces@5.13.0\nusing Microsoft.CodeAnalysis;\nusing Microsoft.CodeAnalysis.CSharp;\nusing Microsoft.CodeAnalysis.CSharp.Syntax;\nusing Microsoft.CodeAnalysis.Editing;\n\nusing var workspace = new AdhocWorkspace();\nvar project = workspace.AddProject(\"demo\", LanguageNames.CSharp);\nvar document = workspace.AddDocument(\n    project.Id,\n    \"Job.cs\",\n    Microsoft.CodeAnalysis.Text.SourceText.From(\n        \"class Job { object T = System.DateTime.Now; }\"\n    )\n);\n\nvar root = (await document.GetSyntaxRootAsync())!;\n// A real provider finds this node from the diagnostic's span.\nvar access = root.DescendantNodes()\n    .OfType<MemberAccessExpressionSyntax>()\n    .First();\n\nvar editor = await DocumentEditor.CreateAsync(document);\neditor.ReplaceNode(\n    access,\n    SyntaxFactory\n        .ParseExpression(\"System.TimeProvider.System.GetLocalNow()\")\n        .WithTriviaFrom(access)\n);\nvar text = await editor.GetChangedDocument().GetTextAsync();\nConsole.WriteLine(text); // Output 1: class Job { object T = System.TimeProvider.System.GetLocalNow(); }",
+                                            "expectedOutput": "class Job { object T = System.TimeProvider.System.GetLocalNow(); }",
+                                            "runnable": false
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Dropping trivia on the replaced node, which deletes comments.",
+                                        "Omitting equivalenceKey, so Fix all cannot group the actions.",
+                                        "Offering a fix that changes the expression's type and leaves code that no longer compiles."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "Change the fix so it emits .DateTime at the end, keeping the original type.",
+                                        "starterCode": "// System.TimeProvider.System.GetLocalNow()\n// returns DateTimeOffset.",
+                                        "hints": [
+                                            "Add a member access to the replacement.",
+                                            "Check the trailing semicolon and trivia survive."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "Write your first analyzer and code fix",
+                                            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/roslyn-sdk/tutorials/how-to-write-csharp-analyzer-code-fix",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

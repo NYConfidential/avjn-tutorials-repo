@@ -1,0 +1,1102 @@
+{
+    "moduleId": "9",
+    "questions": [
+        {
+            "id": "9-iq-1",
+            "topicId": "9.1.1",
+            "question": "What does creating an array cost, and what is in it before you assign anything?",
+            "answer": "An array is a single reference-type object with a fixed length, allocated on the managed heap, with all elements stored contiguously. The runtime zeroes the memory, so elements start at default: 0, false or null. For value types the data sits inline; for reference types only the references do, so new Person[1000] creates no Person objects.\n\nThe cost is the allocation plus zeroing, proportional to size. Arrays of 85,000 bytes or more go on the large object heap, so for large short-lived buffers I would rent from ArrayPool<T> and confirm the gain with a memory profiler or BenchmarkDotNet.",
+            "keyPoints": [
+                "Contiguous, fixed length",
+                "Elements zero-initialised",
+                "Reference types hold only references",
+                "Large object heap and ArrayPool"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.1.1.1.1"
+            ]
+        },
+        {
+            "id": "9-iq-2",
+            "topicId": "9.1.1",
+            "question": "arr[1..^1] looks cheap. What does it actually do, and how does that change for a span?",
+            "answer": "On an array, a range creates a new array and copies the selected elements, so it allocates and later writes do not affect the original. On Span<T> or ReadOnlySpan<T>, and on a string's AsSpan, the same syntax produces a view over the same memory with no copy.\n\nSo in a parsing loop I slice spans, and I only take a range of an array when I really want an independent copy. ^1 counts from the end, and an out-of-bounds range still throws.",
+            "keyPoints": [
+                "Array range copies",
+                "Span slice is a view",
+                "^ counts from the end",
+                "Watch allocations in loops"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.1.1.1.3"
+            ]
+        },
+        {
+            "id": "9-iq-3",
+            "topicId": "9.1.1",
+            "question": "When would you use int[,] rather than int[][]?",
+            "answer": "int[,] is one object holding a rectangle: simple to reason about, one allocation, every row the same length. int[][] is an array of separate row arrays, so rows can differ in length and can be passed around or swapped individually.\n\nJagged arrays are often faster to access in .NET because single-dimensional indexing is better optimised by the JIT, but they cost one allocation per row and may scatter rows in memory. For hot numeric code I often use one flat array indexed as row * width + column, or a span over it, and benchmark.",
+            "keyPoints": [
+                "Rectangular vs rows of different lengths",
+                "One allocation vs many",
+                "JIT optimises single-dimensional arrays",
+                "Flat array alternative"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.1.1.2.1"
+            ]
+        },
+        {
+            "id": "9-iq-4",
+            "topicId": "9.1.1",
+            "question": "A grid is read row by row in one place and column by column in another. Why might the second be much slower?",
+            "answer": "Both int[,] and row-based jagged arrays keep a row's elements next to each other. Reading row by row walks memory sequentially, which the CPU prefetcher handles well. Reading column by column jumps by a row's width each step, so on a large grid it misses the cache again and again.\n\nThe complexity is the same, but the constant can differ several times over. I would swap the loop order, process in blocks, or store a transposed copy if column access dominates, and measure before and after.",
+            "keyPoints": [
+                "Row-major layout",
+                "Cache locality",
+                "Same big-O, different constant",
+                "Reorder loops or block"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.1.1.2.2"
+            ]
+        },
+        {
+            "id": "9-iq-5",
+            "topicId": "9.1.1",
+            "question": "You have a sorted array and need fast lookups and insert positions. What do the built-in methods give you, and what are the traps?",
+            "answer": "Array.BinarySearch is O(log n). If the value is found it returns an index, though not necessarily the first of several equal ones; if not, it returns a negative number whose bitwise complement is the index of the next larger element, which is where you would insert.\n\nThe traps are searching data that is not sorted with the same comparer, which silently gives wrong answers, and assuming -1 means missing. Array.Sort is also not stable, so ties may reorder.",
+            "keyPoints": [
+                "O(log n)",
+                "~result is the insertion point",
+                "Same comparer for sort and search",
+                "Unstable sort"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.1.1.3.1"
+            ]
+        },
+        {
+            "id": "9-iq-6",
+            "topicId": "9.1.2",
+            "question": "Removing many items from a large List<T> has become a hot spot. What would you do?",
+            "answer": "Each Remove or RemoveAt shifts every later element down, so removing k items one at a time is O(n·k). RemoveAll with a predicate makes a single pass and compacts the list in O(n). If order does not matter, I can move the last element into the hole and remove the last, which is O(1).\n\nIf removal by key is frequent, the structure is probably wrong: a Dictionary or HashSet fits better. I would confirm with a profile that the shifting is really the cost.",
+            "keyPoints": [
+                "Remove shifts elements",
+                "RemoveAll is one pass",
+                "Swap with last when order is free",
+                "Consider a different collection"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.1.2.1.1"
+            ]
+        },
+        {
+            "id": "9-iq-7",
+            "topicId": "9.1.2",
+            "question": "How does List<T> grow, and when would you presize it, trim it, or reach for CollectionsMarshal?",
+            "answer": "List<T> wraps an array. When Add finds the array full, it allocates a new one of double the size (starting at 4) and copies everything, so Add is amortised O(1) but each growth step costs an allocation and a copy. For large lists, the old arrays become garbage, and anything past about 85 KB lands on the large object heap.\n\nWhen I know the final size, or a good upper bound, I pass it to the constructor or call EnsureCapacity; it's one of the cheapest wins in data-processing code. TrimExcess is rarely worth it: only for a long-lived list that grew large and will stay much smaller. It doesn't shrink if Count is above 90% of capacity.\n\nCollectionsMarshal.AsSpan gives a span over the backing array, which removes bounds-check and version-check overhead in tight loops and lets you mutate struct elements in place. SetCount (.NET 8) lets you fill a list through a span. Both are sharp tools: the span becomes stale if the list grows, and changes through it bypass the list's version check, so I keep them inside code that owns the list and measure that they help.",
+            "keyPoints": [
+                "Doubling growth, amortised O(1) Add",
+                "Presize with the constructor or EnsureCapacity",
+                "TrimExcess only for long-lived oversized lists (90% threshold)",
+                "CollectionsMarshal.AsSpan for hot loops and in-place struct updates",
+                "Spans go stale when the list resizes"
+            ],
+            "followUps": [
+                {
+                    "question": "Why can't you write list[i].X = 1 when the element is a struct?",
+                    "answer": "The indexer returns a copy, so the compiler reports CS1612 rather than silently modifying a temporary. Write back a modified copy, use an array, or use CollectionsMarshal.AsSpan(list)[i].X = 1."
+                }
+            ],
+            "relatedIds": [
+                "9.1.2.1.2",
+                "9.1.2.1.1"
+            ]
+        },
+        {
+            "id": "9-iq-8",
+            "topicId": "9.1.2",
+            "question": "Why does modifying list[0].X fail to compile for a list of structs, and what are your options?",
+            "answer": "The indexer is a method that returns a copy of the element, so assigning to a field of that temporary would be lost; the compiler rejects it. With an array, arr[0].X works because array elements are variables.\n\nI can read the element into a local, change it and write it back, make the struct readonly and replace it using with, or use CollectionsMarshal.AsSpan for in-place updates in hot code, as long as the list is not resized while I hold the span. Preferring immutable structs avoids the whole class of bug.",
+            "keyPoints": [
+                "Indexer returns a copy",
+                "Arrays expose variables",
+                "Write back or with",
+                "CollectionsMarshal.AsSpan caveat"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.1.2.1.2"
+            ]
+        },
+        {
+            "id": "9-iq-9",
+            "topicId": "9.1.2",
+            "question": "Find, Contains and IndexOf on a list: how do they decide equality, and what do they cost?",
+            "answer": "All are linear scans. Contains, IndexOf and Remove use EqualityComparer<T>.Default, which means IEquatable<T> if the type implements it, otherwise the Equals override, which for a plain class is reference equality. Find, FindIndex and Exists take a predicate instead.\n\nFind returns default when nothing matches, which for value types is ambiguous with a real zero, so I use FindIndex then. For repeated lookups I build a dictionary or set.",
+            "keyPoints": [
+                "O(n) scans",
+                "EqualityComparer<T>.Default",
+                "Find returns default",
+                "Use a hash lookup when repeated"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.1.2.2.1"
+            ]
+        },
+        {
+            "id": "9-iq-10",
+            "topicId": "9.1.2",
+            "question": "How do you sort a list by several keys, and what should you know about stability?",
+            "answer": "List<T>.Sort sorts in place using introsort, which is not stable. To sort by several keys I write one comparison that compares the first key and falls through to the next on a tie, using CompareTo rather than subtraction, which can overflow.\n\nIf I need stability or prefer readability, LINQ's OrderBy with ThenBy is stable but allocates a new sequence. The comparison must be consistent; an inconsistent one can give wrong order or throw.",
+            "keyPoints": [
+                "In place, unstable",
+                "Compare keys in turn",
+                "No subtraction tricks",
+                "OrderBy is stable"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.1.2.2.2"
+            ]
+        },
+        {
+            "id": "9-iq-11",
+            "topicId": "9.1.3",
+            "question": "What does a collection initializer compile to, and where can that surprise you?",
+            "answer": "new List<int> { 1, 2 } constructs the object and then calls Add for each element, with no capacity set in advance. It works on any type that implements IEnumerable and has an accessible Add, including extension Add methods.\n\nDictionaries show the difference between forms: { key, value } calls Add and throws on a duplicate key, while [key] = value uses the indexer and silently overwrites. An exception from Add part-way means the variable is never assigned.",
+            "keyPoints": [
+                "Calls Add per element",
+                "IEnumerable plus Add",
+                "Add throws, indexer overwrites",
+                "No presizing"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.1.3.1.1"
+            ]
+        },
+        {
+            "id": "9-iq-12",
+            "topicId": "9.1.3",
+            "question": "What do collection expressions and params collections (C# 12 and 13) actually compile to, and what should a reviewer watch for?",
+            "answer": "A collection expression like [1, 2, .. other] is target-typed: the compiler looks at the type it's assigned to and picks the best construction. For an array it allocates the exact size; for List<T> it can preset the capacity when the count is known; for Span<T> or ReadOnlySpan<T> it can use stack memory or static data; for interfaces such as IEnumerable<T> or IReadOnlyList<T> it chooses a type for you; and [] for an array target reuses an empty instance. Types can opt in with the CollectionBuilder attribute, which ImmutableArray<T> uses.\n\nC# 13 extended params to any of those target types, and prefers ReadOnlySpan<T> over T[] in overload resolution. The BCL added span overloads in .NET 9, so calls like string.Join(\",\", a, b, c) stop allocating an array just by recompiling.\n\nAs a reviewer I watch for spreads of lazy queries, which enumerate the source (fine, but it runs the query), code that depends on the concrete type picked for an interface target (it's unspecified), and new APIs that still take params T[] when params ReadOnlySpan<T> would avoid allocations. I'd also check that the code doesn't keep a span-backed collection beyond the scope where it was created, which the compiler enforces for ref structs.",
+            "keyPoints": [
+                "Target-typed: compiler picks the construction per target",
+                "Exact sizing, stack or static data for spans, empty singletons",
+                "CollectionBuilder lets custom types opt in",
+                "params ReadOnlySpan<T> preferred over T[] in C# 13",
+                "Don't rely on the concrete type behind an interface target"
+            ],
+            "followUps": [
+                {
+                    "question": "Can you use a collection expression to create a dictionary?",
+                    "answer": "Only an empty one in C# 14: Dictionary<TKey,TValue> has no public Add that takes a KeyValuePair, so [pair] fails with CS9215, while [] compiles. Use a collection initializer or ToDictionary; dictionary expressions are a proposal for a later version."
+                }
+            ],
+            "relatedIds": [
+                "9.1.3.1.2",
+                "9.1.3.2.1"
+            ]
+        },
+        {
+            "id": "9-iq-13",
+            "topicId": "9.1.3",
+            "question": "Why are collection expressions more than shorter syntax?",
+            "answer": "A collection expression is target-typed: the same [a, b] can become an array, a span, a List<T>, or a type with a collection builder, and the compiler picks an efficient construction. For spans with known contents it can avoid heap allocation, and with spreads it can often compute the final size first.\n\nThe catch is that there is no natural type, so var x = [1, 2] does not compile, and when the target is an interface the concrete type is the compiler's choice, so code should not rely on it.",
+            "keyPoints": [
+                "Target-typed",
+                "Efficient construction and presizing",
+                "No natural type",
+                "Do not rely on the concrete type"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.1.3.1.2"
+            ]
+        },
+        {
+            "id": "9-iq-14",
+            "topicId": "9.1.3",
+            "question": "What does the spread element do, and what should you watch for?",
+            "answer": "[.. a, x, .. b] builds a new collection containing every element of a, then x, then every element of b. The compiler can presize the result when the sources expose a count, and otherwise has to grow as it goes.\n\nIt always copies, so spreading a large collection just to append one item inside a loop is quadratic. Spreading a lazy query also runs it. In loops I append to a List<T> instead.",
+            "keyPoints": [
+                "Builds a new copy",
+                "Presizing with known counts",
+                "Quadratic in loops",
+                "Enumerates lazy sources"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.1.3.1.2"
+            ]
+        },
+        {
+            "id": "9-iq-15",
+            "topicId": "9.1.3",
+            "question": "What changed with params in C# 13, and why does it matter?",
+            "answer": "params is no longer limited to arrays: it can be a span or common collection types. With params ReadOnlySpan<T>, the compiler can put the arguments in stack storage, so a call like a logging helper stops allocating an array each time, and existing callers benefit after recompiling.\n\nWatch overload resolution, since a span overload is preferred over an array one in ordinary calls, and remember a span cannot be stored or captured. A library adding such an overload should test both source and behaviour compatibility.",
+            "keyPoints": [
+                "More than arrays",
+                "Span avoids allocation",
+                "Overload preference",
+                "Span lifetime limits"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.1.3.2.1"
+            ]
+        },
+        {
+            "id": "9-iq-16",
+            "topicId": "9.2.1",
+            "question": "A cache does ContainsKey, then reads the indexer. What is wrong with that, and what would you write?",
+            "answer": "It hashes and searches twice for one logical operation. TryGetValue does it once and also avoids catching KeyNotFoundException. For add-or-update, TryAdd covers insert-if-absent, and CollectionsMarshal.GetValueRefOrAddDefault allows a single lookup when updating a value in place.\n\nIf several threads share the cache, none of these make a Dictionary safe: I would use ConcurrentDictionary and GetOrAdd, remembering its value factory can run more than once.",
+            "keyPoints": [
+                "Double lookup",
+                "TryGetValue, TryAdd",
+                "Ref-returning APIs for updates",
+                "Thread safety is separate"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.2.1.1.2"
+            ]
+        },
+        {
+            "id": "9-iq-17",
+            "topicId": "9.2.1",
+            "question": "Can you rely on the order when you iterate a Dictionary?",
+            "answer": "No. It often looks like insertion order when nothing has been removed, but that is an implementation detail: removals leave free slots that later additions reuse, so the order changes. The documentation says the order is undefined.\n\nIf order matters I say so in the type: sort on output, or use OrderedDictionary<TKey,TValue> for insertion order, or SortedDictionary for key order. Also note that removing and overwriting during enumeration is allowed on modern .NET, while adding a new key throws.",
+            "keyPoints": [
+                "Order undefined",
+                "Free slots get reused",
+                "Ordered or sorted types",
+                "Modification rules while enumerating"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.2.1.1.3"
+            ]
+        },
+        {
+            "id": "9-iq-18",
+            "topicId": "9.2.1",
+            "question": "Walk me through how Dictionary<TKey,TValue> stores and finds an entry. What makes a good key, and what goes wrong with a bad one?",
+            "answer": "A Dictionary keeps two arrays: buckets, indexed by the key's hash code modulo the size, and entries, which hold the hash, key, value and the index of the next entry in the same chain. A lookup computes GetHashCode once, jumps to a bucket, and walks that chain comparing the stored hash first and then Equals. When the entries array fills up, it resizes to a larger prime and rehashes, so Add is amortised O(1) and lookups are O(1) on average.\n\nA good key is immutable while it's in the dictionary, has an Equals and GetHashCode that agree, and has a hash that spreads well. If a key's hash changes after insertion, the entry becomes unreachable. A weak hash (for example one that returns a constant) turns every lookup into a linear scan. For structs, implement IEquatable<T> or use a record struct so the default comparer doesn't box or fall back to ValueType's reflection-based equality.\n\nFor strings I always choose the comparer deliberately, usually StringComparer.Ordinal or OrdinalIgnoreCase. The default string comparer is randomised per process, which protects against hash-flooding attacks, so never persist string hash codes. To verify a suspected bad key in production, I'd look at a memory dump or a benchmark of lookup time against size.",
+            "keyPoints": [
+                "Buckets plus entries with chaining; hash compared before Equals",
+                "Amortised O(1) Add, resize and rehash",
+                "Keys must be immutable; Equals and GetHashCode must agree",
+                "Structs: IEquatable<T> or record struct to avoid boxing",
+                "Explicit ordinal comparers; string hashing is randomised per process"
+            ],
+            "code": {
+                "title": "A mutated key becomes unreachable",
+                "language": "csharp",
+                "code": "// A record compares by its properties, so a settable property makes it a dangerous key.\n// Use init instead of set for anything used as a key.\nrecord Sku\n{\n    public string Code { get; set; } = \"\";\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var key = new Sku { Code = \"A-1\" };\n        var stock = new Dictionary<Sku, int> { [key] = 10 };\n\n        // The hash changes, but the entry stays in its old bucket.\n        key.Code = \"B-2\";\n\n        Console.WriteLine(stock.ContainsKey(key));\n        // Output 1: False\n        Console.WriteLine(stock.Count);\n        // Output 2: 1\n        Console.WriteLine(stock.ContainsKey(new Sku { Code = \"A-1\" }));\n        // Output 3: False\n    }\n}",
+                "expectedOutput": "False\n1\nFalse",
+                "runnable": true
+            },
+            "followUps": [
+                {
+                    "question": "How would you find the cause if dictionary lookups slowly got slower as the service ran?",
+                    "answer": "Check whether the key type has a poor hash (many collisions) or whether keys are mutated after insertion, which also leaks entries. A profiler showing time in Equals, or a dump showing long chains, confirms collisions. Benchmark lookups with real keys in BenchmarkDotNet."
+                },
+                {
+                    "question": "Is Dictionary<TKey,TValue> thread-safe?",
+                    "answer": "It's safe for any number of concurrent readers if nothing writes. A writer concurrent with anything else can corrupt it, including infinite loops in older versions. Use ConcurrentDictionary, a lock, or build it once and publish a FrozenDictionary."
+                }
+            ],
+            "relatedIds": [
+                "9.2.1.2.1",
+                "9.2.1.2.2"
+            ]
+        },
+        {
+            "id": "9-iq-19",
+            "topicId": "9.2.1",
+            "question": "What makes a type a safe dictionary key?",
+            "answer": "Its equality and hash code must agree, and both must be based only on data that does not change while the key is stored. If a field used by GetHashCode changes, the entry sits in the wrong bucket and can no longer be found, although it still appears when enumerating.\n\nI prefer immutable keys such as strings, readonly record structs or records with init-only members. Implementing IEquatable<T> on structs avoids boxing, and members like arrays or lists inside a record compare by reference, which surprises people.",
+            "keyPoints": [
+                "Equals and GetHashCode agree",
+                "Immutability",
+                "IEquatable<T> for structs",
+                "Collection members compare by reference"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.2.1.2.1"
+            ]
+        },
+        {
+            "id": "9-iq-20",
+            "topicId": "9.2.1",
+            "question": "How do you make dictionary keys case-insensitive, and what goes wrong if you normalise instead?",
+            "answer": "Pass a comparer to the constructor, typically StringComparer.OrdinalIgnoreCase. It applies to every lookup, keeps the original casing for display and allocates nothing extra.\n\nCalling ToLower on keys allocates, is easy to forget at one call site, and culture-sensitive casing can behave unexpectedly, as with the Turkish I. For identifiers I use ordinal comparison; culture comparison is for text shown to people.",
+            "keyPoints": [
+                "Comparer in the constructor",
+                "Ordinal for identifiers",
+                "ToLower pitfalls",
+                "Original casing kept"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.2.1.2.2"
+            ]
+        },
+        {
+            "id": "9-iq-21",
+            "topicId": "9.2.2",
+            "question": "You need a map with deterministic ordering. Compare SortedDictionary, SortedList, OrderedDictionary and a plain Dictionary, and say when you'd pick each.",
+            "answer": "First I'd ask which order: key order or insertion order. Dictionary<TKey,TValue> promises neither. It often looks like insertion order until something is removed and a slot is reused, so tests pass and production breaks.\n\nFor key order, SortedDictionary is a red-black tree: O(log n) insert, remove and lookup, one node allocation per entry, good when keys arrive in any order and change often. SortedList uses two sorted arrays: O(log n) lookup by binary search, but O(n) inserts in the middle. It's more compact, faster to iterate, supports index access, and is ideal when data is loaded in sorted order and then mostly read.\n\nFor insertion order, .NET 9 added the generic OrderedDictionary<TKey,TValue>, which combines hashing with an ordered entry list and adds index-based methods such as GetAt and Insert. Removing from the middle shifts entries, so it's O(n). If the map is built once and never changes, I'd consider FrozenDictionary for lookups and keep a separate array for the order. In every case, I'd benchmark with real data sizes.",
+            "keyPoints": [
+                "Clarify key order vs insertion order",
+                "Dictionary order is undefined and changes after removals",
+                "SortedDictionary: tree, O(log n) everywhere, per-node allocations",
+                "SortedList: arrays, cheap sorted loads, index access, O(n) random insert",
+                "OrderedDictionary<TKey,TValue> in .NET 9 for insertion order"
+            ],
+            "followUps": [
+                {
+                    "question": "What did people use for insertion order before .NET 9?",
+                    "answer": "The non-generic System.Collections.Specialized.OrderedDictionary, which boxes values and isn't type-safe, or a Dictionary paired with a List of keys that they kept in sync themselves."
+                }
+            ],
+            "relatedIds": [
+                "9.2.2.1.1",
+                "9.2.2.1.2",
+                "9.2.1.1.3"
+            ]
+        },
+        {
+            "id": "9-iq-22",
+            "topicId": "9.2.2",
+            "question": "SortedDictionary or SortedList: how do you choose?",
+            "answer": "Both keep keys in order with O(log n) lookup. SortedDictionary is a balanced tree, so insert and remove are O(log n) but each entry is a node. SortedList keeps two parallel sorted arrays, so it uses less memory and allows access by index, but inserting in the middle shifts elements, which is O(n).\n\nI pick SortedList for data loaded once, ideally already sorted, then read; SortedDictionary for constant churn. If I never need order during updates, a plain dictionary plus a sort at the end is often simplest.",
+            "keyPoints": [
+                "Tree vs sorted arrays",
+                "Insert cost",
+                "Memory and index access",
+                "Workload decides"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.2.2.1.1"
+            ]
+        },
+        {
+            "id": "9-iq-23",
+            "topicId": "9.2.2",
+            "question": "Where does OrderedDictionary<TKey,TValue> fit, and what does it cost?",
+            "answer": "Added in .NET 9, it keeps the order you insert in and allows access by index as well as by key. It suits things like headers or a settings file that must be written back in the same order.\n\nKeeping order has a price: removing or inserting in the middle shifts entries, which is O(n), and it carries more bookkeeping than Dictionary. It is insertion order, not sorted order, so for key ordering I still use SortedDictionary.",
+            "keyPoints": [
+                "Insertion order plus index",
+                "O(n) middle removal",
+                "Not sorted",
+                "Use when order is a requirement"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.2.2.1.2"
+            ]
+        },
+        {
+            "id": "9-iq-24",
+            "topicId": "9.2.2",
+            "question": "Is exposing a ReadOnlyDictionary enough to protect internal state?",
+            "answer": "It stops the caller from changing the dictionary through that reference, but it is a live view, not a copy: changes to the wrapped dictionary show through, and the values themselves may still be mutable objects. Handing out the Dictionary typed as IReadOnlyDictionary is weaker, because the caller can cast it back.\n\nFor a true snapshot I return ToFrozenDictionary or ToImmutableDictionary, or copy, and make the values immutable.",
+            "keyPoints": [
+                "Wrapper is a live view",
+                "Interface can be cast back",
+                "Shallow protection",
+                "Snapshot with frozen or immutable"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.2.2.2.1"
+            ]
+        },
+        {
+            "id": "9-iq-25",
+            "topicId": "9.2.2",
+            "question": "When would you use FrozenDictionary, and how would you justify it?",
+            "answer": "It suits a lookup built once and read very often for the life of the process, such as routing or configuration tables. Construction spends extra time analysing the keys to pick a faster lookup strategy, and the result cannot change.\n\nIt is the wrong choice for data rebuilt often or read only a few times, because the build cost never pays back. I would benchmark with the real keys and lookup mix. It is also safe for concurrent readers, and updates are done by building a new one and swapping the reference.",
+            "keyPoints": [
+                "Build once, read many",
+                "Expensive construction",
+                "Benchmark real keys",
+                "Swap reference to update"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.2.2.2.2"
+            ]
+        },
+        {
+            "id": "9-iq-26",
+            "topicId": "9.2.3",
+            "question": "When does a HashSet beat a list for membership tests, and when not?",
+            "answer": "HashSet Contains and Add are O(1) on average against O(n) for a list, so for repeated tests on more than a handful of items the set wins clearly. It also removes duplicates by construction: Add returns false instead of adding again.\n\nFor very small collections a list can be faster, since there is no hashing and memory is contiguous. A set also costs more memory, has no index or ordering guarantee, and depends on correct Equals and GetHashCode.",
+            "keyPoints": [
+                "O(1) vs O(n)",
+                "Add returns bool",
+                "Small collections favour lists",
+                "Equality contract"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.2.3.1.1"
+            ]
+        },
+        {
+            "id": "9-iq-27",
+            "topicId": "9.2.3",
+            "question": "How do sets decide that two items are the same, and how can that bite you?",
+            "answer": "HashSet uses an equality comparer: the hash code picks a bucket and Equals confirms. A plain class therefore uses reference identity, so two objects with equal data are both kept.\n\nFix it with a record, IEquatable<T> or a custom comparer. Items must not change in ways that affect the hash while they are in the set, or Contains and Remove fail to find them.",
+            "keyPoints": [
+                "Hash then Equals",
+                "Reference equality by default",
+                "Records or comparers",
+                "No mutation while stored"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.2.3.1.1"
+            ]
+        },
+        {
+            "id": "9-iq-28",
+            "topicId": "9.2.3",
+            "question": "How would you find what was added and removed between two large lists of IDs?",
+            "answer": "Build a HashSet from each and take two differences: copy the new set and ExceptWith the old for additions, and the reverse for removals. That is linear instead of the quadratic cost of nested Contains on lists.\n\nThe set operations mutate the receiver, so I work on copies if I still need the originals, and I pass a comparer such as StringComparer.OrdinalIgnoreCase when the identity rule is not the default. If duplicates matter, sets lose the counts, so I would count with a dictionary instead.",
+            "keyPoints": [
+                "ExceptWith both ways",
+                "Linear time",
+                "Operations mutate",
+                "Comparer and duplicates"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.2.3.1.2"
+            ]
+        },
+        {
+            "id": "9-iq-29",
+            "topicId": "9.2.3",
+            "question": "What does SortedSet give you that HashSet cannot?",
+            "answer": "It keeps elements in order, so Min and Max are cheap, enumeration is sorted and GetViewBetween returns a live view of a range. The price is O(log n) add, remove and lookup, and a node per element.\n\nEquality is decided by the comparer: two items that compare as 0 are duplicates, even if Equals says otherwise. So a comparer that looks only at a priority field silently drops items; I add a tie-breaker such as an ID.",
+            "keyPoints": [
+                "Ordered, range views",
+                "O(log n)",
+                "Comparer defines duplicates",
+                "Add a tie-breaker"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.2.3.2.1"
+            ]
+        },
+        {
+            "id": "9-iq-30",
+            "topicId": "9.2.3",
+            "question": "How do you expose a set to callers without letting them change it?",
+            "answer": "Since .NET 9 I can wrap it in ReadOnlySet<T>, or type the member as IReadOnlySet<T>. The wrapper prevents casting back to HashSet, which the interface alone does not.\n\nBoth are views of the live set, so callers see later changes and could observe a modification during enumeration. If they need stability I return a FrozenSet or an immutable set instead.",
+            "keyPoints": [
+                "ReadOnlySet<T>",
+                "IReadOnlySet<T> can be cast back",
+                "Live view",
+                "Frozen for a snapshot"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.2.3.2.2"
+            ]
+        },
+        {
+            "id": "9-iq-31",
+            "topicId": "9.3.1",
+            "question": "Where do queues appear in your systems, and when is Queue<T> the wrong one?",
+            "answer": "Queue<T> is a FIFO ring buffer with cheap Enqueue and Dequeue, fine inside one thread: breadth-first traversal, pending work in a loop. TryDequeue avoids an exception on empty.\n\nIt is not thread-safe. Between producers and consumers I use Channel<T>, which also gives async waiting and bounded capacity for backpressure, or ConcurrentQueue<T> when nobody needs to wait. If work must survive a restart, it needs a durable broker.",
+            "keyPoints": [
+                "FIFO ring buffer",
+                "Not thread-safe",
+                "Channels for backpressure",
+                "Durability needs a broker"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.3.1.1.1"
+            ]
+        },
+        {
+            "id": "9-iq-32",
+            "topicId": "9.3.1",
+            "question": "Why might you replace recursion with an explicit Stack<T>?",
+            "answer": "Deep recursion over user-controlled data, such as a nested document or a long linked structure, can overflow the thread stack, and a stack overflow ends the process. An explicit stack lives on the heap and can grow as far as memory allows, or be capped with a clear error.\n\nThe cost is that the code manages state itself, and push order must be reversed to visit children in the same order. For shallow, bounded depth recursion is clearer and I keep it.",
+            "keyPoints": [
+                "Stack overflow cannot be caught",
+                "Heap-based and cappable",
+                "Order of pushes",
+                "Keep recursion when bounded"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.3.1.1.2"
+            ]
+        },
+        {
+            "id": "9-iq-33",
+            "topicId": "9.3.1",
+            "question": "You're building a job scheduler that always runs the most urgent job next, and jobs with the same urgency must run in arrival order. Which collection would you use, and how?",
+            "answer": "I'd use PriorityQueue<TElement,TPriority> from .NET 6. It's an array-backed binary min-heap with O(log n) Enqueue and Dequeue and O(1) Peek. Two details matter for this design: lower priorities come out first, and equal priorities are not guaranteed to come out in insertion order.\n\nSo I make the priority a tuple of (urgency, sequence), where sequence is a counter incremented on each enqueue. Tuples compare element by element, so ties on urgency fall back to arrival order. If higher urgency should run first, I either negate it or pass a custom IComparer for the priority.\n\nPriorityQueue has no decrease-key or remove-by-element operation (Remove was only added in .NET 9 and is O(n)), so for jobs whose priority changes I'd enqueue a new entry and skip stale ones on dequeue. It isn't thread-safe; with many producers I'd put it behind a lock or feed it from a Channel<T> that a single scheduler loop drains.",
+            "keyPoints": [
+                "PriorityQueue is a min-heap, O(log n) enqueue/dequeue",
+                "Not stable: add a sequence number to the priority",
+                "Tuple priorities compare lexicographically; custom comparer for max-first",
+                "No efficient update; enqueue again and skip stale entries",
+                "Not thread-safe: lock or single consumer loop"
+            ],
+            "code": {
+                "title": "A stable priority queue with a sequence number",
+                "language": "csharp",
+                "code": "class Program\n{\n    static void Main()\n    {\n        // Ties on urgency are broken by arrival order\n        var queue = new PriorityQueue<string, (int Urgency, long Sequence)>();\n        long sequence = 0;\n\n        void Schedule(string job, int urgency) =>\n            queue.Enqueue(job, (urgency, sequence++));\n\n        Schedule(\"email\", 2);\n        Schedule(\"backup\", 1);\n        Schedule(\"report\", 2);\n        Schedule(\"alert\", 0);\n        Schedule(\"cleanup\", 2);\n\n        var order = new List<string>();\n        // Lowest (urgency, sequence) comes out first\n        while (queue.TryDequeue(out string? job, out _))\n        {\n            order.Add(job);\n        }\n\n        Console.WriteLine(string.Join(\" \", order));\n        // Output 1: alert backup email report cleanup\n    }\n}",
+                "expectedOutput": "alert backup email report cleanup",
+                "runnable": true
+            },
+            "followUps": [
+                {
+                    "question": "Why not a SortedSet<(int, long, Job)>?",
+                    "answer": "It works and supports removal, but each node is an allocation in a red-black tree, it needs a comparer that never returns 0 for different jobs, and it's typically slower than a heap for push and pop."
+                }
+            ],
+            "relatedIds": [
+                "9.3.1.1.3",
+                "9.3.3.1.2"
+            ]
+        },
+        {
+            "id": "9-iq-34",
+            "topicId": "9.3.1",
+            "question": "How would you change an item's priority in a PriorityQueue?",
+            "answer": "There is no efficient decrease-key operation. The usual approach is to enqueue the item again with the new priority and, on dequeue, discard entries whose priority no longer matches the current one kept in a dictionary. That is lazy deletion, used in Dijkstra's algorithm.\n\n.NET 9 added a Remove method, but it searches linearly. Note also that equal priorities have no first-in order; add a sequence number to the priority if fairness matters.",
+            "keyPoints": [
+                "No decrease-key",
+                "Lazy deletion",
+                "Remove is O(n)",
+                "Tie order not guaranteed"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.3.1.1.3"
+            ]
+        },
+        {
+            "id": "9-iq-35",
+            "topicId": "9.3.1",
+            "question": "Why is LinkedList<T> rarely the right choice in .NET?",
+            "answer": "Every element is a separate node object with two links, so it allocates more, scatters memory and iterates far slower than a List<T>. Finding a position is still O(n), so the O(1) insert only helps when you already hold the node.\n\nThe classic good use is an LRU cache: a dictionary maps keys to nodes, and moving a node to the front is O(1). Otherwise I start with List<T> or Queue<T> and benchmark before switching.",
+            "keyPoints": [
+                "Node allocations, poor locality",
+                "O(1) only with the node",
+                "LRU cache use",
+                "Benchmark first"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.3.1.2.1"
+            ]
+        },
+        {
+            "id": "9-iq-36",
+            "topicId": "9.3.2",
+            "question": "Which collection type should a method parameter use?",
+            "answer": "The least capable one that does the job. If I only enumerate once, IEnumerable<T>. If I need the count or index access, IReadOnlyCollection<T> or IReadOnlyList<T>, which also tells the caller I will not modify it.\n\nAccepting IEnumerable<T> and then enumerating twice is the common bug: a lazy query runs twice. Either require a materialised interface or call ToList once. In hot code a ReadOnlySpan<T> parameter avoids interface dispatch.",
+            "keyPoints": [
+                "Least capability needed",
+                "Signals intent",
+                "Multiple enumeration",
+                "Spans for hot paths"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.3.2.1.1"
+            ]
+        },
+        {
+            "id": "9-iq-37",
+            "topicId": "9.3.2",
+            "question": "A method returns a collection to callers. How do you choose between IEnumerable<T>, IReadOnlyList<T>, ReadOnlyCollection<T>, ImmutableArray<T> and a plain List<T>?",
+            "answer": "I start from what the caller needs and what I'm promising. IEnumerable<T> promises the least, which keeps my options open, but callers can't get a Count or index without enumerating, and if I return a lazy query they may enumerate it several times and repeat the work. So when the data is already materialised, I usually return IReadOnlyList<T> or IReadOnlyCollection<T>.\n\nThose interfaces only stop accidental mutation. If I return my internal List<T> through them, a caller can cast it back and change my state. When the type owns invariants, I return a ReadOnlyCollection<T> wrapper (cached), which reflects later changes, or ImmutableArray<T> or a copy if the caller should get a snapshot that never changes. FrozenSet and FrozenDictionary fit read-mostly lookups.\n\nReturning List<T> is fine when I hand over ownership, for example a method that builds a fresh list for the caller to keep modifying. For parameters it's the reverse: accept the least specific interface you need, such as IEnumerable<T> or IReadOnlyList<T>, so callers can pass anything.",
+            "keyPoints": [
+                "Return materialised data as IReadOnlyList<T>/IReadOnlyCollection<T>",
+                "Lazy IEnumerable<T> risks multiple enumeration",
+                "Interfaces can be cast back; wrap with ReadOnlyCollection<T>",
+                "Snapshot vs live view: ImmutableArray<T> or a copy vs wrapper",
+                "Accept the least specific type; return what you promise"
+            ],
+            "followUps": [
+                {
+                    "question": "Is returning an empty array or null better for 'no results'?",
+                    "answer": "Return an empty collection, such as [] or Array.Empty<T>(), which doesn't allocate. Returning null forces every caller to check and leads to NullReferenceExceptions."
+                }
+            ],
+            "relatedIds": [
+                "9.3.2.1.2",
+                "9.3.2.1.1"
+            ]
+        },
+        {
+            "id": "9-iq-38",
+            "topicId": "9.3.2",
+            "question": "Why does adding to a list inside foreach throw, and what do you do instead?",
+            "answer": "The list keeps a version number that changes on modification; the enumerator checks it on each step and throws InvalidOperationException. It is a fail-fast safety net, not a thread-safety guarantee.\n\nI collect changes and apply them after the loop, use RemoveAll, iterate by index backwards when removing, or enumerate a copy when additions should not be visited.",
+            "keyPoints": [
+                "Version check",
+                "Not thread safety",
+                "Defer changes or RemoveAll",
+                "Backwards index loop"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.3.2.2.1"
+            ]
+        },
+        {
+            "id": "9-iq-39",
+            "topicId": "9.3.2",
+            "question": "A List<T> foreach allocates nothing, but the same list through IEnumerable<T> does. Why?",
+            "answer": "foreach is pattern-based: on a List<T> variable it uses the public GetEnumerator, which returns a struct enumerator. Through the interface, that struct is boxed and MoveNext and Current become interface calls.\n\nIt rarely matters, though newer JITs can sometimes remove the cost. On a measured hot path I keep the concrete type or take a span; public APIs stay on interfaces for flexibility.",
+            "keyPoints": [
+                "Pattern-based foreach",
+                "Struct enumerator",
+                "Boxing via interface",
+                "Measure before changing"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.3.2.2.1"
+            ]
+        },
+        {
+            "id": "9-iq-40",
+            "topicId": "9.3.2",
+            "question": "Explain how a yield return iterator works under the hood, and name two bugs it commonly causes.",
+            "answer": "The compiler turns an iterator method into a class that implements IEnumerable<T> and IEnumerator<T>. Local variables become fields, and the body becomes a MoveNext method with a state field that records where to resume after each yield return. Nothing in the body runs until the first MoveNext. When foreach ends early, Dispose runs the pending finally blocks, which is how a using inside an iterator closes its resource.\n\nThe first common bug is deferred validation: argument checks at the top of the iterator only run when enumeration starts, so the exception appears far from the faulty call. The fix is a non-iterator public method that validates and then returns a private iterator, often a local function.\n\nThe second is multiple enumeration: every foreach, Count() or ToList() over the result re-runs the body from the start, repeating database calls or I/O, and the results can differ each time. Materialise once with ToList when the data will be read more than once, and say clearly in the API whether a method returns a lazy or a materialised sequence. A related trap is modifying the underlying collection while the iterator is active, which throws for List<T>.",
+            "keyPoints": [
+                "State machine class; locals become fields; MoveNext resumes",
+                "Nothing runs until the first MoveNext",
+                "Dispose runs finally blocks on early exit",
+                "Deferred validation: split into eager wrapper plus iterator",
+                "Multiple enumeration repeats the work"
+            ],
+            "followUps": [
+                {
+                    "question": "Can you yield return inside a try block that has a catch?",
+                    "answer": "No. yield return isn't allowed in a try that has a catch clause, or in a finally block; it's allowed in a try that only has a finally. Restructure so the risky work happens outside the yield, or catch inside a helper method."
+                }
+            ],
+            "relatedIds": [
+                "9.3.2.2.2",
+                "9.3.2.2.1"
+            ]
+        },
+        {
+            "id": "9-iq-41",
+            "topicId": "9.3.3",
+            "question": "Walk me through the complexity you keep in your head for the common collections.",
+            "answer": "List<T>: O(1) index and amortised append, O(n) search and middle insert. Dictionary and HashSet: O(1) average lookup, insert and remove, degrading with bad hashes. Sorted types: O(log n). Queue and Stack: O(1) at the ends. PriorityQueue: O(log n) enqueue and dequeue, O(1) peek.\n\nBig-O hides constants and memory locality, so for small n a list or array often beats cleverer structures. I choose by the dominant operation and then measure.",
+            "keyPoints": [
+                "Dominant operation",
+                "Amortised and average cases",
+                "Constants and locality",
+                "Measure"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.3.3.1.1"
+            ]
+        },
+        {
+            "id": "9-iq-42",
+            "topicId": "9.3.3",
+            "question": "A service spends most of its time searching a list of 100,000 products by ID. How do you fix it?",
+            "answer": "Confirm with a profiler, then index the data: build a Dictionary keyed by ID once, turning O(n) searches into O(1). If it never changes after load, a FrozenDictionary can be faster still.\n\nThe follow-up is keeping the index consistent with the data. I rebuild and swap the reference on refresh, or make the dictionary the single store. If range queries are needed, a sorted array with binary search fits better than hashing.",
+            "keyPoints": [
+                "Profile first",
+                "Dictionary index",
+                "Consistency on refresh",
+                "Sorted data for ranges"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.3.3.1.1"
+            ]
+        },
+        {
+            "id": "9-iq-43",
+            "topicId": "9.3.3",
+            "question": "How do you choose a collection when several threads use it?",
+            "answer": "First ask whether sharing is needed. Data built once and then only read is safe to share as frozen or immutable. For keyed updates I use ConcurrentDictionary; for producer and consumer flows, Channel<T>.\n\nA lock around a normal collection is often the clearest choice when several operations must happen together, because concurrent collections make single operations safe, not sequences of them.",
+            "keyPoints": [
+                "Read-only needs no locks",
+                "ConcurrentDictionary and channels",
+                "Compound operations need a lock"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.3.3.1.2"
+            ]
+        },
+        {
+            "id": "9-iq-44",
+            "topicId": "9.3.3",
+            "question": "When would you deliberately choose an array over List<T>?",
+            "answer": "When the size is known and fixed, when performance matters and I want the simplest layout, or for buffers passed to low-level APIs and pooling. An array has no wrapper object or version checks, and elements are directly assignable.\n\nThe downside as a public return type is that callers can overwrite elements, so I expose a read-only interface or an ImmutableArray instead. If the size changes, List<T> is the sensible default.",
+            "keyPoints": [
+                "Fixed size",
+                "Least overhead",
+                "Mutable elements when exposed",
+                "List as default"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.3.3.1.2"
+            ]
+        },
+        {
+            "id": "9-iq-45",
+            "topicId": "9.3.3",
+            "question": "A code review shows Dictionary used everywhere, including for ten fixed entries. Would you comment?",
+            "answer": "Only if it affects clarity or a measured hot path. For a handful of items a switch expression or array scan can be as fast and clearer, and an enum-indexed array is ideal for dense keys.\n\nA dictionary that states the intent, mapping keys to values, is usually fine. I would rather comment on real problems: wrong comparers, shared mutable static dictionaries or exposing them publicly.",
+            "keyPoints": [
+                "Clarity first",
+                "Switch or array for tiny sets",
+                "Real risks matter more"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.3.3.1.2"
+            ]
+        },
+        {
+            "id": "9-iq-46",
+            "topicId": "9.1.4",
+            "question": "What is the with element in a collection expression for?",
+            "answer": "It passes arguments to the constructor or builder method of the target collection, typically a comparer or a capacity. It must be the first element, and its arguments are evaluated before the elements.\n\nInterfaces support only limited forms and arrays and spans none.",
+            "keyPoints": [
+                "Constructor or builder arguments",
+                "First element",
+                "Comparer and capacity",
+                "Not for arrays or spans"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.1.4.1.1"
+            ]
+        },
+        {
+            "id": "9-iq-47",
+            "topicId": "9.1.4",
+            "question": "When does setting capacity matter?",
+            "answer": "When the final size is known and large, it avoids repeated resizing and copying. It is not a length. A large over-estimate wastes memory and can put the array on the large object heap.\n\nSpreads of sources with known counts may already be sized well, so I measure before adding it.",
+            "keyPoints": [
+                "Avoids regrowth",
+                "Not the count",
+                "Large object heap",
+                "Measure"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.1.4.1.1"
+            ]
+        },
+        {
+            "id": "9-iq-48",
+            "topicId": "9.1.4",
+            "question": "What surprises come with overloads and type inference?",
+            "answer": "The with arguments are ignored while choosing the target type, so overloads taking List and HashSet are ambiguous even if only one constructor accepts the comparer. They also supply nothing to type inference.\n\nA typed local or explicit type argument fixes both.",
+            "keyPoints": [
+                "Arguments ignored in overload choice",
+                "CS0121 ambiguity",
+                "No inference",
+                "Typed local"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.1.4.1.2"
+            ]
+        },
+        {
+            "id": "9-iq-49",
+            "topicId": "9.1.4",
+            "question": "Would you adopt the with element across an existing codebase?",
+            "answer": "Not as a sweeping rewrite. I use it where contents and configuration belong together, and keep new or factory methods where construction is the point or the code must build with an older language version.\n\nI name arguments such as capacity so that a number is not read as an element.",
+            "keyPoints": [
+                "Readability first",
+                "Named arguments",
+                "Language version",
+                "new still valid"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.1.4.1.2"
+            ]
+        },
+        {
+            "id": "9-iq-50",
+            "topicId": "9.1.4",
+            "question": "Why does the comparer belong at the point of creation?",
+            "answer": "The collection uses that comparer for every later lookup, so choosing it once prevents case or culture mismatches that show up as duplicate keys or misses.\n\nOrdinal or OrdinalIgnoreCase is usually right for identifiers, headers and keys.",
+            "keyPoints": [
+                "Fixed for the lifetime",
+                "Duplicates and misses",
+                "Ordinal for identifiers"
+            ],
+            "followUps": [],
+            "relatedIds": [
+                "9.1.4.1.1"
+            ]
+        },
+        {
+            "id": "9-iq-51",
+            "topicId": "9.2.1",
+            "question": "When can a dictionary be slow even with no resize?",
+            "answer": "Many colliding keys can require a long equality chain. Investigate comparer quality and input distribution.",
+            "keyPoints": [
+                "Buckets",
+                "Comparer",
+                "Collision chains"
+            ],
+            "followUps": [
+                {
+                    "question": "Can you safely mutate from another thread while enumerating?",
+                    "answer": "Use a documented concurrent collection or synchronization, regardless of single-thread enumerator exceptions."
+                }
+            ],
+            "relatedIds": [
+                "9.2.1.3.1"
+            ]
+        }
+    ],
+    "sources": [
+        {
+            "name": "Dictionary implementation",
+            "url": "https://github.com/dotnet/runtime/blob/main/src/libraries/System.Private.CoreLib/src/System/Collections/Generic/Dictionary.cs",
+            "license": "Reference only"
+        },
+        {
+            "name": "Dictionary enumeration",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.dictionary-2.getenumerator",
+            "license": "Reference only"
+        },
+        {
+            "name": "Dictionary<TKey,TValue> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.dictionary-2",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Object.GetHashCode method (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.object.gethashcode",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "List<T> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.list-1",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Selecting a collection class",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/collections/selecting-a-collection-class",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "OrderedDictionary<TKey,TValue> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.ordereddictionary-2",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Covariance and contravariance in generics",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/generics/covariance-and-contravariance",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Generics in .NET",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/generics/",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Generic math",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/generics/math",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Tutorial: Explore static virtual members in interfaces",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/interface-implementation/static-virtual-interface-members",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "ReadOnlyCollection<T> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.objectmodel.readonlycollection-1",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Collection expressions (C# reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/collection-expressions",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Iterators (C#)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/building-software/iterators",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "PriorityQueue<TElement,TPriority> class (API reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.priorityqueue-2",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "closed modifier (C# reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/closed",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Closed hierarchies feature specification",
+            "url": "https://github.com/dotnet/csharplang/blob/main/proposals/csharp-15.0/closed-hierarchies.md",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "What's new in C# 15",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/csharp-15",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Patterns (C# reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/patterns",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "C# compiler options for errors and warnings",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/compiler-options/errors-warnings",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Union types (C# reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/union",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Jump statements (C# reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/jump-statements",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Extension declaration (C# reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/extension",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Operator overloading (C# reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/operator-overloading",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Operator overloads (design guidelines)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/design-guidelines/operator-overloads",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Equality operators (C# reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/equality-operators",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Arithmetic operators (C# reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/arithmetic-operators",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "checked and unchecked statements",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/checked-and-unchecked",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "User-defined compound assignment specification",
+            "url": "https://github.com/dotnet/csharplang/blob/main/proposals/csharp-14.0/user-defined-compound-assignment.md",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "User-defined conversion operators",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/user-defined-conversion-operators",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Built-in numeric conversions",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/numeric-conversions",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "C# preprocessor directives",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/preprocessor-directives",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Target frameworks in SDK-style projects",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/frameworks",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Partial member (C# reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/partial-member",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Partial type (C# reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/partial-type",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "extern (C# reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/extern",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "extern alias (C# reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/extern-alias",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Source generation for platform invokes",
+            "url": "https://learn.microsoft.com/en-us/dotnet/standard/native-interop/pinvoke-source-generation",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Code analysis in .NET",
+            "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/overview",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "MSBuild reference for .NET SDK projects",
+            "url": "https://learn.microsoft.com/en-us/dotnet/core/project-sdk/msbuild-props",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "Unmanaged types (C# reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/unmanaged-types",
+            "license": "CC BY 4.0"
+        },
+        {
+            "name": "default value expressions (C# reference)",
+            "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/default",
+            "license": "CC BY 4.0"
+        }
+    ]
+}
