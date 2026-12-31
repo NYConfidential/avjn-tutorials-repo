@@ -869,6 +869,15 @@
                                     "title": "Field initializers and constructor order",
                                     "parentId": "6.2.3.1",
                                     "explanation": "Construction runs in a **fixed order**:\n\n1. Memory is zeroed, so every field starts at its default.\n2. The field and property initializers of the most derived class run, in textual order.\n3. The base class is constructed (its initializers, its base, its body).\n4. The derived constructor body runs.\n5. Object initializer assignments happen last, after the constructor has returned.\n\nInitializers running before the base constructor is deliberate: if a base constructor calls a **virtual method**, the derived override at least sees initialised fields. It does not see anything the derived constructor body assigns.\n\nSo a virtual call from a constructor is a latent bug that appears only when a subclass depends on constructor state, and analyzer rule CA2214 flags it. Prefer a separate Initialize step, a factory method, or pass what the base needs as constructor arguments.\n\nWith this(...) chaining, initializers run **once**, in the constructor that eventually calls the base, not once per constructor.\n\nInstance initializers cannot refer to this, but they can use static members and primary constructor parameters.\n\nTextual order matters for **static initializers** that depend on each other: a later field is still default when an earlier one reads it. Across partial class files the order is not something to rely on.\n\n**Failure behaviour** matters too:\n\n- If an initializer or constructor throws, the caller never gets the reference, but resources acquired by earlier initializers are not disposed automatically, because nobody can call Dispose.\n- A class that opens two connections must clean up the first if the second fails.\n- A finalizable object can become eligible for finalization even if its constructor throws. Do not rely on when its finalizer runs. If a type owns a native handle, prefer a SafeHandle field whose lifetime is independent of successful construction.\n\nConstructors **cannot be async**, and blocking on a task inside one risks deadlocks and slows dependency resolution. Use a static async factory, or for services a hosted startup step (M21.L4).\n\nKeep constructors cheap: assign, validate, and leave real work to methods that can be awaited, cancelled and retried.",
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Construction of a derived instance",
+                                            "description": "For a simple Derived to Base constructor chain, derived field initializers run before base field initializers. The Base constructor body then runs before the Derived constructor body.",
+                                            "caption": "A virtual call from the base constructor can reach the derived override before the derived constructor body has established the object’s invariants.",
+                                            "definition": "flowchart TD\nA[\"Derived field initializers\"] --> B[\"Base field initializers\"]\nB --> C[\"System.Object constructor\"]\nC --> D[\"Base constructor body\"]\nD --> E[\"Derived constructor body\"]"
+                                        }
+                                    ],
                                     "codeExamples": [
                                         {
                                             "title": "Tracing the order of initialisation",
@@ -932,9 +941,7 @@
                                             "expectedOutput": "Advanced field\nDerived field\nBase field\nBase body\nDerived body\nAdvanced body\nAdvanced forwarding"
                                         }
                                     ],
-                                    "pitfalls": [
-                                        "A virtual override can read zero or incomplete constructor-owned state."
-                                    ],
+                                    "pitfalls": ["A virtual override can read zero or incomplete constructor-owned state."],
                                     "exercise": {
                                         "prompt": "Add a primary constructor parameter and feed it both into a field and into the base constructor. Predict the trace before executing.",
                                         "starterCode": "",

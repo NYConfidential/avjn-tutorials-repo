@@ -230,3 +230,16 @@ End the commit message with a `History-Title:` line (see the app's README.md).
 
 A module's `"checked"` date in `curriculum.json` is a record the app doesn't show. Set it only
 after every C# example of the module has been compiled and run and its stated output compared.
+
+## Tutorial visuals
+
+Add a `visuals` array to a section or subsection. Prefer a subsection after an existing explanation of the concept. Give each visual a short title and use the caption for the inference the reader should draw. Keep existing code and assessment references with the text.
+
+| Type    | Required fields                                         | Authoring guidance                                                                                                                                                                                                                               |
+| ------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Image   | `src`, `alt`                                            | Use a relative SVG, PNG or WebP inside the tutorial directory. Give a text alternative that covers the information shown. Technical SVGs should have a viewBox and legible labels at phone size.                                                 |
+| Diagram | `definition`, `description`                             | Use static Mermaid flowchart, sequence, state, class or architecture syntax. Give the written reading order or takeaway in the description. Check that the diagram renders in the app.                                                           |
+| Chart   | `chart`, `description`, `dataKind` and series or slices | Use line, scatter, bar or pie. Label axes and units. Choose illustrative data for calculated examples or hypothetical scenarios. For measured data, include the method, workload, runtime, environment and reproducible source in `measurement`. |
+| Table   | `description`, `columns`, `rows`                        | Use two to six headings and one to 40 rows with the same number of cells. The first cell in each row is its row heading. Keep cell text short and place the comparison takeaway in the caption.                                                  |
+
+Run `npm run validate:content` for the visual schema and local image paths. Use the browser to check rendering, both themes and narrow lesson columns. Wide visuals scroll within the figure. Keep diagram branches and table columns limited to what the concept needs.

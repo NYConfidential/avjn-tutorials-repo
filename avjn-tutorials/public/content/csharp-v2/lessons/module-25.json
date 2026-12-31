@@ -170,6 +170,15 @@
                                     "title": "Caching and Performance",
                                     "parentId": "25.1.2.1",
                                     "explanation": "A generator runs in the IDE while you type, so its speed is your editor's speed.\n\nThe incremental pipeline helps only if its values can be compared. After each step the driver compares the new output with the previous one; when they are equal, it stops there and reuses everything downstream.\n\nThat makes **equality** the heart of generator design. Extract a small model as early as possible, usually a record of strings, booleans and other records, and let the rest of the pipeline see only that.\n\nNever put these in the model:\n\n- a SyntaxNode\n- a SemanticModel\n- a Compilation\n- an ISymbol\n\nThey do not compare equal across edits, and holding them keeps old compilations alive in memory, which shows up as an IDE using gigabytes.\n\nRecords are not enough on their own. An array, List<T> or ImmutableArray<T> member compares **by reference**, so a record that holds one is never equal to a freshly built copy. Wrap collections in a type that implements sequence equality, or pass a comparer with WithComparer.\n\n**Locations** are another trap: a Location changes when you add a line above it, so store the file path and span as values if you need them for diagnostics.\n\nCombine with **CompilationProvider** is the most common mistake. The compilation changes on every edit, so everything after the combine reruns. Select the one fact you need from it first, such as whether a type exists or the assembly name, and combine with that.\n\nCheck it, do not assume it:\n\n1. Give steps names with WithTrackingName.\n2. Create the driver with trackIncrementalGeneratorSteps: true.\n3. Run twice with an unrelated edit in between.\n4. Assert that the output reasons are Cached or Unchanged.\n\n- **Unchanged** means the step ran again and produced an equal value, so work after it was skipped.\n- **Cached** means the step did not run at all.\n- A **Modified** after an unrelated edit is a cache bug.",
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Cache at stable generator boundaries",
+                                            "description": "An incremental generator selects syntax candidates, derives a small model with stable equality, then emits source. Equivalent model values can let downstream steps reuse cached results.",
+                                            "caption": "Project to the smallest values that matter. Carrying entire compilation or syntax objects through every stage can broaden invalidation.",
+                                            "definition": "flowchart TD\nA[\"Syntax candidates\"] --> B[\"Extract relevant facts\"]\nB --> C[\"Equatable model\"]\nC --> D{\"Model changed?\"}\nD -->|Yes| E[\"Recompute generated source\"]\nD -->|No| F[\"Reuse downstream result\"]"
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "List<T>",
@@ -211,10 +220,7 @@
                                     "exercise": {
                                         "prompt": "Write an EquatableArray<T> record struct that compares element by element and use it in a model.",
                                         "starterCode": "readonly record struct EquatableArray<T>(T[] Items)\n{\n    // Add Equals and GetHashCode.\n}",
-                                        "hints": [
-                                            "SequenceEqual does the comparison.",
-                                            "Combine element hashes with HashCode."
-                                        ]
+                                        "hints": ["SequenceEqual does the comparison.", "Combine element hashes with HashCode."]
                                     },
                                     "quiz": [],
                                     "sources": [

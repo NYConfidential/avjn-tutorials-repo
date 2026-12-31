@@ -649,6 +649,15 @@
                                     "title": "The build pipeline",
                                     "parentId": "1.1.3.1",
                                     "explanation": "A dotnet build is **MSBuild** evaluating your project and then running targets.\n\n**Evaluation** reads, to produce properties and items:\n\n- the SDK's props files\n- any Directory.Build.props\n- your project file\n- the SDK's targets files\n\n**Execution** then:\n\n1. restores packages\n2. resolves references\n3. generates files such as global usings and assembly attributes\n4. compiles every included .cs file in one compiler invocation\n5. copies the output and dependencies to bin\n\nAnalyzers and source generators run inside that compiler step, which is why a slow or faulty generator shows up as a slow compile.\n\nBuilds are **incremental**. MSBuild skips a target whose outputs are newer than its inputs, and it compares timestamps, not intent.\n\nWhen a custom target does not declare its inputs and outputs it either runs every time or misses changes.\n\ndotnet build --no-incremental forces a rebuild, and the .NET SDK keeps build servers and compiler processes warm between runs.\n\nSince .NET 11 the MSBuild server is on by default. If a build behaves as if an old setting is still cached, dotnet build-server shutdown resets it.\n\nThe most useful diagnostic tool is the **binary log**. dotnet build -bl records every property, item, target and task, and the MSBuild Structured Log Viewer lets you search it.\n\nIt answers questions that console output cannot:\n\n- where a property got its value\n- why a file was copied\n- why a package version won\n\nNote that a binary log can contain environment variables and other secrets, so treat it like a sensitive artifact.\n\nOn a build server, make each stage explicit:\n\n1. restore\n2. build with --no-restore\n3. test with --no-build\n\nFailures are then attributed to the right step, and tests run against the binaries you built.\n\nThe deployment artifact should come from **dotnet publish**, not from copying bin, because publish lays out exactly the files needed to run.",
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "From source to execution",
+                                            "description": "The C# compiler produces an assembly with IL and metadata. In a typical JIT deployment, the runtime loads the assembly and compiles methods to native code as needed.",
+                                            "caption": "Separate build errors from runtime failures. The compiler, assembly loader and JIT diagnose different stages. Native AOT moves native compilation to publish time.",
+                                            "definition": "flowchart TD\nA[\"C# source and references\"] --> B[\"C# compiler\"]\nB --> C[\"Assembly with IL and metadata\"]\nC --> D[\".NET runtime loads assembly\"]\nD --> E[\"JIT compiles methods as needed\"]\nE --> F[\"CPU executes native code\"]"
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "AppContext",
@@ -770,6 +779,27 @@
                                     "title": "Framework-dependent and self-contained apps",
                                     "parentId": "1.1.3.2",
                                     "explanation": "- A **framework-dependent** app ships your code and packages and uses a runtime installed on the target.\n- A **self-contained** app ships the runtime too, built for one **runtime identifier** (RID) such as win-x64, linux-x64 or linux-arm64.\n\nSeparately, you can choose to bundle into a single file, precompile with ReadyToRun, or trim unused code (self-contained only).\n\nThe trade-off is mostly about who patches and how predictable the environment is.\n\n- With **framework-dependent** deployment, one update to the machine or base image fixes every app, deployments are small, and container layers are shared.\n- With **self-contained** deployment, you control the exact runtime version and need nothing preinstalled, but each security patch means rebuilding and redeploying every app.\n\nFor containers, framework-dependent on an official runtime image is usually the simplest. Self-contained with trimming or native AOT on a minimal base image wins when size and startup matter.\n\n**RIDs** hide a classic failure. Alpine Linux uses the musl C library, so it needs linux-musl-x64, not linux-x64.\n\nA native dependency built for the wrong one fails only when first loaded, often in production, with DllNotFoundException.\n\nThe same happens when a laptop on Arm64 builds an image that runs on x64 servers. Publish for the target platform, and test on it.\n\n**Single-file apps** change assumptions in code:\n\n- Assembly.Location returns an empty string, so use AppContext.BaseDirectory to find files beside the app.\n- Reflection that scans the folder for plug-in assemblies finds nothing.\n\n**Trimming** removes code that static analysis cannot see being used. Serializers, dependency injection and mapping libraries that rely on reflection can lose members and fail at run time.\n\nTreat trim warnings as defects and test the published output, not just the debug build.\n\nVersion note: since .NET 8, dotnet publish defaults to Release, and specifying a RID no longer implies self-contained, so say --self-contained explicitly in scripts.",
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "What travels with your application",
+                                            "description": "Deployment mode determines where the runtime comes from and who updates it.",
+                                            "caption": "For a self-contained deployment, republish to pick up runtime patches. A framework-dependent application uses a compatible runtime installed on its host.",
+                                            "columns": ["Publish mode", "Runtime at deployment", "Runtime maintenance"],
+                                            "rows": [
+                                                [
+                                                    "Framework-dependent",
+                                                    "Compatible installed .NET runtime",
+                                                    "Patch the installed runtime and verify roll-forward policy"
+                                                ],
+                                                [
+                                                    "Self-contained",
+                                                    "Runtime included for the target platform",
+                                                    "Republish and redeploy with the patched runtime"
+                                                ]
+                                            ]
+                                        }
+                                    ],
                                     "codeExamples": [
                                         {
                                             "title": "Publishing the two ways",
@@ -1775,10 +1805,7 @@
                                     "exercise": {
                                         "prompt": "Fix all errors and warnings in the starter so it compiles cleanly and prints the length of the first argument (or 0).",
                                         "starterCode": "string? first = args.Length > 0 ? args[0] : null;\nint temp = 5;\n\n// TODO: remove the unused variable and print first's length safely\nConsole.WriteLine(first);",
-                                        "hints": [
-                                            "Delete the line that declares temp.",
-                                            "Use first?.Length ?? 0 to handle null."
-                                        ]
+                                        "hints": ["Delete the line that declares temp.", "Use first?.Length ?? 0 to handle null."]
                                     },
                                     "quiz": [],
                                     "sources": [

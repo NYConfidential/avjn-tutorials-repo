@@ -39,6 +39,21 @@ describe("tutorial visual content", () => {
         expect(isTutorialVisual({ type: "diagram", definition, description: "Example" })).toBe(false);
     });
 
+    it("requires comparison tables to have accessible text and matching columns", () => {
+        const table = {
+            type: "table",
+            description: "Compare collection lookup costs",
+            columns: ["Collection", "Lookup"],
+            rows: [["List", "Linear scan"]],
+        };
+
+        expect(isTutorialVisual(table)).toBe(true);
+        expect(isTutorialVisual({ ...table, description: " " })).toBe(false);
+        expect(isTutorialVisual({ ...table, columns: ["Collection"] })).toBe(false);
+        expect(isTutorialVisual({ ...table, rows: [["List"]] })).toBe(false);
+        expect(isTutorialVisual({ ...table, rows: [["List", { label: "Linear scan" }]] })).toBe(false);
+    });
+
     it("requires valid chart data and provenance for measured data", () => {
         const chart = {
             type: "chart",

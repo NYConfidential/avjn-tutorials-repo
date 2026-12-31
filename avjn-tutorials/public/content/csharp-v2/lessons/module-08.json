@@ -508,9 +508,7 @@
                                             "expectedOutput": "False\nTrue"
                                         }
                                     ],
-                                    "pitfalls": [
-                                        "Equal hash codes do not prove equality."
-                                    ],
+                                    "pitfalls": ["Equal hash codes do not prove equality."],
                                     "exercise": {
                                         "prompt": "Design an immutable case-insensitive business key and test symmetry, hashing and dictionary lookup.",
                                         "starterCode": "",
@@ -893,6 +891,28 @@
                                     "title": "Tuples vs. records vs. classes",
                                     "parentId": "8.2.2.2",
                                     "explanation": "**Tuples**, records and classes all group values, and each has a natural range.\n\nTuples are anonymous and structural: (string, int) is the same type wherever it appears, so they need no declaration and are ideal inside a method or between a private helper and its caller.\n\nTheir weaknesses are that the names disappear at run time, they are mutable, and a signature full of (string, string, int) doesn't explain itself.\n\n**Records** add a name, immutability by default, readable ToString output and value equality, at the cost of one line of declaration.\n\nThey are the right step up as soon as a group of values crosses a public API boundary, gets stored, serialised or logged, or needs a method or validation.\n\n**Classes** are for things with identity, life cycle and behaviour.\n\nA useful progression in real code:\n\n1. Start with a tuple inside a method.\n2. When you pass it around, promote it to a record.\n3. When it accumulates behaviour and identity, turn it into a class.\n\nIDE refactorings make the first two steps quick, so you don't have to get it right up front.\n\n**Anonymous types** are a fourth option.\n\nThey are reference types with read-only properties and value equality.\n\n- They keep their property names at run time, so serializers and logs see real names.\n- They cannot be named in a method signature.\n\nThat makes them a good fit for a LINQ projection that is immediately serialised, where a tuple would produce an empty JSON object.\n\nExpression trees, as used by query providers, cannot contain tuple literals, so a projection inside such a query uses an anonymous type or a record.\n\nThe **cost model** differs too. A tuple or record struct is copied by value and allocates nothing by itself.\n\nA record class or class allocates per instance, which matters only at high volume, and boxing a tuple into object or an interface brings the allocation back.\n\nDo not choose on performance without a measurement; choose on meaning first.\n\n**Compatibility** is the deciding factor at boundaries.\n\nChanging a public method's return from a tuple to a record breaks source and binary compatibility even though deconstruction may keep some callers compiling.\n\nSo a public API that might grow should start with a named type, while an internal helper can stay a tuple and be promoted in one refactoring.\n\nA real situation: a service returns (bool Success, string Error, Order? Order).\n\n- Callers can ignore the flag.\n- Combinations such as success with an error are representable.\n- Adding a fourth outcome changes every caller.\n\nA small closed set of result types, or a **union** in C# 15 (M8.L4), makes each outcome a separate case that the compiler can check. Neither a tuple nor a single record with optional fields can do that.",
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Choose the shape of a return value",
+                                            "description": "Tuples, records and ordinary classes communicate different API contracts.",
+                                            "caption": "For public APIs, give domain concepts their own named type. A reference record can still contain mutable objects, and a with expression makes a shallow copy.",
+                                            "columns": ["Shape", "What callers receive", "Use when"],
+                                            "rows": [
+                                                ["Value tuple", "Value type with positional elements", "A small, local grouping"],
+                                                [
+                                                    "Record",
+                                                    "Named type with generated value equality",
+                                                    "The data itself defines the value"
+                                                ],
+                                                [
+                                                    "Ordinary class",
+                                                    "Named reference type with reference equality by default",
+                                                    "Object identity or controlled behavior matters"
+                                                ]
+                                            ]
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "ValueTuple<T1, T2>",
@@ -986,10 +1006,7 @@
                                     "exercise": {
                                         "prompt": "Write a method Area(object shape) that handles a Circle record (Radius), a Rect record (W, H) and returns 0 for anything else, using declaration patterns.",
                                         "starterCode": "record Circle(double Radius);\n\nrecord Rect(double W, double H);\n\nclass Program\n{\n    static double Area(object shape)\n    {\n        // TODO: if (shape is Circle c) ...\n        return 0;\n    }\n\n    static void Main()\n    {\n        object[] shapes = { new Circle(1), new Rect(2, 3), \"not a shape\" };\n        foreach (var s in shapes)\n            Console.WriteLine($\"{Area(s):0.00}\");\n    }\n}",
-                                        "hints": [
-                                            "Math.PI * c.Radius * c.Radius for the circle.",
-                                            "r.W * r.H for the rectangle."
-                                        ]
+                                        "hints": ["Math.PI * c.Radius * c.Radius for the circle.", "r.W * r.H for the rectangle."]
                                     },
                                     "quiz": [],
                                     "sources": [
@@ -1158,6 +1175,15 @@
                                     "title": "Case guards with when",
                                     "parentId": "8.3.2.1",
                                     "explanation": "Sometimes a pattern alone can't express the condition you need. A **case guard** adds a Boolean condition after the pattern with **when**: Order o when o.Total > 1000 => \"Large order\".\n\nThe arm matches only if the pattern matches and the condition is true. Variables introduced by the pattern are available in the guard.\n\nGuards are handy when the condition involves several values, method calls, or things patterns can't do, such as comparing two properties of the same object (r when r.Width == r.Height).\n\nMany simple guards can be replaced by relational and property patterns (covered in M8.L3.T3), which the compiler can check for exhaustiveness and overlap.\n\nGuards are **opaque** to that analysis: the compiler doesn't know which values they accept, so it can't tell you if you've missed a case.\n\nGuards work in switch statements too (case Circle c when c.Radius == 0:) and are evaluated in order, after the pattern.\n\nKeep them free of **side effects**, because a guard may run for an arm that ultimately doesn't match.\n\nBecause guards are opaque, a switch made of guarded arms always needs an unguarded fallback, and the order among guards becomes part of the business logic.\n\nTwo arms such as o when o.Total > 100 and o when o.Customer.IsVip overlap, and the first one wins silently.\n\nReordering them in a refactoring changes behaviour with no warning. Cover overlaps with a test or express the combination explicitly in an earlier arm.\n\nA guard that throws propagates out of the switch: it does not fall through to the next arm.\n\nA guard such as s when s[0] == '#' fails on an empty string, while the pattern ['#', ..] handles it.\n\nA guard can also capture and compare against local variables and constants that are not compile-time constants, which patterns cannot, since relational patterns require constants.\n\nThat is the main legitimate reason to keep one.\n\nGuards are evaluated lazily, only when their pattern matched, so an expensive check can sit behind a cheap type test.\n\nThey are still synchronous from a design point of view: you may write await inside a guard in an async method, but a switch that performs I/O to choose a branch is hard to read and test.\n\nFetch the data first, then switch over the result.\n\nIn catch clauses the same when keyword is an **exception filter**.\n\n- A filter runs before the stack unwinds, so a debugger or crash dump still sees the original throw point.\n- An exception thrown inside a filter is swallowed and treated as false.\n\nThat differs from a switch guard, and mixing up the two behaviours is a good way to hide a bug.",
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "A guard can reject a matching pattern",
+                                            "description": "The switch checks arms in order. A failed pattern or false when guard moves to the next arm. The first arm whose pattern and guard succeed supplies the result.",
+                                            "caption": "Order specific arms before the fallback. Without a matching arm the switch expression can throw.",
+                                            "definition": "flowchart TD\nA[\"Evaluate input once\"] --> B{\"Pattern matches?\"}\nB -->|Yes| C{\"Guard absent or true?\"}\nC -->|Yes| D[\"Evaluate arm expression\"]\nB -->|No| E{\"More arms?\"}\nC -->|No| E\nE -->|Yes| B\nE -->|No| F[\"Throw for no match\"]"
+                                        }
+                                    ],
                                     "codeExamples": [
                                         {
                                             "title": "Patterns refined with when",

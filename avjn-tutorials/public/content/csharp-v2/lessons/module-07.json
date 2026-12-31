@@ -137,6 +137,23 @@
                                     "title": "protected members and access",
                                     "parentId": "7.1.1.2",
                                     "explanation": "**Access modifiers** decide what a derived class can see:\n\n- **public**: visible to everyone, including derived classes.\n- **private**: visible only inside the declaring class. A derived class inherits these members (they are part of the object) but cannot touch them directly.\n- **protected**: visible to the declaring class and any class derived from it, but not to outside code.\n\nUse protected for what derived classes legitimately need:\n\n- a helper method they call\n- a hook they override\n- state they must read\n\nKeep fields private even then. Expose them through protected properties or methods, so the base class can still enforce its rules.\n\nThere are two combined modifiers:\n\n- **protected internal**: accessible to derived classes or to anything in the same assembly.\n- **private protected** (C# 7.2): accessible to derived classes only if they are in the same assembly.\n\nprivate protected is useful when you want extension points inside your own library but not for outside code.",
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Accessibility across type and assembly boundaries",
+                                            "description": "Assume a public containing class and no friend assembly. A derived caller must also satisfy the protected receiver rule for an instance member.",
+                                            "caption": "Read protected internal as assembly access OR derived access. Read private protected as same-assembly derived access.",
+                                            "columns": ["Modifier", "Same assembly", "Other assemblies"],
+                                            "rows": [
+                                                ["public", "Any caller", "Any caller"],
+                                                ["internal", "Any caller", "Unavailable"],
+                                                ["protected", "Declaring type and derived types", "Derived types"],
+                                                ["protected internal", "Any caller", "Derived types"],
+                                                ["private protected", "Declaring type and derived types", "Unavailable"],
+                                                ["private", "Declaring type", "Unavailable"]
+                                            ]
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "List<T>",
@@ -374,6 +391,19 @@
                                     "title": "Member hiding with new",
                                     "parentId": "7.1.2.2",
                                     "explanation": "**Member hiding** happens when a derived class declares a member with the same name and signature as a base member that is not virtual (or without writing override).\n\n- The derived member hides the base one rather than overriding it.\n- The compiler warns (CS0108 or CS0114).\n- Adding the **new** modifier silences the warning and states that hiding is intentional.\n\nHiding behaves very differently from overriding. The **declared type** of the variable decides which member runs, at compile time:\n\n- through a Derived variable, you get the derived member\n- through a Base variable, you get the base member, even though the object is the same\n\nThis is **static dispatch**, not polymorphism.\n\nHiding is rarely what you want. Its legitimate uses are narrow:\n\n- A base class from another library added a member that clashes with one you already had.\n- You want a property in a derived class to return a more specific type (although C# 9 covariant returns now handle many of those cases with override).\n\nIf you find yourself writing new on methods, check whether you meant virtual and override.\n\nThe sharper failure mode is **version skew**:\n\n1. Your class derives from a library type and declares Validate.\n2. A later release of the library adds its own virtual Validate.\n3. After recompiling, your method hides the new member and you get a warning. It does not silently become an override.\n4. The library's internal calls keep reaching its own implementation.\n\nThis is deliberate. A new base member cannot redirect behaviour into a derived method written for a different purpose. A binary that is not recompiled keeps the same separation at run time.\n\nHiding also interacts with **interfaces** in a way that surprises people in review. Interface mapping is fixed at the class that lists the interface.\n\n- Base implements IJob.Run with a non-virtual method and Derived declares new void Run(): a call through IJob still reaches Base.Run.\n- Derived lists IJob again in its own declaration: the interface is re-mapped to the derived method.\n\nSo the same object can give two different answers through IJob, depending only on that declaration.\n\nIn production this usually shows up as \"my override is never called\":\n\n- A generic helper, serializer or framework pipeline holds the object as the base type and binds to the base member.\n- Reflection by name can find both members and fail with an ambiguous match.\n\nTreat CS0108 or CS0114 as a design question, not a warning to silence. Many teams turn both into errors.\n\nThe usual fixes:\n\n- rename your member\n- make the base member virtual, if you own it\n- use composition, so the two names never share a type",
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Virtual overrides and hidden members at a call site",
+                                            "description": "Consider a Derived instance stored in variables typed Base and Derived. Compare two separate member designs that use the same method name.",
+                                            "caption": "First identify the member selected by the static type. Runtime dispatch applies only when the selected member occupies a virtual slot.",
+                                            "columns": ["Member design", "Call through Base", "Call through Derived"],
+                                            "rows": [
+                                                ["Derived overrides Base.M", "Derived override", "Derived override"],
+                                                ["Derived hides nonvirtual Base.M with new", "Base method", "Derived method"]
+                                            ]
+                                        }
+                                    ],
                                     "codeExamples": [
                                         {
                                             "title": "override vs. new through a base reference",
@@ -391,10 +421,7 @@
                                     "exercise": {
                                         "prompt": "Run the program and explain the output. Then change it so that both calls print \"Fast car\".",
                                         "starterCode": "class Car\n{\n    public void Describe() => Console.WriteLine(\"Car\");\n}\n\nclass SportsCar : Car\n{\n    public new void Describe() => Console.WriteLine(\"Fast car\");\n}\n\nclass Program\n{\n    static void Main()\n    {\n        Car c = new SportsCar();\n        SportsCar s = new SportsCar();\n        c.Describe();\n        s.Describe();\n    }\n}",
-                                        "hints": [
-                                            "Make Car.Describe virtual.",
-                                            "Replace new with override in SportsCar."
-                                        ]
+                                        "hints": ["Make Car.Describe virtual.", "Replace new with override in SportsCar."]
                                     },
                                     "quiz": [],
                                     "sources": [
@@ -432,9 +459,7 @@
                                             "expectedOutput": "advanced\nbase view\nderived view"
                                         }
                                     ],
-                                    "pitfalls": [
-                                        "Casting to Base does not force a base implementation of a virtual call."
-                                    ],
+                                    "pitfalls": ["Casting to Base does not force a base implementation of a virtual call."],
                                     "exercise": {
                                         "prompt": "Change Derived to introduce a new virtual slot for Name and explain each result.",
                                         "starterCode": "",
@@ -900,6 +925,15 @@
                                     "title": "Declaring and implementing interfaces",
                                     "parentId": "7.3.1.1",
                                     "explanation": "An **interface** defines a contract: a set of members that a type promises to provide.\n\ninterface IShape { double Area(); string Name { get; } } says nothing about how. Any class or struct that writes : IShape must implement every member.\n\nBy convention, interface names start with I.\n\nCode can then depend on the interface instead of a concrete type.\n\nA method void PrintAll(IEnumerable<IShape> shapes) works with any current or future shape, from any assembly, as long as it implements IShape.\n\nThis is **polymorphism without inheritance**, and it is how .NET connects pieces:\n\n- IEnumerable<T>, IDisposable and IComparable<T> are interfaces.\n- So are the abstractions you inject in ASP.NET Core.\n\nThe rules:\n\n- Implementations are ordinary public members with matching signatures.\n- An interface can't hold instance fields (state).\n- You can't create an instance of it, but you can have variables, parameters and collections of interface type.\n- Interfaces can inherit from other interfaces, so IReadOnlyList<T> includes everything in IEnumerable<T>.",
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Implementation and inheritance are different relationships",
+                                            "description": "FileReport derives from ReportBase and implements IExportable. A ReportConsumer depends on IExportable and can use another implementation of that contract.",
+                                            "caption": "An inheritance arrow represents a type hierarchy. An interface realization supports callers that depend only on the export contract.",
+                                            "definition": "classDiagram\nclass ReportBase\nclass FileReport\nclass IExportable {\n    <<interface>>\n    +Export()\n}\nclass ReportConsumer\nReportBase <|-- FileReport\nIExportable <|.. FileReport\nReportConsumer ..> IExportable"
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "IEnumerable<T>",
@@ -1571,9 +1605,7 @@
                                             "expectedOutput": "A"
                                         }
                                     ],
-                                    "pitfalls": [
-                                        "A default interface implementation is not an inherited concrete-class member."
-                                    ],
+                                    "pitfalls": ["A default interface implementation is not an inherited concrete-class member."],
                                     "exercise": {
                                         "prompt": "Add a default instance interface method and observe which variable types can call it.",
                                         "starterCode": "",

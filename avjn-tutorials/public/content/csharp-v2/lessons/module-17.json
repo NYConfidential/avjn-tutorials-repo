@@ -730,6 +730,32 @@
                                     "title": "Performance and caching",
                                     "parentId": "17.1.4.1",
                                     "explanation": "Reflection is **slower** than direct code for reasons that are easy to name:\n\n- Finding a member by name walks metadata and compares strings.\n- Invoke, GetValue and SetValue check the target and every argument, box value types, and may allocate an argument array.\n- The JIT cannot inline through any of it.\n\nA single call costs well under a millisecond, so reflection in startup code, tooling and tests is usually irrelevant.\n\nIt matters when it runs per row, per property or per request: serializing 10,000 objects with 30 properties is 300,000 reflective reads and as many boxes.\n\nThere are **two separate things to cache**:\n\n- **Metadata**: look up each PropertyInfo or MethodInfo once, keyed by Type.\n- **Invocation**: turn it into a delegate once.\n\nCreateDelegate on a property's GetMethod is the cheapest to build, but the delegate type must match exactly.\n\nSo generic helper code is needed to go from a runtime Type to Func<Item, decimal> and expose it as Func<object, object>.\n\nCompiled expression trees can do the boxing adapter for you, at a much higher one-time compile cost (M26.L1).\n\nMethodInvoker and ConstructorInvoker, added in .NET 8, help when the signature is unknown.\n\nChoose the cache carefully:\n\n- A **static generic class**, such as Accessors<T>, is fast and needs no locking because the runtime initializes it once, but it is only usable when T is known in the code.\n- A **ConcurrentDictionary** works with a runtime Type. Its value factory may run more than once under contention, so store Lazy<T> if building is expensive.\n\nEither kind keeps the types alive, which blocks unloading of a collectible AssemblyLoadContext. ConditionalWeakTable<Type, TPlan> avoids that.\n\nTrade startup for steady state deliberately. Compiling hundreds of expression delegates at boot can add seconds, which hurts in serverless or autoscaled services.\n\nCompiling lazily moves that delay onto the first requests instead. **Source generators** remove both.\n\n**Measure** before changing anything. Use BenchmarkDotNet with MemoryDiagnoser, or profile the running service.\n\nA Stopwatch loop like the example only shows direction, because it includes JIT warm-up and tiered compilation.\n\nThe runtime has made reflection substantially faster since .NET 7, so folklore numbers from older articles overstate the gap.",
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Reflect once or bind up front",
+                                            "description": "Reflection flexibility has different costs at discovery and invocation. The choice also affects deployment under trimming or Native AOT.",
+                                            "caption": "Cache discovery for stable recurring access. Verify member preservation in the published build whenever member access depends on runtime names.",
+                                            "columns": ["Approach", "Useful when", "Trade-off"],
+                                            "rows": [
+                                                [
+                                                    "Discover and invoke reflectively",
+                                                    "Names are chosen at runtime",
+                                                    "Lookup and invocation overhead plus metadata preservation"
+                                                ],
+                                                [
+                                                    "Cache a delegate",
+                                                    "A stable member is called repeatedly",
+                                                    "Binding cost up front and signature must match"
+                                                ],
+                                                [
+                                                    "Explicit or generated registration",
+                                                    "The set is known at build time",
+                                                    "Build-time tooling or registration maintenance"
+                                                ]
+                                            ]
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "Func<in T, out TResult>",

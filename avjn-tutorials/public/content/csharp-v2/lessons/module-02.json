@@ -373,6 +373,15 @@
                                     "title": "Where value types live: the stack and the heap",
                                     "parentId": "2.1.2.1",
                                     "explanation": "You will often read that \"value types live on the stack and reference types live on the heap\". That is a useful first approximation but **not the real rule**.\n\nA value type's data is stored wherever the variable that holds it is stored:\n\n- A local int variable usually sits in the method's stack frame (or a CPU register).\n- An int field inside a class object lives inside that object on the heap.\n- The elements of an int[] live inside the array on the heap.\n\n**Reference-type objects** are always allocated on the managed heap, and the variables that refer to them hold only a reference.\n\nThe garbage collector tracks heap objects, while stack frames disappear automatically when a method returns.\n\nWhat matters for writing correct code is not where data is stored but the **semantics**: value types are copied on assignment, reference types share one object.\n\nPerformance details, such as avoiding many short-lived heap allocations, are worth learning later, once the semantics are second nature.",
+                                    "visuals": [
+                                        {
+                                            "type": "image",
+                                            "title": "A stack frame can reference a heap object",
+                                            "alt": "A conceptual stack frame contains an integer local and a reference local. The reference points to a heap object that embeds a value-type field.",
+                                            "caption": "The field lives inline with its containing object. A JIT may keep locals in registers or optimize them away. The drawing shows ownership and indirection without promising a physical layout.",
+                                            "src": "images/memory/value-storage.svg"
+                                        }
+                                    ],
                                     "codeExamples": [
                                         {
                                             "title": "Value-type data inside a heap object",
@@ -607,6 +616,15 @@
                                     "title": "References and shared objects",
                                     "parentId": "2.1.3.1",
                                     "explanation": "A **reference type** variable does not hold the object itself. It holds a **reference**, a kind of pointer managed by the runtime, to an object on the heap.\n\nClasses, interfaces, delegates, arrays, string and object are reference types.\n\nWhen you assign one reference variable to another, only the reference is copied, and both variables now refer to the **same object**.\n\nThat means a change made through one variable is visible through the other.\n\nThe same applies when you pass a reference type to a method: the method receives a copy of the reference.\n\n- It can modify the object the caller sees.\n- It cannot make the caller's variable point at a different object unless the parameter is declared ref.\n\nThis sharing is often exactly what you want (several parts of a program working on the same list of orders), but it is also a common source of surprises.\n\nAlways ask yourself whether you need a copy or a shared object.",
+                                    "visuals": [
+                                        {
+                                            "type": "image",
+                                            "title": "Copying a reference creates an alias",
+                                            "alt": "After b is assigned a, both reference slots point to the same Account object. Updating the balance through b is visible through a.",
+                                            "caption": "Trace two different operations. Changing b.Balance mutates the shared object. Reassigning b redirects only the b slot.",
+                                            "src": "images/memory/reference-aliases.svg"
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "List<T>",
@@ -788,6 +806,15 @@
                                     "title": "Boxing and unboxing",
                                     "parentId": "2.1.3.2",
                                     "explanation": "Every value type derives from object, but its values do not live as objects. Converting one to object, or to an interface it implements, **boxes** it:\n\n1. The runtime allocates an object with a header and a type pointer.\n2. It copies the value inside.\n\nOn a 64-bit runtime a boxed int costs about 24 bytes, to carry 4 bytes of data.\n\n**Unboxing** checks the type and copies the value back out. The check is strict: a boxed int unboxes to int, int? or an enum whose underlying type is int, but not to long, which throws InvalidCastException.\n\nThe **copy** is what causes surprises. A box is an independent snapshot, so changing the original leaves it alone.\n\nCalling a mutating method through an interface on a boxed struct changes the box and not your variable. That is one reason mutable structs have a poor reputation.\n\nNullable value types get special treatment: a null int? boxes to a real null reference, and an int? with a value boxes to a plain Int32. So there is no such thing as a boxed Nullable<int>.\n\nBoxing is rarely visible in source. Typical hiding places are:\n\n- string.Format and other object parameters\n- non-generic collections\n- logging calls that take params object[] (the arguments are boxed even when the log level is disabled)\n- calling a method that a struct inherits but does not override\n- using a struct as a dictionary key without IEquatable<T>, so every comparison goes through Equals(object)\n\nA **constrained generic** such as void Use<T>(T value) where T : IComparable<T> avoids it, because the JIT compiles a specialised version for each value type and calls the method directly.\n\nIn production it shows up as **allocation rate**, not as an obvious hot line: frequent generation 0 collections on a busy service, with System.Int32 high in an allocation profile.\n\nCheck with a profiler or a benchmark that reports allocated bytes before changing code. The .NET 10 JIT can also remove some boxes that never escape a method, so measure on the runtime you ship.\n\nWhere the cost is real:\n\n- use generics\n- override Equals, ToString and GetHashCode on hot structs\n- prefer source-generated logging\n\nModule M24.L1 covers measuring allocations.",
+                                    "visuals": [
+                                        {
+                                            "type": "image",
+                                            "title": "Boxing copies the value into an object",
+                                            "alt": "An int local with value 42 is boxed into an object containing a copy. Unboxing the object as int copies 42 to a second int local.",
+                                            "caption": "The original and unboxed locals are independent. A boxed int must be unboxed as int before a numeric conversion to long.",
+                                            "src": "images/memory/boxing.svg"
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "IComparable<T>",
@@ -1263,10 +1290,7 @@
                                     "exercise": {
                                         "prompt": "Compute the total of a shopping cart with prices 19.99, 5.49 and 3.50, add 8.25% sales tax rounded to two decimals, and print the subtotal, tax and total.",
                                         "starterCode": "decimal[] prices = { 19.99m, 5.49m, 3.50m };\ndecimal taxRate = 0.0825m;\n\ndecimal subtotal = 0;\n// TODO: add up the prices\n// TODO: tax = Math.Round(subtotal * taxRate, 2)\n// TODO: print subtotal, tax and total\nConsole.WriteLine(subtotal);",
-                                        "hints": [
-                                            "prices.Sum() also works on decimal arrays.",
-                                            "Expected total: 31.39."
-                                        ]
+                                        "hints": ["prices.Sum() also works on decimal arrays.", "Expected total: 31.39."]
                                     },
                                     "quiz": [],
                                     "sources": [
@@ -1718,10 +1742,7 @@
                                     "exercise": {
                                         "prompt": "Build a multiplication table for 1 to 5 with StringBuilder, one row per line with values right-aligned in 4 characters, and print it.",
                                         "starterCode": "using System.Text;\n\nvar table = new StringBuilder();\n\nfor (int row = 1; row <= 5; row++)\n{\n    for (int col = 1; col <= 5; col++)\n    {\n        // TODO: append row * col right-aligned in 4 characters\n    }\n    table.AppendLine();\n}\n\nConsole.Write(table);",
-                                        "hints": [
-                                            "table.Append($\"{row * col,4}\") right-aligns.",
-                                            "AppendLine() ends each row."
-                                        ]
+                                        "hints": ["table.Append($\"{row * col,4}\") right-aligns.", "AppendLine() ends each row."]
                                     },
                                     "quiz": [],
                                     "sources": [

@@ -1,4 +1,6 @@
+import { TutorialTable } from "./TutorialTable";
 import type { ChartVisual, Point } from "./visualModel";
+import { VisualScroll } from "./VisualScroll";
 
 type CartesianChart = Exclude<ChartVisual, { chart: "pie" }>;
 
@@ -9,6 +11,12 @@ const BOTTOM = 197;
 const WIDTH = 460;
 const HEIGHT = 230;
 const format = new Intl.NumberFormat("en", { maximumSignificantDigits: 4 });
+const scientific = new Intl.NumberFormat("en", { notation: "scientific", maximumSignificantDigits: 3 });
+
+function tickLabel(value: number) {
+    const magnitude = Math.abs(value);
+    return (magnitude >= 10000 || (magnitude > 0 && magnitude < 0.01) ? scientific : format).format(value);
+}
 
 function scale(values: number[], start: number, end: number) {
     const min = Math.min(...values);
@@ -17,6 +25,7 @@ function scale(values: number[], start: number, end: number) {
     const magnitude = Math.max(Math.abs(min), Math.abs(max)) || 1;
     const low = min / magnitude;
     const high = max / magnitude;
+    const integerTicks = max - min <= 4 && values.every(Number.isSafeInteger);
 
     return {
         at: (value: number) =>
@@ -24,13 +33,15 @@ function scale(values: number[], start: number, end: number) {
         ticks:
             min === max
                 ? [min]
-                : [
-                      min,
-                      (low * 0.75 + high * 0.25) * magnitude,
-                      (low * 0.5 + high * 0.5) * magnitude,
-                      (low * 0.25 + high * 0.75) * magnitude,
-                      max,
-                  ],
+                : integerTicks
+                  ? Array.from({ length: max - min + 1 }, (_, i) => min + i)
+                  : [
+                        min,
+                        (low * 0.75 + high * 0.25) * magnitude,
+                        (low * 0.5 + high * 0.5) * magnitude,
+                        (low * 0.25 + high * 0.75) * magnitude,
+                        max,
+                    ],
     };
 }
 
@@ -98,44 +109,22 @@ function Pie({ visual }: { visual: Extract<ChartVisual, { chart: "pie" }> }) {
 }
 
 function ChartData({ visual }: { visual: CartesianChart }) {
+    const rows =
+        visual.chart === "bar"
+            ? visual.series.flatMap((series) => series.values.map((value, i) => [series.name, visual.categories[i], value]))
+            : visual.series.flatMap((series) => series.points.map(({ x, y }) => [series.name, x, y]));
+
     const xLabel = axisLabel(visual.xAxis, visual.chart === "bar" ? "Category" : "X");
     const yLabel = axisLabel(visual.yAxis, "Y");
 
     return (
         <details className="tutorial-chart-data">
             <summary>View chart data</summary>
-            <div className="tutorial-chart-table">
-                <table aria-label={visual.title || "Chart data"}>
-                    <thead>
-                        <tr>
-                            <th scope="col">Series</th>
-                            <th scope="col">{xLabel}</th>
-                            <th scope="col">{yLabel}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {visual.chart === "bar"
-                            ? visual.series.flatMap((s, i) =>
-                                  s.values.map((value, j) => (
-                                      <tr key={i + "-" + j}>
-                                          <td>{s.name}</td>
-                                          <td>{visual.categories[j]}</td>
-                                          <td>{value}</td>
-                                      </tr>
-                                  )),
-                              )
-                            : visual.series.flatMap((s, i) =>
-                                  s.points.map(({ x, y }, j) => (
-                                      <tr key={i + "-" + j}>
-                                          <td>{s.name}</td>
-                                          <td>{x}</td>
-                                          <td>{y}</td>
-                                      </tr>
-                                  )),
-                              )}
-                    </tbody>
-                </table>
-            </div>
+            <TutorialTable
+                label={visual.title ? visual.title + " data" : "Chart data"}
+                columns={["Series", xLabel, yLabel]}
+                rows={rows}
+            />
         </details>
     );
 }
@@ -157,72 +146,80 @@ function Cartesian({ visual }: { visual: CartesianChart }) {
                   ? [{ at: x.at(i + 0.5), label: s.length > 13 ? s.slice(0, 12) + "…" : s }]
                   : [],
           )
-        : x.ticks.map((t) => ({ at: x.at(t), label: format.format(t) }));
+        : [...new Set(x.ticks)].map((t) => ({ at: x.at(t), label: tickLabel(t) }));
 
-    const width = bar ? (RIGHT - LEFT) / visual.categories.length / (visual.series.length + 1) : 0;
+    const categoryWidth = bar ? (RIGHT - LEFT) / visual.categories.length : 0;
+    const width = categoryWidth / (visual.series.length + 1);
 
     const coords = (p: Point) => x.at(p.x) + "," + y.at(p.y);
 
     return (
         <>
             <p className="tutorial-chart-axis">{axisLabel(visual.yAxis, "Y")}</p>
-            <svg
-                className="tutorial-chart-plot"
-                viewBox={"0 0 " + WIDTH + " " + HEIGHT}
-                role="img"
-                aria-label={visual.description}
-            >
-                {y.ticks.map((t, i) => (
-                    <g key={"y-tick-" + i}>
-                        <line className="tutorial-chart-grid" x1={LEFT} y1={y.at(t)} x2={RIGHT} y2={y.at(t)} />
-                        <text x={LEFT - 6} y={y.at(t)} dominantBaseline="middle" textAnchor="end">
-                            {format.format(t)}
+            <VisualScroll label={visual.title ?? "Chart plot"}>
+                <svg
+                    className="tutorial-chart-plot"
+                    viewBox={"0 0 " + WIDTH + " " + HEIGHT}
+                    role="img"
+                    aria-label={visual.description}
+                >
+                    {[...new Set(y.ticks)].map((t, i) => (
+                        <g key={"y-tick-" + i}>
+                            <line className="tutorial-chart-grid" x1={LEFT} y1={y.at(t)} x2={RIGHT} y2={y.at(t)} />
+                            <text x={LEFT - 6} y={y.at(t)} dominantBaseline="middle" textAnchor="end">
+                                {tickLabel(t)}
+                            </text>
+                        </g>
+                    ))}
+                    <path className="tutorial-chart-axis-line" d={"M" + LEFT + " " + TOP + "V" + BOTTOM + "H" + RIGHT} />
+                    {xLabels.map(({ at, label }, i) => (
+                        <text
+                            key={"x-tick-" + i}
+                            x={at}
+                            y={BOTTOM + 19}
+                            textAnchor={at === LEFT ? "start" : at === RIGHT ? "end" : "middle"}
+                        >
+                            {label}
                         </text>
-                    </g>
-                ))}
-                <path className="tutorial-chart-axis-line" d={"M" + LEFT + " " + TOP + "V" + BOTTOM + "H" + RIGHT} />
-                {xLabels.map(({ at, label }, i) => (
-                    <text key={"x-tick-" + i} x={at} y={BOTTOM + 19} textAnchor="middle">
-                        {label}
-                    </text>
-                ))}
-                {bar
-                    ? visual.series.flatMap((s, i) =>
-                          s.values.map((v, j) => (
-                              <rect
-                                  key={i + "-" + j}
-                                  fill={seriesColor(i)}
-                                  x={x.at(j) + width * (i + 0.5)}
-                                  y={Math.min(y.at(v), y.at(0))}
-                                  width={width}
-                                  height={Math.abs(y.at(v) - y.at(0))}
-                              >
-                                  <title>
-                                      {s.name}, {visual.categories[j]}: {v}
-                                  </title>
-                              </rect>
-                          )),
-                      )
-                    : visual.series.map((s, i) => (
-                          <g key={"series-" + i}>
-                              {visual.chart === "line" && (
-                                  <polyline
-                                      fill="none"
-                                      stroke={seriesColor(i)}
-                                      strokeWidth="2.5"
-                                      points={s.points.map(coords).join(" ")}
-                                  />
-                              )}
-                              {s.points.map((p, j) => (
-                                  <circle key={j} fill={seriesColor(i)} cx={x.at(p.x)} cy={y.at(p.y)} r="4">
+                    ))}
+                    {bar
+                        ? visual.series.flatMap((s, i) =>
+                              s.values.map((v, j) => (
+                                  <rect
+                                      key={i + "-" + j}
+                                      fill={seriesColor(i)}
+                                      x={x.at(j + 0.5) - (width * visual.series.length) / 2 + width * i}
+                                      y={Math.min(y.at(v), y.at(0))}
+                                      width={width}
+                                      height={Math.abs(y.at(v) - y.at(0))}
+                                  >
                                       <title>
-                                          {s.name}: {p.x}, {p.y}
+                                          {s.name}, {visual.categories[j]}: {v}
                                       </title>
-                                  </circle>
-                              ))}
-                          </g>
-                      ))}
-            </svg>
+                                  </rect>
+                              )),
+                          )
+                        : visual.series.map((s, i) => (
+                              <g key={"series-" + i}>
+                                  {visual.chart === "line" && (
+                                      <polyline
+                                          fill="none"
+                                          stroke={seriesColor(i)}
+                                          strokeWidth="2.5"
+                                          points={s.points.map(coords).join(" ")}
+                                      />
+                                  )}
+                                  {s.points.map((p, j) => (
+                                      <circle key={j} fill={seriesColor(i)} cx={x.at(p.x)} cy={y.at(p.y)} r="4">
+                                          <title>
+                                              {s.name}: {p.x}, {p.y}
+                                          </title>
+                                      </circle>
+                                  ))}
+                              </g>
+                          ))}
+                </svg>
+            </VisualScroll>
             <p className="tutorial-chart-axis">{axisLabel(visual.xAxis, bar ? "Category" : "X")}</p>
             {legend(visual.series.map((s) => s.name))}
             <ChartData visual={visual} />

@@ -517,6 +517,15 @@
                                     "title": "Singleton, Scoped and Transient",
                                     "parentId": "21.1.3.1",
                                     "explanation": "A **lifetime** tells the container how long to reuse an instance.\n\n- **Singleton** means one instance per root provider.\n- **Scoped** means one instance per scope.\n- **Transient** means a new instance every time it is requested, including every time it is injected.\n\nA scope is just a container of instances with a clear end. A web framework creates one per request, which is why scoped is often described as \"per request\", but the concept is general (next subsection).\n\nWithin one scope, two classes that depend on the same scoped service receive the same object. That makes scoped the natural fit for a unit of work: a database context, a transaction, the current tenant.\n\nChoose by **state and safety**, not by habit:\n\n- A singleton is shared by all threads at once, so it must be thread safe; keep it for things that are stateless and worth sharing, or expensive to create, such as caches, connection multiplexers and compiled rules.\n- A transient never shares state, so it needs no locking, but each resolution allocates, and a disposable transient is remembered by its scope until that scope ends.\n- Scoped sits between: no concurrency within one logical operation, as long as that operation does not fan out in parallel.\n\nRunning Task.WhenAll over several methods that share a scoped database context is a classic failure, because the context is not thread safe even though the lifetime sounded private.\n\nCreation of singletons is thread safe in the built-in container: concurrent first requests produce one instance. That says nothing about the instance's own methods.\n\nLifetimes belong to registrations, not classes. The same class registered twice has two independent instances.\n\nAnd a consumer's lifetime limits what it can sensibly hold: a dependency should live at least as long as the object that stores it. A singleton holding a scoped or transient object keeps it forever (M21.L1.T3.S2.s1).\n\nFor most application services, scoped is a reasonable default in request-driven apps and transient in others, with singleton chosen deliberately. The allocation cost of transient objects is rarely what matters; incorrect sharing is.\n\nWhen a class mixes long-lived state with per-operation work, split it: a singleton that owns the state and a scoped or transient class that does the work with it.",
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Scopes own separate service instances",
+                                            "description": "Two request scopes share the provider’s singleton, while each scope gets its own scoped instance. Resolutions within one scope reuse that scoped instance.",
+                                            "caption": "A hosted service is a singleton. Have it create a scope for a unit of work and dispose the scope when work finishes.",
+                                            "definition": "flowchart TD\nA[\"Request scope A\"] --> S[\"Shared singleton\"]\nB[\"Request scope B\"] --> S\nA --> X[\"Scoped instance A\"]\nB --> Y[\"Scoped instance B\"]"
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "ServiceLifetime",
@@ -640,6 +649,32 @@
                                     "title": "Captive Dependencies",
                                     "parentId": "21.1.3.2",
                                     "explanation": "A **captive dependency** is a longer-lived service holding a shorter-lived one. The container builds a singleton once, so whatever that constructor received stays with it.\n\n- A scoped database context injected into a singleton becomes a singleton in practice: shared across all requests, not thread safe, never disposed, serving stale tracked data.\n- A transient captured the same way is kept forever too, which matters if it was meant to be fresh, such as a client that should pick up DNS changes.\n\nThe symptoms rarely point at the registration. You see \"a second operation was started on this context\" under load, a tenant seeing another tenant's data, memory that climbs slowly, or configuration that never refreshes. Everything works on a developer machine with one user.\n\n**Scope validation** catches the scoped case. With ValidateScopes on, building a singleton that depends directly or indirectly on a scoped service throws \"Cannot consume scoped service from singleton\". Host.CreateApplicationBuilder enables it only when the environment is Development, so a test suite that builds the graph in another environment may not check it.\n\nIt cannot detect captured transients, because a transient in a singleton is legal, and it cannot see what a factory or a service locator fetches later on the root provider until that call happens.\n\nThere are **three honest fixes**:\n\n1. Shorten the consumer's lifetime, if it has no state that must be shared.\n2. Lengthen the dependency's lifetime, if it really is thread safe and stateless.\n3. Or keep the singleton and have it create a scope for each operation through IServiceScopeFactory, resolving the scoped service inside that scope.\n\nFor objects that are cheap to create on demand, inject a factory that returns a new one each time and let the caller dispose it; EF Core's context factory is an example of this shape.\n\nWatch for **indirect captures**. The singleton may depend on a transient that depends on a scoped service; validation reports it, but code review often misses it.\n\nOptions are a frequent case too: IOptionsSnapshot is scoped, so a singleton must use IOptionsMonitor (M21.L2.T2.S1.s2).\n\nMiddleware-like and hosted classes are singletons in practice even though nobody typed AddSingleton, so treat their constructors with the same care.",
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Review lifetime dependencies before startup",
+                                            "description": "Long-lived objects can retain injected dependencies beyond the scope that should own them.",
+                                            "caption": "Enable scope validation to catch invalid scoped dependencies. A transient held by a singleton still needs the lifetime and thread-safety review of a captured object.",
+                                            "columns": ["Dependency edge", "Consequence", "Design response"],
+                                            "rows": [
+                                                [
+                                                    "Singleton → scoped",
+                                                    "Request state can outlive its scope",
+                                                    "Resolve inside an explicit scope for each unit of work"
+                                                ],
+                                                [
+                                                    "Singleton → transient",
+                                                    "One instance stays captured by the singleton",
+                                                    "Review the retained instance for thread safety and disposal"
+                                                ],
+                                                [
+                                                    "Scoped → singleton",
+                                                    "All scopes share the singleton",
+                                                    "Keep shared state thread-safe"
+                                                ]
+                                            ]
+                                        }
+                                    ],
                                     "codeExamples": [
                                         {
                                             "title": "Validation catches the capture",
@@ -658,10 +693,7 @@
                                     "exercise": {
                                         "prompt": "The singleton below captures a scoped repository. Fix it without changing either registration.",
                                         "starterCode": "// PriceCache is a singleton\nclass PriceCache(IProductRepository repository)\n{\n    public Task<decimal> GetAsync(int id) => repository.PriceAsync(id);\n}",
-                                        "hints": [
-                                            "Inject IServiceScopeFactory.",
-                                            "Create and dispose a scope inside GetAsync."
-                                        ]
+                                        "hints": ["Inject IServiceScopeFactory.", "Create and dispose a scope inside GetAsync."]
                                     },
                                     "quiz": [],
                                     "sources": [
@@ -1260,10 +1292,7 @@
                                     "exercise": {
                                         "prompt": "A singleton sender must use a new API key without a restart. Fix it.",
                                         "starterCode": "// registered as a singleton\nclass Sender(IOptions<ApiOptions> options)\n{\n    private readonly string _key = options.Value.Key;\n\n    public void Send() => Console.WriteLine(_key);\n}",
-                                        "hints": [
-                                            "Take IOptionsMonitor<ApiOptions>.",
-                                            "Read CurrentValue inside Send."
-                                        ]
+                                        "hints": ["Take IOptionsMonitor<ApiOptions>.", "Read CurrentValue inside Send."]
                                     },
                                     "quiz": [],
                                     "sources": [
@@ -1325,10 +1354,7 @@
                                     "exercise": {
                                         "prompt": "Require that Timeout is positive and shorter than LeaseDuration, and fail the start otherwise.",
                                         "starterCode": "class LeaseOptions\n{\n    public TimeSpan Timeout { get; set; }\n    public TimeSpan LeaseDuration { get; set; }\n}",
-                                        "hints": [
-                                            "A cross-property rule fits the Validate lambda.",
-                                            "Chain ValidateOnStart."
-                                        ]
+                                        "hints": ["A cross-property rule fits the Validate lambda.", "Chain ValidateOnStart."]
                                     },
                                     "quiz": [],
                                     "sources": [
@@ -2232,10 +2258,7 @@
                                     "exercise": {
                                         "prompt": "Make the cleanup run once at startup and then every hour, surviving failures.",
                                         "starterCode": "protected override async Task ExecuteAsync(CancellationToken stoppingToken)\n{\n    while (true)\n    {\n        await CleanupAsync(stoppingToken);\n        await Task.Delay(TimeSpan.FromHours(1));\n    }\n}",
-                                        "hints": [
-                                            "Use a do and while loop around a try block.",
-                                            "Pass the token to the wait."
-                                        ]
+                                        "hints": ["Use a do and while loop around a try block.", "Pass the token to the wait."]
                                     },
                                     "quiz": [],
                                     "sources": [

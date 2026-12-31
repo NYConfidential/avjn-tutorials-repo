@@ -2,6 +2,7 @@ import "./visuals.css";
 import { TutorialChart } from "./TutorialChart";
 import { TutorialDiagram } from "./TutorialDiagram";
 import { TutorialImage } from "./TutorialImage";
+import { TutorialTable } from "./TutorialTable";
 import { isTutorialVisual } from "./visualModel";
 
 export function TutorialVisual({ visual }: { visual: unknown }) {
@@ -18,6 +19,12 @@ export function TutorialVisual({ visual }: { visual: unknown }) {
             {visual.type === "image" && <TutorialImage visual={visual} />}
             {visual.type === "diagram" && <TutorialDiagram visual={visual} />}
             {visual.type === "chart" && <TutorialChart visual={visual} />}
+            {visual.type === "table" && (
+                <>
+                    <p className="tutorial-table-description">{visual.description}</p>
+                    <TutorialTable label={visual.title ?? visual.description} columns={visual.columns} rows={visual.rows} />
+                </>
+            )}
         </figure>
     );
 }

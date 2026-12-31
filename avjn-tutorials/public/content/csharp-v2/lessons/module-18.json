@@ -101,6 +101,15 @@
                                     "title": "Slicing without copying",
                                     "parentId": "18.1.1.1",
                                     "explanation": "**Slicing** creates a new span with an adjusted reference and length. No elements are copied, so it is a constant-time operation whether the slice has ten elements or ten million.\n\nUse Slice(start, length) or the range syntax on a span.\n\nThe range syntax is where intent and behaviour can diverge:\n\n- array[1..4] allocates a new array and copies, and text[1..4] allocates a new string.\n- The same syntax on a span gives a view.\n\nIn a review, a range applied directly to an array or string inside a loop is a **hidden allocation**; write array.AsSpan(1, 3) or text.AsSpan(1, 3) instead.\n\nOne subtle form is ReadOnlySpan<int> s = array[1..4];: the array range runs first, so you get a view over a copy, and writes to the original are not visible through it.\n\nBounds are checked when the slice is made, and an invalid one throws ArgumentOutOfRangeException.\n\nSlicing at exactly Length gives an empty span, but indexing there throws.\n\nWith untrusted length fields, such as a length prefix in a network frame, compare before slicing, and beware of arithmetic overflow in start + length.\n\n**Splitting** is the common application:\n\n- **.NET 9** added MemoryExtensions.Split, which yields Range values over a span without allocating.\n- On **.NET 8** you either loop with IndexOf, or use the older Split overload that writes ranges into a stackalloc destination.\n\nThat destination has a fixed size. If the input has more fields than slots, the last range receives the whole remainder, which is easy to mistake for a single field.\n\nAlso decide how empty entries and surrounding whitespace are treated, using StringSplitOptions.\n\nSlices keep their source alive and reflect later changes to it. That matters when you parse from a **pooled buffer**.\n\nEvery slice becomes invalid once the buffer is returned, even though nothing will tell you.\n\nCopy what you need to keep with ToArray or ToString before returning the buffer, at the latest moment and only for the fields you retain.\n\nA realistic case is a log ingestion service that split each line into an array of substrings to read two columns.\n\nReplacing that with two IndexOf calls and slices removes nearly all of its per-line allocations and the garbage collections that came with them, while the code stays about the same length.",
+                                    "visuals": [
+                                        {
+                                            "type": "image",
+                                            "title": "A slice is a view onto existing storage",
+                                            "alt": "A five-element array contains A through E. A span starting at offset one and of length three refers to B, C and D in that same array.",
+                                            "caption": "Writing to slice index zero of a writable span changes array index one. Slicing changes the view bounds and copies no elements.",
+                                            "src": "images/memory/span-slice.svg"
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "Span<T>",
@@ -376,10 +385,7 @@
                                     "exercise": {
                                         "prompt": "The class below tries to store a Span<char> in a field and does not compile. Rewrite it to store a Memory<char> and expose a method that returns the number of digits by working on the field's .Span.",
                                         "starterCode": "class DigitScanner\n{\n    // TODO: replace with Memory<char>\n    private readonly char[] _text;\n\n    public DigitScanner(char[] text) => _text = text;\n\n    public int CountDigits()\n    {\n        int count = 0;\n        // TODO: loop over the Memory's Span and count char.IsDigit\n        foreach (char c in _text)\n            if (char.IsDigit(c))\n                count++;\n        return count;\n    }\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var scanner = new DigitScanner(\"a1b2c3\".ToCharArray());\n        Console.WriteLine(scanner.CountDigits());\n    }\n}",
-                                        "hints": [
-                                            "private readonly Memory<char> _text;",
-                                            "foreach (char c in _text.Span) ..."
-                                        ]
+                                        "hints": ["private readonly Memory<char> _text;", "foreach (char c in _text.Span) ..."]
                                     },
                                     "quiz": [],
                                     "sources": [
@@ -645,6 +651,15 @@
                                     "title": "ArrayPool<T> and buffer ownership",
                                     "parentId": "18.1.3.1",
                                     "explanation": "Allocating a large temporary array per operation is expensive in two ways. It adds allocation pressure, and arrays of 85,000 bytes or more go to the large object heap, which is collected only with generation 2 (M24.L2).\n\n**ArrayPool<T>** lends arrays and takes them back. ArrayPool<T>.Shared is thread safe, keeps buffers cached per thread and per core, and can release them under memory pressure.\n\nRent(n) returns at least n elements, commonly rounded up to a power of two, with whatever the previous user left in it.\n\nSo:\n\n- slice to the length you asked for\n- do not treat Length as your data size\n- clear before use if your logic assumes zeros\n\nThe **ownership rules** are unchecked, and breaking them produces the worst kind of bug. Returning twice can hand one array to two renters at once, and using an array after returning it does the same.\n\nThe result is corrupted data in unrelated requests, far from the faulty code, with no exception.\n\nKeep rent and return in one method with try and finally where possible. Do not return while an asynchronous operation or background task may still write into the buffer.\n\nIn particular, after a timeout or cancellation, make sure the operation has actually finished first.\n\nNot returning an array is only a lost reuse, not a leak: the garbage collector reclaims it. When in doubt on a rare error path, dropping the buffer is safer than returning one that might still be referenced.\n\nPass **clearArray: true** for buffers that held secrets or personal data, and for element types containing references, so that the pool does not keep objects alive.\n\nClearing costs time proportional to the whole array.\n\nAlternatives:\n\n- **MemoryPool<T>.Shared.Rent** returns an IMemoryOwner<T> that you dispose, giving an explicit owner at the price of an allocation for the wrapper.\n- **ArrayBufferWriter<T>** suits growing output.\n- **RecyclableMemoryStream** is a common library choice where a MemoryStream is needed.\n\nPooling is **not automatically faster**. Small short-lived arrays are extremely cheap to allocate.\n\nA custom pool with a large maximum size can hold memory for the life of the process, which in a container looks like a leak.\n\nAdd pooling where a profile shows large or frequent buffers, and measure allocation rate and memory together.",
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "The lifetime of a rented buffer",
+                                            "description": "Rent supplies an array that can exceed the requested length. The caller exposes only the logical slice, completes consumers, then returns the array.",
+                                            "caption": "Keep ownership until every asynchronous consumer finishes. Once returned, the array may be rented and overwritten by someone else.",
+                                            "definition": "flowchart TD\nA[\"Rent at least N elements\"] --> B[\"Expose logical slice of N\"]\nB --> C[\"Await all consumers\"]\nC --> D[\"Return to pool exactly once\"]\nD --> E[\"Pool can rent it to another caller\"]"
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "ArrayPool<T>",

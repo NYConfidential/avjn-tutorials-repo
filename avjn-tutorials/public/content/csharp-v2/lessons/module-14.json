@@ -283,7 +283,7 @@
                                             "type": "diagram",
                                             "title": "Switching between runnable threads",
                                             "description": "Thread A is preempted. The scheduler saves its execution state, restores Thread B’s state and dispatches B on the same logical processor.",
-                                            "definition": "sequenceDiagram\nparticipant A as Thread A\nparticipant OS as OS scheduler\nparticipant B as Thread B\nA->>OS: Preemption or yield\nOS->>OS: Save A execution state\nOS->>OS: Select runnable B\nOS->>OS: Restore B execution state\nOS->>B: Resume B",
+                                            "definition": "sequenceDiagram\nparticipant A as Thread A\nparticipant OS as OS scheduler\nparticipant B as Thread B\nA->>OS: A is preempted or yields\nOS->>OS: Save A execution state\nOS->>OS: Select runnable B\nOS->>OS: Restore B execution state\nOS->>B: Resume B",
                                             "caption": "This models a switch on one logical processor. The sequence omits platform-specific kernel details. The new thread can encounter cold caches because its working set differs."
                                         }
                                     ]
@@ -1113,6 +1113,15 @@
                                     "title": "Thread injection and pool starvation",
                                     "parentId": "14.1.4.1",
                                     "explanation": "The pool does not start with hundreds of threads. It starts with a **minimum**, by default the number of processors, and when all of them are busy and work is waiting it adds threads gradually.\n\nThe thread-injection algorithm (sometimes called **hill climbing**) adds a thread, watches whether throughput improves, and keeps or retires threads accordingly.\n\nBeyond the minimum, new threads are added slowly, roughly one or two per second, to avoid creating a flood of threads in response to short bursts.\n\nSince .NET 6 the pool also reacts faster when a pool thread blocks in Task.Wait or Task.Result, but it cannot recognize every kind of blocking, such as Thread.Sleep or a synchronous socket read.\n\nThat design works well for short, CPU-bound items. It works badly when many work items **block**, for example by calling .Result on a task, Thread.Sleep, or a synchronous database call.\n\nEach blocked item holds a pool thread hostage.\n\nIf the blocked items are waiting for other work items that are queued behind them, the pool slowly creeps up one thread at a time and the app appears frozen.\n\nThis is called **thread-pool starvation**, and it is a common cause of slow ASP.NET Core apps under load.\n\nThe fix is to stop blocking on pool threads: use async all the way down. ThreadPool.SetMinThreads can raise the minimum as a short-term mitigation, but it hides the real cause.\n\nThreadPool.ThreadCount and ThreadPool.PendingWorkItemCount let you observe the pool's state.\n\nStarvation has a recognisable signature in dotnet-counters: thread count climbing steadily, queue length growing, throughput low and CPU far from full.\n\nA dump then shows many pool threads with the same stack ending in a blocking wait.\n\nTimers and health probes need pool threads too, so timeouts fire late and the orchestrator may restart an instance that was merely stuck, which shifts more load to the others.\n\nRaising the minimum has a price.\n\nIt lets the pool grow instantly up to that number, so a burst of blocking calls gets through, but each thread adds stack memory and context switching, and a slow dependency will eventually consume whatever number you choose.\n\nTreat it as a bridge while you remove the blocking, and record why it is set, because such settings tend to outlive the problem.\n\nOld libraries that offer only synchronous calls are the honest exception.\n\nThere you can isolate them behind a fixed set of dedicated threads fed by a bounded queue, so that their waiting cannot starve the pool that serves everything else.",
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "How blocked workers can build up a queue",
+                                            "description": "If workers block while additional work arrives, fewer available workers can drain the queue. Pending work and delay can rise until capacity catches up or blockers clear.",
+                                            "caption": "Check queue length, thread count and CPU together. A growing queue with spare CPU is compatible with blocking but does not establish a diagnosis by itself.",
+                                            "definition": "flowchart TD\nA[\"Workers block\"] --> B[\"Fewer available workers\"]\nB --> C[\"Work waits in queue\"]\nC --> D[\"Latency increases\"]\nC -.-> E[\"Pool may add workers\"]"
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "ThreadPool",
@@ -2685,6 +2694,37 @@
                                     "title": "Semaphore vs. SemaphoreSlim",
                                     "parentId": "14.3.2.2",
                                     "explanation": ".NET has two semaphore classes. **Semaphore** wraps an operating-system semaphore.\n\n**Semaphore**:\n\n- like Mutex, can be named and shared between processes\n- makes a kernel call on every operation\n- derives from WaitHandle, so it can be used with WaitHandle.WaitAny and WaitAll\n\n**SemaphoreSlim** is implemented in **managed code**:\n\n- it spins briefly before blocking and is much faster for short waits\n- it adds WaitAsync and CancellationToken support\n- it is local to one process\n\nFor almost all application code choose **SemaphoreSlim**.\n\nUse Semaphore only when you need to coordinate separate processes, for example limiting how many copies of a tool can work on the machine at once, or when you must combine the semaphore with other wait handles.\n\nBoth classes share the same model: a current count, an optional maximum count, a wait that decrements, and a release that increments.\n\nBoth are IDisposable; dispose them when you no longer need them, especially Semaphore, which holds an OS handle.\n\nThe managed class is not just a faster wrapper; the features differ.\n\nSemaphoreSlim.Wait with a token lets shutdown interrupt the wait, and WaitAsync lets a server hold thousands of waiters without threads.\n\nCurrentCount is informative only, since it can change before you act on it, so never test it and then call Wait expecting no blocking. Use Wait(0), which is atomic.\n\nNamed semaphores are supported on Windows only; creating one on Linux or macOS throws PlatformNotSupportedException.\n\nNamed mutexes and, within limits, lock files are the portable options for **cross-process** work.\n\nCross-process semaphores have a failure mode that mutexes handle better: there is no owner, so if a process dies while holding a slot, nothing returns it and no abandoned exception tells you.\n\nThe count stays reduced until every handle to the semaphore is closed. A tool that crashes a few times can leave the machine unable to run any copy.\n\nIf that risk matters, use several named mutexes, one per slot, which the system does recover.",
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Select a primitive by ownership and scope",
+                                            "description": "A lock guards an invariant under exclusive ownership. A semaphore limits how many operations enter a region.",
+                                            "caption": "Use SemaphoreSlim.WaitAsync for an asynchronous permit. Release it in finally after a successful wait.",
+                                            "columns": ["Primitive", "Ownership or capacity", "Where it applies"],
+                                            "rows": [
+                                                [
+                                                    "Monitor",
+                                                    "Exclusive and owned by the entering thread",
+                                                    "A shared object inside one process"
+                                                ],
+                                                [
+                                                    "Mutex",
+                                                    "Exclusive and owned by the entering thread",
+                                                    "A named mutex can coordinate across processes"
+                                                ],
+                                                [
+                                                    "Semaphore",
+                                                    "Permit count with no thread ownership",
+                                                    "A named semaphore can coordinate across processes where supported"
+                                                ],
+                                                [
+                                                    "SemaphoreSlim",
+                                                    "Permit count with no thread ownership",
+                                                    "In-process gating, including asynchronous waits"
+                                                ]
+                                            ]
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "Semaphore",
@@ -6306,8 +6346,8 @@
                                             "type": "diagram",
                                             "title": "Default scheduler work sources",
                                             "description": "The managed worker pool has shared work and worker-local work. An idle worker can try to steal work queued to another worker.",
-                                            "definition": "architecture-beta\ngroup pool(server)[Managed ThreadPool]\nservice shared(database)[Shared queue] in pool\nservice left(server)[Worker A] in pool\nservice leftq(database)[Local queue A] in pool\nservice right(server)[Worker B] in pool\nservice rightq(database)[Local queue B] in pool\nshared:L -- R:left\nshared:R -- L:right\nleft:B -- T:leftq\nright:B -- T:rightq\nrightq:L -- R:leftq",
-                                            "caption": "The shared queue and worker-local queues are conceptual work sources. Work stealing lets an idle worker try another worker’s local queue. Queue placement and exact dequeue order are runtime implementation details."
+                                            "definition": "architecture-beta\ngroup pool(server)[Managed ThreadPool]\nservice shared(database)[Shared queue] in pool\nservice left(server)[Worker A] in pool\nservice leftq(database)[Local queue A] in pool\nservice right(server)[Worker B] in pool\nservice rightq(database)[Local queue B] in pool\nshared:L -- R:left\nshared:R -- L:right\nleft:B -- T:leftq\nright:B -- T:rightq\nleft:T -- B:rightq",
+                                            "caption": "Each worker can access its own local queue and the shared queue. The cross-connection shows Worker A trying Worker B’s local queue when A runs out of work. Queue selection is a runtime implementation detail."
                                         }
                                     ]
                                 }
@@ -6678,6 +6718,15 @@
                                     "title": "Cooperative checking inside work",
                                     "parentId": "14.7.3.1",
                                     "explanation": "Cancellation in .NET is **cooperative**: nothing is ever stopped forcibly. The code doing the work has to **check the token** and decide to stop.\n\nThat puts the responsibility, and the control, in the right place: the worker knows where it is safe to stop, which resources to release, and whether to roll back partial changes.\n\nIn a CPU-bound loop, check the token at regular intervals, often enough that the response feels prompt but not so often that the check dominates.\n\nChecking once per iteration is fine when iterations take milliseconds; for very fast iterations, check every thousand or so.\n\nIn async code, the simplest way to cooperate is to pass the token to every awaited call that accepts one (Task.Delay, HttpClient, streams, database APIs); they will throw promptly when canceled.\n\nFor blocking waits, use overloads that take a token or WaitHandle.WaitAny with token.WaitHandle.\n\nWhen a task's delegate throws OperationCanceledException for the same token that was passed to Task.Run, the task ends in the **Canceled state** rather than Faulted.\n\nIf the delegate returns normally after seeing the request, the task simply ends as RanToCompletion, which is also fine when partial results are acceptable.\n\n**Response time** to cancellation is bounded by the longest stretch without a check.\n\nA single regular expression, sort or native call cannot be interrupted by a token; set its own timeout, as Regex allows, or accept the delay.\n\nPassing a token to Task.Run does two things only: it prevents the task from starting if cancellation already happened, and it lets a matching exception mark the task Canceled.\n\nIt does not interrupt a running delegate, which is a frequent misunderstanding.\n\nSome APIs accept a token but honor it loosely. Certain stream and socket operations on particular platforms only check it before starting, and a few old drivers ignore it.\n\nTest cancellation against the real dependency.\n\nIf an operation cannot be cancelled, stop waiting with WaitAsync and make sure the abandoned work is bounded, or repeated timeouts pile up hidden operations that still hold connections.\n\nNote also that catch (Exception) in a worker loop swallows OperationCanceledException and keeps looping. Exclude it with a when filter.",
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Cooperative task cancellation",
+                                            "description": "A caller requests cancellation on the source. The running operation observes the token and can acknowledge the request by throwing with that token.",
+                                            "caption": "Cancellation is a request. If the operation completes before observing it, the task can still succeed. Cleanup belongs on both completion paths.",
+                                            "definition": "sequenceDiagram\nparticipant C as Caller\nparticipant S as Token source\nparticipant W as Worker\nC->>S: Request cancellation\nW->>S: Check token\nS-->>W: Cancellation requested\nW->>W: ThrowIfCancellationRequested\nW-->>C: Await observes cancellation"
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "CancellationToken",
@@ -7614,7 +7663,7 @@
                                             "title": "Overlapping timer callbacks",
                                             "dataKind": "illustrative",
                                             "description": "Sampled active-callback counts rise to two when a later timer callback starts before the earlier callback finishes.",
-                                            "caption": "Samples show plausible callback counts, and the connecting lines guide the eye. A two-callback sample indicates overlap on the timer’s worker threads.",
+                                            "caption": "Samples show plausible callback counts, and the connecting lines guide the eye. A sample of two indicates overlapping callbacks. The horizontal spacing marks sampling times, so the line cannot establish exactly when each callback started or finished.",
                                             "xAxis": {
                                                 "label": "Elapsed time",
                                                 "unit": "ms"

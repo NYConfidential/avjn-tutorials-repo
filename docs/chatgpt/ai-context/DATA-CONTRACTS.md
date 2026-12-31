@@ -12,7 +12,11 @@ QuizFile: moduleId, quizzes, sources. Quiz: id, optional topicId, title, descrip
 
 ## Visuals
 
-Optional visuals on sections/subsections are validated by visualModel.ts. Image: type=image, src (safe relative svg/png/webp path), alt. Diagram: type=diagram, definition, description; supported static Mermaid types only (flowchart, sequence, state, class, architecture), max 16000 characters, no active links or configuration directives. Chart: type=chart, chart=line/scatter/bar/pie, description, dataKind=illustrative/measured; measured data requires measurement provenance. Line/scatter use named series with finite x/y points; bar uses categories and matching finite values; pie uses nonnegative slices with at least one positive value. Optional title/caption. Check validator for exact limits and runtime behavior.
+Optional visuals on sections/subsections are validated by visualModel.ts. Image: type=image, src (safe relative svg/png/webp path), alt. Diagram: type=diagram, definition, description; supported static Mermaid types only (flowchart, sequence, state, class, architecture), max 16000 characters, no active links or configuration directives. Chart: type=chart, chart=line/scatter/bar/pie, description, dataKind=illustrative/measured; measured data requires measurement provenance. Line/scatter use named series with finite x/y points; bar uses categories and matching finite values; pie uses nonnegative slices with at least one positive value. Table: type=table, description, two to six column headings and up to 40 rows of matching width. The table renderer uses first-column values as row headings. All types accept a title and caption. See [visual authoring guidance](../../../avjn-tutorials/docs/CONTENT-GUIDE.md#tutorial-visuals) for placement and data provenance.
+
+The runtime and content checks use the same code-defined schema in `visualModel.ts`. Local asset existence is checked by `validate-content.cjs`. Browser verification is needed for Mermaid syntax and rendering because the schema checks the allowed static subset without running the diagram compiler. The visual renderer, Mermaid core and individual diagram plugins load on demand.
+
+Visual contract reviewed on dev at `ff812ef9148fdd16c8ac25620c0cdb0bb39853ac` and updated with the C# Tutorial V2 visual-controls change. The shared manual knowledge baseline is unchanged.
 
 ## API/database boundary
 

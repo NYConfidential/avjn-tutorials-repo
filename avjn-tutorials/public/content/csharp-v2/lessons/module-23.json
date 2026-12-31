@@ -560,6 +560,15 @@
                                     "title": "Circuit Breakers",
                                     "parentId": "23.2.1.2",
                                     "explanation": "Retries assume the fault will pass quickly. When a dependency is down for longer, they make things worse: every request waits through its attempts, holding connections and memory, and the struggling service keeps receiving traffic.\n\nA **circuit breaker** watches recent outcomes and, past a threshold, stops calling for a while so that callers fail immediately.\n\nIt has three working states:\n\n- **Closed** lets calls through and counts results.\n- **Open** rejects them without calling, throwing BrokenCircuitException.\n- **Half-open** comes when the break duration ends: the next call is let through as a probe. Success closes the circuit, failure opens it again.\n\nPolly can also isolate a circuit by hand, which is useful during a planned maintenance window.\n\nPolly's breaker decides by **failure ratio** over a sampling window. The defaults are:\n\n- a ratio of 0.1\n- a window of 30 seconds\n- a minimum throughput of 100 calls\n- a break of 5 seconds\n\nThe **minimum throughput** is the setting people miss. A service making two calls a second reaches only 60 in the window, so the circuit never opens, however many of them fail. Tune it to your real traffic.\n\n**Scope** matters too. A breaker protects one failure domain.\n\n- Sharing one instance across several hosts or tenants lets a single bad one block the rest.\n- Creating a new one for every request means it never accumulates any history.\n- State is per process: ten instances of your service each learn about the outage separately, and each sends its own probes.\n\nAn open circuit is an answer you must design for. Decide whether to return cached data, a reduced feature, or a quick 503 with Retry-After.\n\nBrokenCircuitException has a RetryAfter property that helps with the last option.\n\nLog transitions, not every rejected call. Treat a flapping circuit as a sign that the thresholds or the dependency need attention.",
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Circuit breaker with a recovery probe",
+                                            "description": "Excess failures open the circuit. After a break period the breaker permits a limited recovery probe, which closes the circuit on success or reopens it on failure.",
+                                            "caption": "Use a breaker to fail fast during ongoing dependency failures. A breaker and a retry policy answer different questions, and both must fit the request’s time budget.",
+                                            "definition": "stateDiagram-v2\n[*] --> Closed\nClosed --> Open: Failure threshold reached\nOpen --> HalfOpen: Break period elapsed\nHalfOpen --> Closed: Probe succeeds\nHalfOpen --> Open: Probe fails"
+                                        }
+                                    ],
                                     "codeExamples": [
                                         {
                                             "title": "A circuit that opens and rejects calls",
@@ -1148,10 +1157,7 @@
                                     "exercise": {
                                         "prompt": "Explain what is wrong with this callback and replace it with a safe configuration for a private CA.",
                                         "starterCode": "options.RemoteCertificateValidationCallback = (\n    sender,\n    certificate,\n    chain,\n    errors\n) => true;",
-                                        "hints": [
-                                            "Remove the callback.",
-                                            "Use CertificateChainPolicy with CustomRootTrust."
-                                        ]
+                                        "hints": ["Remove the callback.", "Use CertificateChainPolicy with CustomRootTrust."]
                                     },
                                     "quiz": [],
                                     "sources": [
@@ -1200,6 +1206,15 @@
                                     "title": "PipeReader and PipeWriter",
                                     "parentId": "23.4.1.1",
                                     "explanation": "Reading a protocol from a Stream sounds simple until messages straddle reads. You have to:\n\n- keep a buffer and track how much of it is used\n- copy the leftover to the front\n- grow it when a message doesn't fit\n- try not to allocate\n\n**System.IO.Pipelines**, the library under Kestrel, does that bookkeeping for you. A Pipe has a **PipeWriter** that fills pooled buffers and a **PipeReader** that consumes them, each running at its own pace.\n\nThe reader's contract is **AdvanceTo**, and it must be called after every successful ReadAsync. It takes two positions:\n\n- **Consumed** says which bytes you are finished with, so their memory can be released.\n- **Examined** says how far you looked, so the next ReadAsync waits for more data instead of returning the same partial message immediately.\n\nThe result's buffer is a ReadOnlySequence<byte> that may span several segments, and you must not touch it after advancing.\n\n**Backpressure** is built in. When unread data passes PauseWriterThreshold (64 KB by default), FlushAsync on the writer doesn't complete until the reader drops it below ResumeWriterThreshold (32 KB). A slow consumer therefore slows the producer instead of letting memory grow.\n\nThat also means a message larger than the pause threshold can deadlock if the reader never consumes any of it. So raise the threshold or consume incrementally, and enforce a maximum message size.\n\n**Completion** replaces dispose.\n\n- Call CompleteAsync on both ends, including on error paths.\n- Pass the exception on the writer so the reader sees why it stopped.\n- Process whatever is in the buffer before checking IsCompleted, because the final result can contain data.\n\nUse pipelines when you parse a continuous protocol and allocations or copies show up in a profile. For copying a file or deserializing JSON, ordinary streams or the built-in PipeReader overloads are enough.",
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Consumed and examined positions serve different jobs",
+                                            "description": "The reader marks bytes it has consumed and the furthest position it has examined. A partial frame stays in the buffer for the next read.",
+                                            "caption": "Advance consumed past complete records only. If you scanned to the end of an incomplete record, report that examined position so the next read can wait for new bytes.",
+                                            "definition": "flowchart TD\nA[\"Read available buffer\"] --> B[\"Parse complete records\"]\nB --> C[\"Consumed: end of final complete record\"]\nB --> D[\"Examined: furthest inspected position\"]\nC --> E[\"AdvanceTo with both positions\"]\nD --> E"
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "Pipe",

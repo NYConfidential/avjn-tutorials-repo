@@ -170,6 +170,15 @@
                                     "title": "Fixed-size buffers and struct layout",
                                     "parentId": "19.1.1.1",
                                     "explanation": "Native structures often contain arrays inline, such as a fixed 16-byte identifier inside a packet header. An ordinary C# array field would be a reference to a separate object, so the layout would not match.\n\nA **fixed-size buffer**, public fixed byte Name[32] in an unsafe struct, stores the elements inside the struct.\n\nIt is limited to primitive element types, and indexing it is not bounds-checked: writing element 32 silently overwrites whatever follows.\n\n**InlineArray** (C# 12, .NET 8) is the safe replacement. A struct with one field and [InlineArray(32)] gets 32 elements stored inline.\n\nIt works with any element type including references, converts to a span and is bounds-checked.\n\nIts drawback is that you declare a type per length. Calling Equals or GetHashCode on one throws NotSupportedException and ToString shows only the type name, so compare through spans.\n\n**Layout is a contract**:\n\n- For structs, C# defaults to sequential layout, with padding inserted to align fields, and reordering fields can change the size.\n- **Pack = 1** removes padding to match a packed wire or file format, but misaligned fields are slower and can fault on some architectures when accessed through pointers.\n- **LayoutKind.Explicit** with FieldOffset builds unions and exact offsets, and overlapping a reference field with a non-reference is rejected by the runtime.\n- The runtime is free to reorder the fields of classes, and of structs that contain references.\n\nLayout also does not handle **byte order**. Reading a network header by reinterpreting bytes as a struct gives wrong numbers on a little-endian machine when the protocol is big-endian.\n\nBinaryPrimitives.ReadUInt32BigEndian and friends state the order explicitly and are usually clearer than overlaying structs.\n\nVerify sizes and offsets in a test with Unsafe.SizeOf<T>() or, for the marshaled form, Marshal.SizeOf<T>() and Marshal.OffsetOf.\n\nThe two can differ: bool is one byte in managed memory but a 4-byte BOOL in default Win32 marshaling, and char may marshal as one byte or two.\n\nTest on every architecture you ship, since pointer-sized fields make 32-bit and 64-bit layouts differ.\n\nWhen a mismatch exists, native code does not complain; it reads the wrong field, and the error shows up as impossible values long after the call.",
+                                    "visuals": [
+                                        {
+                                            "type": "image",
+                                            "title": "Alignment creates padding in a sequential layout",
+                                            "alt": "For the illustrated default alignment, a byte at offset zero is followed by three padding bytes and a four-byte integer at offsets four through seven.",
+                                            "caption": "This example assumes four-byte integer alignment and no overridden packing. Verify the native ABI, field offsets and total size before sharing bytes across the boundary.",
+                                            "src": "images/memory/struct-layout.svg"
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "StructLayoutAttribute",
@@ -473,6 +482,15 @@
                                     "level": "subsection",
                                     "parentId": "19.1.2.3",
                                     "explanation": "An interop signature is an ABI contract: bit width, alignment, calling convention, encoding, parameter direction and ownership must match the native declaration. Prefer supported source-generated LibraryImport signatures. Specify how a failure is reported and consult the stored last error immediately only when the native contract and declaration capture it. A SafeHandle subclass pairs an owned native handle with its release operation and protects the lifetime when passed to an appropriate interop call. Do not treat a borrowed handle as owned.\n\nWhen native code stores a callback, keep its delegate and state reachable until unregistration is complete and in-flight callbacks have drained. Catch exceptions at the managed boundary and translate them into an agreed result. Do not free memory with a different allocator than the one that produced it. Test early failures and race conditions, rather than only the normal dispose path.",
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Keep a callback alive through native registration",
+                                            "description": "Managed code retains the callback while it is registered. It unregisters and waits for any in-flight callbacks according to the native API contract before releasing the managed reference.",
+                                            "caption": "Root the delegate for the full native lifetime. Unregistration is safe to treat as a barrier only if the native contract says it waits for in-flight work.",
+                                            "definition": "sequenceDiagram\nparticipant M as Managed owner\nparticipant N as Native API\nM->>M: Retain delegate\nM->>N: Register callback\nN->>M: Invoke callback\nM->>N: Unregister and ensure quiescence\nM->>M: Release retained delegate"
+                                        }
+                                    ],
                                     "codeExamples": [
                                         {
                                             "title": "Native ownership, marshalling and callbacks",

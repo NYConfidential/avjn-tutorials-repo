@@ -51,7 +51,14 @@ export type ChartVisual = ChartText &
         | { chart: "pie"; unit?: string; slices: { name: string; value: number }[] }
     );
 
-export type Visual = ImageVisual | DiagramVisual | ChartVisual;
+export interface TableVisual extends VisualText {
+    type: "table";
+    description: string;
+    columns: string[];
+    rows: string[][];
+}
+
+export type Visual = ImageVisual | DiagramVisual | ChartVisual | TableVisual;
 
 function object(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -149,6 +156,17 @@ export function isTutorialVisual(value: unknown): value is Visual {
     if (!object(value) || !optionalText(value.title) || !optionalText(value.caption)) return false;
 
     switch (value.type) {
+        case "table": {
+            const { columns, rows } = value;
+            return (
+                text(value.description) &&
+                list(columns, 6) &&
+                columns.length >= 2 &&
+                columns.every(text) &&
+                list(rows, 40) &&
+                rows.every((row) => Array.isArray(row) && row.length === columns.length && row.every(text))
+            );
+        }
         case "image":
             return text(value.src) && isVisualImagePath(value.src) && text(value.alt);
         case "diagram":

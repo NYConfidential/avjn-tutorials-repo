@@ -542,9 +542,7 @@
                                             "expectedOutput": "8\ncleanup"
                                         }
                                     ],
-                                    "pitfalls": [
-                                        "Opcode patterns can vary with compiler optimization and target release."
-                                    ],
+                                    "pitfalls": ["Opcode patterns can vary with compiler optimization and target release."],
                                     "exercise": {
                                         "prompt": "Inspect the constrained call and the exception regions in Release IL. Compare a direct call through object.",
                                         "starterCode": "",
@@ -736,6 +734,15 @@
                                     "title": "Generations and Promotion",
                                     "parentId": "24.2.1.1",
                                     "explanation": "The collector is **generational** because most objects die young.\n\n1. New objects are allocated in **generation 0** by bumping a pointer, so allocation is very cheap.\n2. When the generation 0 budget is used up, a GC traces from the **roots** (stack slots, registers, static fields, GC handles) and keeps only what is reachable.\n3. Survivors are promoted to **generation 1**.\n4. A later collection that they survive promotes them to **generation 2**.\n\nGeneration 1 acts as a buffer so that objects which only happened to be alive during one collection do not pile up in the expensive old generation.\n\nThe cost of a young collection is roughly proportional to **what survives**, not to what was allocated. That is why a server can allocate gigabytes of short-lived objects cheaply.\n\nThe harmful pattern is the object that lives just long enough to be promoted and then dies:\n\n- caches with short expiry\n- buffers held across a slow await\n- per-request state captured by long-running tasks\n\nThe result is frequent generation 2 collections, which trace the whole heap.\n\nBecause a young collection does not trace old objects, it needs to know which old objects point at young ones. The runtime records this with a **write barrier** on reference assignments that marks a **card table**.\n\nThis makes storing a reference in an old object slightly more expensive than storing a value, and a large old array full of references to young objects is costly to scan.\n\nThe **budgets** are not fixed. The GC tunes each generation's allocation budget from survival rates, processor cache size and the mode in use. DATAS (on by default since .NET 9 for server GC) adjusts heap count and budgets to the application's size.\n\nSo do not write code that depends on when a collection happens.\n\n**GC.Collect** forces a collection and usually hurts: it promotes objects that would have died and interferes with the tuning. The reasonable exceptions are:\n\n- tests of finalization or unloading\n- a one-off after releasing a very large object graph in a batch job, where you can use GCCollectionMode.Aggressive\n\nTo see what happens in production, watch the collection counts per generation: a healthy service has many generation 0 collections, few generation 1 and very few generation 2.",
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "How survivors move between generations",
+                                            "description": "A typical small allocation starts in generation zero. Survivors of a young collection can be promoted. Large-object allocations use the LOH, collected with generation two.",
+                                            "caption": "Generation indicates survival history and collection scope. A generation-two collection also includes younger generations.",
+                                            "definition": "flowchart TD\nA[\"Small allocation\"] --> B[\"Generation 0\"]\nB -->|Survives| C[\"Generation 1\"]\nC -->|Survives| D[\"Generation 2\"]\nE[\"Large allocation\"] --> F[\"Large object heap\"]\nF -. \"Collected with\" .-> D"
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "GC",
@@ -963,6 +970,27 @@
                                     "level": "subsection",
                                     "parentId": "24.2.1.3",
                                     "explanation": "GC roots include runtime-tracked live references in registers and stacks, statics and GC handles. The collector traces reachable objects; unreachable cycles are collectible. A generational collector usually examines young generations more often. When older objects acquire references to young objects, write barriers record information used to find those references during young collections without rescanning every older object. That mechanism is distinct from a user-level synchronization protocol.\n\nCompaction can move ordinary live objects and update references. Pinning prevents relocation and can fragment the heap if pinned intervals are long-lived or scattered. Pinned-at-allocation arrays can use the pinned object heap via GC.AllocateArray with pinned true on supported runtimes. Pinning an existing object does not migrate it there. Large-object treatment is separate; its compaction policy differs from small allocations. Choose short pins or explicitly bounded ownership and use GC counters and dumps to measure.",
+                                    "visuals": [
+                                        {
+                                            "type": "chart",
+                                            "chart": "pie",
+                                            "title": "Reachable payload in a simplified heap graph",
+                                            "description": "Five equal-size objects occupy the example heap. Three objects are reachable from roots, including indirectly through references, and two are unreachable.",
+                                            "caption": "Each modeled object contributes the same payload. Reachability determines eligibility for reclamation, and this allocation model ignores headers, finalization, compaction and collection timing.",
+                                            "dataKind": "illustrative",
+                                            "unit": "modeled objects",
+                                            "slices": [
+                                                {
+                                                    "name": "Root-reachable",
+                                                    "value": 3
+                                                },
+                                                {
+                                                    "name": "Unreachable",
+                                                    "value": 2
+                                                }
+                                            ]
+                                        }
+                                    ],
                                     "codeExamples": [
                                         {
                                             "title": "Tracing roots, barriers and pinned storage",
@@ -1228,6 +1256,70 @@
                                     "title": "Latency, Throughput and Percentiles",
                                     "parentId": "24.3.1.1",
                                     "explanation": "**Latency** is how long one operation takes; **throughput** is how many operations complete per unit of time. They are related but not interchangeable.\n\nBatching raises throughput and worsens latency, and a system at high utilization can keep its throughput while latency explodes, because requests queue.\n\n**Little's law** ties them together: average concurrency equals throughput times average latency. A service handling 500 requests per second at 200 ms average has about 100 requests in flight, which sizes connection pools and thread use.\n\nLatency has a **distribution**, not a value. The average hides the long tail produced by GC pauses, cold caches, lock contention, retries and noisy neighbours.\n\n**Percentiles** describe it: p50 is the median, p99 means one request in a hundred is slower.\n\nUsers often see the tail, since a page that makes 50 backend calls hits the p99 of one of them far more often than 1% of the time: 1 - 0.99^50 is about 39%. So set objectives on p95 or p99, with the window and load stated.\n\nPercentiles **cannot be averaged**. The p99 of ten servers is not the mean of their ten p99 values; combine histograms and compute the percentile from the merged buckets.\n\nHistogram bucket boundaries limit accuracy, so choose them around the objective you care about.\n\nMeasurement method distorts results. A load generator that waits for each response before sending the next one, called closed-loop, slows down when the server stalls and so records few slow requests. This is **coordinated omission**.\n\nUse an open model with a fixed arrival rate to see what real users arriving independently would feel. Warm up first, run long enough to include full collections, and measure on hardware like production with realistic data.\n\nBefore optimizing:\n\n1. State the target.\n2. Find the bottleneck: CPU, memory and GC, locks, thread pool, or a dependency.\n3. Change one thing, measure the same way again and keep the numbers.\n\nA profiler on a service that is waiting for the database shows nothing useful about the CPU.",
+                                    "visuals": [
+                                        {
+                                            "type": "chart",
+                                            "chart": "scatter",
+                                            "title": "A few requests can dominate the latency tail",
+                                            "description": "Nine hypothetical requests complete in 18 to 28 milliseconds, and one takes 175 milliseconds.",
+                                            "caption": "Averages hide individual slow requests. Compare tail percentiles over a large, representative sample and investigate slow traces for causal evidence.",
+                                            "dataKind": "illustrative",
+                                            "xAxis": {
+                                                "label": "Request index"
+                                            },
+                                            "yAxis": {
+                                                "label": "Latency",
+                                                "unit": "ms"
+                                            },
+                                            "series": [
+                                                {
+                                                    "name": "Hypothetical requests",
+                                                    "points": [
+                                                        {
+                                                            "x": 1,
+                                                            "y": 18
+                                                        },
+                                                        {
+                                                            "x": 2,
+                                                            "y": 21
+                                                        },
+                                                        {
+                                                            "x": 3,
+                                                            "y": 23
+                                                        },
+                                                        {
+                                                            "x": 4,
+                                                            "y": 20
+                                                        },
+                                                        {
+                                                            "x": 5,
+                                                            "y": 175
+                                                        },
+                                                        {
+                                                            "x": 6,
+                                                            "y": 26
+                                                        },
+                                                        {
+                                                            "x": 7,
+                                                            "y": 24
+                                                        },
+                                                        {
+                                                            "x": 8,
+                                                            "y": 28
+                                                        },
+                                                        {
+                                                            "x": 9,
+                                                            "y": 19
+                                                        },
+                                                        {
+                                                            "x": 10,
+                                                            "y": 22
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "GC",
@@ -1252,10 +1344,7 @@
                                     "exercise": {
                                         "prompt": "Given 1,000 requests per second with an average latency of 40 ms, estimate the requests in flight, then explain what happens to that number if latency rises to 400 ms.",
                                         "starterCode": "// in flight = throughput * latency",
-                                        "hints": [
-                                            "Use Little's law with seconds.",
-                                            "Think about the connection pool size."
-                                        ]
+                                        "hints": ["Use Little's law with seconds.", "Think about the connection pool size."]
                                     },
                                     "quiz": [],
                                     "sources": [
@@ -1272,6 +1361,32 @@
                                     "title": "Reading BenchmarkDotNet Results",
                                     "parentId": "24.3.1.1",
                                     "explanation": "**BenchmarkDotNet** does this for each method:\n\n1. runs it in a generated process\n2. finds how many invocations make a measurable iteration\n3. warms up so the JIT reaches steady state\n4. subtracts its own overhead\n5. reports statistics over many iterations\n\nYou run it in Release without a debugger, and it warns when either is wrong.\n\nRead the table from the left:\n\n- **Mean** is the average time per operation.\n- **Error** is half of the 99.9% confidence interval, and **StdDev** is the spread of the measurements.\n- A **Median** column appears when the distribution is skewed or multimodal, which deserves a look at the histogram.\n- **Ratio** compares each method with the one marked Baseline, and RatioSD says how stable that comparison is.\n\nIf two means differ by less than their errors, you have not shown a difference.\n\nWith **MemoryDiagnoser** you get Allocated, bytes per operation, which is precise and often more useful than time, and Gen0, Gen1, Gen2, the number of collections per 1,000 operations.\n\nTraps make numbers meaningless:\n\n- **Dead code**: if the result of the work is unused, the JIT may remove it, so return it from the benchmark method.\n- **Constant folding**: constant inputs can be folded at compile time, so read inputs from fields initialized in GlobalSetup.\n- **One size**: use Params to cover several sizes, since a vectorized method that wins at 10,000 elements may lose at 8.\n- **Changing state**: state that changes between invocations, such as sorting an already sorted array, needs IterationSetup or a copy inside the benchmark, with its cost understood.\n\n**Microbenchmarks** answer a narrow question. They run with warm caches, no contention and little GC pressure from other work, and on a laptop with power management they drift.\n\nA 20 ns improvement matters inside a loop that runs a billion times and not at all in a request that spends 50 ms in a database. So decide from a profile what to benchmark, then confirm the gain in the whole system.\n\nWhen comparing runtimes, use the runtimes option so one run covers both, and record the CPU and runtime version printed above the table.",
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Read benchmark output in context",
+                                            "description": "Benchmark reports combine measured distributions, ratios and optional diagnostics. Each answers a different question.",
+                                            "caption": "Compare methods under the same runtime and workload parameters. Treat this as a reading guide for real reports.",
+                                            "columns": ["Column", "Read it as", "Check alongside it"],
+                                            "rows": [
+                                                [
+                                                    "Mean",
+                                                    "Average measured time per operation",
+                                                    "Variation, environment and workload"
+                                                ],
+                                                [
+                                                    "Ratio",
+                                                    "Relative result for a declared baseline",
+                                                    "Absolute difference and ratio variability"
+                                                ],
+                                                [
+                                                    "Allocated",
+                                                    "Managed bytes allocated per operation with MemoryDiagnoser",
+                                                    "Retained memory and GC behavior, measured separately"
+                                                ]
+                                            ]
+                                        }
+                                    ],
                                     "codeExamples": [
                                         {
                                             "title": "A benchmark with a baseline and sizes",
@@ -1287,10 +1402,7 @@
                                     "exercise": {
                                         "prompt": "Write a benchmark that compares int.Parse on a substring with int.Parse on a span slice, with allocation figures.",
                                         "starterCode": "using BenchmarkDotNet.Attributes;\n\n[MemoryDiagnoser]\npublic class Parse\n{\n    private string _line = \"id=12345\";\n    // TODO: two benchmarks, one baseline\n}",
-                                        "hints": [
-                                            "Use _line.Substring(3) and _line.AsSpan(3).",
-                                            "Return the parsed number."
-                                        ]
+                                        "hints": ["Use _line.Substring(3) and _line.AsSpan(3).", "Return the parsed number."]
                                     },
                                     "quiz": [],
                                     "sources": [
@@ -1408,6 +1520,30 @@
                                     "title": "Pooling and Buffer Reuse",
                                     "parentId": "24.3.2.2",
                                     "explanation": "**Pooling** replaces allocate-and-discard with rent-and-return. **ArrayPool<T>.Shared** hands out arrays of at least the requested length, often longer, and keeps returned arrays in per-thread and shared buckets.\n\n1. Rent.\n2. Slice to the length you need.\n3. Return in a finally block.\n\nThe array contents are not cleared, so never read beyond what you wrote, and pass clearArray true if it held secrets or references that must not stay alive.\n\nThe dangers are those of manual memory management brought back:\n\n- Returning an array and continuing to use it, or returning it twice, gives two owners the same buffer and produces corrupted data far from the cause.\n- Storing a rented array in a field, or in a result that escapes the method, leaves unclear who returns it.\n- Forgetting to return is not a leak, since the GC collects it, but the pool then allocates again and the benefit is lost.\n\n**MemoryPool<T>.Shared** returns an IMemoryOwner<T>, which expresses ownership in the type and works with using.\n\nFor object pooling, use **ObjectPool<T>** from Microsoft.Extensions.ObjectPool for expensive-to-create objects such as StringBuilder instances. Give it a reset policy that clears state, and a maximum retained size so one large instance is not held forever.\n\nAlternatives often beat a pool:\n\n- For small buffers, **stackalloc** into a Span<T> costs almost nothing, with a length guard so a large input cannot overflow the stack: typically a few hundred bytes, falling back to a rented array.\n- Span-based formatting and TryFormat write into caller-provided memory.\n- System.IO.Pipelines manages buffers for stream parsing.\n- IBufferWriter<T> lets serializers write directly to the output.\n\nPool only where a **measurement** shows allocation pressure, especially large arrays that would otherwise land on the LOH. A pool holds memory, adds contention and complicates the code, and for short-lived small objects the generational GC is usually as good.\n\nIn a review, ask of every rented buffer who returns it, when, and whether any reference can outlive that point. If that cannot be answered in one sentence, copy the data instead or restructure the code so rent and return sit in the same method.",
+                                    "visuals": [
+                                        {
+                                            "type": "chart",
+                                            "chart": "bar",
+                                            "title": "Payload allocated under two ownership models",
+                                            "description": "For four sequential uses of a 4 KiB buffer, allocating one new buffer per use creates 16 KiB of array payload. Keeping and reusing one newly allocated buffer creates 4 KiB.",
+                                            "caption": "This is calculated payload for the stated model. Object headers, pool behavior, clearing and retained memory require separate measurement.",
+                                            "dataKind": "illustrative",
+                                            "categories": ["New each use", "Reuse one"],
+                                            "xAxis": {
+                                                "label": "Buffer ownership"
+                                            },
+                                            "yAxis": {
+                                                "label": "New payload",
+                                                "unit": "KiB"
+                                            },
+                                            "series": [
+                                                {
+                                                    "name": "Array payload allocated",
+                                                    "values": [16, 4]
+                                                }
+                                            ]
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "ArrayPool<T>",
@@ -1543,10 +1679,7 @@
                                     "exercise": {
                                         "prompt": "Replace this check with a single cached SearchValues search.",
                                         "starterCode": "static bool HasForbidden(string s) =>\n    s.Contains('<') || s.Contains('>') || s.Contains('&') || s.Contains('\"');",
-                                        "hints": [
-                                            "Put the SearchValues in a static readonly field.",
-                                            "Use AsSpan().ContainsAny."
-                                        ]
+                                        "hints": ["Put the SearchValues in a static readonly field.", "Use AsSpan().ContainsAny."]
                                     },
                                     "quiz": [],
                                     "sources": [
@@ -1968,10 +2101,7 @@
                                     "exercise": {
                                         "prompt": "Find the problem in this service method and rewrite it, including the caller.",
                                         "starterCode": "public decimal GetTotal(int id)\n{\n    var order = _db.LoadOrderAsync(id).GetAwaiter().GetResult();\n    return order.Total;\n}",
-                                        "hints": [
-                                            "Return Task<decimal> and await.",
-                                            "Make the whole call chain async."
-                                        ]
+                                        "hints": ["Return Task<decimal> and await.", "Make the whole call chain async."]
                                     },
                                     "quiz": [],
                                     "sources": [

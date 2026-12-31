@@ -118,10 +118,7 @@
                                     "exercise": {
                                         "prompt": "Write a class Alarm with a public Action? OnRing field and a Ring() method that calls it safely. Show that Ring() works both before and after a handler is assigned.",
                                         "starterCode": "class Alarm\n{\n    public Action? OnRing;\n\n    public void Ring()\n    {\n        // TODO: call OnRing only if it is not null\n    }\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var alarm = new Alarm();\n        // no handler yet\n        alarm.Ring();\n        alarm.OnRing = () => Console.WriteLine(\"Wake up!\");\n        alarm.Ring();\n    }\n}",
-                                        "hints": [
-                                            "Use OnRing?.Invoke().",
-                                            "Lambdas such as () => ... convert to Action."
-                                        ]
+                                        "hints": ["Use OnRing?.Invoke().", "Lambdas such as () => ... convert to Action."]
                                     },
                                     "quiz": [],
                                     "sources": [
@@ -734,10 +731,7 @@
                                     "exercise": {
                                         "prompt": "Declare delegate void Swapper(ref int a, ref int b); and assign it a lambda that swaps its arguments, using the C# 14 form without parameter types. Test it on two variables.",
                                         "starterCode": "delegate void Swapper(ref int a, ref int b);\n\nclass Program\n{\n    static void Main()\n    {\n        int x = 1,\n            y = 2;\n        // TODO: Swapper swap = (ref a, ref b) => ...;\n        // TODO: call it and print x and y\n    }\n}",
-                                        "hints": [
-                                            "A tuple swap works: (a, b) = (b, a).",
-                                            "Call it as swap(ref x, ref y)."
-                                        ]
+                                        "hints": ["A tuple swap works: (a, b) = (b, a).", "Call it as swap(ref x, ref y)."]
                                     },
                                     "quiz": [],
                                     "sources": [
@@ -846,9 +840,7 @@
                                             "expectedOutput": "1\nsecond\n2\nsecond"
                                         }
                                     ],
-                                    "pitfalls": [
-                                        "A closure held by a long-lived publisher can retain its captured objects."
-                                    ],
+                                    "pitfalls": ["A closure held by a long-lived publisher can retain its captured objects."],
                                     "exercise": {
                                         "prompt": "Compare capturing a mutable loop variable with copying it into a per-iteration local and using a static lambda where possible.",
                                         "starterCode": "",
@@ -891,6 +883,15 @@
                                     "title": "How capture works",
                                     "parentId": "11.2.2.1",
                                     "explanation": "When a lambda uses a local variable from its enclosing method, the lambda and the method share that variable.\n\nThe compiler makes this possible by moving the variable into a hidden class (often called a **closure** or display class) and having both the method and the lambda read and write the same field.\n\nThat is why it is called **capturing a variable**, not capturing a value.\n\nTwo things follow.\n\n1. The lambda sees the variable's **current value** when it runs, not the value at the moment the lambda was created.\n2. The lambda can change the variable, and the enclosing method sees the change.\n\nA captured variable also lives as long as any lambda that captured it, even after the enclosing method has returned.\n\nThis makes lambdas powerful, for example a counter function that remembers its count between calls, but it also leads to the classic surprises in the next subsection.\n\nThe compiler creates one hidden class per scope that declares captured variables, not one per lambda. All lambdas that capture variables from the same scope share that object.\n\nIf one lambda captures a small counter and another captures a large buffer declared in the same block, keeping only the counter lambda alive keeps the buffer alive too.\n\nThis is a genuine and hard to spot leak: the delegate that is retained never mentions the big object.\n\nDeclaring the large variable in a narrower block, or moving the long-lived lambda into its own method, separates the two.\n\nCapture also changes concurrency. A captured local is a **shared mutable field**, even though it looks like a local in the source.\n\nLambdas that run in parallel, for example in Parallel.For or in several tasks, race on it, and total += x loses updates. Use Interlocked, a lock, or the overloads that keep per-thread state.\n\n**Deferred execution** is where this usually surfaces.\n\nA LINQ query holds lambdas and runs them when it is enumerated, not when it is written, so changing a captured threshold between building the query and enumerating it changes the result.\n\nEnumerating it twice can give two different answers. Call ToList when you mean to freeze the result, or copy the value into a local that nothing else assigns.\n\nSome things cannot be captured at all: ref, out and in parameters, and ref struct values such as Span<T>, because the hidden object lives on the heap and could outlive the stack memory they refer to.",
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Two closures can share one captured variable",
+                                            "description": "An incrementing lambda and a reading lambda capture the same count variable. Each invocation uses its current value.",
+                                            "caption": "A capture extends the variable’s lifetime. If you need a snapshot, copy into a separate local before capturing.",
+                                            "definition": "flowchart TD\nA[\"Increment lambda\"] -->|Writes| C[\"Captured count slot\"]\nB[\"Read lambda\"] -->|Reads| C"
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "MakeCounter closure",
@@ -1105,10 +1106,7 @@
                                     "exercise": {
                                         "prompt": "Write a method SumDigits(int n) that validates n is not negative and then uses a static recursive local function to add the digits. Test it with 9875.",
                                         "starterCode": "class Program\n{\n    static void Main()\n    {\n        static int SumDigits(int n)\n        {\n            // TODO: validate, then call a static local function\n            return 0;\n        }\n\n        Console.WriteLine(SumDigits(9875));\n    }\n}",
-                                        "hints": [
-                                            "n % 10 is the last digit, n / 10 drops it.",
-                                            "The base case is n < 10."
-                                        ]
+                                        "hints": ["n % 10 is the last digit, n / 10 drops it.", "The base case is n < 10."]
                                     },
                                     "quiz": [],
                                     "sources": [
@@ -1230,6 +1228,15 @@
                                     "title": "Why events instead of public delegate fields",
                                     "parentId": "11.3.1.1",
                                     "explanation": "An **event** lets an object, the **publisher**, notify other objects, the **subscribers**, that something happened: a button was clicked, a download finished, a value changed.\n\nYou could do this with a public delegate field, but that gives every outsider too much power.\n\nAny code could:\n\n- overwrite the field with = and remove everyone else's handlers\n- set it to null\n- call it and fake a notification\n\nDeclaring the field with the **event keyword**, as in public event EventHandler? Changed;, fixes this.\n\nFrom outside the class, the only operations allowed are += to subscribe and -= to unsubscribe. Only the declaring class can raise the event or see who is subscribed.\n\nUnder the hood, the compiler generates a private delegate field plus add and remove accessors.\n\nThat is the core difference between a delegate and an event: a delegate is a value that anyone holding it can call; an event is a membership list that only its owner can trigger.\n\nThe protection is about access from outside, not about threads or lifetime.\n\nThe compiler-generated accessors make subscribing and unsubscribing safe when several threads do it at once, but the raise is still an ordinary delegate call on whatever thread reaches it, and a subscription still keeps its subscriber alive.\n\nInside the declaring class the event name behaves like the delegate field, which is why the class can set it to null to drop every subscriber, for example when it is disposed.\n\nEvents also work in interfaces: an interface can require that implementers raise a change notification, as INotifyPropertyChanged does.\n\nDeclaring an event virtual and overriding it in a derived class is possible but usually wrong, because each class gets its own hidden field and the base class keeps raising a field that nobody subscribed to.\n\nOverride the OnXxx method instead.\n\nKnow when an event is the **wrong tool**. It has no return value, no back-pressure, no error policy and no delivery guarantee, and it couples publisher and subscriber lifetimes.\n\nIt suits in-process notifications where the publisher does not care who listens.\n\n- If the publisher needs an answer, pass a delegate or an interface.\n- If work must be queued and processed at its own pace, use a channel.\n- If another process must hear it, or it must survive a crash, use a message broker with an outbox (M29.L3).\n\nDomain events in an application architecture are usually plain objects collected and dispatched by the infrastructure, not C# events, so that dispatch can be async, ordered and tied to a transaction.",
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Event registration and invocation",
+                                            "description": "The subscriber adds a handler to the publisher. Later the publisher raises the event and the delegate invokes the handler. The subscriber can remove its handler.",
+                                            "caption": "A normal event invocation is synchronous. A long-lived publisher can keep a subscribed object reachable until it unsubscribes.",
+                                            "definition": "sequenceDiagram\nparticipant S as Subscriber\nparticipant P as Publisher\nS->>P: Add handler\nP->>P: Raise event\nP->>S: Invoke handler\nS-->>P: Return\nS->>P: Remove handler"
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "Sensor",

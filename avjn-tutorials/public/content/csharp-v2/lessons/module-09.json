@@ -1406,9 +1406,7 @@
                                             "expectedOutput": "4\nFalse"
                                         }
                                     ],
-                                    "pitfalls": [
-                                        "Do not key a dictionary by fields that can change while the key is stored."
-                                    ],
+                                    "pitfalls": ["Do not key a dictionary by fields that can change while the key is stored."],
                                     "exercise": {
                                         "prompt": "Measure an allocation boundary with and without List<T>.EnsureCapacity, then use a deliberately colliding comparer in a test.",
                                         "starterCode": "",
@@ -2590,6 +2588,74 @@
                                     "title": "Complexity at a glance",
                                     "parentId": "9.3.3.1",
                                     "explanation": "**Big-O notation** describes how the cost of an operation grows with the number of items, n.\n\n- **O(1)** means \"about the same cost regardless of size\".\n- **O(log n)** grows very slowly (about 20 steps for a million items).\n- **O(n)** means the cost grows in proportion to the size.\n\nKnowing the costs of the main collections lets you avoid accidental O(n²) code, which is the most common collection-related performance problem.\n\nFor the everyday collections:\n\n- **List<T>** has O(1) indexing and Add at the end, but O(n) Contains, IndexOf and insertion at the front.\n\n- **Dictionary<TKey, TValue>** and **HashSet<T>** have O(1) Add, Remove and lookup on average.\n- **SortedDictionary**, **SortedSet** and **PriorityQueue** are O(log n) for their main operations.\n- **Queue<T>** and **Stack<T>** are O(1) at their ends.\n- **LinkedList<T>** is O(1) next to a known node but O(n) to find one.\n\nBig-O hides constant factors. For a handful of items, a List<T> with a linear search can beat a HashSet<T>, because it avoids hashing and is cache-friendly.\n\nUse complexity to rule out bad choices for large data, and measure with a benchmark when the details matter.\n\nAverage and **worst case** are not the same.\n\nHash tables are O(1) only when keys spread well: a poor or adversarial hash degrades to O(n) per operation, which is why string hashing is randomized.\n\nAdd on a List<T> or Dictionary is O(1) **amortized**, because an occasional resize copies everything.\n\nThat copy causes latency spikes and, for large collections, allocations on the Large Object Heap; setting the capacity up front avoids both.\n\nCount the whole algorithm, not the single call. A loop that calls List.Remove(item) for many items is O(n × m), because each removal searches and then shifts; RemoveAll does it in one pass.\n\nInserting at index 0 in a loop is quadratic. LINQ can hide the same thing: calling Contains on a list inside Where, or Count() on a query inside a loop, repeats linear work.\n\nBuilding a HashSet or a lookup once, then querying it, is the standard fix.\n\nProduction incidents from this usually look fine in testing with a hundred rows and time out with a hundred thousand.\n\nProfiles show one method consuming the request time, and the trace grows with the data. Test with realistic sizes, and put limits on input that a client controls.\n\nThe example's timings are only illustrative: a Stopwatch around a single run includes warm-up and noise. For real comparisons use **BenchmarkDotNet** and measure allocations too (M24.L3).\n\nAlso remember that memory matters: a HashSet over a large array may double the footprint, and a sorted array with BinarySearch gives O(log n) lookups with no extra storage, a good trade for static data.",
+                                    "visuals": [
+                                        {
+                                            "type": "chart",
+                                            "chart": "line",
+                                            "title": "Worst-case probe counts for search",
+                                            "description": "A failed linear search inspects every item. Binary search over a sorted array needs at most floor(log2(n)) + 1 midpoint probes for positive input sizes.",
+                                            "caption": "Count logical probes, not elapsed time. Binary search assumes random access and sorted order. Include sorting costs when the input changes.",
+                                            "dataKind": "illustrative",
+                                            "xAxis": {
+                                                "label": "Items"
+                                            },
+                                            "yAxis": {
+                                                "label": "Worst-case probes"
+                                            },
+                                            "series": [
+                                                {
+                                                    "name": "Linear scan",
+                                                    "points": [
+                                                        {
+                                                            "x": 1,
+                                                            "y": 1
+                                                        },
+                                                        {
+                                                            "x": 8,
+                                                            "y": 8
+                                                        },
+                                                        {
+                                                            "x": 16,
+                                                            "y": 16
+                                                        },
+                                                        {
+                                                            "x": 32,
+                                                            "y": 32
+                                                        },
+                                                        {
+                                                            "x": 64,
+                                                            "y": 64
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "name": "Binary search",
+                                                    "points": [
+                                                        {
+                                                            "x": 1,
+                                                            "y": 1
+                                                        },
+                                                        {
+                                                            "x": 8,
+                                                            "y": 4
+                                                        },
+                                                        {
+                                                            "x": 16,
+                                                            "y": 5
+                                                        },
+                                                        {
+                                                            "x": 32,
+                                                            "y": 6
+                                                        },
+                                                        {
+                                                            "x": 64,
+                                                            "y": 7
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "List<T>",
@@ -2683,6 +2749,37 @@
                                     "title": "A decision guide",
                                     "parentId": "9.3.3.1",
                                     "explanation": "A few questions narrow the choice quickly.\n\n- **Look things up by a key?** Use **Dictionary<TKey, TValue>**, or SortedDictionary if you also need sorted keys, or OrderedDictionary if you need insertion order and positions.\n- **Only need to know whether a value is present, keeping each value once?** Use **HashSet<T>**, or SortedSet<T> for ordered values.\n\n- **Access items in a sequence by position?** Use **List<T>**, or an array if the size is fixed.\n- **Items leave in arrival, reverse or priority order?** Use Queue<T>, Stack<T> or PriorityQueue<TElement, TPriority>.\n- **Built once and then only read, possibly from many threads?** Use a **frozen collection**.\n- **Several threads writing at the same time?** Use the **concurrent collections** from M14.\n\nWill several threads write at the same time?\n\nThen decide what to expose. Inside a class, use the concrete type that fits.\n\nIn public signatures, accept the least capable interface you need (IEnumerable<T>, IReadOnlyList<T>, IReadOnlyDictionary<TKey, TValue>) and return read-only views or copies, so you can change the internal choice later without breaking callers.\n\nThe questions above assume a single writer and in-memory data. Three more change the answer.\n\n- **How long does it live?** A short-lived collection built per request favours cheap construction, so a plain List or Dictionary beats anything optimized for reads.\n\n- **How big is it?** Past a few hundred thousand elements, contiguous arrays and pre-sizing matter for memory and garbage collection.\n\n- **Is it shared across threads?** A frozen or immutable collection suits read-mostly data swapped as a whole. Concurrent collections suit many writers (M14.L5), but their compound operations need care.\n\nThe decision should also survive change. Measure the access pattern before optimizing, start with List and Dictionary, and switch when a profile says so.\n\nIf you keep the concrete type private, the switch is a local edit.\n\nSome choices are failures in disguise. A Dictionary used only for its values is a list with extra memory.\n\nA List searched by ID repeatedly wants a dictionary built once, with ToDictionary or ToLookup, the latter allowing several values per key.\n\nA collection that grows forever is a memory leak, whatever its type: caches need a size limit and expiry (M23.L5).\n\nIn an interview, explain the trade-off rather than name a type: which operations dominate, the expected size, ordering needs, who mutates and what may be exposed.\n\nFor example, for a rate limiter you might choose a ConcurrentDictionary of per-client queues, bounded and pruned, and say why a single global lock or an unbounded list would fail.",
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Choose for the dominant operation",
+                                            "description": "Compare the cost of the operation your workload runs often with the collection’s ordering and mutation needs.",
+                                            "caption": "Hash costs assume a suitable comparer and ordinary distribution. Enumeration order and concurrency requirements can change the choice.",
+                                            "columns": ["Collection", "Operation to optimize", "Trade-off"],
+                                            "rows": [
+                                                [
+                                                    "List<T>",
+                                                    "Indexed access O(1), append amortized O(1)",
+                                                    "Middle insertion and membership scan O(n)"
+                                                ],
+                                                [
+                                                    "Dictionary<TKey,TValue>",
+                                                    "Lookup by key expected O(1)",
+                                                    "No sorted-key contract and a comparer matters"
+                                                ],
+                                                [
+                                                    "SortedDictionary<TKey,TValue>",
+                                                    "Lookup and updates O(log n)",
+                                                    "Maintains key order with tree overhead"
+                                                ],
+                                                [
+                                                    "Queue<T>",
+                                                    "FIFO enqueue amortized O(1), dequeue O(1)",
+                                                    "Removal is from the front"
+                                                ]
+                                            ]
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "IEnumerable<T>",

@@ -1,5 +1,6 @@
 import { contentUrl } from "../../app/content";
 import type { ImageVisual } from "./visualModel";
+import { VisualScroll } from "./VisualScroll";
 import { useState } from "react";
 
 export function TutorialImage({ visual }: { visual: ImageVisual }) {
@@ -10,9 +11,11 @@ export function TutorialImage({ visual }: { visual: ImageVisual }) {
         return <p className="tutorial-visual-message">Image unavailable. {visual.alt}</p>;
     }
 
-    return (
+    const illustration = visual.src.toLowerCase().endsWith(".svg");
+
+    const image = (
         <img
-            className="tutorial-visual-image"
+            className={illustration ? "tutorial-visual-image tutorial-svg-illustration" : "tutorial-visual-image"}
             src={source}
             alt={visual.alt}
             loading="lazy"
@@ -20,4 +23,6 @@ export function TutorialImage({ visual }: { visual: ImageVisual }) {
             onError={() => setFailedSource(source)}
         />
     );
+
+    return illustration ? <VisualScroll label={visual.title ?? "Illustration"}>{image}</VisualScroll> : image;
 }

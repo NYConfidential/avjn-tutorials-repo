@@ -32,6 +32,15 @@
                                     "title": "Exceptions and stack unwinding",
                                     "parentId": "13.1.1.1",
                                     "explanation": "An **exception** is the runtime's way of reporting that an operation could not do what it promised: a file was missing, a number did not parse, an argument was null, a division was by zero.\n\nInstead of returning an error code that callers may forget to check, the method throws an exception object, and normal execution stops at that point.\n\nThe runtime then searches for a handler.\n\nIt works like this:\n\n1. It looks at the current method for an enclosing try block with a matching catch.\n2. If there is none, it leaves the method and looks in the caller, then the caller's caller, and so on up the call stack. This is called **stack unwinding**.\n3. Any finally blocks along the way run as the stack unwinds.\n4. If no handler is found anywhere, the exception is **unhandled** and the process terminates, printing the exception's type, message and stack trace.\n\nEvery exception is an object that derives from **System.Exception**.\n\n- Its **type** says what kind of problem occurred.\n- Its **Message** describes it for developers.\n- Its **StackTrace** records where it was thrown and the chain of calls that led there.\n\nHandling happens in **two passes**. First the runtime walks up the stack looking for a catch that will accept the exception, evaluating filters as it goes, while every frame is still in place.\n\nOnly then does it unwind, running finally blocks from the throw point up to the chosen handler.\n\nThis order explains why a filter can run before an inner finally, and why the behaviour of finally for a completely **unhandled** exception is not something to rely on: the process may end without running it.\n\nSome failures bypass the model.\n\nA StackOverflowException cannot be caught and terminates the process, Environment.FailFast and a killed container run no finally blocks, and a power cut runs nothing.\n\nCode that must leave durable state consistent therefore needs transactions, idempotency or a write-then-rename, not only finally.\n\nThreads do not share stacks, so an exception never jumps from one thread to another by itself.\n\nAn unhandled exception on a manually created thread or a thread pool work item ends the whole process, however many try blocks surround the code that started it.\n\nTasks are the exception: they capture it and rethrow where awaited.\n\nIn a web application the framework catches exceptions from a request and turns them into a 500 response, which hides how unforgiving the underlying rule is until a background thread throws.\n\nUnwinding is also **not rollback**. Changes made before the throw remain, so a method that updated one collection and then failed on the second leaves the object inconsistent.\n\nDo the fallible work first and commit state last, so that an exception at any line leaves the object as it was.",
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Exception search and unwind",
+                                            "description": "The runtime searches for an accepting handler, evaluating applicable filters. During unwind it runs intervening finally blocks before entering the selected catch.",
+                                            "caption": "A filter can observe state before cleanup has occurred. Keep it free of state changes and put cleanup in finally.",
+                                            "definition": "sequenceDiagram\nparticipant I as Inner call\nparticipant R as Runtime\nparticipant O as Outer caller\nI->>R: Throw exception\nR->>O: Evaluate filter\nO-->>R: Accept handler\nR->>I: Run intervening finally\nR->>O: Enter catch body"
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "Exception",
@@ -249,10 +258,7 @@
                                     "exercise": {
                                         "prompt": "Write a method that sets Console.ForegroundColor to Red, prints a warning and then deliberately throws. Use finally to restore the original colour, and show from the caller that the colour was restored.",
                                         "starterCode": "class Program\n{\n    static void PrintWarning()\n    {\n        var saved = Console.ForegroundColor;\n        // TODO: try { set Red; print; throw } finally { restore saved }\n    }\n\n    static void Main()\n    {\n        var original = Console.ForegroundColor;\n        try\n        {\n            PrintWarning();\n        }\n        catch (InvalidOperationException)\n        {\n            Console.WriteLine(\n                $\"Colour restored: {Console.ForegroundColor == original}\"\n            );\n        }\n    }\n}",
-                                        "hints": [
-                                            "Save the colour before the try.",
-                                            "The finally block assigns it back."
-                                        ]
+                                        "hints": ["Save the colour before the try.", "The finally block assigns it back."]
                                     },
                                     "quiz": [],
                                     "sources": [
@@ -439,10 +445,7 @@
                                     "exercise": {
                                         "prompt": "Write a method that logs \"Failed to process order 42\" and rethrows when ProcessOrder throws. Verify in the caller that the stack trace still contains ProcessOrder.",
                                         "starterCode": "class Program\n{\n    static void Handle(int orderId)\n    {\n        // TODO: try { ProcessOrder(orderId); } catch { log; rethrow correctly }\n    }\n\n    static void ProcessOrder(int id) =>\n        throw new InvalidOperationException($\"Order {id} is invalid\");\n\n    static void Main()\n    {\n        try\n        {\n            Handle(42);\n        }\n        catch (Exception e)\n        {\n            Console.WriteLine(e.StackTrace!.Contains(nameof(ProcessOrder)));\n        }\n    }\n}",
-                                        "hints": [
-                                            "Use throw; with no operand.",
-                                            "The log line can use the orderId parameter."
-                                        ]
+                                        "hints": ["Use throw; with no operand.", "The log line can use the orderId parameter."]
                                     },
                                     "quiz": [],
                                     "sources": [
@@ -930,10 +933,7 @@
                                     "exercise": {
                                         "prompt": "Create a StorageException base class with a Path property, and two subclasses: StorageFullException and StorageAccessDeniedException. Write a Save method that throws each in turn, and catch the access-denied case specifically and the rest through the base type.",
                                         "starterCode": "class Program\n{\n    static void Save(string path, string scenario)\n    {\n        // TODO: throw the matching exception\n    }\n\n    // TODO: StorageException(path, message) and the two subclasses\n\n    static void Main()\n    {\n        foreach (string scenario in new[] { \"full\", \"denied\" })\n        {\n            try\n            {\n                Save(\"/data/report.txt\", scenario);\n            }\n            // TODO: catch StorageAccessDeniedException, then StorageException\n            catch (Exception e)\n            {\n                Console.WriteLine(e.GetType().Name);\n            }\n        }\n    }\n}",
-                                        "hints": [
-                                            "Put Path on the base class.",
-                                            "Catch the subclass before the base class."
-                                        ]
+                                        "hints": ["Put Path on the base class.", "Catch the subclass before the base class."]
                                     },
                                     "quiz": [],
                                     "sources": [
@@ -1135,6 +1135,32 @@
                                     "title": "The Try pattern",
                                     "parentId": "13.3.2.1",
                                     "explanation": "Exceptions are meant for exceptional situations.\n\nWhen failure is a normal, expected outcome, such as parsing user input or looking up a key that may be absent, forcing callers to catch an exception is awkward and slow.\n\nThe **Try pattern** offers an alternative: a method that returns **bool** to say whether it succeeded, with the result in an **out parameter**: int.TryParse(text, out int value), dictionary.TryGetValue(key, out var item).\n\nMany types offer both versions: Parse throws FormatException, TryParse returns false; the indexer throws KeyNotFoundException, TryGetValue returns false.\n\nChoose by asking whether the failure is a bug or a normal situation at that call site. For a configuration file you control, Parse and an exception are fine.\n\nFor text typed by a user, TryParse is right.\n\nWhen you design your own APIs, follow the same convention:\n\n- Name the method TrySomething and return bool.\n- Put the result in an out parameter set to default on failure.\n- Do not throw for the expected failure. You can still throw for real bugs, such as a null argument.\n\nA bool answers only whether it worked. If callers need to know why, for example to tell a user which part of a date range is wrong, TryXxx forces them to repeat your checks.\n\nThen return a **result type** that carries the reason, or add an overload with an error out parameter. Do not add a second exception-based path just to recover the message.\n\nFramework parsing has its own traps.\n\nint.TryParse and decimal.TryParse use the current culture by default, so \"1,5\" means fifteen on one server and one and a half on another, and both report success.\n\nPass CultureInfo.InvariantCulture for data exchanged between machines and be explicit about the culture for user input (M22.L3).\n\nA successful parse is also not validation: range and business rules still apply.\n\nOn failure the out value is default, which for an int is a perfectly plausible zero.\n\nIgnoring the bool therefore produces silent wrong data, and the discard of a return value is worth flagging in review.\n\nAsynchronous methods cannot have out parameters, so the pattern changes shape there: return a nullable value, a tuple such as (bool Found, T Value), or a result type.\n\nFor concurrent collections, the Try form is also about **atomicity**. ContainsKey followed by the indexer can fail between the two calls, while TryGetValue asks once.\n\nThe same thinking applies to files and databases: checking first and then acting is a race, so for those, attempt the operation and handle the specific failure.",
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Represent expected failure at the API boundary",
+                                            "description": "Use the shape of the failure to choose what a caller can handle explicitly.",
+                                            "caption": "Keep exception context for unexpected failures. Preserve structured error information when callers must branch on multiple expected outcomes.",
+                                            "columns": ["API shape", "Typical condition", "Caller action"],
+                                            "rows": [
+                                                [
+                                                    "Try method",
+                                                    "Expected failure with one yes/no outcome",
+                                                    "Check bool before using the out value"
+                                                ],
+                                                [
+                                                    "Typed result",
+                                                    "Expected failures with distinct reasons",
+                                                    "Match the success or error case"
+                                                ],
+                                                [
+                                                    "Exception",
+                                                    "Operation cannot meet its contract",
+                                                    "Catch at a boundary that can recover or add context"
+                                                ]
+                                            ]
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "FormatException",
@@ -1328,10 +1354,7 @@
                                     "exercise": {
                                         "prompt": "The starter's LoadUser method swallows every exception and returns null. Rewrite it so that it only handles a missing file by returning null, and lets every other exception propagate.",
                                         "starterCode": "class Program\n{\n    static string? LoadUser(string path)\n    {\n        try\n        {\n            return File.ReadAllText(path);\n        }\n        catch\n        {\n            // TODO: catch only FileNotFoundException\n            return null;\n        }\n    }\n\n    static void Main()\n    {\n        Console.WriteLine(LoadUser(\"missing.json\") ?? \"no user\");\n    }\n}",
-                                        "hints": [
-                                            "FileNotFoundException derives from IOException.",
-                                            "Remove the bare catch."
-                                        ]
+                                        "hints": ["FileNotFoundException derives from IOException.", "Remove the bare catch."]
                                     },
                                     "quiz": [],
                                     "sources": [
@@ -1392,10 +1415,7 @@
                                     "exercise": {
                                         "prompt": "Wrap the body of a small console program in a top-level try/catch that writes the full exception (ToString) to a log list, prints a friendly message to the user, and returns exit code 2.",
                                         "starterCode": "class Program\n{\n    static int RunProgram(List<string> log)\n    {\n        // TODO: try { DoWork(); return 0; } catch (Exception ex) { ... return 2; }\n        DoWork();\n        return 0;\n    }\n\n    static void DoWork() =>\n        throw new FormatException(\"Unexpected token in config\");\n\n    static void Main()\n    {\n        var log = new List<string>();\n        int code = RunProgram(log);\n        Console.WriteLine($\"exit {code}, {log.Count} log entries\");\n    }\n}",
-                                        "hints": [
-                                            "log.Add(ex.ToString()) keeps everything.",
-                                            "Keep the user message short."
-                                        ]
+                                        "hints": ["log.Add(ex.ToString()) keeps everything.", "Keep the user message short."]
                                     },
                                     "quiz": [],
                                     "sources": [

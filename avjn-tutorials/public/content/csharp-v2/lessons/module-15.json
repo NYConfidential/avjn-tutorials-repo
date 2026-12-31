@@ -644,6 +644,15 @@
                                     "title": "Compiler-generated state machines",
                                     "parentId": "15.1.3.1",
                                     "explanation": "The async and await keywords are mostly a **compiler feature**.\n\nWhen you compile an async method, the compiler rewrites it into a small struct that implements IAsyncStateMachine, the **state machine**:\n\n- Your local variables become fields of that struct.\n- The body becomes a MoveNext method containing a switch on a state number.\n- Each await is a point where MoveNext can return and later resume at the right case.\n\nThe method you wrote is replaced by a **stub**, which:\n\n1. creates the state machine\n2. initializes a **builder** such as AsyncTaskMethodBuilder<T>\n3. calls MoveNext once to run the method synchronously up to its first incomplete await\n4. returns the builder's Task\n\nWhen the awaited operation finishes, its continuation calls MoveNext again, which jumps to the saved state and continues.\n\nThe builder then finishes the Task:\n\n- when the method returns, with the result\n- when it throws, by storing the exception in the Task\n\nKnowing this explains several behaviors:\n\n- Locals survive across awaits because they are fields.\n- The struct is boxed onto the heap only if the method actually pauses, so a method that completes synchronously allocates very little.\n- Because exceptions are captured into the Task, an async method never throws directly to its caller. The exception surfaces when the task is awaited.\n\nThe details differ between build configurations:\n\n- **Release**: the state machine is a struct.\n- **Debug**: it is a class, which makes edit and continue possible and also distorts allocation measurements.\n\nWhen a Release method suspends for the first time, the builder moves the struct into a single heap object that also is the returned Task, so one suspension usually costs one allocation, not several.\n\nSome results, such as a completed Task with no value or a Task<bool>, can come from a cache with no allocation at all.\n\nLocals that live across an await become fields, so they stay reachable until the method finishes.\n\nA large buffer read before a ten second await is kept alive for those ten seconds and can be promoted to an older garbage collection generation.\n\nNarrow its scope, or move the work that needs it into a separate method that returns before the wait.\n\n.NET 11 introduces **runtime async**, where the runtime handles suspension and resumption instead of a compiler-generated state machine.\n\nThe runtime libraries are built this way, while for your own projects it is a preview feature that you enable with runtime-async=on in the Features property.\n\nThe C# you write and the behaviour of await stay the same. What changes is the implementation: cleaner live stack traces and lower overhead.\n\nCode that inspects compiler-generated types with reflection, as the example here does, describes the classic model and should never be relied on.",
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "The two paths through an await",
+                                            "description": "An awaiter that is already complete yields its result immediately. An incomplete awaiter requires the state machine to preserve live state and arrange resumption.",
+                                            "caption": "Use the completed path to explain why await need not yield. On the suspended path, scheduling and continuation policy determine where execution resumes.",
+                                            "definition": "flowchart TD\nA[\"Get awaiter\"] --> B{\"Already complete?\"}\nB -->|Yes| F[\"GetResult and continue\"]\nB -->|No| C[\"Store live state\"]\nC --> D[\"Register continuation and return\"]\nD --> E[\"Completion resumes state machine\"]\nE --> F"
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "AddLaterAsync state machine",
@@ -1370,6 +1379,33 @@
                                     "title": "Task, Task<T> and returning tasks directly",
                                     "parentId": "15.2.1.1",
                                     "explanation": "**Task** represents an operation with no result; **Task<T>** represents one that produces a T.\n\nBoth carry:\n\n- the operation's status (running, completed, faulted or canceled)\n- any exception\n- a way to attach continuations\n\nThese are the default return types for asynchronous methods, and you should reach for them first.\n\nNot every Task-returning method needs the async keyword. If a method only calls another asynchronous method and passes its task straight through, it can **return that task directly**: Task<string> LoadAsync(string path) => File.ReadAllTextAsync(path);.\n\nThis skips the state machine and is slightly cheaper. The trade-off is subtle:\n\n- Without async, an exception thrown before the inner call (an argument check, say) is thrown synchronously at the call site rather than stored in a task.\n- If the method has a using block or try/finally, eliding async is a bug: the method returns, the resource is disposed, and the task is still running against a disposed object.\n\nA safe rule: **elide** async only for one-line pass-through methods with nothing to clean up.\n\nEliding async changes more than performance:\n\n- The eliding method disappears from the exception stack trace, which can make a failure harder to locate.\n- An AsyncLocal value set in a non-async method stays set for the caller, while an async method undoes its changes on return.\n- return inside a try block with a catch does not catch anything the task later produces, so a retry or a translation of exceptions silently stops working.\n\nThe saving is a small allocation and some instructions, which rarely matters next to the I/O itself.\n\nMost teams should write async and await by default and elide only in measured hot paths or trivial forwarding overloads.\n\nA Task is a handle, not a unit of work that you start yourself.\n\nTasks returned by async methods are already running or finished; calling Start on them throws.\n\nStatus and IsCompletedSuccessfully are for inspection, and code that polls them is usually a sign that an await is missing.\n\nDo not dispose tasks in ordinary code.\n\nIn a public API:\n\n- prefer to return Task<T> over a custom wrapper\n- return a read-only collection type when the result is a set of items\n- avoid Task<Task<T>>\n\nThat last one usually comes from Task.Factory.StartNew with an async lambda, where awaiting the outer task only tells you the operation started. Task.Run unwraps the inner task for you, which is one reason to prefer it.",
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Choose a result shape callers can consume safely",
+                                            "description": "Choose the contract before optimizing task allocations. Some ValueTask instances wrap reusable sources.",
+                                            "caption": "Default to Task or Task<T> for composability. Treat a returned ValueTask as a single-consumption operation unless its producer documents stronger guarantees.",
+                                            "columns": ["Return type", "Communicates", "Consumer rule"],
+                                            "rows": [
+                                                ["Task", "Completion, fault or cancellation", "Await completion"],
+                                                [
+                                                    "Task<T>",
+                                                    "Completion plus a result",
+                                                    "Await the value and compose with other tasks"
+                                                ],
+                                                [
+                                                    "ValueTask<T>",
+                                                    "A value that can complete inline or wrap asynchronous work",
+                                                    "Await once, or call AsTask once if a reusable task is needed"
+                                                ],
+                                                [
+                                                    "void in an async event handler",
+                                                    "An event signature that returns no task",
+                                                    "Handle failures within the handler or at its context boundary"
+                                                ]
+                                            ]
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "Task",
@@ -1725,6 +1761,30 @@
                                     "title": "Sequential vs. concurrent awaits",
                                     "parentId": "15.2.2.1",
                                     "explanation": "How you place your awaits decides whether independent operations overlap.\n\nIf you write await GetAAsync(); await GetBAsync();, the second call does not even start until the first finishes. The total time is the sum of both.\n\nThat is correct when B depends on A's result, but wasteful when they are independent.\n\nTo run independent operations **concurrently**:\n\n1. Start them first. Calling an async method starts it and returns a **hot task**, one that is already running.\n2. Store the tasks in variables.\n3. Then await each, or pass them all to **Task.WhenAll**.\n\nThe total time becomes roughly the longest of the operations rather than their sum.\n\nThis is the single most effective async optimization in typical code, and it costs nothing in threads, because the operations are waiting, not computing.\n\nThe only caution is **shared state**: operations that run concurrently must not mutate the same non-thread-safe object, such as one Entity Framework DbContext, which does not support concurrent operations.\n\nStarting first and awaiting one by one has a flaw:\n\n- If the first task takes five seconds and the second fails after one, you do not hear about the failure for five seconds.\n- If the first one throws, the second is never awaited and its exception goes unobserved.\n\nawait Task.WhenAll waits for all of them and observes every failure, so prefer it even for two or three tasks.\n\nTo get typed results from tasks of different types, await WhenAll and then await each task again, which returns immediately.\n\n.NET 9 added WhenAll overloads that take a params span, which avoids an array allocation at the call site without changing the behaviour.\n\nBe careful when the start itself can throw. If the second call is a non-async method that throws synchronously, the first operation is already running and nobody will await it.\n\nConcurrency also changes the load on your dependencies:\n\n- Ten independent lookups in parallel per request multiply the connections you need by up to ten.\n- If they all go to one database, a single query that joins or batches the data is usually better than ten concurrent round trips.\n- With a DbContext, use a separate context for each concurrent query, for example from IDbContextFactory, or keep the queries sequential.\n\nMeasure the latency you actually gain before accepting the extra complexity.",
+                                    "visuals": [
+                                        {
+                                            "type": "chart",
+                                            "chart": "bar",
+                                            "title": "Sequential start versus overlapping I/O",
+                                            "description": "In a two-operation model, durations of four and six time units add to ten when started sequentially. Starting both immediately and awaiting both takes six units when their waits overlap.",
+                                            "caption": "These are arithmetic results for independent waits with no startup cost, scheduling overhead or resource contention. WhenAll joins tasks that have already been started.",
+                                            "dataKind": "illustrative",
+                                            "categories": ["Sequential", "Overlapped"],
+                                            "xAxis": {
+                                                "label": "Start strategy"
+                                            },
+                                            "yAxis": {
+                                                "label": "Elapsed time",
+                                                "unit": "model units"
+                                            },
+                                            "series": [
+                                                {
+                                                    "name": "Total completion time",
+                                                    "values": [10, 6]
+                                                }
+                                            ]
+                                        }
+                                    ],
                                     "codeExamples": [
                                         {
                                             "title": "Sum of times vs. longest time",
@@ -3838,6 +3898,15 @@
                                     "title": "How .Result deadlocks under a context",
                                     "parentId": "15.5.3.1",
                                     "explanation": "The best-known async bug looks innocent:\n\n1. A UI event handler (or classic ASP.NET action) calls var data = GetDataAsync().Result;.\n2. Inside GetDataAsync, an await captures the UI context.\n3. Then the UI thread blocks on .Result, waiting for the task.\n4. When the awaited I/O finishes, its continuation is posted to the UI context, but the UI thread is blocked, so the continuation can never run.\n5. The task never completes, and .Result never returns.\n\nNeither side can proceed: a **deadlock**.\n\n**Three ingredients** are required:\n\n- a single-threaded synchronization context\n- a thread in that context blocking on a task\n- that task needing the same context to complete\n\nRemove any one and the deadlock disappears. That is why it does not happen in console apps or ASP.NET Core (no such context), and why ConfigureAwait(false) inside the library avoids it.\n\nThe correct fix is not ConfigureAwait(false) in your own code but **not blocking at all**: make the event handler async and await.\n\nConfigureAwait(false) in libraries is a defense, not a license to block.\n\nThe recognizable symptom is a hang with no CPU use and no exception, often only in one environment.\n\nA dump shows the context's thread inside Task.Wait or GetResultCore, and no other thread working on the request.\n\nThe continuation is not blocked anywhere; it is a delegate in the context's queue. That is why looking only at thread stacks can be misleading, and why the debugger's view of pending tasks helps.\n\nIt is also **intermittent**. If the awaited operation completes synchronously, for example from a cache, no continuation is posted and the blocking call returns normally.\n\nThe code passes in development with a warm cache and hangs in production on the first miss.\n\nAny review finding of .Result on a UI thread or in classic ASP.NET should be treated as a bug even if it has never hung.\n\nThe fixes are not equal:\n\n- Making the caller async removes the cause.\n- ConfigureAwait(false) in the library works only if every await on the path has it, including those in third-party code.\n- Task.Run(() => GetDataAsync()).GetAwaiter().GetResult() avoids the deadlock by starting without a context, but it blocks two threads' worth of capacity, and the code inside can no longer touch context-bound things.\n\nA similar deadlock exists without any context: blocking while holding a SemaphoreSlim that the continuation needs, or waiting on a single-threaded scheduler from its own thread.",
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "The UI wait cycle",
+                                            "description": "The UI thread blocks on Result. The asynchronous operation completes, but the continuation is posted to the same UI context and cannot run while the thread is blocked.",
+                                            "caption": "The cycle assumes a captured single-threaded context and an incomplete await. Awaiting the task from the event handler lets the message loop process the continuation.",
+                                            "definition": "flowchart TD\nA[\"UI thread blocked on Result\"] -->|Waits for| B[\"Async task completion\"]\nB -->|Needs| C[\"Continuation on UI context\"]\nC -->|Needs| A"
+                                        }
+                                    ],
                                     "declarations": [
                                         {
                                             "type": "Task<TResult>",
