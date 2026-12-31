@@ -55,3 +55,68 @@ for (const installed of [false, true]) {
         }
     });
 }
+
+test("examples stay collapsed after scrolling away and reopen from either control", async ({ page }) => {
+    const id = "14.1.1.1.1";
+    await openPlace(page, "14.1.1", "csharp-v2");
+    const section = page.locator(`[id="${id}"]`);
+    const example = section.locator(`[id="${id}-example-1"]`);
+    const jump = section.locator(`[id="${id}-example-1-link"]`);
+    const heading = example.getByRole("button", { name: "Example 1", exact: true });
+    const bottom = section.locator(".subsection-end");
+
+    await jump.click();
+    await expect(heading).toHaveAttribute("aria-expanded", "true");
+    await expect(heading).toBeInViewport();
+
+    // An example can be taller than the viewport; keep it open while the reader reaches its last control.
+    const back = example.getByRole("button", { name: "Back to lesson", exact: true });
+    await back.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await expect(back).toBeInViewport();
+    await expect(heading).toHaveAttribute("aria-expanded", "true");
+
+    await bottom.evaluate((element) => element.scrollIntoView({ block: "start" }));
+    await expect(example).not.toBeInViewport();
+    await expect(heading).toHaveAttribute("aria-expanded", "false");
+
+    await heading.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await expect(heading).toBeInViewport();
+    await expect(heading).toHaveAttribute("aria-expanded", "false");
+    await heading.click();
+    await expect(heading).toHaveAttribute("aria-expanded", "true");
+
+    // Leaving the open box in the other direction also collapses it.
+    await section.locator(".explanation").evaluate((element) => element.scrollIntoView({ block: "start" }));
+    await expect(example).not.toBeInViewport();
+    await expect(heading).toHaveAttribute("aria-expanded", "false");
+    await jump.click();
+    await expect(heading).toHaveAttribute("aria-expanded", "true");
+    await expect(heading).toBeInViewport();
+});
+
+test("C# V2 lessons without authored positions get numbered jumps after the explanation", async ({ page }) => {
+    for (const id of ["1.1.1.1.1", "30.1.2.1.1"]) {
+        const topic = id.split(".").slice(0, 3).join(".");
+        await openPlace(page, topic, "csharp-v2");
+        const section = page.locator(`[id="${id}"]`);
+        await expect(section.locator(".explanation > .example-jumps:last-child button")).toHaveText([
+            "Example 1 ↓",
+            "Example 2 ↓",
+        ]);
+        await expect(section.getByRole("button", { name: /Skip if you know this/ })).toHaveCount(0);
+        await section.locator(`[id="${id}-example-2-link"]`).click();
+        const example = section.locator(`[id="${id}-example-2"]`);
+        await expect(example.getByRole("button", { name: "Example 2", exact: true })).toHaveAttribute("aria-expanded", "true");
+        await expect(example.getByRole("button", { name: "Back to lesson", exact: true })).toBeAttached();
+    }
+
+    await openPlace(page, "24.4.2", "csharp-v2");
+    const withoutExamples = page.locator('[id="24.4.2.2.1"]');
+    await expect(withoutExamples).toBeAttached();
+    await expect(withoutExamples.locator(".skip-button, .example-jump")).toHaveCount(0);
+
+    // The original C# edition still uses its own navigation.
+    await openPlace(page, "1.1.1", "csharp");
+    await expect(page.locator(".app-main .skip-button").first()).toBeAttached();
+    await expect(page.locator(".app-main .example-jump")).toHaveCount(0);
+});

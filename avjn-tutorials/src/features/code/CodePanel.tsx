@@ -13,7 +13,18 @@ import { useCommentLayout } from "./useCommentLayout";
 import { useFullScreen } from "./useFullScreen";
 import { type ShowBox, useShowBox } from "./useShowBox";
 import { useShownCode } from "./useShownCode";
-import { type CSSProperties, lazy, type MouseEvent, type ReactNode, Suspense, useId, useMemo, useRef } from "react";
+import {
+    type CSSProperties,
+    lazy,
+    type MouseEvent,
+    type ReactNode,
+    Suspense,
+    useEffect,
+    useId,
+    useMemo,
+    useRef,
+    useState,
+} from "react";
 
 // Compact styles that load apart from the first screen's, which are at their limit.
 void import("../lessons/compact.css");
@@ -62,7 +73,10 @@ export function CodePanel({
 }: Props) {
     const { example, width, guide } = useShownCode(given);
     const fullScreenButton = useAppSelector((state) => state.fontSettings.current.codeFullScreen);
-    const [shown, setShown] = useShowBox(showBox, anchorId, given.code, lessonJump?.visit);
+    const visit = lessonJump?.visit;
+    const [requestedOpen, setShown] = useShowBox(showBox, anchorId, given.code, visit);
+    const [scrolledAway, setScrolledAway] = useState<{ visit?: number } | null>(null);
+    const shown = requestedOpen && (!scrolledAway || (visit !== undefined && visit !== scrolledAway.visit));
     const { open, opener, show: openFullScreen, dismiss } = useFullScreen();
 
     const kind = discussKind ?? showBox?.kind ?? "example";
@@ -71,6 +85,35 @@ export function CodePanel({
 
     const figure = useRef<HTMLElement>(null);
     const bodyId = useId();
+
+    const collapseOffscreen = lessonJump !== undefined;
+
+    useEffect(() => {
+        const box = figure.current;
+
+        if (!box || !collapseOffscreen || !shown || open || typeof IntersectionObserver === "undefined") {
+            return;
+        }
+
+        // The disclosure can open before the jump scrolls here. Wait for it to enter before tracking its exit.
+        let wasVisible = false;
+
+        const observer = new IntersectionObserver((entries) => {
+            for (const entry of entries) {
+                if (entry.isIntersecting && entry.intersectionRatio > 0) {
+                    wasVisible = true;
+                } else if (wasVisible && entry.boundingClientRect.width > 0) {
+                    setScrolledAway({ visit });
+                    observer.disconnect();
+                    break;
+                }
+            }
+        });
+
+        observer.observe(box);
+        return () => observer.disconnect();
+    }, [collapseOffscreen, shown, open, visit]);
+
     /**
      * A tap on an example's or exercise's header brings the box to the top, opening it if it is closed. A tap on an
      * open box that is already there closes it.
@@ -79,6 +122,7 @@ export function CodePanel({
         const box = event.currentTarget.closest("figure")!;
 
         if (!shown) {
+            setScrolledAway(null);
             setShown(true);
             window.requestAnimationFrame(() => bringUp(box));
         } else if (!bringUp(box)) {

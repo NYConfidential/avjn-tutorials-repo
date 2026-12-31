@@ -48,21 +48,19 @@ interface Props {
 }
 
 export function SubsectionView({ node, topicTypes, onPick }: Props) {
-    const hasContent = node.explanation.trim().length > 0;
+    const text = node.explanation.trim();
+    const hasContent = text.length > 0;
     const dispatch = useAppDispatch();
-    const blocks = node.explanation.trim().split(/\n{2,}/);
+    const useExampleJumps = tutorial.id === "csharp-v2";
+    const hasExampleLinks = useExampleJumps && node.codeExamples.length > 0;
+    const blocks = hasExampleLinks ? text.split(/\n{2,}/) : [];
 
-    const exampleLinks = node.codeExamples.map((example) => {
-        const after = example.linkAfter;
-        return hasContent && after !== undefined && Number.isInteger(after) && after > 0 && after <= blocks.length ? after : null;
-    });
-
-    const hasExampleLinks = exampleLinks.some((after) => after !== null);
-
-    const visit = useAppSelector(({ curriculum }) => {
+    const selectedExample = useAppSelector(({ curriculum }) => {
         const selected = curriculum.selectedNodeId;
-        return hasExampleLinks && selected?.startsWith(`${node.id}-example-`) ? curriculum.navigationCount : undefined;
+        return hasExampleLinks && selected?.startsWith(`${node.id}-example-`) ? selected : null;
     });
+
+    const visit = useAppSelector(({ curriculum }) => (selectedExample ? curriculum.navigationCount : undefined));
 
     const narration = useAppSelector((state) => state.fontSettings.current.narration);
     const listen = hasContent && canSpeak && narration;
@@ -145,37 +143,44 @@ export function SubsectionView({ node, topicTypes, onPick }: Props) {
         button?.focus({ preventScroll: true });
     }
 
+    function exampleButtons(afterBlock: number) {
+        const buttons = node.codeExamples.flatMap(({ linkAfter }, i) => {
+            const placement =
+                linkAfter !== undefined && Number.isInteger(linkAfter) && linkAfter > 0 && linkAfter <= blocks.length
+                    ? linkAfter
+                    : blocks.length;
+
+            if (placement !== afterBlock) {
+                return [];
+            }
+
+            const anchorId = exampleAnchorId(node.id, i + 1);
+
+            return (
+                <button
+                    id={`${anchorId}-link`}
+                    key={anchorId}
+                    type="button"
+                    className="button example-jump"
+                    aria-controls={anchorId}
+                    onClick={(event) => jumpToExample(anchorId, event.currentTarget)}
+                >
+                    Example {i + 1} <span aria-hidden="true">↓</span>
+                </button>
+            );
+        });
+
+        return buttons.length > 0 && <div className="example-jumps">{buttons}</div>;
+    }
+
     // Read in the order shown: the explanation, then the pitfalls, then the exercise.
     const explanation = hasExampleLinks
-        ? blocks.map((block, index) => {
-              const buttons = exampleLinks.flatMap((after, i) => {
-                  if (after !== index + 1) {
-                      return [];
-                  }
-
-                  const anchorId = exampleAnchorId(node.id, i + 1);
-
-                  return (
-                      <button
-                          id={`${anchorId}-link`}
-                          key={anchorId}
-                          type="button"
-                          className="button example-jump"
-                          aria-controls={anchorId}
-                          onClick={(event) => jumpToExample(anchorId, event.currentTarget)}
-                      >
-                          Example {i + 1} <span aria-hidden="true">↓</span>
-                      </button>
-                  );
-              });
-
-              return (
-                  <Fragment key={index}>
-                      {richText(block, prose)}
-                      {buttons.length > 0 && <div className="example-jumps">{buttons}</div>}
-                  </Fragment>
-              );
-          })
+        ? blocks.map((block, index) => (
+              <Fragment key={index}>
+                  {richText(block, prose)}
+                  {exampleButtons(index + 1)}
+              </Fragment>
+          ))
         : richText(node.explanation, prose);
 
     const pitfalls = node.pitfalls.map((pitfall) => <li key={pitfall}>{prose(pitfall)}</li>);
@@ -227,14 +232,17 @@ export function SubsectionView({ node, topicTypes, onPick }: Props) {
                     </header>
                 </Tag>
 
-                {!hasExampleLinks && <SkipButton id={node.id} onPick={onPick} />}
+                {!useExampleJumps && <SkipButton id={node.id} onPick={onPick} />}
 
                 {hasContent ? (
                     <Tag name="Explanation">
                         <div className="explanation">{explanation}</div>
                     </Tag>
                 ) : (
-                    <p className="muted">Content coming soon.</p>
+                    <>
+                        <p className="muted">Content coming soon.</p>
+                        {hasExampleLinks && exampleButtons(blocks.length)}
+                    </>
                 )}
 
                 <TutorialVisuals visuals={node.visuals} />
@@ -253,15 +261,15 @@ export function SubsectionView({ node, topicTypes, onPick }: Props) {
 
                     return (
                         <CodePanel
-                            key={example.title}
+                            key={anchorId}
                             example={example}
                             label={`Example ${i + 1}`}
                             anchorId={anchorId}
                             showBox={{ id: anchorId, kind: "example" }}
                             lessonJump={
-                                exampleLinks[i] !== null
+                                hasExampleLinks
                                     ? {
-                                          visit: window.location.hash === `#/${anchorId}` ? visit : undefined,
+                                          visit: selectedExample === anchorId ? visit : undefined,
                                           back: () => backToLesson(anchorId),
                                       }
                                     : undefined
