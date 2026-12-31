@@ -1,3 +1,5 @@
+import type { Visual } from "../features/visuals/visualModel";
+
 /**
  * Shape of a module content file in public/content/<tutorial>/lessons/, e.g. module-13.json.
  * The file is a tree: module → lesson → topic → section → subsection.
@@ -14,6 +16,8 @@ interface NodeBase {
     title: string;
     /** ID of the enclosing node; null only for the module root. */
     parentId: string | null;
+    /** Optional instructional visuals on sections and subsections. */
+    visuals?: Visual[];
 }
 
 export interface BranchNode extends NodeBase {

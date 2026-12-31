@@ -27,6 +27,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const tutorials = require("../src/app/tutorials.json");
+const { isTutorialVisual } = require("../src/features/visuals/visualModel.ts");
 const contentRoot = path.join(__dirname, "..", "public", "content");
 /** The folder of the tutorial being checked. */
 let contentDir = contentRoot;
@@ -561,6 +562,24 @@ function walkModuleFile(file, root) {
             errors.push(`${file}: id ${node.id} should start with "${parent.id}."`);
 
         if (expectedLevel === "section" && Array.isArray(node.children)) checkPractices(file, node);
+        if (node.visuals !== undefined) {
+            const where = `${file}: ${node.id}`;
+            if (!["section", "subsection"].includes(expectedLevel) || !Array.isArray(node.visuals)) {
+                errors.push(`${where} visuals must be an array on a section or subsection`);
+            } else {
+                node.visuals.forEach((visual, i) => {
+                    if (!isTutorialVisual(visual)) {
+                        errors.push(`${where} visuals[${i}] has an invalid definition`);
+                    } else if (
+                        visual.type === "image" &&
+                        !fs.statSync(path.join(contentDir, visual.src), { throwIfNoEntry: false })?.isFile()
+                    ) {
+                        errors.push(`${where} visuals[${i}] image is missing: ${visual.src}`);
+                    }
+                });
+            }
+        }
+
         if (expectedLevel !== "subsection" && node.explanation !== undefined) {
             errors.push(`${file}: ${node.id} explanation belongs on a subsection`);
         }

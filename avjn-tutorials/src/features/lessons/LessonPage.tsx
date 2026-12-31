@@ -15,6 +15,7 @@ import { anchorElementId, showDeepLinkTarget } from "../outline/deepLinks";
 import { LevelLabel } from "../outline/LevelLabel";
 import { levelPath } from "../outline/levelLabels";
 import { usePractices } from "../practices/usePractices";
+import { TutorialVisuals } from "../visuals/TutorialVisuals";
 import { Introduction } from "./Introduction";
 import { LessonOverview, ModuleOverview } from "./LessonOverview";
 import { ModuleLoading } from "./ModuleLoading";
@@ -62,6 +63,7 @@ function NodeView({ node, types, onPick }: NodeProps) {
                         </Tag>
                     </h3>
                 </Tag>
+                {node.level === "section" && <TutorialVisuals visuals={node.visuals} />}
                 {node.children.map((child) => (
                     <NodeView key={child.id} node={child} types={types} onPick={onPick} />
                 ))}

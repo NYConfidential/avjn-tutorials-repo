@@ -19,6 +19,7 @@ import { levelLabel } from "../outline/levelLabels";
 import { hasPractices } from "../practices/usePractices";
 import { Quiz } from "../quiz/Quiz";
 import { RefText } from "../refs/RefText";
+import { TutorialVisuals } from "../visuals/TutorialVisuals";
 import { BackToTop } from "./BackToTop";
 import { toggleTitle } from "./oneRow";
 import { richText } from "./RichText";
@@ -170,6 +171,8 @@ export function SubsectionView({ node, topicTypes, onPick }: Props) {
                 ) : (
                     <p className="muted">Content coming soon.</p>
                 )}
+
+                <TutorialVisuals visuals={node.visuals} />
 
                 {types.length > 0 && (
                     <Tag name="TypeRefs">
