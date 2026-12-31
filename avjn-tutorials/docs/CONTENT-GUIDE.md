@@ -178,6 +178,7 @@ IDs are permanent: scores and self-ratings are saved by them in the reader's bro
 ## Lesson text and type definitions
 
 - Write explanations in short paragraphs, with `- ` lists (`1. ` for steps) and **bold** key terms.
+- In the C# V2 Control Flow pilot, each example sets `linkAfter` to the one-based position of its related explanation block. Blank lines separate blocks. A list grouped together without blank lines counts as one block. A subsection with these links shows example jump buttons in the explanation and a return button in each linked example.
 - Order code so it reads from top to bottom: declarations first, then the steps that run. In C# that is types, then `class Program` with its helpers and an explicit `Main`.
 - Refer to another place by its badge path (`M9`, `M9.L3`), never `9.3` or "lesson 9.3". The app links it.
 - A subsection lists the types it teaches or uses in `declarations`: `{ "type", "namespace"?, "language", "code"? }`. No namespace means compiler-generated code (outside C#, the namespace is the package or library file the type comes from). The page shows each topic's types once, in a "Type definitions" area at its top, and links type names in the text to them.

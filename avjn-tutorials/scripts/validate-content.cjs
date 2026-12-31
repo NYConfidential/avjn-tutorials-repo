@@ -145,7 +145,13 @@ function checkSubsection(file, node, quizIds) {
         errors.push(`${where}: exercise must have prompt, starterCode and hints`);
     }
 
+    const explanation = typeof node.explanation === "string" ? node.explanation.trim() : "";
+    const explanationBlocks = explanation ? explanation.split(/\n{2,}/).length : 0;
+
     (Array.isArray(node.codeExamples) ? node.codeExamples : []).forEach((c, i) => {
+        if (c.linkAfter !== undefined && (!Number.isInteger(c.linkAfter) || c.linkAfter < 1 || c.linkAfter > explanationBlocks)) {
+            errors.push(`${where}: codeExamples[${i}].linkAfter must name a one-based explanation block`);
+        }
         if (typeof c.code !== "string" || typeof c.title !== "string") {
             errors.push(`${where}: codeExamples[${i}] needs a title and code`);
             return;

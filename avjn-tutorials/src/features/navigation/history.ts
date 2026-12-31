@@ -206,6 +206,8 @@ export function writeVisitData(key: string, value: unknown) {
 interface Spot {
     /** ID of the element around the link, or "" for the whole content pane. */
     holder: string;
+    /** A stable id for an in-lesson example button. */
+    linkId?: string;
     /** Which of the holder's reference links it is. */
     index: number;
     /** Where the link was on the screen. */
@@ -216,10 +218,16 @@ interface Spot {
  * Follows a cross-reference: navigate goes to the place at `path`. The place left remembers the link, and the new one
  * remembers what to call the way back.
  */
-export function followReference(path: string, backLabel: string, link: HTMLElement, navigate: () => void) {
+export function followReference(path: string, backLabel: string | null, link: HTMLElement, navigate: () => void) {
     const holder = link.closest<HTMLElement>(".app-main [id]");
     const links = [...(holder ?? document).querySelectorAll(".ref-link")];
-    const spot: Spot = { holder: holder?.id ?? "", index: links.indexOf(link), top: link.getBoundingClientRect().top };
+
+    const spot: Spot = {
+        holder: holder?.id ?? "",
+        linkId: link.id || undefined,
+        index: links.indexOf(link),
+        top: link.getBoundingClientRect().top,
+    };
 
     saveNow();
     writeVisitData("refSpot", spot);
@@ -231,7 +239,9 @@ export function followReference(path: string, backLabel: string, link: HTMLEleme
     }
 
     navigate();
-    writeVisitData("refBack", backLabel);
+    if (backLabel !== null) {
+        writeVisitData("refBack", backLabel);
+    }
 }
 
 /** The nearest box around an element that scrolls on its own, or null when the whole page does. */
@@ -256,12 +266,16 @@ export function returnToSpot(): (() => void) | undefined {
         return;
     }
 
+    const saved = spot;
     let frame = 0;
     let tries = 0;
 
     function align() {
-        const holder = spot!.holder ? document.getElementById(spot!.holder) : document;
-        const link = holder?.querySelectorAll<HTMLElement>(".ref-link")[spot!.index];
+        const holder = saved.holder ? document.getElementById(saved.holder) : document;
+
+        const link = saved.linkId
+            ? document.getElementById(saved.linkId)
+            : holder?.querySelectorAll<HTMLElement>(".ref-link")[saved.index];
 
         // The page or panel may still be loading; a second is plenty.
         if (!link || link.getClientRects().length === 0 || tries < 2) {
@@ -271,7 +285,7 @@ export function returnToSpot(): (() => void) | undefined {
             return;
         }
 
-        const moved = link.getBoundingClientRect().top - spot!.top;
+        const moved = link.getBoundingClientRect().top - saved.top;
         const box = scrollerOf(link);
 
         if (box) {

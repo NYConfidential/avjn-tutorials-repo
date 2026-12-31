@@ -1,5 +1,5 @@
 import "../narration/narration.css";
-import { useAppSelector } from "../../app/hooks";
+import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { tutorial } from "../../app/tutorials";
 import { breakable } from "../../components/breakable";
 import { Tag } from "../../components/Tag";
@@ -9,10 +9,12 @@ import { SectionPractice } from "../assessments/SectionPractice";
 import { Sources } from "../assessments/Sources";
 import { BoxHeading } from "../code/BoxHeading";
 import { CodePanel } from "../code/CodePanel";
+import { anchorSelected } from "../curriculum/curriculumSlice";
 import { DiscussWithClaude } from "../discuss/DiscussWithClaude";
 import { buildExamplePrompt, buildExercisePrompt, buildSubsectionPrompt, SUBSECTION_MODES } from "../discuss/prompts";
 import { usePromptContext } from "../discuss/usePromptContext";
 import { canSpeak } from "../narration/speech";
+import { followReference, goBack, readVisitData, writeVisitData } from "../navigation/history";
 import { exampleAnchorId } from "../outline/deepLinks";
 import { LevelLabel } from "../outline/LevelLabel";
 import { levelLabel } from "../outline/levelLabels";
@@ -28,7 +30,7 @@ import { visitType } from "./topicTypes";
 import { typeMentions } from "./typeMentions";
 import { useHeaderHeight } from "./useHeaderHeight";
 import { useStuckTitle } from "./useStuckTitle";
-import { lazy, type ReactNode, Suspense } from "react";
+import { Fragment, lazy, type ReactNode, Suspense } from "react";
 
 const SubsectionPractices = lazy(async () => ({
     default: (await import("../practices/SubsectionPractices")).SubsectionPractices,
@@ -47,6 +49,21 @@ interface Props {
 
 export function SubsectionView({ node, topicTypes, onPick }: Props) {
     const hasContent = node.explanation.trim().length > 0;
+    const dispatch = useAppDispatch();
+    const blocks = node.explanation.trim().split(/\n{2,}/);
+
+    const exampleLinks = node.codeExamples.map((example) => {
+        const after = example.linkAfter;
+        return hasContent && after !== undefined && Number.isInteger(after) && after > 0 && after <= blocks.length ? after : null;
+    });
+
+    const hasExampleLinks = exampleLinks.some((after) => after !== null);
+
+    const visit = useAppSelector(({ curriculum }) => {
+        const selected = curriculum.selectedNodeId;
+        return hasExampleLinks && selected?.startsWith(`${node.id}-example-`) ? curriculum.navigationCount : undefined;
+    });
+
     const narration = useAppSelector((state) => state.fontSettings.current.narration);
     const listen = hasContent && canSpeak && narration;
     const practice = useHasTopicPractice(node.id);
@@ -111,8 +128,56 @@ export function SubsectionView({ node, topicTypes, onPick }: Props) {
         return pieces;
     }
 
+    function jumpToExample(anchorId: string, button: HTMLButtonElement) {
+        followReference(anchorId, null, button, () => dispatch(anchorSelected({ anchorId, nodeId: node.id })));
+        writeVisitData("exampleBack", anchorId);
+    }
+
+    function backToLesson(anchorId: string) {
+        if (readVisitData<string>("exampleBack") === anchorId) {
+            goBack();
+            return;
+        }
+
+        // The reader can also open an example straight from its header or a deep link.
+        const button = document.getElementById(`${anchorId}-link`);
+        button?.scrollIntoView({ block: "center" });
+        button?.focus({ preventScroll: true });
+    }
+
     // Read in the order shown: the explanation, then the pitfalls, then the exercise.
-    const explanation = hasContent ? richText(node.explanation, prose) : null;
+    const explanation = hasExampleLinks
+        ? blocks.map((block, index) => {
+              const buttons = exampleLinks.flatMap((after, i) => {
+                  if (after !== index + 1) {
+                      return [];
+                  }
+
+                  const anchorId = exampleAnchorId(node.id, i + 1);
+
+                  return (
+                      <button
+                          id={`${anchorId}-link`}
+                          key={anchorId}
+                          type="button"
+                          className="button example-jump"
+                          aria-controls={anchorId}
+                          onClick={(event) => jumpToExample(anchorId, event.currentTarget)}
+                      >
+                          Example {i + 1} <span aria-hidden="true">↓</span>
+                      </button>
+                  );
+              });
+
+              return (
+                  <Fragment key={index}>
+                      {richText(block, prose)}
+                      {buttons.length > 0 && <div className="example-jumps">{buttons}</div>}
+                  </Fragment>
+              );
+          })
+        : richText(node.explanation, prose);
+
     const pitfalls = node.pitfalls.map((pitfall) => <li key={pitfall}>{prose(pitfall)}</li>);
     const exercise = node.exercise.prompt ? prose(node.exercise.prompt) : null;
 
@@ -162,7 +227,7 @@ export function SubsectionView({ node, topicTypes, onPick }: Props) {
                     </header>
                 </Tag>
 
-                <SkipButton id={node.id} onPick={onPick} />
+                {!hasExampleLinks && <SkipButton id={node.id} onPick={onPick} />}
 
                 {hasContent ? (
                     <Tag name="Explanation">
@@ -184,13 +249,23 @@ export function SubsectionView({ node, topicTypes, onPick }: Props) {
                 )}
 
                 {node.codeExamples.map((example, i) => {
+                    const anchorId = exampleAnchorId(node.id, i + 1);
+
                     return (
                         <CodePanel
                             key={example.title}
                             example={example}
                             label={`Example ${i + 1}`}
-                            anchorId={exampleAnchorId(node.id, i + 1)}
-                            showBox={{ id: exampleAnchorId(node.id, i + 1), kind: "example" }}
+                            anchorId={anchorId}
+                            showBox={{ id: anchorId, kind: "example" }}
+                            lessonJump={
+                                exampleLinks[i] !== null
+                                    ? {
+                                          visit: window.location.hash === `#/${anchorId}` ? visit : undefined,
+                                          back: () => backToLesson(anchorId),
+                                      }
+                                    : undefined
+                            }
                             discuss={(mode) => buildExamplePrompt(mode, example)}
                         />
                     );

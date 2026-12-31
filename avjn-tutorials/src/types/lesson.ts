@@ -36,6 +36,8 @@ export interface CodeExample {
     code: string;
     expectedOutput?: string;
     runnable?: boolean;
+    /** Put a jump button after this one-based, blank-line-separated explanation block. */
+    linkAfter?: number;
 }
 
 /**
@@ -76,7 +78,7 @@ export interface Source {
 
 export interface SubsectionNode extends NodeBase {
     level: "subsection";
-    /** A senior engineer likely knows this. The page doesn't show it: every subsection can be skipped. */
+    /** A senior engineer likely knows this. The page does not display this flag. */
     basic?: boolean;
     explanation: string;
     /** Listed at the top of the topic's page, each type once; the subsection links to them by name. */

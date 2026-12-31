@@ -34,6 +34,8 @@ interface Props {
     discussKind?: "declaration";
     /** Makes the box open and close from its label; without it the code is always on the page. */
     showBox?: ShowBox;
+    /** An in-lesson jump opens the box for this navigation and provides its way back. */
+    lessonJump?: { visit?: number; back: () => void };
     /** Text above the code, as an exercise's description is. */
     description?: ReactNode;
     /** Shown above the code on the page, and not in full screen. */
@@ -53,13 +55,14 @@ export function CodePanel({
     discuss,
     discussKind,
     showBox,
+    lessonJump,
     description,
     intro,
     collapse,
 }: Props) {
     const { example, width, guide } = useShownCode(given);
     const fullScreenButton = useAppSelector((state) => state.fontSettings.current.codeFullScreen);
-    const [shown, setShown] = useShowBox(showBox, anchorId, given.code);
+    const [shown, setShown] = useShowBox(showBox, anchorId, given.code, lessonJump?.visit);
     const { open, opener, show: openFullScreen, dismiss } = useFullScreen();
 
     const kind = discussKind ?? showBox?.kind ?? "example";
@@ -151,9 +154,17 @@ export function CodePanel({
                         {shown && body}
                         {showBox && shown && (
                             <Tag name="CollapseButton">
-                                <button type="button" className="button box-collapse" onClick={hide}>
-                                    Hide {kind}
-                                </button>
+                                {lessonJump ? (
+                                    <div className="example-jumps">
+                                        <button type="button" className="button example-jump" onClick={lessonJump.back}>
+                                            <span aria-hidden="true">↑</span> Back to lesson
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <button type="button" className="button box-collapse" onClick={hide}>
+                                        Hide {kind}
+                                    </button>
+                                )}
                             </Tag>
                         )}
                     </div>
