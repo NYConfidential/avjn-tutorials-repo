@@ -138,6 +138,60 @@ test("examples stay collapsed after scrolling away and reopen from either contro
     await expect(heading).toBeInViewport();
 });
 
+test("React V2 uses shared example jumps and preserves React V1 navigation", async ({ page }) => {
+    const topic = "1.1.1";
+    const id = "1.1.1.1.1";
+    const anchor = `${id}-example-2`;
+    const section = page.locator(`[id="${id}"]`);
+    const example = section.locator(`[id="${anchor}"]`);
+    const jump = section.locator(`[id="${anchor}-link"]`);
+    const heading = example.getByRole("button", { name: "Example 2", exact: true });
+    const back = example.getByRole("button", { name: "Back to Lesson", exact: true });
+
+    await openPlace(page, topic, "react-v2");
+    await expect(section.locator(".skip-button")).toHaveCount(0);
+    await expect(section.locator(".explanation > .example-jumps:last-child button")).toHaveText(["Example 1 ↓", "Example 2 ↓"]);
+    await expect(jump).toHaveCSS("padding-inline-start", "8px");
+    await expect(jump).toHaveCSS("padding-inline-end", "8px");
+
+    await jump.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    const readingTop = () => jump.evaluate((element) => Math.round(element.getBoundingClientRect().top));
+    const before = await readingTop();
+    await jump.click();
+    await expect(page).toHaveURL(new RegExp(`${anchor}$`));
+    await expect(heading).toHaveAttribute("aria-expanded", "true");
+    await expect(heading).toBeInViewport();
+    await expect(back).toBeInViewport();
+    expect(await page.locator("html").evaluate((html) => html.scrollWidth <= html.clientWidth)).toBe(true);
+    await back.click();
+    await expect(page).toHaveURL(/#\/1\.1\.1$/);
+    await expect(jump).toBeFocused();
+    await expect.poll(readingTop).toBe(before);
+
+    await page.evaluate(() => window.history.forward());
+    await expect(page).toHaveURL(new RegExp(`${anchor}$`));
+    await expect(heading).toHaveAttribute("aria-expanded", "true");
+    await expect(heading).toBeInViewport();
+
+    await openPlace(page, anchor, "react-v2");
+    await expect(heading).toHaveAttribute("aria-expanded", "true");
+    await expect(heading).toBeInViewport();
+    await expect(back).toBeInViewport();
+
+    await page.locator(".lesson-page").evaluate((element) => element.scrollIntoView({ block: "start" }));
+    await expect(example).not.toBeInViewport();
+    await expect(heading).toHaveAttribute("aria-expanded", "false");
+    await heading.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await expect(heading).toBeInViewport();
+    await expect(heading).toHaveAttribute("aria-expanded", "false");
+    await heading.click();
+    await expect(heading).toHaveAttribute("aria-expanded", "true");
+
+    await openPlace(page, topic, "react");
+    await expect(section.locator(".skip-button")).toBeVisible();
+    await expect(section.locator(".example-jump")).toHaveCount(0);
+});
+
 test("C# V2 shows authored, default and empty example navigation", async ({ page }) => {
     const id = "30.1.2.1.1";
     const topic = id.split(".").slice(0, 3).join(".");

@@ -18,6 +18,8 @@ export interface Tutorial {
     topicPractice?: boolean;
     /** Published as JSON without a corresponding database tutorial. */
     staticOnly?: boolean;
+    /** Show numbered jumps from the lesson text to code examples in place of subsection skip buttons. */
+    exampleJumps?: boolean;
     /** Wording for the "Discuss with Claude" prompts. */
     prompts: {
         /** Who the reader is and what they are studying. */

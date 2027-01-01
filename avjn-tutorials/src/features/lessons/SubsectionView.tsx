@@ -51,7 +51,7 @@ export function SubsectionView({ node, topicTypes, onPick }: Props) {
     const text = node.explanation.trim();
     const hasContent = text.length > 0;
     const dispatch = useAppDispatch();
-    const useExampleJumps = tutorial.id === "csharp-v2";
+    const useExampleJumps = tutorial.exampleJumps;
     const hasExampleLinks = useExampleJumps && node.codeExamples.length > 0;
     const blocks = hasExampleLinks ? text.split(/\n{2,}/) : [];
 
