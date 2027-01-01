@@ -31,12 +31,14 @@ For the full project instructions, see [PROJECT-INSTRUCTIONS.md](PROJECT-INSTRUC
 
 Manual review baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e`.
 
-**Semantic review required** — 29 changed input(s) since the manual baseline. Generated facts are current, but architectural/contract prose is not certified.
+**Semantic review required** — 31 changed input(s) since the manual baseline. Generated facts are current, but architectural/contract prose is not certified.
 
 - `.github/workflows/ai-context.yml` — `29ce66bfb3025f9b24b0fff0e25f097645e37fbe`
 - `.github/workflows/deploy.yml` — `63983b8dae5f08d8d4539e2cee11a72db9015c2d`
 - `avjn-tutorials/docs/CONTENT-GUIDE.md` — `84a8d3ad1a53c8a2f9e13a1c32aa1560126efd8f`
 - `avjn-tutorials/docs/tutorial-rules.json` — `ca54f8fe4dba497d0f903c1187ca307f4e89517e`
+- `avjn-tutorials/package-lock.json` — `2efd3d1cd9946bf7324c24f7fbfd753861bbf410`
+- `avjn-tutorials/package.json` — `0ba6d8eebefb76bb44aca66f9cbb103a1fd9c6ea`
 - `avjn-tutorials/src/App.tsx` — `63c31d993f649d6bf4d4286cb2366485aa3b4a46`
 - `avjn-tutorials/src/app/tutorials.json` — `3f01508b655ce03dc5711d053062b0e4a5a3c655`
 - `avjn-tutorials/src/app/tutorials.ts` — `44682b7ea90d0517f8458dd6028164505d8e6d4b`
