@@ -1,0 +1,715 @@
+{
+    "id": "31",
+    "level": "module",
+    "title": "TypeScript Migration and Interoperability",
+    "parentId": null,
+    "introduction": "Migrate a mixed JavaScript and TypeScript package while protecting its executable behavior, supported consumers and public declaration surface. Move check coverage in reviewable stages and preserve the old API until its compatibility window closes.",
+    "children": [
+        {
+            "id": "31.1",
+            "level": "lesson",
+            "title": "Check mixed-language boundaries",
+            "parentId": "31",
+            "introduction": "Check existing JavaScript under a controlled compiler graph and add accurate types at dependency boundaries.",
+            "goal": "Check existing JavaScript under a controlled compiler graph and add accurate types at dependency boundaries.",
+            "children": [
+                {
+                    "id": "31.1.1",
+                    "level": "topic",
+                    "title": "JavaScript checking, JSDoc and dependency types",
+                    "parentId": "31.1",
+                    "introduction": "Check existing JavaScript under a controlled compiler graph and add accurate types at dependency boundaries.",
+                    "children": [
+                        {
+                            "id": "31.1.1.1",
+                            "level": "section",
+                            "title": "JavaScript checking, JSDoc and dependency types",
+                            "parentId": "31.1.1",
+                            "children": [
+                                {
+                                    "id": "31.1.1.1.1",
+                                    "level": "subsection",
+                                    "title": "Bring JavaScript into the compiler graph deliberately",
+                                    "parentId": "31.1.1.1",
+                                    "explanation": "Start a migration by naming the executable contract the team must preserve. An existing JavaScript package has callers who already depend on exported functions, default arguments, coercion rules, error types, and module resolution. Capture representative behavior with known inputs and direct assertions before enabling a compiler check. Include at least one legacy edge case such as omitted configuration or an empty list. Save the current package entry points and support matrix so later type changes can be evaluated against actual consumers.\n\nTypeScript's allowJs option permits JavaScript files to participate in a compilation and to be imported by typed callers. checkJs reports errors in included JavaScript files by default as if they opted in with a file-level directive. The options solve related but distinct needs. Adding JavaScript to a mixed graph makes declarations and inferred shapes visible to its TypeScript neighbors. Choosing project-wide checking can reveal a larger set of issues. Apply it within known file boundaries and measure diagnostics rather than assuming every file under the repository is intended.\n\nUse a separate checking configuration when you want early migration checks without modifying the release pipeline. A noEmit check can assess the JavaScript used by the project while keeping emitted outputs in the real build path. Use explicit roots or includes, and inspect imported dependencies and resolved files because an excluded glob does not guarantee a file cannot be reached through an import. Keep generated outputs out of the sources by placing them in an output directory and scoping the build. If the project later emits from JavaScript, planned output paths avoid trying to overwrite inputs.\n\nA file-level ts-check lets a team adopt checks in selected JavaScript while a project is still mixed. Conversely, a no-check directive can explicitly defer checking in a file, subject to a migration plan. One useful first target is a pure exported helper with familiar tests and few dependencies. Put its JSDoc on the exported API where callers benefit. Enable checking, fix the diagnostic causes that the runtime contract supports and compare behavior again. A diagnostic may expose a legitimate omission, but correcting it by narrowing a permissive function can break JavaScript callers, so consider the public contract before changing values.\n\nChoose boundaries that allow independent progress. A package may adopt runtime-neutral checking for its utilities while leaving vendored code and old build scripts in a separate graph. Another package might need declaration output for its existing JavaScript first so other dependencies can migrate. Track the percentage of intended source included in checking and the number of suppressed files or lines. A rising number of checked sources with new diagnostic debt is useful information. A green check caused by removing representative paths from the program is a false completion signal.\n\nMaintain execution checks throughout the migration. JavaScript in the graph retains JavaScript runtime semantics. TypeScript checking can warn about an unexpected call but cannot validate an unchecked external value. The node process executing JavaScript never reads the annotations as runtime guards. Distinguish between adding documentation and adding a runtime contract. If a change requires rejecting invalid input, test the observable error and coordinate support for any legacy inputs whose behavior changes.\n\nUnderstand defaults that affect inference when inspecting old JS. A JavaScript variable assignment that is legal at runtime can be checked using TypeScript's specific rules for JavaScript sources, which differ in some respects from TypeScript source inference. JSDoc can pin observable parameter and object shapes. A caller importing an unannotated JavaScript function may see permissive or unexpected types. Verify behavior with the pinned compiler and add public JSDoc shape where inference gives inadequate protection, instead of renaming every file to TS at once.\n\nTreat each intermediate green state as a release candidate for comparison. Verify the previously supported invocation and retain fixture data across commits. Have the team document the remaining unchecked directories and why they are out of scope. Repeat with another package or group of files, giving priority to central contracts whose coverage helps many callers. The purpose of a staged migration is to reduce risk per change while making progress observable in everyday CI and code review.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Check a JavaScript root through allowJs",
+                                            "language": "bash",
+                                            "code": "cat > count.js <<'JS'\n// @ts-check\n/** @param {number} quantity */\nfunction double(quantity) { return quantity * 2; }\nconsole.log(double(2));\nJS\ntsc --ignoreConfig --allowJs --noEmit --strict count.js\nnode count.js",
+                                            "expectedOutput": "4",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Enable project-wide JavaScript diagnostics",
+                                            "language": "bash",
+                                            "code": "cat > count.js <<'JS'\n/** @param {number} quantity */\nfunction double(quantity) { return quantity * 2; }\ndouble(\"2\");\nJS\nif tsc --ignoreConfig --allowJs --checkJs --noEmit count.js > diagnostic.log; then exit 1; fi\ngrep -q 'TS2345' diagnostic.log\necho \"checkJs found the mismatch\"",
+                                            "expectedOutput": "checkJs found the mismatch",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Inspect imported JavaScript inclusion",
+                                            "language": "bash",
+                                            "code": "echo 'export const units = 2;' > source.js\necho 'import { units } from \"./source.js\"; export const total = units * 2;' > entry.ts\necho '{\"files\":[\"entry.ts\"],\"compilerOptions\":{\"allowJs\":true,\"types\":[]}}' > tsconfig.json\ntsc -p tsconfig.json --listFilesOnly | grep -q '/source.js'\necho \"imported JS included\"",
+                                            "expectedOutput": "imported JS included",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Solution 1 — Demonstrate focused opt-in",
+                                            "language": "bash",
+                                            "code": "cat > helper.mjs <<'JS'\n// @ts-check\n/** @param {number} units */\nexport function double(units) { return units * 2; }\nJS\ncat > caller.mjs <<'JS'\nimport { double } from \"./helper.mjs\";\ndouble(\"2\");\nJS\necho '{\"files\":[\"caller.mjs\"],\"compilerOptions\":{\"allowJs\":true,\"strict\":true,\"noEmit\":true,\"types\":[]}}' > tsconfig.json\ntsc -p tsconfig.json\nsed -i '1i// @ts-check' caller.mjs\nif tsc -p tsconfig.json > errors.log; then exit 1; fi\ngrep -q 'caller.mjs.*TS2345' errors.log\necho \"one additional checked file\"",
+                                            "expectedOutput": "one additional checked file",
+                                            "linkAfter": 8
+                                        },
+                                        {
+                                            "title": "Solution 2 — Keep checking and execution separate",
+                                            "language": "bash",
+                                            "code": "echo '// @ts-check' > index.mjs\necho 'console.log(2 + 3);' >> index.mjs\necho '{\"files\":[\"index.mjs\"],\"compilerOptions\":{\"allowJs\":true,\"noEmit\":true,\"strict\":true,\"types\":[]}}' > tsconfig.json\ntsc -p tsconfig.json\ntest \"$(find . -maxdepth 1 -name '*.mjs' | wc -l)\" -eq 1\nnode index.mjs",
+                                            "expectedOutput": "5",
+                                            "linkAfter": 8
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Verify the effective compiler graph rather than treating an include or exclude pattern as a report.",
+                                        "Leave deployed execution behavior covered by characterization tests during no-emit adoption.",
+                                        "Treat per-file directives as a tracked migration choice and define when to remove deferrals."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Check a JSDoc annotated helper while leaving a second imported file deferred. Prove the deferred file's invalid call produces a diagnostic after opting in.\n2. Create a no-emit config and prove it checks the intended JavaScript while preserving runnable source.\n\nReference solutions appear in Examples 4–5, in exercise order.",
+                                        "starterCode": "// 1. Check a JSDoc annotated helper while leaving a second imported file deferred. Prove the deferred file's invalid call produces a diagnostic after opting in.\n// 2. Create a no-emit config and prove it checks the intended JavaScript while preserving runnable source.",
+                                        "hints": [
+                                            "1. Use two JavaScript files under one allowJs configuration and compare checks before and after adding the directive.",
+                                            "2. Use a fresh directory and assert the source still runs after the check."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — JSDoc reference",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/jsdoc-supported-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Type checking JavaScript files",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/type-checking-javascript-files.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — allowJs",
+                                            "url": "https://www.typescriptlang.org/tsconfig/allowJs.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — checkJs",
+                                            "url": "https://www.typescriptlang.org/tsconfig/checkJs.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — exactOptionalPropertyTypes",
+                                            "url": "https://www.typescriptlang.org/tsconfig/exactOptionalPropertyTypes.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Packages",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/packages.html",
+                                            "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Incremental JavaScript checking adoption",
+                                            "description": "Run existing behavior fixtures while increasing the checking boundary.",
+                                            "definition": "flowchart TD\n  Baseline[Capture current behavior] --> Graph[Select mixed source roots]\n  Graph --> Local[Opt in on owned JavaScript files]\n  Local --> Check[Resolve diagnostic causes]\n  Check --> Test[Verify runtime and caller behavior]\n  Test --> Expand[Extend checked coverage]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "31.1.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Document JavaScript contracts with JSDoc",
+                                    "parentId": "31.1.1.1",
+                                    "explanation": "JSDoc can make an existing JavaScript API legible to callers and the compiler. Start from the function's real behavior and describe the supported shapes at its exported boundary. Use parameter and return tags to distinguish what the caller supplies from what the function guarantees. Use typedef for a reusable shape and template tags when an input and output must share a type parameter. Every annotation should be justified by execution or a deliberate documented promise, especially when several third-party callers already exercise edge cases.\n\nA default value and an optional argument express related but different things. A function can accept omission and supply a default. It may accept undefined explicitly, depending on its runtime behavior and static contract. It may also treat null specially, or preserve it as a separate intentional input. Write characterization cases before tightening the JSDoc. Consider an options record whose properties are copied into a patch. An absent field can mean no change, while a field present with undefined could erase or trigger a default. A type annotation that treats them as equivalent may describe a false API.\n\nUse typedef for stable structure and import type references in JSDoc when the same shape belongs to a nearby type module. An import expression inside a JSDoc type describes a type without executing a runtime import. Keep the module specifier consistent with the selected resolution mode and validate that it resolves for consumers of emitted declarations. If you add a real JavaScript import to pull in a declaration-only module, Node can try to load a missing runtime file. Let a packed consumer fixture expose that distinction before publishing.\n\nDocument a generic relation when it helps callers. A choose-first helper can promise a value of the element type or undefined for empty input. A broad object or any return would lose useful inference for both JS and TS clients. Another utility might only project a stable identifier from any object satisfying a small constraint. Put constraints close to the operation that needs them and test representative matched and unmatched inputs. Avoid imposing type sophistication that makes basic JavaScript editor use hard to understand.\n\nMany existing JavaScript object literals are expanded or mutated later. TypeScript's JavaScript checking rules can treat object literals as open ended in contexts where TS source checking would reject added fields. An explicit JSDoc type can establish the intended shape. This is useful for objects whose additions are accidental and risky for intentional construction patterns. Separate a builder's intermediate state from its closed result. Document any fields added by framework hooks or plugins in the layer that owns them. Run checks around creation, extension and final usage rather than annotating a single incomplete object with the final shape.\n\nDistinguish an accurate annotation from an assertion that merely silences a diagnostic. A cast from external JSON into a declared options shape does not validate field types or required properties. Keep data unknown at entry when practical and narrow with runtime predicates. A JSDoc declaration is a promise to the checker. If the function cannot deliver that promise for all accepted callers, fix the actual logic or widen the declared input and handle it safely. Ensure tests include a value that would behave incorrectly if the guard were removed.\n\nUse explicit return tags when inference describes implementation details that the public contract could keep private. Consider a function returning an object assembled by spreading a dependency result. Inference can leak internal names into emitted declarations even if the documentation only supports one of them. Return a deliberate projection and give it a stable declaration shape. Some consumers may already access leaked fields. Evaluate that as a compatibility question rather than assuming a type cleanup has no user-facing consequence.\n\nBring JSDoc changes through the same review as TypeScript changes. Test JavaScript callers using checkJs where editor checking is supported and test typed callers using the emitted declarations. Add a valid control and a narrowly invalid call. Run a real JavaScript invocation to show the production path is unchanged or intentionally changed. Inspect names and comments in emitted declarations if they document public behavior. Clear typed boundaries can give a mostly JavaScript project reliable interoperability without requiring immediate syntax migration.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Describe a JavaScript result with a reusable typedef",
+                                            "language": "bash",
+                                            "code": "cat > index.mjs <<'JS'\n// @ts-check\n/** @typedef {{ units: number }} Order */\n/** @param {Order} order */\nfunction units(order) { return order.units; }\nconsole.log(units({ units: 5 }));\nJS\ntsc --ignoreConfig --allowJs --checkJs --strict --noEmit index.mjs\nnode index.mjs",
+                                            "expectedOutput": "5",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Use a runtime default and document omission",
+                                            "language": "bash",
+                                            "code": "cat > index.mjs <<'JS'\n// @ts-check\n/** @param {number} [units] */\nfunction total(units = 1) { return units * 2; }\nconsole.log(total(), total(2));\nJS\ntsc --ignoreConfig --allowJs --checkJs --strict --noEmit index.mjs\nnode index.mjs",
+                                            "expectedOutput": "2 4",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Import a type without a runtime dependency",
+                                            "language": "bash",
+                                            "code": "echo 'export interface Order { units: number }' > contract.d.ts\ncat > index.mjs <<'JS'\n// @ts-check\n/** @type {import(\"./contract.js\").Order} */\nconst order = { units: 9 };\nconsole.log(order.units);\nJS\ntsc --ignoreConfig --allowJs --checkJs --strict --noEmit --module NodeNext index.mjs\nnode index.mjs",
+                                            "expectedOutput": "9",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Solution 1 — Check generic item inference and absence",
+                                            "language": "bash",
+                                            "code": "cat > index.mjs <<'JS'\n// @ts-check\n/**\n * @template T\n * @param {readonly T[]} items\n * @returns {T | undefined}\n */\nfunction head(items) { return items[0]; }\nconst got = head([4]);\nconst missing = head([]);\nif (got !== 4 || missing !== undefined) throw new Error(\"head contract\");\nconsole.log(got.toFixed(), missing ?? \"missing\");\nJS\ntsc --ignoreConfig --allowJs --checkJs --strict --noEmit index.mjs\nnode index.mjs",
+                                            "expectedOutput": "4 missing",
+                                            "linkAfter": 8
+                                        },
+                                        {
+                                            "title": "Solution 2 — Preserve runtime distinctions after parsing",
+                                            "language": "bash",
+                                            "code": "cat > index.mjs <<'JS'\n// @ts-check\n/** @param {unknown} raw */\nfunction read(raw) {\n    if (!raw || typeof raw !== \"object\") return \"invalid\";\n    if (!(\"units\" in raw)) return \"missing\";\n    return typeof raw.units === \"number\" && Number.isSafeInteger(raw.units) && raw.units > 0 ? raw.units : \"invalid\";\n}\nconst results = [\"{}\", '{\"units\":\"2\"}', '{\"units\":2}'].map(value => read(JSON.parse(value)));\nif (results.join(\" \") !== \"missing invalid 2\") throw new Error(\"decoder contract\");\nconsole.log(results.join(\" \"));\nJS\ntsc --ignoreConfig --allowJs --checkJs --strict --noEmit index.mjs\nnode index.mjs",
+                                            "expectedOutput": "missing invalid 2",
+                                            "linkAfter": 8
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Keep optional, undefined, null and absent-property behavior distinct when callers observe the difference.",
+                                        "Check declaration import paths through the installed package, not only through the source tree.",
+                                        "A type assertion does not turn external JSON into validated data."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Write a generic first helper in checked JavaScript and verify number inference and empty-array behavior.\n2. Guard a parsed external value and preserve different results for missing and invalid quantities.\n\nReference solutions appear in Examples 4–5, in exercise order.",
+                                        "starterCode": "// 1. Write a generic first helper in checked JavaScript and verify number inference and empty-array behavior.\n// 2. Guard a parsed external value and preserve different results for missing and invalid quantities.",
+                                        "hints": [
+                                            "1. Declare an element type parameter and return its union with undefined.",
+                                            "2. Keep the raw value typed as unknown and establish object and property evidence first."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — JSDoc reference",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/jsdoc-supported-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Type checking JavaScript files",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/type-checking-javascript-files.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — allowJs",
+                                            "url": "https://www.typescriptlang.org/tsconfig/allowJs.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — checkJs",
+                                            "url": "https://www.typescriptlang.org/tsconfig/checkJs.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — exactOptionalPropertyTypes",
+                                            "url": "https://www.typescriptlang.org/tsconfig/exactOptionalPropertyTypes.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Packages",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/packages.html",
+                                            "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "JSDoc tools by API need",
+                                            "description": "Choose tags that express a particular contract callers can verify.",
+                                            "columns": ["Need", "JSDoc form", "Verify"],
+                                            "rows": [
+                                                ["Input and output shapes", "@param and @returns", "Accepted and rejected calls"],
+                                                ["Reusable record", "@typedef", "Complete and partial input cases"],
+                                                ["Type relationship", "@template", "Inference at representative call sites"],
+                                                [
+                                                    "Share type-only information",
+                                                    "import type expression in a JSDoc type",
+                                                    "Resolved declarations and no runtime import"
+                                                ]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "31.1.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Contain untyped dependencies behind verified adapters",
+                                    "parentId": "31.1.1.1",
+                                    "explanation": "A migration often reaches a dependency that ships JavaScript without useful declarations. Decide what evidence supports its behavior before exposing it to typed callers. Identify its installed version and runtime entry point, read its official contract when available and exercise the operations your package uses. Inspecting the entire dependency is unnecessary when the public adapter requires only one operation. The important boundary is the difference between confirmed calls and assumptions the dependency could invalidate later.\n\nPrefer bundled declarations when they exist and describe the installed implementation. Community declarations can help when their supported version and module format match what you execute. Inspect package exports and the resolution mode that loads the declarations. A declaration can claim a named export even if the JavaScript package exposes its CommonJS API differently. A local source checkout may resolve types from a build tree that never reaches consumers. Test the installed artifact or a reproducible local fixture under the actual Node mode.\n\nA narrow local declaration is appropriate for a small verified API when upstream types are unavailable. Declare the known function and input that matters. Where output is uncontrolled, use unknown and validate it in a wrapper. This avoids offering all callers a false promise about return data. An ambient declaration containing only a module name treats imports permissively and can spread any through the application. If a migration needs such a bridge, mark it near the adapter and prevent it from becoming a public declaration dependency.\n\nRuntime shapes can change without TypeScript seeing them. A telemetry SDK could return a readable string on older versions and an object on newer versions. A handwritten type that assumes one form can compile while downstream code fails. A robust adapter handles documented forms and returns one meaningful local result. Fixtures should include the accepted input, legacy form, malformed output and actual package export loading. Choose whether unsupported output fails closed or produces a recoverable local category based on the application contract.\n\nReview whether wrapper output should be narrower than the dependency's type. A large vendor result can expose names, options and identifiers irrelevant to your code. Returning a projection avoids forcing callers to change when the vendor restructures unrelated data. It also prevents generated public declarations from referencing a third-party module accidentally. Some wrappers must preserve the underlying object or handle identity across calls. For these, make the ownership relationship explicit and check what downstream code can do with it.\n\nPreserve error evidence through conversion. Some libraries throw arbitrary values across asynchronous callbacks. Keep caught values at unknown with strict checking and narrow them before reading properties. Map only documented failure shapes to known local refusals. Preserve an internal cause for diagnostics and keep vendor details outside public messages where appropriate. Distinguish a dependency that successfully reports zero inventory from one that returned malformed data. Hiding both as zero creates a business decision from unavailable evidence.\n\nPlan declaration maintenance alongside upgrades. Record supported dependency versions, export forms and a representative call. Pin fixture packages in CI and rerun runtime checks when lockfiles change. If the dependency gains bundled declarations, compare them with the wrapper signature and remove the temporary shim when safe. When entry points differ by module format, exercise each promised path. A permissive declaration might compile in all formats while a real entry point still fails to supply a named or default export.\n\nKeep the package's supported contract focused. For an internal dependency, use an application-owned type in the emitted API declaration. A maintained adapter lets the team change the dependency in one place and inspect real results independently of framework types. Use version-specific fixtures, real artifact installation where appropriate and a test that intentionally sends a wrong shape through the boundary so that an unchecked cast cannot masquerade as validation. Include a valid result that differs from the malformed fixture in only the targeted field. This makes it easier to see whether the adapter rejected the intended cause or simply rejected everything.\n\nIf code requires both output coercion and error conversion, validate them in separate tests. A number returned as a string may be an old supported wire representation and permit deliberate parsing. Verify its range and formatting after conversion. A provider returning an arbitrary message where the result normally contains seconds needs a different policy. Label the converter with the semantics it establishes, and keep a stable, minimally sufficient runtime sample for each supported vendor version.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Observe the runtime surface first",
+                                            "language": "javascript",
+                                            "code": "const vendor = { count: input => input.length };\nconsole.log(vendor.count(\"hello\"));",
+                                            "expectedOutput": "5",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Narrow a caught value before matching",
+                                            "language": "typescript",
+                                            "code": "function classify(error: unknown): string {\n    return error instanceof Error && error.message === \"missing fixture\" ? \"missing\" : \"unknown\";\n}\nconsole.log(classify(new Error(\"missing fixture\")), classify({ message: \"missing fixture\" }));",
+                                            "expectedOutput": "missing unknown",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Route supported variants deliberately",
+                                            "language": "typescript",
+                                            "code": "function normalize(data: unknown): number | \"invalid\" {\n    if (typeof data === \"number\" && Number.isSafeInteger(data)) return data;\n    if (data && typeof data === \"object\" && \"count\" in data && typeof data.count === \"number\" && Number.isSafeInteger(data.count)) return data.count;\n    return \"invalid\";\n}\nconsole.log(normalize(2), normalize({ count: 3 }), normalize({ count: \"3\" }));",
+                                            "expectedOutput": "2 3 invalid",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Solution 1 — Pair a narrow declaration with runtime proof",
+                                            "language": "bash",
+                                            "code": "cat > vendor.mjs <<'JS'\nexport function read(kind) { return kind === \"valid\" ? { units: 5 } : { units: \"5\" }; }\nJS\necho 'export function read(kind: string): unknown;' > vendor.d.mts\ncat > app.mts <<'TS'\nimport { read } from \"./vendor.mjs\";\nfunction checked(kind: string) {\n    const result = read(kind);\n    if (!result || typeof result !== \"object\" || !(\"units\" in result) || typeof result.units !== \"number\") return \"rejected\";\n    return result.units;\n}\nconst valid = checked(\"valid\");\nconst invalid = checked(\"changed\");\nif (valid !== 5 || invalid !== \"rejected\") throw new Error(\"dependency boundary\");\nconsole.log(valid, invalid);\nTS\ntsc --ignoreConfig --strict --module NodeNext --target ES2022 app.mts\nnode app.mjs",
+                                            "expectedOutput": "5 rejected",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Keep the vendor projection private",
+                                            "language": "typescript",
+                                            "code": "const vendor = { available_units: 5, source_key: \"internal\" };\nfunction adapt(value: { available_units: number }): { units: number } {\n    return { units: value.available_units };\n}\nconst result = adapt(vendor);\nif (result.units !== 5 || \"source_key\" in result) throw new Error(\"vendor metadata leaked\");\nconsole.log(Object.keys(result).join(\",\"), result.units);",
+                                            "expectedOutput": "units 5",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A declaration describes runtime behavior and must be checked against what the package actually loads.",
+                                        "Use unknown for unverified output and convert behind an owned adapter.",
+                                        "Keep vendor-only types out of the public surface unless that coupling is deliberately part of the API."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Wrap a JavaScript function with an unknown result and validate accepted and rejected forms in a typed caller.\n2. Project a vendor object into a local result that exposes one field.\n\nReference solutions appear in Examples 4–5, in exercise order.",
+                                        "starterCode": "// 1. Wrap a JavaScript function with an unknown result and validate accepted and rejected forms in a typed caller.\n// 2. Project a vendor object into a local result that exposes one field.",
+                                        "hints": [
+                                            "1. Use a matching .d.mts declaration in a fresh fixture.",
+                                            "2. Verify that vendor metadata is absent."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — JSDoc reference",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/jsdoc-supported-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Type checking JavaScript files",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/type-checking-javascript-files.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — allowJs",
+                                            "url": "https://www.typescriptlang.org/tsconfig/allowJs.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — checkJs",
+                                            "url": "https://www.typescriptlang.org/tsconfig/checkJs.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — exactOptionalPropertyTypes",
+                                            "url": "https://www.typescriptlang.org/tsconfig/exactOptionalPropertyTypes.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Packages",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/packages.html",
+                                            "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Dependency typing choices",
+                                            "description": "The installed runtime contract determines how precise a declaration can be.",
+                                            "columns": ["Evidence", "Typing choice", "Required check"],
+                                            "rows": [
+                                                [
+                                                    "Version-matched bundled types",
+                                                    "Use published declarations",
+                                                    "Installed consumer loads advertised exports"
+                                                ],
+                                                [
+                                                    "Supported community types",
+                                                    "Pin compatible type package",
+                                                    "Major version and module mode agree"
+                                                ],
+                                                [
+                                                    "Small verified missing surface",
+                                                    "Narrow declaration plus wrapper",
+                                                    "Positive and malformed output"
+                                                ],
+                                                ["Unknown API shape", "Quarantine as unknown", "Runtime validation"]
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "31.2",
+            "level": "lesson",
+            "title": "Roll out stronger contracts",
+            "parentId": "31",
+            "introduction": "Use executable and static consumer fixtures to verify each stage and plan roll-forward and rollback.",
+            "goal": "Use executable and static consumer fixtures to verify each stage and plan roll-forward and rollback.",
+            "children": [
+                {
+                    "id": "31.2.1",
+                    "level": "topic",
+                    "title": "Strictness adoption, consumer compatibility and staged migration",
+                    "parentId": "31.2",
+                    "introduction": "Use executable and static consumer fixtures to verify each stage and plan roll-forward and rollback.",
+                    "children": [
+                        {
+                            "id": "31.2.1.1",
+                            "level": "section",
+                            "title": "Strictness adoption, consumer compatibility and staged migration",
+                            "parentId": "31.2.1",
+                            "children": [
+                                {
+                                    "id": "31.2.1.1.1",
+                                    "level": "subsection",
+                                    "title": "Adopt strictness at meaningful seams",
+                                    "parentId": "31.2.1.1",
+                                    "explanation": "Strictness adoption involves deciding which assumptions can become enforced contracts. The strict family turns on multiple checking options for a program. Other options commonly considered alongside it, such as exactOptionalPropertyTypes and noUncheckedIndexedAccess, require separate decisions. Read the effective configuration for the pinned compiler and identify which programs inherit it. Stronger checks reveal invalid assumptions, but different code areas have different ownership and migration cost.\n\nChoose a boundary where code owners can resolve discoveries. A new package or a well-isolated legacy module can progress under a dedicated configuration. Hold the contract with neighboring packages stable while internal inference improves. Track which shared base configurations feed application, testing and build pipelines. Changing a shared flag may affect generated files and dev-only test code that the release config does not compile. A scoped pilot helps identify these interactions before adoption spreads.\n\nClassify diagnostics by the missing evidence. A data lookup that may return undefined needs a guard or a domain default. A callback expecting narrower input than its caller supplies needs a wider contract or a runtime check. An untyped network payload needs validation. A private field initialized in a lifecycle needs honest modeling of its construction. A type assertion is appropriate when there is reliable external evidence. Assertions that assume away new diagnostic categories defer failures until execution.\n\nProbe null and undefined separately. Strict null checks help lookup, parsing and modeling paths express missing values. An optional field under exactOptionalPropertyTypes can be absent, and explicit undefined must be included where it is allowed. Object spread and own-property checks can distinguish these forms at runtime, so types and tests should match the domain meaning. A dictionary read raises a related question. A string key may be absent even though the value type describes present entries. noUncheckedIndexedAccess makes this possibility visible for many indexed accesses.\n\nStable runtime behavior may require compatibility layers. If previous registration code accepts a legacy options shape, normalize it to a current internal shape before applying strict logic. Verify that old and new values still give the same output in supported cases. Distinguish a normalization that preserves semantics from a default value that silently changes results. For a limit setting, omission may mean inherit the account policy. An explicit undefined can mean clear a stored override under a legacy workflow. Preserve both cases when they are already part of the contract.\n\nSet a policy for deferred diagnostics. An expected error can document an intentional failing fixture and reports that it is unused when the line stops producing a diagnostic. A suppression across a file can hide unrelated issues introduced later. Where migration debt requires a deferral, give it an owner, a reason and a removal condition. Run a scoped check to see that unaffected files still report errors. Expose counts by category so new work enters the strict path instead of accumulating unreviewed exceptions.\n\nA clean compiler run is an intermediate result. Verify the fixture actually uses the stricter configuration, fails for a targeted negative case and preserves runtime outputs. Add compile-time coverage at the package consumer boundary when declarations change. A strict implementation can still export an any return that makes downstream code unchecked. Tighter declarations may help callers and still constitute a compatibility change for existing code. Document how the supported surface evolves and retain a fixture for the previous surface where the project promises continuity.\n\nRoll out checks in a way that supports rollback. If a config unexpectedly blocks several packages, return to previous checking scope while retaining sound code changes and test evidence. If a runtime guard intentionally changed package behavior, evaluate rollback separately. Keeping compiler configuration, public declarations and runtime changes individually reviewable lets a team decide which pieces to retain when incidents occur.\n\nInclude folder and build ownership in the rollout plan. When a generated client introduces hundreds of strict diagnostics, the dependency maintainer may need to change the generator while application teams keep validated adapters around the emitted client. Capture that distinction in an exception with a review owner. Changing the generator's source of truth and preserving the checks on owned code creates a more stable migration than repeatedly editing generated artifacts.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Treat missing input as a separate case",
+                                            "language": "typescript",
+                                            "code": "function label(input: string | undefined) {\n    return input === undefined ? \"unknown\" : input;\n}\nconsole.log(label(undefined), label(\"ready\"));",
+                                            "expectedOutput": "unknown ready",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Demonstrate exact optional semantics",
+                                            "language": "bash",
+                                            "code": "echo 'const patch: { limit?: number } = { limit: undefined };' > input.ts\nif tsc --ignoreConfig --strict --exactOptionalPropertyTypes --noEmit input.ts > diagnostic.log; then exit 1; fi\ngrep -q 'TS2375' diagnostic.log\necho \"absence enforced\"",
+                                            "expectedOutput": "absence enforced",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Check array element absence",
+                                            "language": "typescript",
+                                            "code": "function first(values: readonly number[]) { return values[0]; }\nconsole.log(first([]), first([8]));",
+                                            "expectedOutput": "undefined 8",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Solution 1 — Handle a missing dictionary value",
+                                            "language": "typescript",
+                                            "code": "const stock: Record<string, number> = { a: 4 };\nfunction lookup(key: string): number | \"missing\" {\n    return stock[key] ?? \"missing\";\n}\n// @ts-expect-error noUncheckedIndexedAccess makes an arbitrary read possibly undefined.\nconst invalid: number = stock[\"unlisted\"];\nif (lookup(\"a\") !== 4 || lookup(\"unlisted\") !== \"missing\") throw new Error(\"wrong lookup\");\nconsole.log(lookup(\"a\"), lookup(\"unlisted\"));",
+                                            "expectedOutput": "4 missing",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Preserve legacy override semantics",
+                                            "language": "typescript",
+                                            "code": "type Options = { limit?: number | undefined };\nfunction interpret(options: Options): number | \"inherit\" | \"clear\" {\n    if (!Object.hasOwn(options, \"limit\")) return \"inherit\";\n    return options.limit === undefined ? \"clear\" : options.limit;\n}\nconst outcomes = [interpret({}), interpret({ limit: undefined }), interpret({ limit: 0 })];\nif (outcomes.join(\" \") !== \"inherit clear 0\") throw new Error(\"meaning changed\");\nconsole.log(outcomes.join(\" \"));",
+                                            "expectedOutput": "inherit clear 0",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Use exact optional semantics when absence and explicit undefined have different meanings.",
+                                        "Treat a possibly missing indexed result as a runtime question before adding a default.",
+                                        "Document reason and ownership when deferring a production-reachable diagnostic."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Check an indexed record and give a missing entry an explicit local result.\n2. Preserve omission and explicit undefined as distinct states in a legacy API.\n\nReference solutions appear in Examples 4–5, in exercise order.",
+                                        "starterCode": "// 1. Check an indexed record and give a missing entry an explicit local result.\n// 2. Preserve omission and explicit undefined as distinct states in a legacy API.",
+                                        "hints": [
+                                            "1. Use known and unknown keys with a negative unchecked assignment.",
+                                            "2. Declare undefined where the old API accepted it and inspect property ownership."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — JSDoc reference",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/jsdoc-supported-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Type checking JavaScript files",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/type-checking-javascript-files.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — allowJs",
+                                            "url": "https://www.typescriptlang.org/tsconfig/allowJs.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — checkJs",
+                                            "url": "https://www.typescriptlang.org/tsconfig/checkJs.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — exactOptionalPropertyTypes",
+                                            "url": "https://www.typescriptlang.org/tsconfig/exactOptionalPropertyTypes.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Packages",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/packages.html",
+                                            "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Strictness rollout matrix",
+                                            "description": "Introduce a check with evidence that its targeted invalid case fails.",
+                                            "columns": ["Check", "First useful seam", "Evidence"],
+                                            "rows": [
+                                                [
+                                                    "strictNullChecks",
+                                                    "Lookup or decoder",
+                                                    "Missing record follows the defined policy"
+                                                ],
+                                                [
+                                                    "exactOptionalPropertyTypes",
+                                                    "Patch API",
+                                                    "Property presence follows the legacy contract"
+                                                ],
+                                                ["noUncheckedIndexedAccess", "Dictionary", "Absent key exercises failure path"],
+                                                [
+                                                    "strictFunctionTypes",
+                                                    "Callback registration",
+                                                    "Incompatible parameter fails a focused fixture"
+                                                ]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "31.2.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Test public compatibility with real JavaScript and TypeScript consumers",
+                                    "parentId": "31.2.1.1",
+                                    "explanation": "A public package has several related contracts. Runtime exports and behavior determine whether a JavaScript caller can load it and perform its work. Public declarations determine whether a TypeScript or checked JavaScript caller builds without editing. The package's manifest and published file tree determine what loaders and compilers can actually find. A migration can preserve one of these and break another. Treat compatibility as a matrix of supported caller modes and operations.\n\nConsider changing a setter from accepting numbers and numeric strings to a number-only declaration. If the implementation still coerces strings, existing JavaScript consumers keep working while typed consumers that pass strings now report errors. If the runtime later rejects strings with declarations unchanged, checked code can compile and fail at execution. Neither a runtime fixture alone nor a declaration fixture alone protects both sides. Test a known caller that supplies the legacy value and assert a visible output in JavaScript as well as a successful compile of the supported typed usage.\n\nA package can expose only the import mode, only a require mode where appropriate, or intentionally support both. Decide based on existing releases and the actual Node versions and contexts the package supports. Adding a package type field, changing file extensions, renaming a default export or introducing an exports map can change resolution before a function is invoked. Package layout must match declarations. Use the same bare package specifiers your users have, and exercise the protocol for each supported route. Internal relative imports or monorepo aliases can hide missing exports and packaging omissions.\n\nWhen testing executable behavior, include previously documented defaults and error outcomes. Check direct invocation and a callback passed to a consumer operation when the API supports both. Try omission of an argument as well as explicit undefined when the old package gave those calls a shared meaning. Test return data whose literal tag guides downstream branching. Consumers can break when a type changes from a narrowly inferred literal to a broad string without any change in the actual returned value.\n\nWhen testing declarations, prefer consumer-shaped assignments. Match the documented API boundary instead of a giant type equivalence expression that can be hard to interpret and sensitive to irrelevant structure. A specific assignment that asserts a retained tag or a successful generic inference path is easy to review. Add negative cases to ensure an inappropriate invocation remains rejected. If a wrong input is accepted intentionally during transition, record it as legacy support and provide a fixture that keeps its eventual deprecation visible.\n\nCharacterize the compatibility surface before taking advantage of TypeScript features new consumers may not support. The package might emit declarations with syntax unavailable in its oldest supported TypeScript version. Build and test consumers with that oldest version and a recent version where feasible. Runtime version floors may similarly differ from local development. A compiler target can downlevel syntax while availability of built-in APIs still depends on the runtime. Keep package mode, compiler mode and runtime capability distinct in the support matrix.\n\nChoose a release policy deliberately. A declaration-only breaking change can justify a major version when compilation is a supported consumer operation. An additive overload may preserve compatibility while broadening inference in call patterns that now choose a different overload, so test actual call sites. An old JS method can remain as an adapter and emit a documented deprecation before eventual removal. If telemetry measures use of an old code path, choose a privacy-safe category and inspect coverage gaps before acting on apparent inactivity.\n\nRun compatibility fixtures against what would actually be published. Pack the package from a clean build, page through its file inventory or consume the JSON manifest, install the tarball into an empty consumer environment and invoke it through package imports. Then run the consumer's compiler over the same installed dependency with a pinned configuration. Keep one negative control that would fail if declarations are missing or too broad. Moving the declaration from an implementation directory to the export-linked public surface can pass the source build but fail this artifact-focused test, which is exactly why the independent consumer is needed.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Capture JavaScript's old coercion behavior",
+                                            "language": "javascript",
+                                            "code": "const double = quantity => Number(quantity) * 2;\nconsole.log(double(\"2\"), double(2));",
+                                            "expectedOutput": "4 4",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Verify a supported narrowed result",
+                                            "language": "typescript",
+                                            "code": "function state(): \"ready\" { return \"ready\"; }\nconst tag: \"ready\" = state();\nconsole.log(tag);",
+                                            "expectedOutput": "ready",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Check a manifest's public ESM path",
+                                            "language": "bash",
+                                            "code": "mkdir -p node_modules/example-fixture\necho '{\"type\":\"module\",\"exports\":\"./entry.js\"}' > node_modules/example-fixture/package.json\necho 'export const value = \"published entry works\";' > node_modules/example-fixture/entry.js\necho 'import { value } from \"example-fixture\"; console.log(value);' > app.mjs\nnode app.mjs",
+                                            "expectedOutput": "published entry works",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Solution 1 — Expose a declaration-only regression",
+                                            "language": "bash",
+                                            "code": "echo 'export const double = quantity => Number(quantity) * 2;' > api.mjs\necho 'import { double } from \"./api.mjs\"; console.log(double(\"2\"));' > app.mjs\necho 'export function double(quantity: number): number;' > api.d.mts\necho 'import { double } from \"./api.mjs\"; double(\"2\");' > app.mts\nnode app.mjs\nif tsc --ignoreConfig --strict --noEmit --module NodeNext app.mts > diagnostic.log; then exit 1; fi\ngrep -q 'TS2345' diagnostic.log\necho \"typed legacy call is rejected\"",
+                                            "expectedOutput": "4\ntyped legacy call is rejected",
+                                            "linkAfter": 8
+                                        },
+                                        {
+                                            "title": "Solution 2 — Preserve literal precision and behavior",
+                                            "language": "typescript",
+                                            "code": "interface Ready { state: \"ready\"; items: number }\nfunction run(): Ready { return { state: \"ready\", items: 4 }; }\nconst result = run();\nconst tag: \"ready\" = result.state;\nif (tag !== \"ready\" || result.items !== 4) throw new Error(\"published contract changed\");\nconsole.log(tag);",
+                                            "expectedOutput": "ready",
+                                            "linkAfter": 8
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A runtime-compatible package can break existing compiler clients through declaration changes.",
+                                        "Monorepo aliases can obscure package files missing from the installed tarball.",
+                                        "Test the supported mode and lowest versions using the consumer's own configuration."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Demonstrate a declaration regression while keeping the JavaScript runtime behavior unchanged.\n2. Write a typed consumer fixture expecting a literal result tag and confirm it executes correctly.\n\nReference solutions appear in Examples 4–5, in exercise order.",
+                                        "starterCode": "// 1. Demonstrate a declaration regression while keeping the JavaScript runtime behavior unchanged.\n// 2. Write a typed consumer fixture expecting a literal result tag and confirm it executes correctly.",
+                                        "hints": [
+                                            "1. Check the same call from JavaScript and TypeScript, and inspect the compiler's targeted diagnostic.",
+                                            "2. Use an assignment to the documented literal plus a runtime assertion."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — JSDoc reference",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/jsdoc-supported-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Type checking JavaScript files",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/type-checking-javascript-files.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — allowJs",
+                                            "url": "https://www.typescriptlang.org/tsconfig/allowJs.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — checkJs",
+                                            "url": "https://www.typescriptlang.org/tsconfig/checkJs.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — exactOptionalPropertyTypes",
+                                            "url": "https://www.typescriptlang.org/tsconfig/exactOptionalPropertyTypes.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Packages",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/packages.html",
+                                            "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Independent public compatibility checks",
+                                            "description": "The package must satisfy each advertised consumer operation.",
+                                            "columns": ["Consumer", "Fixture", "Detects"],
+                                            "rows": [
+                                                [
+                                                    "JavaScript ESM",
+                                                    "Import by package name and invoke",
+                                                    "Missing ESM exports and changed defaults"
+                                                ],
+                                                [
+                                                    "JavaScript CommonJS",
+                                                    "Require by package name where supported",
+                                                    "Missing CommonJS behavior"
+                                                ],
+                                                [
+                                                    "TypeScript NodeNext",
+                                                    "Compile installed declarations",
+                                                    "Changed call signatures or missing declaration paths"
+                                                ],
+                                                ["Checked JavaScript", "Check JSDoc-based consumer", "Lost JS-facing inference"]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "31.2.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Rehearse an incremental migration and rollback",
+                                    "parentId": "31.2.1.1",
+                                    "explanation": "Run the lab in independent directories for producer and consumer. Start with a small ESM package whose public JavaScript function accepts a number or a numeric string. Preserve that behavior in a compatibility facade while moving numeric calculation into TypeScript. Keep the facade's export path, argument acceptance and result stable. Introduce controlled checking of JavaScript and emit declarations for the verified surface. A clean installation is the test of whether those choices survive packaging.\n\nIn the first stage save the original public behavior as a fixture before changing implementation. Include a known typed statement that should remain valid along with previous JavaScript calls. Decide which cases are supported and which are accidental implementation details. For the lab, two accepted forms both produce the same total. The example uses Number conversion through the facade and a typed function for doubling the numeric value. The intentionally small validation surface makes the migration easy to inspect. A production package should characterize its existing coercion of whitespace, invalid strings, null and missing values.\n\nIn the next stage enable JavaScript checking for the producer root and TypeScript strict checks for the new core. Build to a directory that has both the JavaScript facade and the core file plus declarations. Keep the package export pointed to that built facade. Use a separate consumer directory and install the tarball. Then run JavaScript importing by name. Check a TypeScript consumer from the same environment and verify a retained string call along with a negative control for an unsupported object. If the declarations refer to files omitted from the tarball, this setup has no accidental dependency on the producer tree to rescue it.\n\nFor larger migrations split adoption by release channel or environment. Release opt-in versions to representative consumers first, collect reported compatibility failures and use the support matrix to decide when to broaden adoption. A package version is selected by registry rules and consumers' lockfiles. A rolled-back tag does not replace an artifact already installed or pinned. A package used by a service can roll back through its deployment, whereas a published public artifact may require distributing a corrective version and guiding consumers to it. Write the rollback policy before broad adoption.\n\nRecord the current evidence at each stage. State which sources are checked, which executable packages are emitted, which consumers have run their fixtures and which legacy behavior remains. A staged migration can finish checking a central package while leaving peripheral plugin contracts on the bridge. Keep that boundary visible to avoid telling teams that every caller has reached the same strictness or runtime coverage. Update the matrix each time a new support mode is added or retired.\n\nConnect rollback to the actual type of change. A no-emit checking policy can revert by narrowing the checked set if the issues affect productivity and remain documented. A broken package artifact needs a new artifact or restoration of a previously verified version through supported controls. A changed persisted payload may require readers that understand both shapes during the rollback window. Ask whether any action taken under the new version will be unreadable in the old environment. The safest rollback may keep the new reader while disabling the new writer.\n\nWhen old behavior should eventually end, publish a deprecation notice where consumers see it, create an upgrade fixture and provide a specific retirement milestone. A compatibility facade that lives indefinitely can become complex and hide invalid use. Compare usage evidence against groups that do not report telemetry and allow maintainers of critical callers to confirm migration. Remove old entry points according to release policy, rerunning all supported consumer modes against the retirement candidate. Pair a negative fixture for the retired call with a positive fixture documenting the new replacement.\n\nUse the staged artifact checks as part of normal maintenance. A bad migration can look acceptable in the producer because the compiler sees the implementation and local paths. Running a clean consumer catches that missing export. A behavior-only suite can miss a public type regression that blocks customers' builds. Efficient migration keeps these checks focused and ready to rerun. The original and migrated implementation should be independently runnable in the rehearsal, giving the team evidence about the old behavior and the candidate it will promote.\n\nA pilot needs a clear owner and stop condition. Before enabling the next cohort, collect the installed candidate version and the check results from that cohort. If its compiler requires syntax unavailable in the old minimum supported version, pin that group to the verified artifact or restore the compatible declaration shape. Preserve the failing consumer fixture so the same issue stays observable in the next candidate. After correction, repeat both runtime and compile runs against a freshly installed archive because editing the producer cannot repair an archive that was already built.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Retain both supported inputs during normalization",
+                                            "language": "typescript",
+                                            "code": "function core(quantity: number) { return quantity * 2; }\nfunction legacy(quantity: number | string) { return core(Number(quantity)); }\nconsole.log(legacy(3), legacy(\"3\"));",
+                                            "expectedOutput": "6 6",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Choose rollout states from independent evidence",
+                                            "language": "typescript",
+                                            "code": "function decide(runtime: boolean, types: boolean) { return runtime && types ? \"pilot\" : \"hold\"; }\nconsole.log(decide(true, true), decide(true, false));",
+                                            "expectedOutput": "pilot hold",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Distinguish a compatible recovery point",
+                                            "language": "typescript",
+                                            "code": "const targets = [{ id: \"v1\", readsCurrentSchema: true }, { id: \"v2\", readsCurrentSchema: false }];\nconsole.log(targets.find(x => x.readsCurrentSchema)?.id, targets.find(x => !x.readsCurrentSchema)?.id);",
+                                            "expectedOutput": "v1 v2",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Solution 1 — Install and verify the mixed artifact",
+                                            "language": "bash",
+                                            "code": "mkdir producer consumer\ncd producer\ncat > package.json <<'JSON'\n{\"name\":\"t02d-mixed\",\"version\":\"1.0.0\",\"type\":\"module\",\"files\":[\"dist\"],\"exports\":{\".\":{\"types\":\"./dist/index.d.ts\",\"default\":\"./dist/index.js\"}}}\nJSON\nmkdir src\necho 'export function double(value: number): number { return value * 2; }' > src/core.ts\ncat > src/index.js <<'JS'\n// @ts-check\nimport { double } from \"./core.js\";\n/** @param {number | string} quantity */\nexport function total(quantity) { return double(Number(quantity)); }\nJS\ncat > tsconfig.json <<'JSON'\n{\"include\":[\"src\"],\"compilerOptions\":{\"allowJs\":true,\"checkJs\":true,\"strict\":true,\"declaration\":true,\"rootDir\":\"src\",\"outDir\":\"dist\",\"target\":\"ES2022\",\"module\":\"NodeNext\",\"types\":[]}}\nJSON\ntsc -p tsconfig.json\nnpm pack --silent > archive.txt\ncd ../consumer\nnpm install --offline --ignore-scripts --no-audit --no-fund \"../producer/$(cat ../producer/archive.txt)\" > install.log\ncat > app.mjs <<'JS'\nimport { total } from \"t02d-mixed\";\nconst prior = quantity => Number(quantity) * 2;\nfor (const input of [2, \"2\"]) if (total(input) !== prior(input)) throw new Error(\"public runtime changed\");\nconsole.log(\"unchanged:\", total(\"2\"), total(2));\nJS\ncat > check.mts <<'TS'\nimport { total } from \"t02d-mixed\";\nconst value: number = total(\"3\");\n// @ts-expect-error the old documented call surface excludes objects.\ntotal({});\nif (value !== 6) throw new Error(\"typed fixture result changed\");\nconsole.log(\"typed:\", value);\nTS\nnode app.mjs\ntsc --ignoreConfig --strict --module NodeNext --target ES2022 check.mts\nnode check.mjs",
+                                            "expectedOutput": "unchanged: 4 4\ntyped: 6",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify rollout uses compatible recovery",
+                                            "language": "typescript",
+                                            "code": "function decide(passedRuntime: boolean, passedTyped: boolean, previousCanRead: boolean) {\n    if (passedRuntime && passedTyped) return \"expand\";\n    return previousCanRead ? \"restore\" : \"hold\";\n}\nconst verdicts = [decide(true, true, true), decide(false, true, true), decide(true, false, false)];\nif (verdicts.join(\" \") !== \"expand restore hold\") throw new Error(\"unsafe rollout\");\nconsole.log(verdicts.join(\" \"));",
+                                            "expectedOutput": "expand restore hold",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Keep the supported facade visible until the release policy allows retiring it.",
+                                        "An npm tag update does not change already installed or pinned package versions.",
+                                        "A data format change can constrain which producer or reader can be rolled back first."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Build the mixed package and compare its two public call forms to an old JavaScript implementation. Validate the package from a clean consumer with both runtime and type checks.\n2. Simulate a rollout gate that pauses expansion when any supported consumer check fails and chooses a compatible restore point.\n\nReference solutions appear in Examples 4–5, in exercise order.",
+                                        "starterCode": "// 1. Build the mixed package and compare its two public call forms to an old JavaScript implementation. Validate the package from a clean consumer with both runtime and type checks.\n// 2. Simulate a rollout gate that pauses expansion when any supported consumer check fails and chooses a compatible restore point.",
+                                        "hints": [
+                                            "1. Build a JS facade plus a typed core, pack it and use a bare package name in the consumer.",
+                                            "2. Include an explicit flag for a readable prior artifact rather than assuming all previous versions can be restored."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — JSDoc reference",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/jsdoc-supported-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Type checking JavaScript files",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/type-checking-javascript-files.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — allowJs",
+                                            "url": "https://www.typescriptlang.org/tsconfig/allowJs.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — checkJs",
+                                            "url": "https://www.typescriptlang.org/tsconfig/checkJs.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — exactOptionalPropertyTypes",
+                                            "url": "https://www.typescriptlang.org/tsconfig/exactOptionalPropertyTypes.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Packages",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/packages.html",
+                                            "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Compatibility-preserving migration rollout",
+                                            "description": "Keep both static and executable evidence available before broad adoption.",
+                                            "definition": "flowchart TD\n  Baseline[Characterize old API] --> Facade[Check JavaScript facade and typed core]\n  Facade --> Pack[Pack candidate]\n  Pack --> Verify[Run isolated JS and TS consumers]\n  Verify --> Cohort[Release to pilot consumers]\n  Cohort --> Expand[Expand supported rollout]\n  Cohort --> Recover[Restore a compatible artifact]"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
