@@ -23,7 +23,7 @@ The planned phase word allocations are estimates. The final ranges in the baseli
 | T02B | 21–24 | 20,530 | [Completion report](T02B-Completion-Report.md) |
 | T02C | 25–28 | 20,356 | [Completion report](T02C-Completion-Report.md) |
 
-The three increments total 59,466 instructional words against the 78,000-word target. Modules 29–32 and the remaining T02 cross-track work are tracked in the original scope above.
+T02D has added module 29, Application Architecture, with 5,023 instructional words. The independent track currently contains 64,489 words. Modules 30–32 and the remaining T02 cross-track work are tracked above.
 
 ## Validation for each assignment
 
