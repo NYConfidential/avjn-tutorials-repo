@@ -44,6 +44,7 @@ Keep knowledge separate from runtime files; do not duplicate existing guides. Us
 | claude | Claude Tutorial | Default |
 | react | React TypeScript Tutorial | topicPractice |
 | react-v2 | React TypeScript V2 | staticOnly, topicPractice |
+| typescript | TypeScript Tutorial | staticOnly, topicPractice |
 | chatgpt-v3 | ChatGPT Tutorial | staticOnly, topicPractice |
 
 ### npm commands
