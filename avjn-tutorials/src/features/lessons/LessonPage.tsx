@@ -14,6 +14,7 @@ import { restoreScroll } from "../navigation/scrollPosition";
 import { anchorElementId, showDeepLinkTarget } from "../outline/deepLinks";
 import { LevelLabel } from "../outline/LevelLabel";
 import { levelPath } from "../outline/levelLabels";
+import { useModuleNumbers } from "../outline/useModuleNumbers";
 import { usePractices } from "../practices/usePractices";
 import { TutorialVisuals } from "../visuals/TutorialVisuals";
 import { Introduction } from "./Introduction";
@@ -75,6 +76,7 @@ function NodeView({ node, types, onPick }: NodeProps) {
 /** A lesson's overview page or a topic's page. */
 export function LessonPage({ onPick, openMenu }: { onPick: () => void; openMenu: (open: boolean) => void }) {
     const dispatch = useAppDispatch();
+    const displayId = useModuleNumbers();
     const selected = useAppSelector(selectSelectedPage);
     const loaded = useAppSelector((state) => (selected ? selectModuleEntry(state, selected.module.id) : undefined));
     // A module that has just arrived is rendered in slices, so that building its first page doesn't freeze the phone.
@@ -252,7 +254,7 @@ export function LessonPage({ onPick, openMenu }: { onPick: () => void; openMenu:
     if (!node || node.level === "subsection") {
         return (
             <StatusMessage tone="error">
-                {topic ? "Topic" : "Lesson"} {levelPath(id)} is missing from {module.contentFile}.
+                {topic ? "Topic" : "Lesson"} {levelPath(displayId(id))} is missing from {module.contentFile}.
             </StatusMessage>
         );
     }

@@ -3,6 +3,7 @@ import { Tag } from "../../components/Tag";
 import { assessmentKindOf } from "../../types/assessment";
 import { menuRevealRequested } from "../curriculum/curriculumSlice";
 import { levelLabel, levelPath, levelPathTitle } from "./levelLabels";
+import { useModuleNumbers } from "./useModuleNumbers";
 
 interface Props {
     id: string;
@@ -20,13 +21,14 @@ void import("./levelMenu.css");
 /** A small tag such as "L5" or "s1"; hovering it shows the full path. */
 export function LevelLabel({ id, variant = "own", reveal = false, counted }: Props) {
     const dispatch = useAppDispatch();
-    const path = levelPath(id);
+    const displayId = useModuleNumbers()(id);
+    const path = levelPath(displayId);
     const kind = assessmentKindOf(id);
     const className = kind ? `level-label level-${kind}` : "level-label";
     const count = useAppSelector((state) => counted && state.search.totals[id]?.count);
-    const own = variant === "own" ? levelLabel(id) : path;
+    const own = variant === "own" ? levelLabel(displayId) : path;
     const text = count ? `${own} (${count})` : own;
-    const spelled = levelPathTitle(id);
+    const spelled = levelPathTitle(displayId);
     const level = kind ? undefined : id.split(".").length;
 
     if (!reveal) {

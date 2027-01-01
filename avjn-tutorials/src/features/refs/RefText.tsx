@@ -6,7 +6,8 @@ import type { CurriculumModule } from "../../types/curriculum";
 import { menuLeft, nodeSelected } from "../curriculum/curriculumSlice";
 import { followReference } from "../navigation/history";
 import { levelLabel } from "../outline/levelLabels";
-import { badgePath, parseRefs, type Reference } from "./parseRefs";
+import { useModuleNumbers } from "../outline/useModuleNumbers";
+import { badgePath, parseRefs } from "./parseRefs";
 import type { MouseEvent } from "react";
 
 interface Destination {
@@ -41,7 +42,7 @@ function destinationOf(modules: CurriculumModule[], id: string): Destination | n
 }
 
 /** What "Back to …" calls the place a link was followed from. */
-function placeOf(link: HTMLElement, pageId: string | null): string {
+function placeOf(link: HTMLElement, pageId: string | null, displayId: (id: string) => string): string {
     if (link.closest(".practice-panel")) {
         return link.closest(".interview-card") ? "Interview Questions" : "Quiz";
     }
@@ -49,13 +50,14 @@ function placeOf(link: HTMLElement, pageId: string | null): string {
     const id = link.closest(".subsection")?.id ?? pageId;
 
     if (id) {
-        return levelLabel(id);
+        return levelLabel(displayId(id));
     }
 
     return link.closest(".assessment-interview") ? "Interview Questions" : "Quizzes";
 }
 
-function RefLink({ reference, to }: { reference: Reference; to: Destination }) {
+function RefLink({ label, to }: { label: string; to: Destination }) {
+    const displayId = useModuleNumbers();
     const dispatch = useAppDispatch();
     const pageId = useAppSelector((state) => (state.curriculum.selectedAssessment ? null : state.curriculum.selectedPageId));
 
@@ -68,7 +70,7 @@ function RefLink({ reference, to }: { reference: Reference; to: Destination }) {
         event.preventDefault();
         const link = event.currentTarget;
 
-        followReference(to.id, placeOf(link, pageId), link, () => {
+        followReference(to.id, placeOf(link, pageId, displayId), link, () => {
             dispatch(nodeSelected(to.id));
 
             // On phones the menu may sit above the page; hide it, as a pick does.
@@ -80,8 +82,8 @@ function RefLink({ reference, to }: { reference: Reference; to: Destination }) {
 
     return (
         <Tag name="RefLink">
-            <a className="ref-link" href={`#/${to.id}`} title={`${badgePath(reference.id)}: ${to.title}`} onClick={follow}>
-                {reference.text}
+            <a className="ref-link" href={`#/${to.id}`} title={`${badgePath(displayId(to.id))}: ${to.title}`} onClick={follow}>
+                {label}
             </a>
         </Tag>
     );
@@ -89,6 +91,7 @@ function RefLink({ reference, to }: { reference: Reference; to: Destination }) {
 
 /** A run of prose with its cross-references as links. */
 export function RefText({ text }: { text: string }) {
+    const displayId = useModuleNumbers();
     const modules = useAppSelector((state) => state.curriculum.data?.modules);
 
     return parseRefs(text).map((piece, i) => {
@@ -97,6 +100,11 @@ export function RefText({ text }: { text: string }) {
         }
 
         const to = modules && destinationOf(modules, piece.id);
-        return to ? <RefLink key={i} reference={piece} to={to} /> : piece.text;
+        if (!to) {
+            return piece.text;
+        }
+
+        const shownId = displayId(piece.id);
+        return <RefLink key={i} label={shownId === piece.id ? piece.text : badgePath(shownId)} to={to} />;
     });
 }

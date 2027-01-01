@@ -3,6 +3,7 @@ import { Tag } from "../../components/Tag";
 import { useHasTopicPractice } from "../assessments/hasTopicPractice";
 import { menuRevealRequested, nodeSelected } from "../curriculum/curriculumSlice";
 import { levelLabel } from "../outline/levelLabels";
+import { useModuleNumbers } from "../outline/useModuleNumbers";
 
 /**
  * At the end of a subsection, one for each level above and its own: back up to that heading. A lesson's heading is on
@@ -10,6 +11,7 @@ import { levelLabel } from "../outline/levelLabels";
  */
 export function BackToTop({ id, onPick }: { id: string; onPick: () => void }) {
     const dispatch = useAppDispatch();
+    const label = levelLabel(useModuleNumbers()(id));
 
     if (!useHasTopicPractice(id)) {
         return null;
@@ -21,7 +23,7 @@ export function BackToTop({ id, onPick }: { id: string; onPick: () => void }) {
                 type="button"
                 className="to-top level-label level-link"
                 data-level={id.split(".").length}
-                aria-label={`Back to ${levelLabel(id)}`}
+                aria-label={`Back to ${label}`}
                 onClick={(event) => {
                     if (id.split(".").length === 1) {
                         dispatch(menuRevealRequested(id));
@@ -41,7 +43,7 @@ export function BackToTop({ id, onPick }: { id: string; onPick: () => void }) {
                 }}
             >
                 <span aria-hidden="true">↑</span>
-                {levelLabel(id)}
+                {label}
             </button>
         </Tag>
     );

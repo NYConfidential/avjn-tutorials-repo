@@ -7,6 +7,7 @@ import { CodePanel } from "../code/CodePanel";
 import { buildDeclarationPrompt } from "../discuss/prompts";
 import { usePromptContext } from "../discuss/usePromptContext";
 import { levelLabel } from "../outline/levelLabels";
+import { useModuleNumbers } from "../outline/useModuleNumbers";
 import { buildMatcher } from "../search/matcher";
 import { useFoundOnPage } from "../search/useFoundOnPage";
 import { headerStuck, scrollPage, scrollToPart, scrollToType, stickyLine, stuckHeight } from "./stickyType";
@@ -26,6 +27,7 @@ function without(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
  * bar stays under the type's header and closes or opens it, and it closes by itself once scrolled past.
  */
 export function TopicTypes({ topic }: { topic: ContentNode }) {
+    const displayId = useModuleNumbers();
     const promptContext = usePromptContext(topic.id);
     const navigationCount = useAppSelector((state) => state.curriculum.navigationCount);
     const [visit, setVisit] = useState<TypeVisit | null>(null);
@@ -274,7 +276,7 @@ export function TopicTypes({ topic }: { topic: ContentNode }) {
                         <div className="topic-type-bar">
                             <div className="topic-type-bar-row">
                                 <Tag name="BackButton">
-                                    <BackBadge to={levelLabel(visit.from)} onClick={comeBack} />
+                                    <BackBadge to={levelLabel(displayId(visit.from))} onClick={comeBack} />
                                 </Tag>
                             </div>
                         </div>
