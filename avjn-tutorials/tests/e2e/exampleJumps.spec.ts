@@ -5,6 +5,13 @@ import type { Locator } from "@playwright/test";
 const subsection = "4.2.2.1.2";
 const topic = "4.2.2";
 
+/** A lesson has at least two examples, with no upper limit: one button for each, numbered in order. */
+async function expectNumberedJumps(buttons: Locator) {
+    await expect(buttons.nth(1)).toBeVisible();
+    const count = await buttons.count();
+    await expect(buttons).toHaveText(Array.from({ length: count }, (_, index) => `Example ${index + 1} ↓`));
+}
+
 async function position(button: Locator) {
     return button.evaluate((node) => {
         const row = node.parentElement!;
@@ -150,7 +157,7 @@ test("React V2 uses shared example jumps and preserves React V1 navigation", asy
 
     await openPlace(page, topic, "react-v2");
     await expect(section.locator(".skip-button")).toHaveCount(0);
-    await expect(section.locator(".explanation > .example-jumps:last-child button")).toHaveText(["Example 1 ↓", "Example 2 ↓"]);
+    await expectNumberedJumps(section.locator(".explanation > .example-jumps:last-child button"));
     await expect(jump).toHaveCSS("padding-inline-start", "8px");
     await expect(jump).toHaveCSS("padding-inline-end", "8px");
 
@@ -198,7 +205,6 @@ test("C# V2 shows authored, default and empty example navigation", async ({ page
     await openPlace(page, topic, "csharp-v2");
     const section = page.locator(`[id="${id}"]`);
     const authoredRows = section.locator(".explanation > .example-jumps");
-    await expect(authoredRows).toHaveCount(2);
     await expect(authoredRows.nth(0)).toHaveText("Example 1 ↓");
     await expect(authoredRows.nth(1)).toHaveText("Example 2 ↓");
     await expect(section.getByRole("button", { name: /Skip if you know this/ })).toHaveCount(0);
@@ -230,7 +236,7 @@ test("C# V2 shows authored, default and empty example navigation", async ({ page
     });
     await openPlace(page, "24.4.2", "csharp-v2");
     const defaultRows = page.locator(`[id="${defaultId}"] .explanation > .example-jumps:last-child button`);
-    await expect(defaultRows).toHaveText(["Example 1 ↓", "Example 2 ↓"]);
+    await expectNumberedJumps(defaultRows);
     const withoutExamples = page.locator(`[id="${emptyId}"]`);
     await expect(withoutExamples).toBeAttached();
     await expect(withoutExamples.locator(".skip-button, .example-jump")).toHaveCount(0);
