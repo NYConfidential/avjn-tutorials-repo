@@ -1,17 +1,17 @@
 # T01 Proposed curriculum
 
-React TypeScript V2 retains modules **1–16** and every stable content and assessment ID from the React tutorial. T01 registers the copied outline as version 2. The plan adds a complete independent TypeScript track in modules **17–32** and capstones in **33–35**. Names such as TS01 are planning labels. JSON IDs and route ancestors stay numeric.
+React TypeScript V2 retains modules **1–16** and every stable content and assessment ID from the React tutorial. T01 registers the copied outline as version 2. T02 completed the TypeScript track at stable IDs **17–32**. T02S publishes it independently as **TypeScript Tutorial**, with display positions **1–16**. Capstones **33–35** remain planned. JSON IDs and route ancestors stay numeric.
 
 ## Reading paths and ordering
 
-- **React.** Start at module 1 and progress through 8, then take 10–16 in order. Use existing module 9 as a language reference and follow the indicated standalone TypeScript chapters when more depth is needed. Complete modules 34–35 after core and advanced React.
-- **TypeScript.** Start at module 17 and progress through 32, then complete module 33. Examples and required work use plain TypeScript on Node or the browser platform. JavaScript prerequisites are introduced where needed. There is no React dependency for examples, exercises or assessments in this track.
-- Keep the single curriculum menu ordered **1–35**. Prefix the titles of 17–32 with “TypeScript” and the titles of 33–35 with “Capstone.” Add start and continuation guidance to visible prose and verify actual cross-reference rendering. Keep module 9 and legacy language subsections reachable with their original IDs.
+- **React.** Work through modules 1–16 in React TypeScript V2. Advanced TypeScript Patterns for React (M09) connects language mechanics to props, UI states, generic APIs, JSX declarations and React build boundaries. Complete the planned React capstones at IDs 34–35 after core and advanced React.
+- **TypeScript.** Open TypeScript Tutorial and follow chapters 1–16 (stable IDs 17–32), then take the planned TypeScript capstone at ID 33. Examples and required work use TypeScript on Node or the browser platform. JavaScript prerequisites are introduced where needed.
+- The tutorials have separate catalogs and content roots. TypeScript chapter titles carry display positions 1–16. Reader badges and link anchors follow the stable IDs. The app resolves badge references within the current tutorial. Use the tutorial catalog to follow named companion chapters across the two tracks.
 - Within each track, reserve stable numeric IDs from the outset. For a new module use `lessons/module-NN.json`, `quizzes/module-NN.json` and `interview/module-NN.json`, with `N` as the curriculum ID. For new children of existing modules, use the next unused numeric segment under the existing parent. Preserve existing assessment IDs and code-example positions when revising or appending blocks. Retain useful material where it is canonical and use concise cross-references when integrating overlapping legacy coverage.
 
 ## Independent TypeScript track
 
-The independent track is complete through T02D, covering curriculum IDs 17–32 with 78,614 instructional words. The [T02A report](T02A-Completion-Report.md), [T02B report](T02B-Completion-Report.md), [T02C report](T02C-Completion-Report.md) and [T02D report](T02D-Completion-Report.md) record module counts and validation. The table retains the original T01 allocations.
+The independent track is complete through T02D, covering curriculum IDs 17–32 with 78,614 instructional words. The [T02A report](T02A-Completion-Report.md), [T02B report](T02B-Completion-Report.md), [T02C report](T02C-Completion-Report.md) and [T02D report](T02D-Completion-Report.md) record module counts and validation. The table retains the original T01 allocations. The [T02S report](T02S-Completion-Report.md) records the movement of the curriculum, browser verification and saved-state compatibility.
 
 The budget is **78,000 instructional words**, with acceptance at **60,000–90,000** using the baseline measurement scope. The chapter sequence starts with execution and basic modeling, then covers abstraction, boundaries, packaging and production. Target roughly 95–125 substantive subsections across the track, with the final count driven by the learning objectives. Module 33 is applied practice outside the required track word budget.
 
@@ -37,7 +37,7 @@ The budget is **78,000 instructional words**, with acceptance at **60,000–90,0
 
 ## React enrichment path
 
-All baseline modules retain their route IDs. Module 9's language material is owned by T02, with React-specific JSX integration reviewed in T04. Applied TS within React examples continues to teach React behavior. The React budget is a **net** increase of 84,790 React words, approximately 45%. The acceptance band is 56,527–94,211 new React words after edits. Shared prerequisites and standalone TS have different budgets.
+All baseline modules retain their route IDs. T02S preserves the legacy M09 examples and assessments under React-oriented titles and introductions. T04 owns further React-specific JSX integration. Applied TS within React examples continues to teach React behavior. The React budget is a **net** increase of 84,790 React words, approximately 45%. The acceptance band is 56,527–94,211 new React words after edits. Shared prerequisites and standalone TS have different budgets.
 
 | Phase | IDs and instructional outcome | Practice evidence and visuals | Net React words |
 | --- | --- | --- | ---: |

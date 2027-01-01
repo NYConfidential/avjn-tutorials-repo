@@ -21,7 +21,7 @@ Reusable visuals (reviewed baseline commit adds them) live in `src/features/visu
 
 ## Tutorial-specific presentation (targeted review)
 
-The registry in `src/app/tutorials.json` and `Tutorial` interface in `src/app/tutorials.ts` define the optional `exampleJumps` capability. C# V2 and React TypeScript V2 enable it; `SubsectionView.tsx` uses the flag to select numbered example links rather than the legacy skip control. React V2 is static-only and has topic practice enabled. Tutorial IDs form part of URLs, content directory names and saved progress; a future tutorial split requires explicit migration and cross-reference review, not just renaming files. Registry and activation condition reviewed at `41a0dd78555a61fdbdcb3ca95a083f7128fbc6b1`; this is not a full architecture or runtime review. See [DATA-CONTRACTS.md](DATA-CONTRACTS.md) for example placement and navigation contracts.
+The registry in `src/app/tutorials.json` defines the optional `exampleJumps` capability. C# V2, React TypeScript V2 and TypeScript Tutorial use the shared numbered links. React TypeScript V2 and TypeScript Tutorial each use static loading and topic practice. The tutorial query parameter selects the content root and namespaces bookmarks and assessment progress. A moved TypeScript link keeps the same hash and uses `tutorial=typescript`. Reader state saved under `react-v2` stays in that storage namespace. See [DATA-CONTRACTS.md](DATA-CONTRACTS.md) for examples and navigation contracts. T02S checked these behaviors against app source at `3090fc217cc78b409836f801c19ec39bbd011e40`.
 
 ## Boundaries to preserve
 

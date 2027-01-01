@@ -2,7 +2,7 @@
 
 Source baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e` (dev); commit message: Add reusable tutorial visuals and pilot C# threading lessons. This snapshot is not a live branch inventory or release certificate.
 
-## Verified catalog (registry reviewed at `41a0dd78555a61fdbdcb3ca95a083f7128fbc6b1`)
+## Verified catalog (including the T02S registry update)
 
 | ID | Title | Source flag |
 | --- | --- | --- |
@@ -11,9 +11,10 @@ Source baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e` (dev); commit messag
 | claude | Claude Tutorial | API/static choice |
 | react | React TypeScript Tutorial | topicPractice |
 | react-v2 | React TypeScript V2 | staticOnly, topicPractice, exampleJumps |
+| typescript | TypeScript Tutorial | staticOnly, topicPractice, exampleJumps |
 | chatgpt-v3 | ChatGPT Tutorial | staticOnly, topicPractice |
 
-Registry: `avjn-tutorials/src/app/tutorials.json`. Previous tutorial versions and feature-branch work must be checked separately; absence from this catalog is not proof of deletion across all refs. The registry review is limited to catalog entries and flags; no independent runtime/build verification was performed.
+Registry: `avjn-tutorials/src/app/tutorials.json`. Previous tutorial versions and feature-branch work must be checked separately; absence from this catalog is not proof of deletion across all refs. See the [T02S report](../../react-v2/T02S-Completion-Report.md) for the focused runtime check of both static tutorials.
 
 ## Local workflow
 
