@@ -35,6 +35,7 @@ Keep knowledge separate from runtime files; do not duplicate existing guides. Us
 | csharp-v2 | C# Tutorial V2 | staticOnly |
 | claude | Claude Tutorial | Default |
 | react | React TypeScript Tutorial | topicPractice |
+| react-v2 | React TypeScript V2 | staticOnly, topicPractice |
 | chatgpt-v3 | ChatGPT Tutorial | staticOnly, topicPractice |
 
 ### npm commands

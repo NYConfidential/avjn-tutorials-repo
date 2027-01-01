@@ -29,11 +29,12 @@ For the full project instructions, see [PROJECT-INSTRUCTIONS.md](PROJECT-INSTRUC
 
 Manual review baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e`.
 
-**Semantic review required** — 18 changed input(s) since the manual baseline. Generated facts are current, but architectural/contract prose is not certified.
+**Semantic review required** — 19 changed input(s) since the manual baseline. Generated facts are current, but architectural/contract prose is not certified.
 
 - `.github/workflows/ai-context.yml` — `29ce66bfb3025f9b24b0fff0e25f097645e37fbe`
 - `.github/workflows/deploy.yml` — `63983b8dae5f08d8d4539e2cee11a72db9015c2d`
 - `avjn-tutorials/docs/CONTENT-GUIDE.md` — `8e8f837f81c6e920f619df510b9d521496a9328a`
+- `avjn-tutorials/src/app/tutorials.json` — `d6270b11df10878df19ebf9a99df8d3be10cba98`
 - `avjn-tutorials/src/components/BackBadge.tsx` — `50594018fbc30917851132da2574cec73c92ae20`
 - `avjn-tutorials/src/features/code/CodePanel.tsx` — `da9462c9135416581babcb9ced1c345c159e7c69`
 - `avjn-tutorials/src/features/code/useShowBox.ts` — `d2f8ee1abfda1800e37141cc21e41eaee044bc3f`

@@ -47,5 +47,6 @@ Names detected in exported TypeScript declarations (not a schema parser):
 | csharp-v2 | 30 | 30 | 30 |
 | claude | 23 | 23 | 23 |
 | react | 16 | 16 | 16 |
+| react-v2 | 16 | 16 | 16 |
 | chatgpt-v3 | 18 | 18 | 18 |
 <!-- END GENERATED AI CONTEXT -->
