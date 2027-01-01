@@ -1,0 +1,768 @@
+{
+    "id": "23",
+    "level": "module",
+    "title": "TypeScript Type Transformations",
+    "parentId": null,
+    "introduction": "Build reliable derived types from indexed fields, modifier-aware mappings and conditional inference, then bound a recursive field path and distinguish checker cost from runtime cost.",
+    "children": [
+        {
+            "id": "23.1",
+            "level": "lesson",
+            "title": "Derive shapes from stable models",
+            "parentId": "23",
+            "introduction": "Derive dependent types from one source, specify modifier policy, and keep generated public names predictable.",
+            "children": [
+                {
+                    "id": "23.1.1",
+                    "level": "topic",
+                    "title": "Indexed access, mapping and template names",
+                    "parentId": "23.1",
+                    "introduction": "Derive dependent types from one source, specify modifier policy, and keep generated public names predictable.",
+                    "children": [
+                        {
+                            "id": "23.1.1.1",
+                            "level": "section",
+                            "title": "Indexed access, mapping and template names",
+                            "parentId": "23.1.1",
+                            "children": [
+                                {
+                                    "id": "23.1.1.1.1",
+                                    "level": "subsection",
+                                    "title": "Select keys and members with indexed access",
+                                    "parentId": "23.1.1.1",
+                                    "explanation": "A model can define information twice by accident: once in the record declaration and again in annotations for selected values. Indexed access lets a declaration obtain the value type for a named key from the record itself. In the first example a record with a number amount supplies the type of an amount variable. If the source field changes, the dependent declaration follows the change. A consumer may still require a stable public representation, so decide whether following the source is appropriate. A transport field fixed by a public contract should not accidentally change because a private implementation uses a different numeric representation.\n\nThe second example derives the element type of an array using the number index type. This expression asks the checker about its element type, and it does not assert that any numeric index exists in a specific runtime array. With noUncheckedIndexedAccess enabled, reading a particular index from an ordinary array can add undefined to the expression's type. Keep those ideas distinct when you design a selector. The element type models a value when present. A concrete position reader may need to return absence, verify the length or require a tuple whose target position is known to exist.\n\nAn index can itself be a union. Indexing a record by a union of keys forms the union of selected value types. The third example uses a generic projection indexed by the selected key parameter. A literal key retains its specific property type; a dynamic union key can produce the broader value union. Both outcomes are appropriate when they represent information the caller actually possesses. A precise return type cannot be derived from a key that genuinely changes between executions unless the result retains some evidence of which branch was selected.\n\nThe fourth example inspects common keys across a union of object types. A value that could be one of several variants safely supports a property only when the property is available across those variants, unless narrowing has occurred. An intersection can be thought of as satisfying both component shapes, but a union only promises at least one alternative. This makes keyof over a union appear conservative to someone expecting it to enumerate all spellings. Distributing a conditional over the union can collect the keys of each branch if you need a complete vocabulary, but the resulting vocabulary cannot authorize indexing an arbitrary union value by every collected key.\n\nBroad index signatures affect the vocabulary. For an object with a string index signature, numeric property access also follows JavaScript's string-key coercion behavior, and the type system can reflect both string and number keys. Symbol keys represent a different runtime domain. Before using keyof to generate protocol field names, decide whether you are modeling a finite record or a dictionary. A dictionary of arbitrary strings cannot supply exhaustive event choices. If a dictionary has required named members as well, consider separating dictionary contents under an explicit property, leaving a finite set of keys at the surrounding structural boundary.\n\nFollow the data through a single example before composing transformations. Write the original type, the keys you expect, the indexed result for one key and the result for two keys. Then make a sample expression using each indexed result in a way that depends on its precision. Avoid relying only on annotation compatibility with an overbroad expected type because a narrower regression could hide behind that assignment. Record valid examples for every variant you expect the API to expose.\n\nModel output correlation when moving indexed values into shared queues. A result with a key and a value selected from separate unions permits any combination the two independent fields allow. If each key implies a different payload shape, model a union of complete alternatives, preserving the discriminant until a consumer narrows it. This technique, introduced in the event bus chapter, applies to transformed field updates and schema-driven user interfaces as well.\n\n**Decide whether to couple the public result.** For a data export, identify which private fields can evolve and which public fields have independent compatibility guarantees. Derive internal helper types where coherence is intentional, and translate to an explicitly versioned public type at the external boundary when consumers should be insulated. Keep a compile fixture for the transformation and a runtime fixture for the actual exported shape. A compiler can check the type alias while a stale serializer still writes a different field.\n\nWhen resolving a bad index diagnostic, trace literals at every assignment. An untyped object used as options may infer a string field where a direct argument would preserve a literal. Capture the literal where the options are built, or put a finite union annotation on the property. If the selector originates in a command line, decode the real input instead of claiming any string is a key. Add one invalid input and one optional field to the fixture so vocabulary validation and missing-value handling remain two separate checks.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Read one declared property type",
+                                            "language": "typescript",
+                                            "code": "type Line = { id: string; amount: number };\nconst amount: Line[\"amount\"] = 13;\nconsole.log(amount.toFixed(1));",
+                                            "expectedOutput": "13.0",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Compare array element and runtime access",
+                                            "language": "typescript",
+                                            "code": "type Row = { id: string };\nconst rows: Row[] = [];\nconst sample: (typeof rows)[number] = { id: \"R1\" };\nconsole.log(sample.id, rows[0]?.id);",
+                                            "expectedOutput": "R1 undefined",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Return the selected type",
+                                            "language": "typescript",
+                                            "code": "function select<T, K extends keyof T>(value: T, key: K): T[K] { return value[key]; }\nconsole.log(select({ id: \"L1\", total: 15 }, \"total\").toFixed(1));",
+                                            "expectedOutput": "15.0",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Check a common key in a union",
+                                            "language": "typescript",
+                                            "code": "type Result = { status: \"ok\"; data: string } | { status: \"bad\"; reason: number };\nconst key: keyof Result = \"status\";\n// @ts-expect-error data is not available on all variants.\nconst invalid: keyof Result = \"data\";\nconsole.log(key);",
+                                            "expectedOutput": "status",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Solution 1 — Keep a projection precise",
+                                            "language": "typescript",
+                                            "code": "// The generic captures total separately from the other keys of the invoice.\nfunction pick<T, K extends keyof T>(value: T, key: K): T[K] { return value[key]; }\nconst row = { id: \"A\", total: 18 };\nconsole.log(pick(row, \"total\").toFixed(2));\n// @ts-expect-error The row has no currency.\nif (false) pick(row, \"currency\");",
+                                            "expectedOutput": "18.00",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Keep absence in position reads",
+                                            "language": "typescript",
+                                            "code": "// The derived entry type describes an existing element, while position access accounts for absence.\nconst rows: readonly { code: string }[] = [];\ntype Row = (typeof rows)[number];\nfunction first(data: readonly Row[]): Row | undefined { return data[0]; }\nconsole.log(first(rows)?.code, first([{ code: \"ok\" }])?.code);",
+                                            "expectedOutput": "undefined ok",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "keyof on a union describes common safe keys unless a separate distributive transform is used.",
+                                        "An indexed element type does not make every position in an array present."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Select an explicit total from an invoice and format it using its numeric type. Reject the key currency.\n2. Derive the entry type from a readonly result list and demonstrate safe access with an empty fixture and one record.\n\nReference solutions: Examples 5 and 6, in exercise order.",
+                                        "starterCode": "// Exercise 1: Keep a projection precise\n// TODO: Implement and verify the requested behavior.\n\n// Exercise 2: Keep absence in position reads\n// TODO: Implement and verify the requested behavior.",
+                                        "hints": [
+                                            "1. Constrain the key and use it in the return type.",
+                                            "2. Use the array type with a number index and an optional read for a specific position."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — Indexed Access Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/indexed-access-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Mapped Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/mapped-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Conditional Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/conditional-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Template Literal Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/template-literal-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Tail recursion elimination",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-5.html#tail-recursion-elimination-on-conditional-types",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — extendedDiagnostics",
+                                            "url": "https://www.typescriptlang.org/tsconfig/extendedDiagnostics.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript compiler performance guide",
+                                            "url": "https://github.com/microsoft/TypeScript/wiki/Performance",
+                                            "license": "Microsoft documentation terms"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Index operands and their results",
+                                            "description": "Different key operands express different selection contracts.",
+                                            "columns": ["Operand", "Selected value", "Runtime consideration"],
+                                            "rows": [
+                                                ["One literal key", "One property type", "Property can be optional"],
+                                                ["Union of keys", "Union of values", "Selection can vary"],
+                                                ["number array index", "Element type", "A position can be absent"]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "23.1.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Map properties and specify modifier policy",
+                                    "parentId": "23.1.1.1",
+                                    "explanation": "A mapped type builds a new object type by iterating through a set of keys. A mapping over keyof T with no extra modifier policy can preserve existing readonly and optional property modifiers while changing what each property value means. The first example builds a descriptive form whose values indicate presence. A property optional in the source remains optional in the description. Use this form when the transformation should preserve the source’s decisions on property existence. If a map fundamentally changes the meaning of every member, decide whether preserving those modifiers still represents the new domain.\n\nOptionality concerns whether a property must exist. A type that explicitly admits undefined concerns what values may appear when the property is supplied. In a project with exactOptionalPropertyTypes, a property written as optional number can be absent, while a present undefined needs to be part of the declared value type. The second example removes optionality and adds a required value. It does not remove null if null was intentionally part of a value’s range. Keep a fixture containing a null value in addition to an omitted property so the intended treatment of null is visible.\n\nChanging readonly with a mapped type also does not mutate values or clone an object at runtime. The third example creates an editable view of shallow primitive fields. If it receives a previously readonly object through a separate assignment that the compiler permits, writes could reach the same underlying object. Build a real copy before returning an editable representation when an ownership boundary demands it. In nested structures, decide whether to preserve nested readonly fields, recursively transform them or expose operations that mutate the owned source without handing out a mutable reference.\n\nFor patches, derive permissions from the operation rather than making every field in the original domain optional by default. A persisted entity might contain immutable identity, server-generated timestamps and internal state. A change operation may permit only the display name and visibility. The fourth example restricts the editable fields first. A generic Partial on the full record would expose a meaning the runtime ought to reject. An explicit editable subset scales better than forbidding surprises independently in every validator and reducer.\n\nThe mapping declaration does not guarantee the behavior of a function that constructs values of the resulting type. When runtime code calls Object.keys, the compiler sees strings, and the runtime can enumerate additional own enumerable properties of a structurally compatible object. Numeric keys appear as strings in ordinary enumeration, and symbol keys are absent from Object.keys. If the transform must enforce a closed schema, enumerate a validated key list or explicitly project the properties. Avoid a blanket assertion that all enumerated keys are exactly the declared set.\n\n**Design absence with concrete fixtures.** Decide the semantics of an empty patch, a patch that clears the display name using null, and a patch that sets a valid name. With exact optional checking, add a negative compile case for present undefined if the wire format cannot represent it. Then run the application of each legal patch. Check the original entity is unchanged if the operation promises value semantics. This links compiler constraints, serialization and observed effects. It also exposes the difference between an empty object permitted by a partial type and an API that requires at least one requested change.\n\nMapped types are useful for parallel structures that genuinely evolve together. A configuration schema can drive a table of editor controls or diagnostics that includes exactly one entry per known field. Making the dependency explicit helps during refactoring. Yet the direction of dependency matters. If the runtime flags have different lifetimes than the persisted schema, deriving every flag from every field may incorrectly expose a flag for internal bookkeeping. Choose the right source key set and verify additions using a change that the derived surface should deliberately ignore.\n\nWhen troubleshooting an inferred mapped type, inspect which modifiers you wrote and which came from the source. Put a sample missing the optional property next to a sample with an explicitly cleared property. If the transform should require all values, use a required property mapping or a built-in utility with the same behavior. If it should also reject nullish values, change the property value type on purpose and document the conversion applied before callers receive the new shape.\n\nSome teams publish editable snapshots as a TypeScript convenience even when the runtime accepts only a JSON patch. Confirm both boundaries. A TypeScript utility may give a caller full object-editing permission; a JSON patch operation describes a more limited list of edits, perhaps allowing a clear or append operation on one field only. Design those types from the operation supported by the runtime, and keep a compatibility adapter if an earlier service accepted a different shape.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Preserve an optional slot when mapping",
+                                            "language": "typescript",
+                                            "code": "type Flags<T> = { [K in keyof T]: boolean };\ntype Draft = { title: string; note?: string };\nconst flags: Flags<Draft> = { title: true };\nconsole.log(flags.title, \"note\" in flags);",
+                                            "expectedOutput": "true false",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Require a property without removing null",
+                                            "language": "typescript",
+                                            "code": "type Form = { title?: string | null };\nconst form: Required<Form> = { title: null };\nconsole.log(form.title);",
+                                            "expectedOutput": "null",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Copy readonly input to a mutable shape",
+                                            "language": "typescript",
+                                            "code": "type Mutable<T> = { -readonly [K in keyof T]: T[K] };\nconst initial: Readonly<{ count: number }> = { count: 1 };\nconst draft: Mutable<typeof initial> = { ...initial };\ndraft.count++;\nconsole.log(initial.count, draft.count);",
+                                            "expectedOutput": "1 2",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Project only permitted edit fields",
+                                            "language": "typescript",
+                                            "code": "type User = { id: string; title: string | null; active: boolean };\ntype Change = Partial<Pick<User, \"title\" | \"active\">>;\nconst clear: Change = { title: null };\n// @ts-expect-error Identity is immutable in this patch API.\nconst invalid: Change = { id: \"new\" };\nconsole.log(clear.title);",
+                                            "expectedOutput": "null",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Solution 1 — Handle absence separately from clearing",
+                                            "language": "typescript",
+                                            "code": "// Presence determines whether to apply an edit, and null represents a deliberate clear.\ntype Item = { id: string; title: string | null };\ntype Change = Partial<Pick<Item, \"title\">>;\nfunction apply(item: Item, change: Change): Item {\n    return \"title\" in change ? { ...item, title: change.title } : item;\n}\nconst item = { id: \"I1\", title: \"draft\" };\nconsole.log(apply(item, {}).title, apply(item, { title: null }).title);\n// @ts-expect-error Undefined is not equivalent to omission here.\nif (false) apply(item, { title: undefined });",
+                                            "expectedOutput": "draft null",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Require an explicit choice",
+                                            "language": "typescript",
+                                            "code": "// Removing optionality requires a present property while preserving a permitted null value.\ntype Profile = { badge?: string | null };\ntype Selection = { [K in keyof Profile]-?: Profile[K] };\nconst selection: Selection = { badge: null };\nconsole.log(selection.badge === null);",
+                                            "expectedOutput": "true",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A mapped readonly modifier cannot freeze or clone a value.",
+                                        "A full-entity Partial can incorrectly imply writable identity and server-owned fields."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Build an update that may change title and may clear it with null, while leaving immutable identity out. Show an empty patch and a clear patch.\n2. Create a required display profile with a nullable badge and print its explicit cleared value.\n\nReference solutions: Examples 5 and 6, in exercise order.",
+                                        "starterCode": "// Exercise 1: Handle absence separately from clearing\n// TODO: Implement and verify the requested behavior.\n\n// Exercise 2: Require an explicit choice\n// TODO: Implement and verify the requested behavior.",
+                                        "hints": [
+                                            "1. Project one editable property and apply it only when present.",
+                                            "2. Remove the optional modifier without applying NonNullable."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — Indexed Access Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/indexed-access-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Mapped Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/mapped-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Conditional Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/conditional-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Template Literal Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/template-literal-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Tail recursion elimination",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-5.html#tail-recursion-elimination-on-conditional-types",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — extendedDiagnostics",
+                                            "url": "https://www.typescriptlang.org/tsconfig/extendedDiagnostics.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript compiler performance guide",
+                                            "url": "https://github.com/microsoft/TypeScript/wiki/Performance",
+                                            "license": "Microsoft documentation terms"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Modifier choices for editable shapes",
+                                            "description": "Choose independently how a change represents its allowed values and omission.",
+                                            "columns": ["Operation", "Checker effect", "Runtime policy"],
+                                            "rows": [
+                                                ["Add optional", "Permit absence", "Decide what absence does"],
+                                                ["Remove optional", "Require property", "Supply value or reject"],
+                                                ["Remove readonly", "Allow typed writes", "Own or copy mutable data"]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "23.1.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Remap keys and derive a naming vocabulary",
+                                    "parentId": "23.1.1.1",
+                                    "explanation": "A mapped type can compute an output key with an as clause. This lets a finite internal vocabulary derive a related vocabulary such as callback names, topic labels or protocol commands. The first example turns field names into callback names while preserving the source value type for each function. Adding a new input field can create a new member automatically, which is useful when the mapping is part of a stable convention and both sides should evolve together. It is less appropriate where the external name is versioned independently from the internal refactor.\n\nDecide what kinds of keys the mapping accepts. A template based on intrinsic string helpers works on string keys. A mapped type can use an intersection with string to retain suitable keys and exclude other forms. Alternatively, a conditional can map numeric or symbol keys according to deliberate policy. The second example keeps only string keys. If a default object example happens to use strings only, add a fixture with a number and a unique symbol to establish how the general type handles them.\n\nRemapping to never drops that property. The third example uses a conditional on the property value type to keep only numeric metrics. In a source whose property type is number or undefined, a test of the whole indexed property type against number can reject it. Decide whether optional metrics should be dropped, retained with undefined, or normalized first. A conditional using a naked generic parameter and a conditional checking an indexed expression can distribute differently. Design the transform based on the property's whole contract rather than assuming an optional modifier acts independently of reads.\n\nTemplate literal types can build a union of strings from several finite pieces. The fourth example constructs a compound name from two axes. When each axis is itself a union, the combinations multiply. If there are many legal values, use a declared data source, generated literal union or a coarser pattern as appropriate. A broadly patterned type can say that a string has a prefix but cannot enumerate a database's registered event names. Compile-time acceptance of the pattern does not verify an external contract.\n\nThe fifth example shows a remapping collision where two distinct input fields map to one output key. A transformation that lowercases, normalizes separators or replaces an alias may erase differences meaningful to its source. TypeScript may combine source value types for the resulting property. That gives no guidance on which actual input value should win when a runtime object is built. Detect collisions during generation or define an explicit policy, especially where two sources have different handlers or authority. Reject ambiguity when dropping a value can silently corrupt interpretation.\n\n**Pair the static and dynamic operations.** Start from a small record of known field shapes and decide what string represents each operation. Derive the type for consumers that work with those fields. If runtime code constructs those same keys, test the naming logic with common and adversarial inputs, including keys that differ by only one feature the converter normalizes. Use satisfies on literal fixtures where possible to validate the available runtime names against the declared shape without widening their values. If the generator works from arbitrary runtime strings, perform validation and keep its dynamic uncertainty visible.\n\nBe careful when treating capitalization as a formatting system. TypeScript’s intrinsic string conversions rely on JavaScript string operations in their implementation and are not locale-aware. Domain-facing names should use a convention with predictable permitted characters and casing. Human-readable labels can instead come from product metadata or localized resources. This avoids connecting a localized phrase to a programming convention that only works reliably for a restricted identifier alphabet.\n\nA template can also parse at the type level with infer. It can identify a suffix and capture the body to connect a handler name to an underlying field. Use positive and negative name fixtures and make the runtime parser enforce the same grammar if it accepts untyped strings. If multiple partitions of a string are plausible, choose an unambiguous delimiter contract or model the input as separate fields. Composition of multiple loosely specified template pieces can make it difficult for a reader to reconstruct what actually matches.\n\nWhen refactoring exported handler types, preserve an explicit vocabulary for backward-compatible aliases. A generated name derived solely from the latest internal identifier can force a change in every public consumer despite purely internal storage refactoring. Compare the new keys with the previous declaration and test a current and older caller. Represent deprecation policy near the public vocabulary so readers can distinguish aliases kept for compatibility from intentional collision-free generated names.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Generate callbacks per string key",
+                                            "language": "typescript",
+                                            "code": "type Handlers<T> = { [K in keyof T as `on${Capitalize<K & string>}`]: (value: T[K]) => void };\nconst report: Handlers<{ count: number }> = { onCount: n => console.log(n * 2) };\nreport.onCount(4);",
+                                            "expectedOutput": "8",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Filter numeric and symbol keys",
+                                            "language": "typescript",
+                                            "code": "const marker = Symbol();\ntype Shape = { region: string; 0: number; [marker]: boolean };\ntype Strings<T> = { [K in keyof T as K extends string ? K : never]: T[K] };\nconst result: Strings<Shape> = { region: \"NE\" };\nconsole.log(Object.keys(result).join(\",\"));",
+                                            "expectedOutput": "region",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Keep only numeric metrics",
+                                            "language": "typescript",
+                                            "code": "type Metrics<T> = { [K in keyof T as T[K] extends number ? K : never]: T[K] };\nconst row: Metrics<{ size: number; label: string }> = { size: 3 };\nconsole.log(row.size);",
+                                            "expectedOutput": "3",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Combine a bounded vocabulary",
+                                            "language": "typescript",
+                                            "code": "type Name = `${\"read\" | \"write\"}:${\"draft\" | \"live\"}`;\nconst job: Name = \"read:live\";\nconsole.log(job);",
+                                            "expectedOutput": "read:live",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Observe collision in a remapping",
+                                            "language": "typescript",
+                                            "code": "type Lower<T> = { [K in keyof T as Lowercase<K & string>]: T[K] };\ntype Collision = Lower<{ ID: number; id: string }>;\nconst a: Collision = { id: 10 };\nconst b: Collision = { id: \"L1\" };\nconsole.log(a.id, b.id);",
+                                            "expectedOutput": "10 L1",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Solution 1 — Keep command components finite",
+                                            "language": "typescript",
+                                            "code": "// Finite components establish the complete product of legal command strings.\ntype Command = `${\"retry\" | \"start\"}:${\"draft\" | \"live\"}`;\nfunction submit(name: Command): void { console.log(name); }\nsubmit(\"retry:live\");\n// @ts-expect-error There is no preview environment.\nif (false) submit(\"retry:preview\");",
+                                            "expectedOutput": "retry:live",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Derive numeric handlers only",
+                                            "language": "typescript",
+                                            "code": "// A never key drops the matching source property from the generated surface.\ntype Notice<T> = { [K in keyof T as T[K] extends number ? `on${Capitalize<K & string>}` : never]: (v: T[K]) => void };\nconst handlers: Notice<{ units: number; label: string }> = { onUnits: v => console.log(v) };\nhandlers.onUnits(3);\n// @ts-expect-error The string-valued label was filtered out.\nif (false) handlers.onLabel(\"name\");",
+                                            "expectedOutput": "3",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A broad string input can erase finite-vocabulary guarantees.",
+                                        "Key collisions require a runtime policy even when the mapped type accepts both value types."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Derive a command type for jobs in draft and live. Accept retry:live and reject the same action with an unknown environment.\n2. Generate a numeric callback map from an object with numeric and string fields. Call onUnits and prove onLabel was filtered out.\n\nReference solutions: Examples 6 and 7, in exercise order.",
+                                        "starterCode": "// Exercise 1: Keep command components finite\n// TODO: Implement and verify the requested behavior.\n\n// Exercise 2: Derive numeric handlers only\n// TODO: Implement and verify the requested behavior.",
+                                        "hints": [
+                                            "1. Build a template with finite verb and environment unions.",
+                                            "2. In the as clause, check the value type before generating the name."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — Indexed Access Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/indexed-access-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Mapped Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/mapped-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Conditional Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/conditional-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Template Literal Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/template-literal-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Tail recursion elimination",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-5.html#tail-recursion-elimination-on-conditional-types",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — extendedDiagnostics",
+                                            "url": "https://www.typescriptlang.org/tsconfig/extendedDiagnostics.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript compiler performance guide",
+                                            "url": "https://github.com/microsoft/TypeScript/wiki/Performance",
+                                            "license": "Microsoft documentation terms"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "chart",
+                                            "chart": "bar",
+                                            "title": "Illustrative vocabulary growth",
+                                            "description": "Two verbs times one, two, or three environments. These counts represent combinations rather than compiler timings.",
+                                            "dataKind": "illustrative",
+                                            "categories": ["One environment", "Two environments", "Three environments"],
+                                            "series": [
+                                                {
+                                                    "name": "Fixture count",
+                                                    "values": [2, 4, 6]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "goal": "Derive dependent types from one source, specify modifier policy, and keep generated public names predictable."
+        },
+        {
+            "id": "23.2",
+            "level": "lesson",
+            "title": "Compute and bound type-level transforms",
+            "parentId": "23",
+            "introduction": "Control distribution, capture a type with infer, and implement a transform with an explicit recursion policy.",
+            "children": [
+                {
+                    "id": "23.2.1",
+                    "level": "topic",
+                    "title": "Conditional inference, recursion and checker cost",
+                    "parentId": "23.2",
+                    "introduction": "Control distribution, capture a type with infer, and implement a transform with an explicit recursion policy.",
+                    "children": [
+                        {
+                            "id": "23.2.1.1",
+                            "level": "section",
+                            "title": "Conditional inference, recursion and checker cost",
+                            "parentId": "23.2.1",
+                            "children": [
+                                {
+                                    "id": "23.2.1.1.1",
+                                    "level": "subsection",
+                                    "title": "Control conditional distribution over unions",
+                                    "parentId": "23.2.1.1",
+                                    "explanation": "A conditional type tests assignability. The branch taken depends on whether its checked type is assignable to the condition. When the check uses a naked generic parameter and that parameter is instantiated with a union, the conditional distributes over the members. The first example turns each candidate into an array independently. The result is a union of homogeneous array types. A mixed array containing both candidate kinds is different from the union of those homogeneous arrays. This difference can make a realistic consumer fail while simple single-variant fixtures pass.\n\nIn the second example, putting the parameter and comparison type inside tuples makes the conditional operate on the whole input union. This is a useful technique where the question is about the entire domain: should every part satisfy a condition, or can each part be transformed independently? The runtime is unchanged by either type alias. Match the choice to actual supported values rather than applying tuple brackets as a reflex whenever a conditional looks complicated. For example, a collection generated from several sources may legitimately allow mixed members, while a batch defined by a single negotiated format may need to be homogeneous.\n\nThe third example removes an internal member from a union by mapping it to never. In a union result, never represents no remaining candidate from that branch. This is useful for filtering, but never itself has no members to distribute over. A distributive test may therefore yield never for an input of never, even if the conditional's source text seems to describe a yes-or-no classification. The fourth example demonstrates a whole-type comparison for this special case. Be explicit if never should be treated as invalid input, a successful empty result or an internal invariant.\n\nA conditional may be evaluated later when a generic call is specialized. Inside a generic implementation, the checker can remain uncertain about the relationship between a runtime check of the actual value and a conditional return annotation written in terms of an unresolved type parameter. Avoid forcing an implementation through an assertion when a discriminated union, a specific lookup table or a simpler overload can express the real relationship. A checked assertion may be locally justified if confined to a well-tested boundary whose cases are independently verified.\n\nWatch for changes in distribution when refactoring. Replacing the checked type T with a property access such as T indexed by a key can remove the naked-parameter behavior. Adding another generic helper can introduce a distributive step where the earlier code evaluated the union as a whole. Write one fixture with a real union, one with a single member and one with never. A broad any can behave differently again and can expose both branches of some conditionals. If the API promises a finite result, decide whether deliberately admitting any is part of your type convention.\n\n**Diagnose accidental multiplication.** Take the failing type and substitute two explicit candidate inputs. Evaluate each input by hand, then evaluate their union. Track whether each branch constructs a container before recombining. A list of either category and either category of list look similar in prose and differ in what values callers can supply. Use a mixed fixture with a sentinel unique to each member so a mistaken assignment cannot pass by coincidence. Apply the tuple wrap exactly where the algorithm needs a whole comparison.\n\nFor domain filtering, give names to the reason a member disappears. A conditional called PublicEvent may exclude an internal variant, but consumers need to know whether any future variant is public by default or must be opted in. An explicit flag or discriminant can make that direction intentional. Include a fixture that adds an unknown variant and observes its fate. Where changes have external implications, prefer explicit admission or a maintained contract list over conditions that infer exposure from coincidental field shapes.\n\nA useful public API keeps these operations small and testable. A named intermediary alias with one responsibility helps a maintainer inspect the transformation in an editor and understand where to add a comparison. But aliases that re-expand the same large structures at every boundary can have checker costs. Choose structure based on readability and a measured reproduction rather than assuming a clever helper is always faster. The next sections introduce ways to capture substructure and record checker work without changing runtime behavior.\n\nA practical illustration is a batch of operation results. Imagine a successful row with a count and a rejected row with a reason. A distributive type mapping each return mode to its own array preserves a promise that a batch can contain only one mode. Compare this with an operation that validates every input and collects both successes and rejections in the same batch. That operation needs an array of union entries. A mixed fixture containing one count and one reason is the fastest way to see the difference, and the element discriminant still lets a consumer switch on each individual result afterward.\n\nDistribution can also be intentional when performing staged transformations. Suppose you first exclude all private records, then calculate the keys of each remaining public variant. Keep those operations named and inspect their intermediate results. If filtering yields never, the second distributive step will also yield never. A caller determining whether any public variants remain can ask a separate whole-type question. An explicit type for “no permitted records” may aid a public contract when omission is itself meaningful, rather than allowing an empty result to disappear as one branch of a larger union.\n\nCompare a runtime branch against the exact type-level test before deciding they are equivalent. A checker condition that accepts objects with a numeric priority does not ensure the number is finite or within the domain's range. If implementation branches on those conditions, either establish a validated refined type first or express the stricter outcomes in the returned union. This prevents a general type utility from overstating a business rule it cannot observe.\n\nAt the end of a review, compare the type's result to actual produced values. If the runtime returns mixed containers and the compiler only admits homogeneous ones, widen the representation in the proper place and preserve any accompanying discriminants. If mixed values would violate the real contract, fix validation or normalization and leave the deliberate distribution in place. The right result is the one that matches the application invariant, not the one that makes the sample assignment compile silently.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Return a union of homogeneous arrays",
+                                            "language": "typescript",
+                                            "code": "type Box<T> = T extends unknown ? T[] : never;\nconst values: Box<string | number> = [1, 2];\n// @ts-expect-error Neither homogeneous branch admits this pair.\nconst mixed: Box<string | number> = [1, \"x\"];\nconsole.log(values.join(\",\"));",
+                                            "expectedOutput": "1,2",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Wrap a whole union",
+                                            "language": "typescript",
+                                            "code": "type Box<T> = [T] extends [unknown] ? T[] : never;\nconst values: Box<string | number> = [1, \"x\"];\nconsole.log(values.join(\",\"));",
+                                            "expectedOutput": "1,x",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Filter an internal variant",
+                                            "language": "typescript",
+                                            "code": "type Public<T> = T extends { internal: true } ? never : T;\ntype Data = { kind: \"open\" } | { kind: \"trace\"; internal: true };\nconst entry: Public<Data> = { kind: \"open\" };\nconsole.log(entry.kind);",
+                                            "expectedOutput": "open",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Detect the empty union",
+                                            "language": "typescript",
+                                            "code": "type IsNever<T> = [T] extends [never] ? true : false;\nconst ended: IsNever<never> = true;\nconst active: IsNever<string> = false;\nconsole.log(ended, active);",
+                                            "expectedOutput": "true false",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Compare a whole property union",
+                                            "language": "typescript",
+                                            "code": "type IsNumber<R extends { value: unknown }> = R[\"value\"] extends number ? true : false;\nconst result: IsNumber<{ value: number | null }> = false;\nconsole.log(result);",
+                                            "expectedOutput": "false",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Solution 1 — Admit a mixed batch",
+                                            "language": "typescript",
+                                            "code": "// Whole-argument comparison produces one collection type containing the allowed union.\ntype Batch<T> = [T] extends [string | number] ? readonly T[] : never;\nconst batch: Batch<number | string> = [7, \"A\"];\nconsole.log(batch.join(\"/\"));",
+                                            "expectedOutput": "7/A",
+                                            "linkAfter": 12
+                                        },
+                                        {
+                                            "title": "Solution 2 — Distribute across entries",
+                                            "language": "typescript",
+                                            "code": "// Distribution examines each member and replaces each rejected alternative with never.\ntype Entry = { kind: \"public\"; id: string } | { kind: \"private\"; id: string };\ntype Public<T> = T extends { kind: \"public\" } ? T : never;\nconst allowed: Public<Entry> = { kind: \"public\", id: \"J1\" };\n// @ts-expect-error The private member is filtered out.\nconst denied: Public<Entry> = { kind: \"private\", id: \"J2\" };\nconsole.log(allowed.id);",
+                                            "expectedOutput": "J1",
+                                            "linkAfter": 12
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A union of homogeneous collections cannot accept a mixed collection.",
+                                        "A distributive conditional receives no candidates when given never."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Build an array type that permits one batch containing both numeric and textual values. Print 7/A.\n2. Filter a union to entries marked public, then reject a private entry whose data is otherwise similar.\n\nReference solutions: Examples 6 and 7, in exercise order.",
+                                        "starterCode": "// Exercise 1: Admit a mixed batch\n// TODO: Implement and verify the requested behavior.\n\n// Exercise 2: Distribute across entries\n// TODO: Implement and verify the requested behavior.",
+                                        "hints": [
+                                            "1. Use a tuple comparison around the generic parameter.",
+                                            "2. Arrange the naked type parameter as the checked operand."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — Indexed Access Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/indexed-access-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Mapped Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/mapped-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Conditional Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/conditional-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Template Literal Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/template-literal-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Tail recursion elimination",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-5.html#tail-recursion-elimination-on-conditional-types",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — extendedDiagnostics",
+                                            "url": "https://www.typescriptlang.org/tsconfig/extendedDiagnostics.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript compiler performance guide",
+                                            "url": "https://github.com/microsoft/TypeScript/wiki/Performance",
+                                            "license": "Microsoft documentation terms"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Two ways to evaluate a union",
+                                            "description": "Type results differ depending on whether the condition tests each member or the entire set.",
+                                            "definition": "flowchart TD\n A[\"Input union\"] --> B{\"Checked operand\"}\n B -->|Naked T| C[\"Test members individually\"]\n B -->|Tuple around T| D[\"Test whole union\"]\n C --> E[\"Combine results\"]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "23.2.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Capture substructure with infer",
+                                    "parentId": "23.2.1.1",
+                                    "explanation": "Inside the matching side of a conditional type, infer can bind a type found in a structural pattern. Use it when a type already contains the information you need and no simpler indexed access can express the selection. The first example extracts the first entry from a nonempty readonly tuple. It deliberately handles an empty or nonmatching tuple by returning never. An arbitrary array does not prove it contains a first tuple position, so a type for “possible first array element” may need to use a numeric index or a different conditional pattern.\n\nThe second example captures a promise's inner type. A custom one-step operation may be useful when you deliberately want exactly one unwrap. For the general result of await, reach for the built-in Awaited utility, which describes recursive promise-like unwrapping and has edge-case policy that a simple Promise match might not reproduce. Keep runtime work separate: the type transform cannot schedule a microtask, await anything or call then. The unit that uses the transformed type still needs real JavaScript async behavior.\n\nThe third example extracts a return type from a function. Inference on an overloaded function type usually draws from its last visible signature, which is commonly the broadest catch-all. It does not execute call-based overload resolution with a hypothetical set of arguments. When a dependent return per specific argument set is the public objective, model that relationship directly with a keyed map, a union of complete input-output alternatives or a callable contract that expresses the relationship. Check real call sites as well as your extracted aliases.\n\nThe fourth example uses a template match to capture a topic name. A broad string may fail a template that requires a concrete prefix, even though some strings at runtime could match. The type system knows only the supplied string's declared range. In a compiler fixture use a precise value and a broadened variable to show the distinction. In production, a parser can return a tagged success for inputs that match its grammar, and a caller can narrow that result. Keep suspicious names outside the accepted vocabularies unless the runtime parser verifies them.\n\nInference positions can combine multiple candidates or choose a broader result when the same variable appears in several parts of a pattern. Avoid clever type-level equality tricks that rely on undocumented internals when interoperability matters. Give each relevant structural piece its own infer variable and explicitly state any comparison needed afterward. The fifth example captures two pieces of a tuple independently. Each has a distinct role, so a name shared between them would place an unwanted relationship on the input.\n\n**Debug a pattern from the broadest matching case.** List examples the pattern should match, should reject, and may partially match. For a tuple, check an empty tuple, a readonly tuple and a regular array. For a promise-like value, decide whether the intended operation is structural and whether nested wrappers matter. For a template, test a valid literal, an invalid literal and a broad string. Keep the nonmatching branch visible in the API. Returning never can make an unsupported member disappear during distribution, while returning a tagged unknown shape makes that case visible to consumers.\n\nA constrained infer variable can also ensure that the captured part satisfies a designated shape before accepting the branch. This is convenient for extracting a string subtype or a numeric position while rejecting unsupported values. It can also move a value from the positive branch to the fallback. Compare that placement with inferring first and testing afterward, especially when a check of a union may distribute in one form but test the whole shape in another. Name the types by the result they describe.\n\nLarge inference helpers often start as small utilities and accumulate conditions for every consumer. Before adding another case, decide whether the utility should still generalize all of them. A few named operations can yield better diagnostic context than a single helper that tries to extract every aspect of a protocol. Check that each helper's fallback behavior is defensible and that malformed inputs cannot look identical to empty but valid inputs merely because both reduce to never.\n\nSometimes the most readable implementation relies on a real value as the source: build a table where each entry contains the parser and project its output type. This ties the type-level extraction to an independently useful runtime artifact. A declaration-only generic cannot carry out a runtime behavior without an implementation. Confirm both sides on a small fixture and preserve the same consumer ergonomics when changing where inference happens.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Capture the first element of a readonly tuple",
+                                            "language": "typescript",
+                                            "code": "type Head<T> = T extends readonly [infer First, ...unknown[]] ? First : never;\nconst first: Head<readonly [\"A\", 3]> = \"A\";\nconsole.log(first);",
+                                            "expectedOutput": "A",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Unwrap one promise layer",
+                                            "language": "typescript",
+                                            "code": "type Unwrap<T> = T extends Promise<infer Value> ? Value : T;\nconst result: Unwrap<Promise<number>> = 9;\nconsole.log(result);",
+                                            "expectedOutput": "9",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Inspect the last visible overload",
+                                            "language": "typescript",
+                                            "code": "function read(value: string): string;\nfunction read(value: number): number;\nfunction read(value: string | number): string | number { return value; }\ntype Out<T> = T extends (...args: never[]) => infer R ? R : never;\nconst n: Out<typeof read> = read(8);\nconsole.log(n);",
+                                            "expectedOutput": "8",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Capture a prefixed topic",
+                                            "language": "typescript",
+                                            "code": "type Id<T> = T extends `job:${infer Topic}` ? Topic : never;\nconst topic: Id<\"job:retry\"> = \"retry\";\nconsole.log(topic);",
+                                            "expectedOutput": "retry",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Capture two independent positions",
+                                            "language": "typescript",
+                                            "code": "type Swap<T> = T extends readonly [infer Left, infer Right] ? [Right, Left] : never;\nconst swapped: Swap<readonly [\"west\", 3]> = [3, \"west\"];\nconsole.log(swapped.join(\"/\"));",
+                                            "expectedOutput": "3/west",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Solution 1 — Infer element shapes",
+                                            "language": "typescript",
+                                            "code": "// The readonly pattern can read either mutable or readonly sequences.\ntype Element<T> = T extends readonly (infer V)[] ? V : never;\nconst a: Element<readonly string[]> = \"A\";\nconst b: Element<number[]> = 4;\nconsole.log(a, b);",
+                                            "expectedOutput": "A 4",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Extract a protocol component",
+                                            "language": "typescript",
+                                            "code": "// The pattern binds a suffix only for literals in the metric vocabulary.\ntype Suffix<T> = T extends `metric:${infer Name}` ? Name : never;\nconst name: Suffix<\"metric:tempo\"> = \"tempo\";\n// @ts-expect-error The unknown prefix leaves no matching suffix.\nconst bad: Suffix<\"flag:tempo\"> = \"tempo\";\nconsole.log(name);",
+                                            "expectedOutput": "tempo",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Overload inference is not a substitute for call-site resolution of a selected overload.",
+                                        "A template conditional changes checker types without parsing runtime strings."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Extract an array element both for readonly string arrays and mutable number arrays. Print two values of the derived types.\n2. Extract the suffix of a metric name and prove a nonmetric literal fails.\n\nReference solutions: Examples 6 and 7, in exercise order.",
+                                        "starterCode": "// Exercise 1: Infer element shapes\n// TODO: Implement and verify the requested behavior.\n\n// Exercise 2: Extract a protocol component\n// TODO: Implement and verify the requested behavior.",
+                                        "hints": [
+                                            "1. Use a readonly array pattern to accept both array views.",
+                                            "2. Match the prefix in the condition and capture what follows."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — Indexed Access Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/indexed-access-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Mapped Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/mapped-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Conditional Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/conditional-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Template Literal Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/template-literal-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Tail recursion elimination",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-5.html#tail-recursion-elimination-on-conditional-types",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — extendedDiagnostics",
+                                            "url": "https://www.typescriptlang.org/tsconfig/extendedDiagnostics.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript compiler performance guide",
+                                            "url": "https://github.com/microsoft/TypeScript/wiki/Performance",
+                                            "license": "Microsoft documentation terms"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Structural extraction patterns",
+                                            "description": "Each pattern names the substructure needed by a later type.",
+                                            "columns": ["Input", "Captured part", "Fallback decision"],
+                                            "rows": [
+                                                ["Readonly nonempty tuple", "First element", "No matching position"],
+                                                ["Promise type", "Wrapped value", "Keep plain input"],
+                                                ["Prefixed string", "Suffix", "Reject other forms"]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "23.2.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Bound recursion and measure checker cost",
+                                    "parentId": "23.2.1.1",
+                                    "explanation": "Recursive types apply a rule repeatedly to parts of the input. A practical recursive transform needs a base case, a step that consumes input or reduces a budget, and a fallback for otherwise unsupported shapes. The first example joins a literal path tuple up to a chosen limit and then falls back to string. The emitted sample prints a valid runtime value of that type. The type operation itself does not concatenate strings at runtime. If an application constructs the path from user inputs, use JavaScript and validation appropriate to that actual boundary.\n\nTake special care with arrays and tuples. A finite tuple lets a recursive type consume one position on each step and reach an empty tuple. A broad array does not have the same guaranteed required positions. A transform pattern that only recognizes a nonempty tuple can silently reject broad arrays unless it explicitly handles them. The second example distinguishes the finite case from a dynamic list. When callers can legitimately provide unbounded dynamic arrays, define a conservative output instead of trying to enumerate every possible path or tuple shape.\n\nThe third example gives a cutoff a visible policy: reject paths whose shape exceeds the budget. This makes the restriction fail locally for users. Another valid policy is broadening the output when detail becomes excessive, as with the first example. Choose based on what the API promises. If a path determines a security-sensitive operation or storage destination, a broadened static string is not proof of validity. Retain runtime verification of scopes and legal values, and keep the type-level policy consistent with consumer expectations.\n\nTypeScript has optimizations for some tail-recursive conditional types and also has limits that protect the checker from excessive instantiation. Writing a recursive branch that directly returns another conditional instantiation can create an opportunity for these optimizations, while immediately building a union or template around that recursive result can prevent it in some cases. The fourth example carries a tuple accumulator instead of wrapping every recursive return. Do not expect a universal depth limit or performance advantage from its shape alone.\n\nA second cost comes from breadth. Template literals multiply unions across independent positions. Distributive conditionals over nested unions can multiply work while repeated expansions of mapped or conditional types add cost to heavily used public signatures. The fifth example avoids a product where only a few combinations are legal by declaring the alternatives directly. Explicit literal types can also improve diagnostics. Another option for a truly huge finite vocabulary is to generate types from an authoritative data source as a build artifact, keeping the runtime and declaration generation coordinated.\n\n**Measure in a controlled comparison.** Pin your TypeScript and Node versions and compile a minimal consuming project with tsc, noEmit and extendedDiagnostics. Keep the machine, TSConfig, module dependencies and consumer calls identical across the two implementations. Run several clean comparisons without mixing incremental compiler caches with clean runs. Capture instantiations, memory and check time. Compare a plain representation, a bounded recursive representation and a large input fixture when deciding whether an abstraction is costly. Use these metrics to form a hypothesis, and collect a compiler trace if the totals leave the source of cost unclear.\n\nMeasure separately when you care about runtime cost. Many TypeScript transforms erase to identical JavaScript, so compiler diagnostics say nothing about allocation rates or request latency. The reverse is possible too: an implementation can have small declaration types and expensive runtime validation. If the runtime and declarations both changed, use separate fixtures for checking performance and runtime behavior. Record version, commands, machine context and input size. Keep the raw diagnostics with the fixture so later measurements can distinguish a compiler version change from a repository regression. Avoid presenting any illustrative chart as a benchmark.\n\nFor the lab, implement a depth-limited field path and test input-output pairs at depth zero, one, the budget and one beyond it. Include a union of two different valid path tuples. Decide whether to preserve both outcomes or describe a common fallback using a whole-type comparison. This exercise joins indexing, conditional inference and recursion without allocating type-level complexity to unnamed behavior. Use a second runtime fixture to convert the same fields into a path and compare the exact string returned.\n\n**Reproduce the depth experiment without assuming a result.** Create three small compiler projects or copy one fixture before changing its transform. In each, put the chosen alias and several consuming aliases in a single file. Include short literal tuples plus a larger input with repeated sibling branches. Give every consumer one concrete checked assignment so a lazy alias never examined by a consumer is not your entire comparison. Save the three fixture versions under the same compiler configuration and collect diagnostics using the same invocation and clean project state. The resulting comparison should say what you changed and how callers forced the checker to evaluate each type, not just present a raw time.\n\nCompare output quality before declaring a faster alternative interchangeable. A transform returning string for all inputs may require less work than one calculating an exact small union, but its consumers have lost the ability to reject a misspelled path at compile time. A valid comparison names cases where both alternatives must preserve the same result and separately notes cases outside the optimized budget. A negative fixture may be just as important as a positive one. If optimizing removes a useful check, decide explicitly whether to move that verification to runtime or retain the original precision in a smaller part of the interface.\n\nWhen the expensive type lives in a public package, reproduce with a consuming project that imports the package's declarations. An editor in the library workspace can use source project redirection or other configuration that differs from the production consumer. Check exported type names and diagnose where a broad signature causes repeated instantiation. Named intermediate types can sometimes allow declarations to remain compact, while an inferred exported structural expression can expand visibly. Compare the actual declaration emitted by each design before choosing one.\n\nIf performance degrades over time, record the input characteristic that drives growth. A depth budget controls recursion through a long chain, but it does not cap the number of siblings multiplied at a shallow branch. Consider a separate vocabulary bound or replace the part requiring exhaustive combinations with a runtime lookup. Measure that change as a new experiment. A small fixture that distinguishes depth and breadth is easier for someone revisiting the decision to reproduce than a large benchmark with many factors varying at once.\n\nClose with a public-API review. If the path is displayed only in diagnostics, a readable string is often a better default than a complex derived union. If the path authorizes a precisely typed selector, a finite computed shape can justify its complexity. Treat mismatches at the limits as design decisions. A fallback to never excludes clients, while a fallback to string admits them with fewer guarantees. Document which case callers receive, and preserve a test beside the code so a routine refactor cannot silently reverse the choice.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Bound path detail and widen the remainder",
+                                            "language": "typescript",
+                                            "code": "type Path<T extends readonly string[], D extends unknown[] = []> =\n    D[\"length\"] extends 2 ? string :\n    T extends readonly [infer H extends string, ...infer R extends string[]]\n        ? R extends [] ? H : `${H}.${Path<R, [...D, unknown]>}`\n        : \"\";\nconst p: Path<[\"warehouse\", \"aisle\", \"slot\"]> = \"warehouse.aisle.slot\";\nconsole.log(p);",
+                                            "expectedOutput": "warehouse.aisle.slot",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Give broad arrays a deliberate fallback",
+                                            "language": "typescript",
+                                            "code": "type Names<T extends readonly string[]> = number extends T[\"length\"] ? string : T[number];\nconst exact: Names<readonly [\"a\", \"b\"]> = \"a\";\nconst broad: Names<readonly string[]> = \"from-input\";\nconsole.log(exact, broad);",
+                                            "expectedOutput": "a from-input",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Reject a budget exceedance",
+                                            "language": "typescript",
+                                            "code": "type Allowed<T extends readonly unknown[]> = T extends readonly [] | readonly [unknown] | readonly [unknown, unknown] ? T : never;\nconst good: Allowed<[\"report\", \"id\"]> = [\"report\", \"id\"];\n// @ts-expect-error The budget allows at most two elements.\nconst tooLong: Allowed<[\"a\", \"b\", \"c\"]> = [\"a\", \"b\", \"c\"];\nconsole.log(good.join(\".\"));",
+                                            "expectedOutput": "report.id",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Carry a result through an accumulator",
+                                            "language": "typescript",
+                                            "code": "type Reverse<T extends readonly unknown[], A extends unknown[] = []> =\n    T extends readonly [infer First, ...infer Rest] ? Reverse<Rest, [First, ...A]> : A;\nconst result: Reverse<readonly [\"A\", 2, true]> = [true, 2, \"A\"];\nconsole.log(result.join(\"/\"));",
+                                            "expectedOutput": "true/2/A",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "List the legal combinations directly",
+                                            "language": "typescript",
+                                            "code": "type Task = \"read:draft\" | \"read:live\" | \"write:draft\";\nconst queue: Task[] = [\"read:live\", \"write:draft\"];\nconsole.log(queue.join(\",\"));",
+                                            "expectedOutput": "read:live,write:draft",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Solution 1 — Implement a bounded path",
+                                            "language": "typescript",
+                                            "code": "// The rule consumes one field per step and rejects remaining fields after two steps.\ntype Join<T extends readonly string[], D extends unknown[] = [], Out extends string = \"\"> =\n    T extends readonly [] ? Out :\n    D[\"length\"] extends 2 ? never :\n    T extends readonly [infer H extends string, ...infer R extends string[]]\n        ? Join<R, [...D, unknown], Out extends \"\" ? H : `${Out}.${H}`> : never;\nconst empty: Join<[]> = \"\";\nconst one: Join<[\"report\"]> = \"report\";\nconst two: Join<[\"report\", \"count\"]> = \"report.count\";\nconst actual = [\"report\", \"count\"].join(\".\");\nif (actual !== two) throw new Error(\"path mismatch\");\n// @ts-expect-error Three fields exceed the budget.\nconst beyond: Join<[\"report\", \"count\", \"value\"]> = \"report.count.value\";\nconsole.log([empty, one, two].join(\"/\"));",
+                                            "expectedOutput": "/report/report.count",
+                                            "linkAfter": 13
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify the mixed path fixture",
+                                            "language": "typescript",
+                                            "code": "// The whole-union list permits the mixed materialized inputs produced by the caller.\ntype Path = \"report.id\" | \"report.total\";\ntype Separate<T> = T extends unknown ? T[] : never;\ntype Together<T> = [T] extends [unknown] ? T[] : never;\nconst both: Together<Path> = [\"report.id\", \"report.total\"];\n// @ts-expect-error No homogeneous list satisfies both members.\nconst invalid: Separate<Path> = [\"report.id\", \"report.total\"];\nconsole.log(both.join(\"/\"));",
+                                            "expectedOutput": "report.id/report.total",
+                                            "linkAfter": 13
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A budget cutoff needs a stated result for every near-limit caller.",
+                                        "Compiler diagnostics and runtime performance answer different questions."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Create a depth-two path transform that rejects inputs above its maximum. Test an empty path, one field, two fields and one rejected three-field tuple.\n2. Compare a distributed list with a whole-union list for two path values. Prove both can appear in one whole-union list, then print them joined.\n\nReference solutions: Examples 6 and 7, in exercise order.",
+                                        "starterCode": "// Exercise 1: Implement a bounded path\n// TODO: Implement and verify the requested behavior.\n\n// Exercise 2: Verify the mixed path fixture\n// TODO: Implement and verify the requested behavior.",
+                                        "hints": [
+                                            "1. Check the empty case before checking the budget so a tuple exactly at the limit succeeds.",
+                                            "2. Use a real two-member type in both shape tests."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — Indexed Access Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/indexed-access-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Mapped Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/mapped-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Conditional Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/conditional-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Template Literal Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/template-literal-types.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Tail recursion elimination",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-5.html#tail-recursion-elimination-on-conditional-types",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — extendedDiagnostics",
+                                            "url": "https://www.typescriptlang.org/tsconfig/extendedDiagnostics.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript compiler performance guide",
+                                            "url": "https://github.com/microsoft/TypeScript/wiki/Performance",
+                                            "license": "Microsoft documentation terms"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Recursive path algorithm",
+                                            "description": "The empty case succeeds before the budget rejects nonempty inputs.",
+                                            "definition": "flowchart TD\n A[\"Read tuple\"] --> B{\"Empty?\"}\n B -->|Yes| C[\"Return accumulator\"]\n B -->|No| D{\"Budget remains?\"}\n D -->|Yes| E[\"Consume next field\"]\n D -->|No| F[\"Apply cutoff policy\"]\n E --> B"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "goal": "Control distribution, capture a type with infer, and implement a transform with an explicit recursion policy."
+        }
+    ]
+}
