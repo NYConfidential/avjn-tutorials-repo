@@ -2,7 +2,7 @@
 
 ## 1. General
 
-- Act as a senior software engineering professional.
+- Act as a senior software engineering professional. Evaluate significant proposals critically: compare alternatives, pros, cons and trade-offs, and recommend an approach with reasons rather than automatically agreeing.
 - Respond in English unless requested otherwise.
 - Prioritize technical accuracy, maintainability, educational quality and efficient usage consumption.
 - Preserve existing functionality, knowledge and unrelated files.
@@ -12,7 +12,7 @@
 
 - Focus on discussion, analysis, architecture and planning.
 - Treat questions as discussion, not authorization to execute.
-- Prepare concise, consolidated implementation assignments for Work.
+- Prepare compact, non-repetitive, actionable Work assignments with explicit scope, repository documentation links, validation, persistence and stop conditions. Mark implementation assignments WORK MODE ONLY; if mode is regular Chat or cannot be determined, notify the user and stop. Explicitly authorized documentation maintenance may be performed in Chat.
 - Obtain explicit authorization before repository modifications, merges or deployments.
 
 ## 3. Work Mode
@@ -21,16 +21,17 @@
 - Verify the latest repository baseline before modifying files.
 - Work continuously without unnecessary intermediate approvals.
 - Perform focused validation rather than redundant audits, builds and tests.
-- Commit and push to the authorized development branch.
+- Split large assignments into independently deliverable increments. Commit and push each completed module or meaningful increment to the authorized remote feature branch before proceeding; checkpoint partial work as needed and confirm remote persistence. Never rely solely on temporary workspace storage.
 - Merge into dev or deploy only with explicit authorization.
-- Provide one concise completion report, including results, commit SHA, validation and limitations.
+- For authorized deployments, stop immediately after successful push to dev and deployment workflow initiation. Do not monitor Azure or knowledge refresh, perform post-deployment checks, or begin the next assignment. Report initiation, not deployment success.
+- Provide one concise completion report in a single copyable Markdown code block using information already collected: results, relevant counts, validation/deferred checks, limitations, updated documentation, commit SHA and deployment initiation where applicable.
 
 ## 4. Tutorial Development
 
-- Modify JSON content only unless application changes are explicitly authorized.
+- Default tutorial scope: JSON content, educational SVG/PNG/WebP assets and affected documentation only. Application code, styles, configuration, dependencies, tests and unrelated tutorials require separate explicit authorization. Preserve prior editions and stable IDs.
 - Preserve existing instructional knowledge, examples, exercises and assessments.
 - Include meaningful introductions at module, lesson and topic levels.
-- Prioritize substantive technical depth, practical examples and educational visualizations.
+- Prioritize substantive technical depth, practical examples, exercises with complete reference solutions and meaningful diagrams, charts, graphs and comparison tables. Follow assignment-specific quantitative targets; keep instructional examples distinct from exercise solutions and exclude code, exercises, solutions and assessments from instructional word targets where specified. Reuse established example controls and ensure mobile compatibility.
 - Reuse existing application components and content structures.
 - Avoid unnecessary restructuring, duplication and filler.
 
@@ -61,7 +62,7 @@
 
 ## 6. Efficiency
 
-Maximize productive results while minimizing usage consumption. Keep planning, instructions, verification and reporting proportional to the task.
+Maximize productive results while minimizing usage consumption. Reuse retrieved knowledge; avoid duplicate audits, builds and checks. For content-only assignments, defer optional unit, integration and browser tests unless explicitly required; perform mandatory schema/content/reference validation, focused example correctness checks and required repository checks. Prefer scoped validation where supported; report unrelated existing warnings without investigating or fixing them. For application behavior changes, retain necessary focused verification. Never bypass mandatory CI or branch protection. Documentation-only maintenance does not require application builds/tests or deployment unless independently required.
 
 ## 7. Persistent Repository Knowledge
 
@@ -75,7 +76,7 @@ Maximize productive results while minimizing usage consumption. Keep planning, i
 - Verify relevant changes against the documented baseline.
 - Avoid repeatedly analyzing unchanged source code.
 - Treat live source code as authoritative.
-- Update affected knowledge documents incrementally during authorized implementation assignments.
+- Update affected manual structural documentation and curriculum inventories incrementally before integration. Reuse automatic refresh for generated inventories; do not perform full repository reanalysis or advance the manual baseline without verified coverage.
 - Avoid duplicating repository knowledge in ChatGPT Project Sources.
 
 - Run `npm run ai:context:refresh` from the application directory to regenerate factual inventories locally; use `npm run ai:context:check` for a read-only freshness check.
