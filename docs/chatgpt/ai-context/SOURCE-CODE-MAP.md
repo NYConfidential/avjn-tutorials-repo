@@ -9,6 +9,7 @@ Source baseline: see [INDEX.md](INDEX.md). Paths below are relative to repositor
 | State and storage | `avjn-tutorials/src/app/store.ts`, `storage.ts`, `hooks.ts` |
 | Source selection and loading | `avjn-tutorials/src/app/content.ts`, `data/source.ts`, `data/chosen.ts`, `data/fromApi.ts`, `data/api.ts` (data paths relative to src/app) |
 | Reader presentation | `avjn-tutorials/src/features/lessons/`, `content/`, `curriculum/`, `outline/`, `layout/` (feature siblings) |
+| Example presentation | `avjn-tutorials/src/app/tutorials.json` (`exampleJumps`), `src/app/tutorials.ts`, `src/features/lessons/SubsectionView.tsx` (frontend-relative paths after registry) |
 | Reader behavior | `avjn-tutorials/src/features/navigation/`, `search/`, `bookmark/`, `progress/`, `refs/`, `narration/` |
 | Assessments | `avjn-tutorials/src/features/assessments/`, `quiz/`, `src/types/assessment.ts` (under frontend) |
 | Shared UI | `avjn-tutorials/src/components/`, `src/forms.css`, `src/app/screen.ts` |
@@ -21,8 +22,9 @@ Source baseline: see [INDEX.md](INDEX.md). Paths below are relative to repositor
 | Database | `database/AvjnTutorials.sqlproj`, `content/`, `reader/`, `sync/Sync.cs`, `export/Export.cs`, `migrate/Migrate.cs` (database-relative) |
 | Azure Functions | `api/src/functions/{negotiate,sync,themes,usage}.js`, `api/notify.js` |
 | Deployment | `.github/workflows/{deploy,api,database,sync}.yml` |
+| AI knowledge refresh | `.github/workflows/ai-context.yml`, `docs/chatgpt/scripts/refresh-context.mjs`, `docs/chatgpt/ai-context/` |
 
-This is a navigation map, not a complete component inventory. Inspect the affected directory before assuming a new component is required.
+Example activation and refresh workflow entry points reviewed at `41a0dd78555a61fdbdcb3ca95a083f7128fbc6b1`; other entries retain their existing review baseline. This is a navigation map, not a complete component inventory. Inspect the affected directory before assuming a new component is required.
 
 <!-- BEGIN GENERATED AI CONTEXT -->
 ## Generated frontend directory inventory
