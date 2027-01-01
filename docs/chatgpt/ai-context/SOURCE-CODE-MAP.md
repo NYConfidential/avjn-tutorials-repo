@@ -50,7 +50,7 @@ Counts exclude colocated test/spec files. Each directory is grouped at its liste
 | `avjn-tutorials/src/features/narration/` | 5 |
 | `avjn-tutorials/src/features/navigation/` | 5 |
 | `avjn-tutorials/src/features/options/` | 34 |
-| `avjn-tutorials/src/features/outline/` | 5 |
+| `avjn-tutorials/src/features/outline/` | 6 |
 | `avjn-tutorials/src/features/practices/` | 5 |
 | `avjn-tutorials/src/features/progress/` | 2 |
 | `avjn-tutorials/src/features/quiz/` | 2 |
