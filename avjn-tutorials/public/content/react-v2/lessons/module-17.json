@@ -1,0 +1,603 @@
+{
+    "id": "17",
+    "level": "module",
+    "title": "TypeScript Execution Model and Toolchain",
+    "parentId": null,
+    "introduction": "Start the independent TypeScript track here. Build a small Node program, separate checking from execution, inspect compiler output, and use a reproducible process to investigate toolchain failures.",
+    "children": [
+        {
+            "id": "17.1",
+            "level": "lesson",
+            "title": "From TypeScript Source to Runtime",
+            "parentId": "17",
+            "introduction": "Distinguish the checker, compiler output and execution. Reproduce a static contract failure and a failure caused by a concrete runtime value.",
+            "children": [
+                {
+                    "id": "17.1.1",
+                    "level": "topic",
+                    "title": "Checking, Emission and Execution",
+                    "parentId": "17.1",
+                    "introduction": "Follow one small program through static analysis, JavaScript emission and the runtime. Decide where each fault can be detected.",
+                    "children": [
+                        {
+                            "id": "17.1.1.1",
+                            "level": "section",
+                            "title": "Checker, artifacts and runtime evidence",
+                            "parentId": "17.1.1",
+                            "children": [
+                                {
+                                    "id": "17.1.1.1.1",
+                                    "level": "subsection",
+                                    "title": "What a successful type check proves",
+                                    "parentId": "17.1.1.1",
+                                    "explanation": "A TypeScript program passes through two systems with different responsibilities. The checker reads source and declarations, builds an understanding of each expression, and verifies that operations agree with the types visible to that program. The JavaScript engine executes statements using the actual values in memory. A diagnostic can prevent a release when the build obeys it. A guard can keep that same release from crashing when a customer sends an invalid record.\n\nImagine a command that prints a partner's shipping zone. An interface names the required property and enables the checker to detect a misspelled property in a local object literal. The response body still comes from a different process. A type assertion on the result of JSON parsing makes the downstream code look consistent with the interface even if the body contains a number for the zone. At execution time the call to a string method reads a number and throws. This failure is a disagreement between the input and the program's assumption.\n\nThe first example runs a parser that receives a string. The explicitly typed assignment to unknown matters because the built-in JSON parse declaration permits any. The success path reads the candidate property only after establishing that the outer value is an object, that it exists, and that the property is a string. The thrown diagnostic distinguishes an invalid shape from an invalid JSON document by occurring after parsing. In an application that catches errors, preserve the origin of each failure.\n\nThe second example reproduces the misplaced trust in a cast. Its catch block prints a stable label. Full engine error text may differ by runtime version. Keep reproducible exercises focused on the exception class or a domain-specific error code. A program that compiles and prints the label is stronger evidence than a diagram claiming that unchecked input fails. The third example moves normalization into a boundary function and demonstrates that the rest of the program can rely on a closed result union.\n\n**Separate the trust boundary from ordinary operations.** Local business functions can accept a validated zone as a string and perform string operations without duplicating the parser. A known object flowing from a typed constructor can retain a precise type as long as JavaScript aliases, assertions, or unrelated code do not invalidate its assumptions. Keep ownership of payload conversion clear so reviewers can see who checked a value and which paths are still dealing with untrusted input.\n\nConsider the guarantees at three layers of an order importer. The checker can detect a consumer using a field deleted from the declared order type. The parser can reject a missing field or a value of the wrong primitive kind in a particular record. A domain rule can require that an order amount be nonnegative. Choosing the correct layer determines how cheaply a defect is detected and what diagnostic the operator receives. Some domain distinctions can also be modeled statically after validation, which reduces the number of downstream call sites that must defend the invariant individually.\n\n**Triage a claim with a small fixture.**\n1. Pin the source and compiler configuration used to reproduce it.\n2. Run the checker on one valid fixture and a deliberate static mistake.\n3. Send structurally invalid runtime data via a genuine boundary such as text input.\n4. Record the error stage and verify that the valid specimen still succeeds.\n\nA useful review technique is to draw a line through each place where data arrives from outside the process. For each line, identify the bytes or JavaScript value received, the decoder used, and the validated value exported to trusted code. If the only evidence on that line is a type annotation, add an example that enters through the external path and exercises a field the type alone would assume. Reviewers can use this exercise to distinguish a missing validation step from a mismatch between the producer and consumer contracts.\n\nFor legacy JavaScript dependencies, a declaration can make the checker enforce your assumptions about a function's signature while the real package supplies different behavior. Use a fixture that crosses the dependency boundary and record which package version was loaded. The declaration is a source of information for tooling, while a runtime reproduction supplies evidence about the installed implementation. This same distinction applies to generated client code and to runtime values arriving after a producer deploys a schema change.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Narrow a JSON property",
+                                            "language": "typescript",
+                                            "code": "const value: unknown = JSON.parse('{\"zone\":\"east\"}');\nif (typeof value === \"object\" && value !== null && \"zone\" in value && typeof value.zone === \"string\") {\n    console.log(value.zone.toUpperCase());\n}",
+                                            "expectedOutput": "EAST",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Catch a failure after an assertion",
+                                            "language": "typescript",
+                                            "code": "interface Partner { zone: string }\nconst value = JSON.parse('{\"zone\":12}') as Partner;\ntry {\n    console.log(value.zone.toUpperCase());\n} catch (error) {\n    console.log(error instanceof TypeError ? \"invalid operation\" : \"unexpected error\");\n}",
+                                            "expectedOutput": "invalid operation",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Return a validated result",
+                                            "language": "typescript",
+                                            "code": "type ZoneResult = { ok: true; zone: string } | { ok: false; problem: \"invalid-zone\" };\nfunction readZone(value: unknown): ZoneResult {\n    if (typeof value === \"string\" && value.trim() !== \"\") {\n        return { ok: true, zone: value.trim().toLowerCase() };\n    }\n    return { ok: false, problem: \"invalid-zone\" };\n}\nconst result = readZone(\" West \");\nconsole.log(result.ok ? result.zone : result.problem);",
+                                            "expectedOutput": "west",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Solution 1 — Decode retry limits",
+                                            "language": "typescript",
+                                            "code": "// Preserve zero as a valid number and reject the quoted number without coercion.\nfunction retryLimit(raw: unknown): number | undefined {\n    if (typeof raw === \"number\" && Number.isSafeInteger(raw) && raw >= 0) {\n        return raw;\n    }\n    return undefined;\n}\nfor (const input of [\"0\", \"3.5\", '\"3\"']) {\n    const value: unknown = JSON.parse(input);\n    console.log(retryLimit(value) ?? \"invalid\");\n}",
+                                            "expectedOutput": "0\ninvalid\ninvalid",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Classify input failures",
+                                            "language": "typescript",
+                                            "code": "// An isolated parse catch prevents validation errors from being misreported as syntax errors.\nfunction readName(text: string): string {\n    let value: unknown;\n    try {\n        value = JSON.parse(text);\n    } catch {\n        return \"malformed\";\n    }\n    if (typeof value !== \"string\" || value.trim() === \"\") return \"invalid-name\";\n    return value.trim();\n}\nfor (const text of [\"{\", \"null\", '\" archive \"']) console.log(readName(text));",
+                                            "expectedOutput": "malformed\ninvalid-name\narchive",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A cast from a JSON result to a domain interface can hide an invalid field. Validate the field before exporting it.",
+                                        "A passed check says which program the compiler analyzed. The command and selected configuration establish which files were in that program."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Write a decoder that accepts a nonnegative safe-integer retry limit. Run it with JSON inputs 0, 3.5 and a quoted 3. Print the accepted value or invalid.\n2. Classify malformed JSON, a wrong JSON value type, and an accepted job name. Return a stable code from each failure path.",
+                                        "starterCode": "// Exercise 1\nfunction retryLimit(raw: unknown): number | undefined { /* implement */ }\n\n// Exercise 2\nfunction readName(text: string) { /* implement */ }",
+                                        "hints": [
+                                            "1. A typeof guard lets the checker narrow unknown. Number.isSafeInteger checks precision as well as integral shape.",
+                                            "2. Catch JSON.parse around parsing alone. Put the type guard after that catch."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript Handbook — The Basics",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/basic-types.html",
+                                            "license": "CC BY 3.0"
+                                        },
+                                        {
+                                            "name": "TypeScript Handbook — Everyday Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html",
+                                            "license": "CC BY 3.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Evidence by stage",
+                                            "description": "The same input can be checked by the type checker and rejected at runtime.",
+                                            "columns": ["Stage", "Evidence", "Example defect"],
+                                            "rows": [
+                                                ["Type check", "Diagnostic against visible types", "Missing declared field"],
+                                                [
+                                                    "Decode",
+                                                    "Decision about one concrete value",
+                                                    "Number received for a string field"
+                                                ],
+                                                ["Domain rule", "Decision about allowed meaning", "Empty reference"]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "17.1.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Read the JavaScript that will execute",
+                                    "parentId": "17.1.1.1",
+                                    "explanation": "A source file can contain declarations that describe a program and statements that execute. An interface, a type alias, a type-only import and most explicit annotations disappear in emitted JavaScript. An ordinary function, object literal or class supplies values and operations that remain. Inspect the output to confirm which form you wrote. This step is useful when an import becomes missing after deployment or when a teammate expects a type name to be available to JavaScript reflection.\n\nThe first example places an interface and a function side by side. The interface defines the surface the function expects. The emitted function can continue to use destructuring because the selected target supports it. The spread and arithmetic follow JavaScript semantics, including the value observed by a getter if the object uses one. TypeScript's type declaration cannot promise that a JavaScript getter is pure. Inspect the emitted JavaScript and invoke the program with Node to connect both halves of that claim.\n\nSome TypeScript features ask an emitter to generate executable JavaScript. An ordinary numeric enum is a useful inspection target because its emitted value has forward name-to-value mappings and reverse numeric mappings. The second example reads both directions. A literal union produces no equivalent lookup object. To retain runtime choices alongside a literal union, write an object or tuple with real values and derive a type from that value. The third example uses a readonly tuple view at compile time and demonstrates a membership check against the actual array.\n\n**Observe the output under a named configuration.** In the clean project described later in this chapter, save one snippet as src/main.ts. Run npm run build, open dist/main.js, and use the entry script to execute that exact path. Keep the enum specimen separate from a native type-stripping invocation. A compiler that transforms TypeScript can generate the enum object, whereas Node's lightweight type-stripping mode rejects syntax it cannot erase when run without a transform option.\n\nCompare target and library configuration as separate choices. Target affects which JavaScript syntax the compiler can preserve or needs to lower. Library definitions influence the built-in APIs TypeScript recognizes at check time. The result can type-check against declarations for an API unavailable in the deployment host. Demonstrate compatibility with the supported runtime or supply an explicit implementation where required. The project's runtime version belongs in the incident report with the chosen target and library settings.\n\nThere are metadata files with distinct consumers. A source map relates generated locations to source for debugging. A declaration file carries a TypeScript contract for a separate compile. A JavaScript module carries actual code for an engine. Shipping a declaration file without the JavaScript referenced from a package entry can give an editor a complete picture and still cause a module-loading failure for users. A producer checking package output should inspect the artifacts consumed by each stage.\n\nWhen reviewing migrations from JavaScript, look at whether the diff adds executable defaults or only type information. A generic signature alone leaves runtime behavior stable, but adding a default or normalizing an object changes behavior. Separate these edits conceptually so a regression points to a smaller cause. Diff emission under the same configuration before attributing the change to annotations. Compiler upgrades, a new target, and changing module mode can each produce output differences independently of the source annotation.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Inspect an erased interface",
+                                            "language": "typescript",
+                                            "code": "interface Shipment { pieces: number }\nfunction summary({ pieces }: Shipment): string {\n    return `${pieces} pieces`;\n}\nconsole.log(summary({ pieces: 3 }));",
+                                            "expectedOutput": "3 pieces",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Inspect the generated enum object",
+                                            "language": "typescript",
+                                            "code": "enum Priority { Standard = 1, Rush = 2 }\nconsole.log(Priority.Rush);\nconsole.log(Priority[2]);",
+                                            "expectedOutput": "2\nRush",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Derive a type from runtime choices",
+                                            "language": "typescript",
+                                            "code": "const modes = [\"plan\", \"ship\"] as const;\ntype Mode = (typeof modes)[number];\nfunction isMode(value: unknown): value is Mode {\n    return modes.some((mode) => mode === value);\n}\nconsole.log(isMode(\"ship\"), isMode(\"refund\"));",
+                                            "expectedOutput": "true false",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Solution 1 — Validate an action from a value list",
+                                            "language": "typescript",
+                                            "code": "// Use the runtime tuple to compare candidates and the derived union to publish the checked type.\nconst actions = [\"ingest\", \"archive\"] as const;\ntype Action = (typeof actions)[number];\nfunction isAction(value: unknown): value is Action {\n    return actions.some((action) => action === value);\n}\nconsole.log(isAction(\"archive\"), isAction(\"Archive\"));",
+                                            "expectedOutput": "true false",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Solution 2 — Inspect surviving result tags",
+                                            "language": "typescript",
+                                            "code": "// The returned value carries a concrete tag that downstream JavaScript can branch on.\ntype QuantityResult = { ok: true; units: number } | { ok: false };\nfunction quantity(input: unknown): QuantityResult {\n    return typeof input === \"number\" && Number.isInteger(input) && input > 0\n        ? { ok: true, units: input }\n        : { ok: false };\n}\nfor (const input of [2, 0]) {\n    const result = quantity(input);\n    console.log(result.ok ? result.units : \"bad quantity\");\n}",
+                                            "expectedOutput": "2\nbad quantity",
+                                            "linkAfter": 7
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Type-only markers have no runtime identity. A name needed for reflection or input checking must refer to a value.",
+                                        "Downlevel syntax transformation and runtime API availability are different compatibility questions. Check the intended host."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Express two job actions as literals and expose a stable runtime predicate. Demonstrate one accepted action and a close miss.\n2. Create a parse result type with an explicit success property and a value on the successful path. Call a function using plain runtime input and inspect which names survive JavaScript emission.",
+                                        "starterCode": "// Exercise 1\nconst actions = /* choose values */;\n\n// Exercise 2\ntype QuantityResult = /* define the cases */;",
+                                        "hints": [
+                                            "1. Define the set once as a tuple. Use an indexed access type to derive the union.",
+                                            "2. The result type is erased. Each returned object still carries its literal discriminator."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript Handbook — The Basics",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/basic-types.html",
+                                            "license": "CC BY 3.0"
+                                        },
+                                        {
+                                            "name": "TypeScript TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 3.0"
+                                        },
+                                        {
+                                            "name": "Node.js — TypeScript",
+                                            "url": "https://nodejs.org/api/typescript.html",
+                                            "license": "CC BY 3.0 US"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Source forms and output",
+                                            "description": "The emitter erases static-only forms and writes or preserves runtime forms.",
+                                            "definition": "flowchart TD\n    Source[\"TypeScript source\"] --> Checker[\"Static analysis\"]\n    Source --> Emit[\"Compiler emit\"]\n    Emit --> JS[\"JavaScript artifact\"]\n    JS --> Host[\"JavaScript host\"]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "17.1.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Choose a check, emit, and run pipeline",
+                                    "parentId": "17.1.1.1",
+                                    "explanation": "A check-only command is useful when a bundler or a compatible runtime owns JavaScript generation or execution. For a simple Node command, letting tsc produce JavaScript is an easy way to see the exact contract between source and runtime. For a browser entry, a bundler can process the module graph, rewrite asset imports and generate output for a selected browser baseline. In both setups keep a separate observable checker result so the pipeline does not mistake successful transformation for static correctness.\n\nThere are two particularly useful options for this distinction. **noEmit** makes the compiler write no JavaScript, maps or declarations. **noEmitOnError** allows emit when analysis succeeds and suppresses new outputs when errors are reported. It does not remove an older dist directory. If an earlier invocation succeeded, running a stale entry file after a failed build could produce valid-looking output from the previous revision. A clean build directory and an entry command conditional on build success remove this ambiguity.\n\nStart with the two snippets that return typed labels. In a checked build the snippets compile while the deliberately incompatible call in the second example must be accounted for by its expected-error directive. That directive is appropriate in a teaching fixture that also wants to demonstrate an observable runtime outcome. Removing the directive turns it into an ordinary diagnostic. Changing the call to an accepted argument while leaving the directive in place causes a different diagnostic because the suppressed error disappeared. Confirm that behavior before relying on negative type examples as evidence.\n\nThe third snippet has a valid signature and still chooses to throw on an invalid quantity. A check-only command can catch a consumer accidentally passing a string, and running independently can expose a negative quantity introduced by runtime state. Try each failure in isolation. If the compiler never reports an error for the runtime failure, that is expected. The runtime policy completes the coverage of the contract announced by the signature.\n\n**Choose an execution path deliberately.**\n- For compiled Node output, run the checker or build first, then execute the emitted entry with the same Node version used for acceptance.\n- For plain Node native TypeScript, use syntax accepted by its type stripping, use explicit extension rules for that mode, and keep a separate TypeScript check. Node does not read tsconfig to perform those transformations or honor path mappings.\n- For a browser install, connect browser-compatible output to an HTML entry and let a local HTTP server load ESM resources. Browser capabilities and module URL resolution determine what runs there.\n\nA native TypeScript process can be convenient for internal tools. Source that needs an emitter's TypeScript transformations or a bundler's import handling benefits from a compiled path with its own verification. Document the supported path rather than leaving team members to infer commands from a green editor. This also matters for small automation jobs. If a team runs one script via native stripping and another from dist, putting both behind a named script makes their separate runtime assumptions visible.\n\nFor a build gate, capture the actual command exit status through the pipeline runner. A logging wrapper that ignores the status can falsely report a successful build. When diagnosing a discrepancy between IDE and CI, compare TypeScript versions and print the config and files actually selected. Read that evidence before changing strictness or adding a type assertion. A difference in selected project often explains why two tools reported different diagnostics on identical source.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Run checked arithmetic",
+                                            "language": "typescript",
+                                            "code": "function describe(units: number): string {\n    return `units=${units + 1}`;\n}\nconsole.log(describe(4));",
+                                            "expectedOutput": "units=5",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Observe an intentionally unchecked call",
+                                            "language": "typescript",
+                                            "code": "function describe(units: number): string {\n    return `units=${units + 1}`;\n}\n// @ts-expect-error Demonstration: a call using the wrong primitive reaches JavaScript.\nconsole.log(describe(\"4\"));",
+                                            "expectedOutput": "units=41",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Check a domain constraint during execution",
+                                            "language": "typescript",
+                                            "code": "function reserve(units: number): string {\n    if (!Number.isInteger(units) || units <= 0) throw new RangeError(\"invalid quantity\");\n    return `reserved=${units}`;\n}\nfor (const units of [1, 0]) {\n    try { console.log(reserve(units)); }\n    catch (error) { if (error instanceof RangeError) console.log(error.message); else throw error; }\n}",
+                                            "expectedOutput": "reserved=1\ninvalid quantity",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Solution 1 — Reproduce concatenation from a wrong argument",
+                                            "language": "typescript",
+                                            "code": "// The directive requires the compiler to see a call-site error, and the printed value exposes JavaScript concatenation.\nfunction nextBatch(batch: number): string {\n    return `batch ${batch + 1}`;\n}\nconsole.log(nextBatch(2));\n// @ts-expect-error Deliberate bad argument for comparison.\nconsole.log(nextBatch(\"2\"));",
+                                            "expectedOutput": "batch 3\nbatch 21",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Solution 2 — Validate a numeric runtime invariant",
+                                            "language": "typescript",
+                                            "code": "// Check the domain invariant in the function that accepts an untrusted port.\nfunction listenPort(port: number): number | undefined {\n    return Number.isInteger(port) && port >= 1 && port <= 65535 ? port : undefined;\n}\nfor (const port of [0, 1, 65535, 65536, 2.5]) {\n    console.log(listenPort(port) ?? \"invalid port\");\n}",
+                                            "expectedOutput": "invalid port\n1\n65535\ninvalid port\ninvalid port",
+                                            "linkAfter": 7
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A previously emitted file can still exist after noEmitOnError blocks current output. Treat the directory and command status as different evidence.",
+                                        "Native type stripping is an execution path. Run an independent project check to validate static contracts."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Create a function that needs a number and a negative type example whose runtime conversion visibly differs from the valid call.\n2. A port number comes from external input as a parsed number. Reject nonintegers and numbers outside 1 through 65535 and demonstrate both bounds.",
+                                        "starterCode": "// Exercise 1\nfunction nextBatch(batch: number): string { /* implement */ }\n\n// Exercise 2\nfunction listenPort(port: number): number | undefined { /* implement */ }",
+                                        "hints": [
+                                            "1. Use a string argument and an expected-error directive for the isolated negative fixture.",
+                                            "2. The number annotation covers all JavaScript numbers, including fractional values and NaN."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript Handbook — The Basics",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/basic-types.html",
+                                            "license": "CC BY 3.0"
+                                        },
+                                        {
+                                            "name": "TypeScript TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 3.0"
+                                        },
+                                        {
+                                            "name": "TypeScript Compiler CLI Options",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/compiler-options.html",
+                                            "license": "CC BY 3.0"
+                                        },
+                                        {
+                                            "name": "Node.js — TypeScript",
+                                            "url": "https://nodejs.org/api/typescript.html",
+                                            "license": "CC BY 3.0 US"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Pipeline choices",
+                                            "description": "Choose based on the artifact expected by the host.",
+                                            "columns": ["Path", "Artifact", "Checker"],
+                                            "rows": [
+                                                ["tsc build", "JavaScript and optional maps", "Compiler can gate emit"],
+                                                ["Bundler", "Browser or bundled artifact", "Separate tsc check"],
+                                                ["Node type stripping", "TypeScript source", "Separate tsc check"]
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "goal": "Distinguish the checker, compiler output and execution. Reproduce a static contract failure and a failure caused by a concrete runtime value."
+        },
+        {
+            "id": "17.2",
+            "level": "lesson",
+            "title": "A Reproducible TypeScript Lab",
+            "parentId": "17",
+            "introduction": "Set up a Node project with a local compiler, inspect the emitted result and compare it with another host's execution model.",
+            "children": [
+                {
+                    "id": "17.2.1",
+                    "level": "topic",
+                    "title": "Project Setup and Diagnostics",
+                    "parentId": "17.2",
+                    "introduction": "Run a locked project, confirm the exact artifact that executes, and use logs and source maps to investigate failures.",
+                    "children": [
+                        {
+                            "id": "17.2.1.1",
+                            "level": "section",
+                            "title": "Project, debugging and host choices",
+                            "parentId": "17.2.1",
+                            "children": [
+                                {
+                                    "id": "17.2.1.1.1",
+                                    "level": "subsection",
+                                    "title": "Pin a reproducible Node project",
+                                    "parentId": "17.2.1.1",
+                                    "explanation": "This chapter's reference toolchain uses **Node 24** and **TypeScript 6.0.3** for a small ESM project. A team can pin its exact Node and npm patch through its existing version-manager configuration and build environment. Record node --version, npm --version and npm exec -- tsc --version from the project root when reporting a result. Keep the TypeScript compiler in devDependencies so the project owns the version used in local and CI commands.\n\nTo create the lab from an empty directory, run npm init -y and npm install --save-dev --save-exact typescript@6.0.3. Set the package type to module with npm pkg set type=module. Set the check script with npm pkg set \"scripts.check=tsc -p tsconfig.json --noEmit\", the build script with npm pkg set \"scripts.build=tsc -p tsconfig.json\", and the start script with npm pkg set \"scripts.start=node --enable-source-maps dist/main.js\". Place the provided configuration in tsconfig.json and make src/main.ts.\n\nUse compilerOptions target ES2022, module NodeNext, strict true, types an empty array, rootDir src, outDir dist, sourceMap true, and noEmitOnError true. Set include to src/**/*.ts. The configuration keeps automatic global packages out of the simple lab and retains ECMAScript and default libraries. Later examples that import Node APIs explicitly need the Node declarations and the corresponding Node runtime. A team can add those declarations locally and include the node type set in an explicitly Node-focused project.\n\nThe first example is the initial file. Run npm run check, npm run build, and npm start. Confirm the dist directory contains JavaScript and a source map. The second and third examples are the contents for a two-file ESM variant. Save the second as src/label.ts and the third as src/main.ts. Notice the .js specifier in TypeScript source. NodeNext understands that the source implementation of that output-relative specifier is a TypeScript file, and Node follows the emitted .js specifier after compilation.\n\nCommit the package manifest, generated lockfile, chosen runtime selection and configuration for a real lab repository. Commit neither dependencies nor local transient output for this exercise. On a second checkout, run npm ci before the project scripts. npm ci requires a lockfile and rejects a manifest whose dependency requirements disagree with it. When a team changes dependency tree options used to generate the lockfile, carry corresponding project npm configuration so clean environments use the same choices.\n\nReproduce a common failure by temporarily removing the file extension from the relative import. With the lab's package and NodeNext settings, the compiler points out that the extension is required for the ESM relative specifier. Restore it, rebuild and run the emitted file. To diagnose a mismatch report three facts together: module format as determined by the package and file, the exact emitted import specifier, and the final files present in dist. The handler might be correct while a rename, copy or packaging step broke the path.\n\nThe project check command names its config explicitly, which is valuable when a monorepo has production and test configurations. Use npm exec -- tsc -p tsconfig.json --showConfig to inspect the resolved settings without guessing which defaults or inherited options applied. Use npm exec -- tsc -p tsconfig.json --explainFiles to see how an unexpected source entered the checker program. An include pattern starts discovery; a transitive import can still add a file. An excluded file is reachable through an explicit import and can still participate in a check.\n\nKeep the project narrow enough to understand. Explicit input and output roots make it easier to predict the executable path. Check scripts form a reusable contract for contributors regardless of editor. A second hosted platform or browser path can get its own config later. Sharing compiler defaults remains useful as long as each execution target retains its own entry point and dependency assumptions.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "First ESM entry file",
+                                            "language": "typescript",
+                                            "code": "function label(id: number): string {\n    return `job-${id}`;\n}\nconsole.log(label(12));",
+                                            "expectedOutput": "job-12",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Export a function from src/label.ts",
+                                            "language": "typescript",
+                                            "code": "export function label(id: number): string {\n    return `job-${id.toString().padStart(3, \"0\")}`;\n}",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Import the emitted name from src/main.ts",
+                                            "language": "typescript",
+                                            "code": "import { label } from \"./label.js\";\nconsole.log(label(12));",
+                                            "expectedOutput": "job-012",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Solution 1 — Format a stable job identifier",
+                                            "language": "typescript",
+                                            "code": "// A deterministic entry makes it easy to compare a fresh checkout with the first build.\nfunction jobId(sequence: number): string {\n    return `JOB-${String(sequence).padStart(4, \"0\")}`;\n}\nconsole.log(jobId(7));",
+                                            "expectedOutput": "JOB-0007",
+                                            "linkAfter": 8
+                                        },
+                                        {
+                                            "title": "Solution 2 — Split the formatter into two ESM files",
+                                            "language": "typescript",
+                                            "code": "// The same module interface works after the split when the emitted JavaScript path matches the import.\n// File: normalize.ts\nexport function normalize(value: string): string {\n    return value.trim().toLowerCase();\n}\n// File: example.ts\nimport { normalize } from \"./normalize.js\";\nconsole.log(normalize(\" North \"));",
+                                            "expectedOutput": "north",
+                                            "linkAfter": 8
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Invoking a compiler installed globally can bypass the workspace version. Use the project script and report its compiler version.",
+                                        "An npm lockfile fixes dependency resolution for a matching clean install. Record the runtime and package-manager choices separately."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Write a pure entry function that formats a job identifier with four digits. Verify your check, build and run commands using input 7.\n2. Create a tiny entry that uses a named export and verify the output. Then lift the export into another source file and use its emitted relative path from the entry.",
+                                        "starterCode": "// Exercise 1\nfunction jobId(sequence: number): string { /* implement */ }\n\n// Exercise 2\nexport function normalize(value: string): string { /* implement */ }",
+                                        "hints": [
+                                            "1. String padding belongs to the JavaScript operation, whereas the parameter annotation documents input.",
+                                            "2. First verify the one-file solution. In the split version save normalize in src/normalize.ts and import it with ./normalize.js in src/main.ts."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "npm CLI — npm ci",
+                                            "url": "https://docs.npmjs.com/cli/v11/commands/npm-ci",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Node.js — Packages",
+                                            "url": "https://nodejs.org/api/packages.html",
+                                            "license": "CC BY 3.0 US"
+                                        },
+                                        {
+                                            "name": "TypeScript TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 3.0"
+                                        },
+                                        {
+                                            "name": "TypeScript Compiler CLI Options",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/compiler-options.html",
+                                            "license": "CC BY 3.0"
+                                        },
+                                        {
+                                            "name": "Node.js — Command-line API",
+                                            "url": "https://nodejs.org/api/cli.html",
+                                            "license": "CC BY 3.0 US"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Reproducible compiled project",
+                                            "description": "A clean install provides the compiler used for both the check script and the build script.",
+                                            "definition": "flowchart TD\n    Lock[\"Manifest and lockfile\"] --> Install[\"Clean install\"]\n    Install --> Check[\"Project check\"]\n    Check --> Build[\"JavaScript build\"]\n    Build --> Run[\"Node entry point\"]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "17.2.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Debug emitted code with source maps",
+                                    "parentId": "17.2.1.1",
+                                    "explanation": "Generated JavaScript can have a different line layout and sometimes a different shape from the TypeScript source. Source maps describe where generated locations came from. A debugger or stack formatter uses the mapping to recover a source file, line and column. In the reference lab, sourceMap true generates dist/main.js.map and a mapping reference in the emitted JavaScript. Running Node with --enable-source-maps enables source mapping in supported stack traces.\n\nUse the first example as src/main.ts. It catches a two-frame application error and prints only the stable error name so the normal exercise stays deterministic. Replace the catch with a direct invocation, rebuild and run with the source-map option enabled. Compare the first application frame with a plain node dist/main.js invocation. Compare paths and function names before relying on exact line numbers, because inserted comments or changes in formatting move those locations. Use an intentional throw that travels through code rather than a parse error that happens before the application begins.\n\nWhen the same build is minified or bundled, the final artifact may have a second map that needs to compose the mappings from earlier steps. Retain the mapping corresponding to the exact emitted JavaScript released to that environment. A map from a different build may be present and readable while mapping the wrong positions. The source-map artifact and the JavaScript file need a shared identity, for example the release ID used to associate uploads with error events. In a local smoke check, move a line in source, rebuild and ascertain that the relocated line is still identified.\n\nThe second example creates a domain-specific Error using a cause. Source mapping helps identify a first application frame. The cause records how a lower-level failure became that error and can be preserved while presenting a stable message. Preserve fixture payloads without emitting sensitive values in user-facing diagnostics. The third example puts a checked predicate and a runtime assertion at separate call frames, so a debugger can distinguish where an invariant failed from the location that requested the operation.\n\n**Use the generated artifact to investigate.**\n1. Identify the Node invocation or browser tab running the artifact for the affected revision.\n2. Confirm the source-map setting and reference in the actual generated file.\n3. Reproduce with one short throw path and compare generated and original frame positions.\n4. If the mapping disagrees, check that build outputs and map artifacts share the same revision and that intermediate transformation steps retained maps.\n\nA declaration map is for following a declaration back to source in supporting tooling. Source maps for JavaScript execution are a different file type and are consumed for another task. In development the project can ship maps beside JavaScript for convenience. Production teams can retain them in controlled artifact storage if public hosting should omit developer source or internal paths. Decide this at release time because the mapping needs to match the deployed code exactly.\n\nWhen the process runs from a container, a host path may not be visible to your local debugger. Use the exact source revision as the local mapping target and configure source path substitution if the debugger requires it. Confirm a breakpoint binds on an executable statement and test the same code path in a clean process. A breakpoint in an interface or a type alias has no instruction to attach to. A line with nothing to execute may be skipped even when the mapping for the actual statement is correct.\n\nA mapped stack identifies where an error became visible. Determine whether the primary cause occurred earlier by tracing the value or wrapping error at the relevant boundary. A producer returning a malformed record and a consumer formatting that record can put the exception in the formatter even though the useful fix sits at the decoder. Include input class, command and artifact identity in an incident record so someone can reproduce the defect independently.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Trace an intentional RangeError",
+                                            "language": "typescript",
+                                            "code": "function checkUnits(units: number): void {\n    if (units < 1) throw new RangeError(\"expected positive units\");\n}\nfunction submit(): void {\n    checkUnits(0);\n}\ntry { submit(); }\ncatch (error) { if (error instanceof Error) console.log(error.name); else throw error; }",
+                                            "expectedOutput": "RangeError",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Preserve an error cause across a boundary",
+                                            "language": "typescript",
+                                            "code": "function parseOrder(text: string): unknown {\n    try {\n        return JSON.parse(text) as unknown;\n    } catch (cause) {\n        throw new Error(\"invalid order document\", { cause });\n    }\n}\ntry { parseOrder(\"{\"); }\ncatch (error) {\n    if (!(error instanceof Error)) throw error;\n    console.log(error.message);\n    console.log(error.cause instanceof SyntaxError);\n}",
+                                            "expectedOutput": "invalid order document\ntrue",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Distinguish request and validation frames",
+                                            "language": "typescript",
+                                            "code": "function required(value: string | undefined): string {\n    if (value === undefined) throw new Error(\"missing label\");\n    return value;\n}\nfunction readLabels(record: { primary?: string; fallback: string }): string {\n    return required(record.primary ?? record.fallback);\n}\nconsole.log(readLabels({ fallback: \"safe label\" }));",
+                                            "expectedOutput": "safe label",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Solution 1 — Produce a two-frame lab failure",
+                                            "language": "typescript",
+                                            "code": "// A named failure and stable message allow a behavior check while you inspect mapped frame positions independently.\nfunction failMappingProbe(): never {\n    throw new Error(\"mapping probe\");\n}\nfunction dispatchProbe(): never {\n    return failMappingProbe();\n}\ntry { dispatchProbe(); }\ncatch (error) { if (error instanceof Error) console.log(error.message); else throw error; }",
+                                            "expectedOutput": "mapping probe",
+                                            "linkAfter": 8
+                                        },
+                                        {
+                                            "title": "Solution 2 — Link outer failure to its cause",
+                                            "language": "typescript",
+                                            "code": "// A small boundary adapter attaches a caller-oriented message without destroying runtime evidence.\nfunction loadCount(input: unknown): number {\n    try {\n        if (typeof input !== \"number\") throw new TypeError(\"expected number\");\n        return input;\n    } catch (cause) {\n        throw new Error(\"reading count failed\", { cause });\n    }\n}\ntry { loadCount(null); }\ncatch (error) {\n    if (!(error instanceof Error)) throw error;\n    console.log(error.message, error.cause instanceof TypeError);\n}",
+                                            "expectedOutput": "reading count failed true",
+                                            "linkAfter": 8
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A readable map can still belong to the wrong artifact. Pair maps with the emitted files from the same build.",
+                                        "Error message wording and generated stack positions vary. Verify stable contract outcomes separately from diagnostic hints."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Create a named failure frame and a caller frame. Catch the failure and print its stable message. Remove the catch temporarily to compare mapped and unmapped stacks in the lab project.\n2. Preserve a cause produced by a runtime guard and print both the outer message and inner class.",
+                                        "starterCode": "// Exercise 1\nfunction fail(): never { /* implement */ }\n\n// Exercise 2\nfunction loadCount(input: unknown): number { /* implement */ }",
+                                        "hints": [
+                                            "1. The source line with the throw and the calling line should both appear among application frames.",
+                                            "2. Use Error options with cause. Check that the caught value is an Error before inspecting it."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 3.0"
+                                        },
+                                        {
+                                            "name": "Node.js — Command-line API",
+                                            "url": "https://nodejs.org/api/cli.html",
+                                            "license": "CC BY 3.0 US"
+                                        },
+                                        {
+                                            "name": "ECMAScript Language Specification",
+                                            "url": "https://tc39.es/ecma262/",
+                                            "license": "Ecma International copyright and software license"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "chart",
+                                            "title": "Illustrative application frames inspected",
+                                            "description": "In a two-frame throw path the generated and mapped runs contain two application frames each; the labels differ, not the count.",
+                                            "chart": "bar",
+                                            "dataKind": "illustrative",
+                                            "categories": ["Generated stack", "Mapped stack"],
+                                            "yAxis": {
+                                                "label": "Application frames"
+                                            },
+                                            "series": [
+                                                {
+                                                    "name": "Application frames",
+                                                    "values": [2, 2]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "17.2.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Separate host APIs from the language",
+                                    "parentId": "17.2.1.1",
+                                    "explanation": "Node and browsers both execute JavaScript, and each exposes capabilities through its host environment. DOM document access belongs to a browser context with a document. A Node process offers features such as builtin modules and command-line arguments. Both runtimes share language constructs such as arrays, classes and promises. Some Web APIs, including AbortController, are available in modern Node as well as browsers. Establish the supported host and version by checking the runtime actually used for the release.\n\nThe first example is a host-neutral function that reports whether its injected text value is a meaningful mode. It can be called with text read from command-line arguments, a controlled form, or a fixed test fixture. The function's tests can use plain values and run without either host adapter. The second example demonstrates dependency injection through a tiny output callback. In Node the caller can use console.log. On a browser page the caller can assign textContent after finding a suitable element. A callback contract isolates the operation from the choice of output platform.\n\nThe third example uses a feature shared by both hosts, URL. A relative input requires a base; the result exposes separate properties for pathname, query and origin. Its operation depends on the runtime's URL implementation and applicable declarations in the type-checking program. This example also highlights that a higher library declaration set can make an identifier look legal in an editor without adding it to a deployed host. Validate required capabilities in the actual runtime baseline.\n\n**Set up an environment-specific check.** For a browser TypeScript project, select the ECMAScript and DOM libraries that model the supported environment and avoid unintentionally adding Node-specific ambient types. For a Node project, choose the ECMAScript library and the Node types corresponding to the chosen runtime; add explicit web-compatible types only as needed. A shared domain project may deliberately rely on fewer ambient globals and take capabilities as parameters. This helps make a forbidden cross-host import visible during compilation.\n\nTo compare both paths, extract the first function into a module and compile it as ESM. For Node, create a script that passes literal or command-line values. For the browser, make a separate module that imports the same built file using its actual relative URL, then load the browser entry through a module script on a local HTTP server. Use browser dev tools to examine the requested module URLs and the console. A failure to resolve one of those URLs occurs before your normalizing function is called.\n\nBuild and runtime logs should distinguish host mismatch from static shape errors. If the editor accepts document and execution reports it as unavailable, establish whether the script was loaded in Node, a worker, or a page. A worker can intentionally lack a document even though it runs in a browser. If a frontend bundle contains a Node builtin import, locate the transitive dependency or shared entry that brought it in, then repair packaging or the adapter boundary. Substituting type declarations changes the check environment, while switching to a supported dependency changes the executable graph.\n\nOne further boundary is resource lifetime. A Node command commonly exits after it writes its report, while a browser adapter may hold listeners until its page or view is torn down. The shared calculation can return complete data immediately; the listener, subscription or cleanup belongs in the adapter that acquired it. When investigating a process that will not exit or a page that reports the same result twice, start from the registration site and verify the matching lifecycle event. Reusing computation across hosts should not force them into the same lifecycle.\n\nKeep the learner's setup friction low by starting with the compiled Node fixture. Move the small, host-agnostic functions to another environment only after predicting what will change: the adapter and module loading rules. The domain's input and output contracts should survive the move.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Normalize host-independent input",
+                                            "language": "typescript",
+                                            "code": "function readMode(value: string | undefined): \"dry-run\" | \"apply\" {\n    return value?.trim() === \"apply\" ? \"apply\" : \"dry-run\";\n}\nconsole.log(readMode(\" apply \"), readMode(undefined));",
+                                            "expectedOutput": "apply dry-run",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Inject an output capability",
+                                            "language": "typescript",
+                                            "code": "function report(units: number, write: (text: string) => void): void {\n    write(`remaining: ${units}`);\n}\nconst messages: string[] = [];\nreport(12, (text) => messages.push(text));\nconsole.log(messages.join(\"|\"));",
+                                            "expectedOutput": "remaining: 12",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Resolve a URL with an explicit base",
+                                            "language": "typescript",
+                                            "code": "function reportPath(path: string, base: string): string {\n    const result = new URL(path, base);\n    return `${result.pathname} ${result.searchParams.get(\"batch\") ?? \"all\"}`;\n}\nconsole.log(reportPath(\"ship?batch=3\", \"https://example.test/jobs/\"));",
+                                            "expectedOutput": "/jobs/ship 3",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Solution 1 — Exercise the input/output boundary",
+                                            "language": "typescript",
+                                            "code": "// Injected callbacks make both input and output visible without depending on a terminal or the DOM.\nfunction announce(read: () => string | undefined, write: (label: string) => void): void {\n    const label = read()?.trim();\n    write(label ? label : \"unnamed\");\n}\nconst output: string[] = [];\nannounce(() => \" Main \", (label) => output.push(label));\nannounce(() => undefined, (label) => output.push(label));\nconsole.log(output.join(\",\"));",
+                                            "expectedOutput": "Main,unnamed",
+                                            "linkAfter": 8
+                                        },
+                                        {
+                                            "title": "Solution 2 — Keep only same-origin paths",
+                                            "language": "typescript",
+                                            "code": "// The runtime URL parser applies relative URL semantics before the API compares the origins.\nfunction sameOriginPath(base: string, path: string): string | undefined {\n    const anchor = new URL(base);\n    const target = new URL(path, anchor);\n    return target.origin === anchor.origin ? target.pathname : undefined;\n}\nconsole.log(sameOriginPath(\"https://example.test/jobs/\", \"../ping\") ?? \"outside\");\nconsole.log(sameOriginPath(\"https://example.test/jobs/\", \"https://other.test/a\") ?? \"outside\");",
+                                            "expectedOutput": "/ping\noutside",
+                                            "linkAfter": 8
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A DOM declaration describes an API. It cannot establish that the current execution context has a document.",
+                                        "An ESM entry may load differently as a local URL, in a browser server setup, and as a Node package entry. Exercise the chosen deployment path."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Take a string reader and writer as arguments. Normalize an optional label once, and verify the sequence of emitted messages for a present and a missing label.\n2. Resolve an input path relative to a supplied base URL and reject a result with a different origin. Check a same-origin path and an absolute different-origin URL.",
+                                        "starterCode": "// Exercise 1\nfunction announce(read: () => string | undefined, write: (label: string) => void): void { /* implement */ }\n\n// Exercise 2\nfunction sameOriginPath(base: string, path: string): string | undefined { /* implement */ }",
+                                        "hints": [
+                                            "1. Store output in an array in the fixture. Keep the fallback in the domain function.",
+                                            "2. Resolve first and compare normalized origin values from the URL objects."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 3.0"
+                                        },
+                                        {
+                                            "name": "HTML Standard — Web application APIs",
+                                            "url": "https://html.spec.whatwg.org/multipage/webappapis.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Node.js — Global Objects",
+                                            "url": "https://nodejs.org/api/globals.html",
+                                            "license": "CC BY 3.0 US"
+                                        },
+                                        {
+                                            "name": "Node.js — Packages",
+                                            "url": "https://nodejs.org/api/packages.html",
+                                            "license": "CC BY 3.0 US"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Host selection",
+                                            "description": "Check the JavaScript language and the platform interface separately.",
+                                            "columns": ["Capability", "Node fixture", "Browser fixture"],
+                                            "rows": [
+                                                ["Plain data and functions", "Run emitted ESM", "Load emitted ESM via URL"],
+                                                ["Input and output", "Arguments or files", "Page events and DOM"],
+                                                [
+                                                    "URL and cancellation",
+                                                    "Verify Node baseline",
+                                                    "Verify supported browser baseline"
+                                                ]
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "goal": "Set up a Node project with a local compiler, inspect the emitted result and compare it with another host's execution model."
+        }
+    ]
+}
