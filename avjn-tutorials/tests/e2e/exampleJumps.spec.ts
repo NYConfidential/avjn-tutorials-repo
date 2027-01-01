@@ -122,6 +122,13 @@ test("examples stay collapsed after scrolling away and reopen from either contro
     await heading.click();
     await expect(heading).toHaveAttribute("aria-expanded", "true");
 
+    // Opening scrolls the box to the top over the next few frames; scrolling away before then would be undone.
+    await page.evaluate(async () => {
+        for (let frame = 0; frame < 4; frame++) {
+            await new Promise(requestAnimationFrame);
+        }
+    });
+
     // Leaving the open box in the other direction also collapses it.
     await section.locator(".explanation").evaluate((element) => element.scrollIntoView({ block: "start" }));
     await expect(example).not.toBeInViewport();
