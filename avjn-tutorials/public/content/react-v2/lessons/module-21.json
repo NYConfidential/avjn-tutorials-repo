@@ -1,0 +1,651 @@
+{
+    "id": "21",
+    "level": "module",
+    "title": "TypeScript Generics and Inference",
+    "parentId": null,
+    "introduction": "Build a type-safe event bus while learning how generic contracts capture input types, infer relationships, constrain substitutions and preserve correlations through dispatch.",
+    "children": [
+        {
+            "id": "21.1",
+            "level": "lesson",
+            "title": "Design an inferred contract",
+            "parentId": "21",
+            "introduction": "Choose type parameters, constraints and inference sources for APIs that preserve the relationship between inputs and outputs.",
+            "children": [
+                {
+                    "id": "21.1.1",
+                    "level": "topic",
+                    "title": "Generic relationships and inference",
+                    "parentId": "21.1",
+                    "introduction": "Choose type parameters, constraints and inference sources for APIs that preserve the relationship between inputs and outputs.",
+                    "children": [
+                        {
+                            "id": "21.1.1.1",
+                            "level": "section",
+                            "title": "Generic relationships and inference",
+                            "parentId": "21.1.1",
+                            "children": [
+                                {
+                                    "id": "21.1.1.1.1",
+                                    "level": "subsection",
+                                    "title": "Capture the relationship, then constrain it",
+                                    "parentId": "21.1.1.1",
+                                    "explanation": "A generic parameter stands for a type chosen at a particular use of a declaration. The declaration supplies a contract that works for every allowed choice. An implementation can return an input or build a collection of inputs without needing to know which domain objects the caller supplied. The caller can then keep the concrete shape, including fields the implementation never sees. This relationship is the main reason to introduce a type parameter. If changing the input from a ledger entry to a shipment leaves the intended result completely independent of that change, a simpler parameter or concrete return type may communicate the contract better.\n\nThe first example selects an entry without manufacturing one. Notice that the array could be empty. Checked index access preserves that possibility, and the return type tells consumers to establish that an entry exists before reading it. In an operation which genuinely requires a head element, express that requirement with a nonempty tuple or validate a dynamically built array and produce a separate nonempty representation. A cast on the index would make an empty fixture behave differently from its published contract.\n\nA constraint grants the body access to the minimum shape it requires. In the second example the helper only needs an identifier to search. The result can still contain the shipment lane because the helper returns an element of the input collection. It would be a different contract if the helper allocated a fresh object that only contained the identifier. That fresh object might satisfy the constraint and fail to satisfy the chosen type. Every extension of the constraint is a test case for a function that claims to return the type parameter.\n\nThe third example captures both a record and a selector. The selector is restricted to keys of the specific record, so a key from another entity is rejected. The result uses indexed access over the key so that selecting a sequence number gives a numeric result. Returning a union of every field from the helper would be safe for the body and require unnecessary narrowing for the caller. Preserve the selected key as its own type parameter when the return promise depends on it. If the caller already has a union of two keys, the value correctly becomes a union too.\n\n**Audit the promise before writing the declaration.** Write two actual calls with different concrete shapes and state what each call may rely on. Decide whether the operation projects a field, returns the same instance, or creates a new representation. Mark the minimum information needed to carry out that operation and choose constraints based on that information. Then check for a “universal constructor” mistake where the signature promises the complete chosen subtype and the implementation only has enough data to build its base.\n\nType-level tests should capture what the caller observes. In a fixture with a precise shipment record, use a returned lane in an operation restricted to the relevant type. An overbroad return signature may still compile throughout its implementation because it has relaxed the caller's contract, so exercising the body alone misses that first class of regression. Add an invalid key or missing required field with an expected diagnostic. Deliberately give it a single cause to avoid passing the fixture for an unrelated reason.\n\nTreat assignability and exactness as different ideas when designing a generic function. A structural constraint accepts extra properties, and those properties can travel through a preserving API. If an interface deliberately strips unknown fields as part of its work, return the shape it actually constructs and test its runtime properties. Adding stronger type clauses to preserve an exact subtype does not teach a runtime helper how to copy a nested object, preserve a prototype, or respect a getter. A decoder or an explicit projection communicates those runtime responsibilities more clearly.\n\nWhen the operation delegates creation to the caller, accept a factory with typed arguments and result. For example, a repository can supply a generated identifier to a factory that knows how to construct a full shipment. The repository's responsibility ends at the arguments it provides. The factory owns additional fields and invariants. This changes the generic return promise from an unchecked assumption into a traceable relationship between the callback result and the public result.\n\nMany service APIs begin with a generic identity wrapper and grow functionality later. Review the wrapper again when that happens. Normalization or copying may silently change reference identity, and an older return type can overstate both preservation of members and runtime ownership. Record whether clients may depend on object identity, because an equal static type describes shape and says little about whether two references point to the same object.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Select a possibly absent entry",
+                                            "language": "typescript",
+                                            "code": "function head<T>(rows: readonly T[]): T | undefined { return rows[0]; }\nconsole.log(head([23, 24]), head([]));",
+                                            "expectedOutput": "23 undefined",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Preserve a shipment subtype",
+                                            "language": "typescript",
+                                            "code": "function find<T extends { id: string }>(rows: readonly T[], id: string): T | undefined {\n    return rows.find(row => row.id === id);\n}\nconst result = find([{ id: \"S1\", lane: \"west\" }], \"S1\");\nconsole.log(result?.lane.toUpperCase());",
+                                            "expectedOutput": "WEST",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Capture a key and its value type",
+                                            "language": "typescript",
+                                            "code": "function field<T, K extends keyof T>(row: T, key: K): T[K] { return row[key]; }\nconst n = field({ sequence: 12, lane: \"west\" }, \"sequence\");\n// @ts-expect-error The key is outside this record.\nif (false) field({ sequence: 12 }, \"lane\");\nconsole.log(n.toFixed(1));",
+                                            "expectedOutput": "12.0",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Solution 1 — Require a head",
+                                            "language": "typescript",
+                                            "code": "// A required first tuple position makes the indexed result total.\nfunction first<T>(rows: readonly [T, ...T[]]): T { return rows[0]; }\nconsole.log(first([\"NE\", \"SW\"] as const));\n// @ts-expect-error A nonempty tuple is required.\nif (false) first([]);",
+                                            "expectedOutput": "NE",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Delegate construction",
+                                            "language": "typescript",
+                                            "code": "// The factory creates the richer record promised by the generic result.\nfunction build<T>(id: string, factory: (id: string) => T): T { return factory(id); }\nconst row = build(\"D7\", id => ({ id, lane: \"cold\" }));\nconsole.log(row.id, row.lane);",
+                                            "expectedOutput": "D7 cold",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Returning a constrained base loses the properties callers received through capture.",
+                                        "A mandatory result from an arbitrary array needs runtime evidence that the array contains a suitable entry."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Write a nonempty head selector and print NE from a two-entry readonly tuple. Prove an empty tuple is rejected.\n2. Create a dispatch row through a factory that receives D7, then print D7 cold from the richer result.\n\nReference solutions: Examples 4 and 5, in exercise order.",
+                                        "starterCode": "// Exercise 1: Require a head\n// TODO: Implement and verify the requested behavior.\n\n// Exercise 2: Delegate construction\n// TODO: Implement and verify the requested behavior.",
+                                        "hints": [
+                                            "1. Give the tuple a required first position and a variadic remainder.",
+                                            "2. Capture the return type of the factory as the return type of the public function."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — Generics",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/generics.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 5.0 const type parameters",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-0.html#const-type-parameters",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 5.4 NoInfer",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-4.html#the-noinfer-utility-type",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Strict function types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-2-6.html#strict-function-types",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Choosing a generic contract",
+                                            "description": "Match the parameter positions to what the implementation can prove.",
+                                            "columns": ["Operation", "Evidence", "Result"],
+                                            "rows": [
+                                                ["Find a row", "Original typed array", "Captured row or undefined"],
+                                                ["Select a field", "Captured object and legal key", "Selected field type"],
+                                                ["Create a subtype", "Caller-supplied factory", "Factory result"]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "21.1.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Direct inference and choose defaults deliberately",
+                                    "parentId": "21.1.1.1",
+                                    "explanation": "Inference solves a call using different kinds of evidence. An argument can supply a candidate directly. A contextual function type can tell an inline callback what its parameter means, and the callback's return can contribute another candidate. The first example combines both paths. The input collection establishes the kind of record passed to the callback. The mapper returns the projected field, so the output array follows the callback result. The compiler can infer both parameters even though one is never present as a freestanding argument.\n\nInspect the position where inference disappeared. An array declared before the call may have widened its literals to strings. A callback declared separately from a context may need a parameter annotation, especially under noImplicitAny. A helper whose first parameter is a broad union may provide the callback less information than an expression checking its precise discriminant. Separate these scenarios before adding type arguments. An explicit argument can recover precision when the caller really knows the type, but it can also hide a public ergonomics problem if ordinary usage requires it every time.\n\nDefaults give a type parameter a fallback. In an alias for a report, a default status type identifies the normal status family. Consumers referring to the alias can omit that argument and still know what the contract means. In a function, an inference candidate from an applicable argument takes precedence when no explicit type arguments were supplied. The second example demonstrates calls with both an omitted and a supplied value. The fallback does not constrain the set of valid substitutions. Use a constraint when a family of substitutions must be ruled out.\n\nThe behavior changes once the caller supplies a type argument list. Omitted trailing parameters must have defaults and take those defaults. A caller who writes one explicit argument should not expect the rest to behave like a call with the entire list omitted. TypeScript does not currently provide a placeholder in a call's type argument list to infer an arbitrary individual parameter. Capture a caller-selected type in a factory or builder and infer remaining parameters at the next call if the workflow requires both. The third example binds the incoming record before inference chooses the projection result.\n\nWhen investigating a higher-order helper, break the operation into a producer and a mapper in a temporary example. Write a direct call using a concrete record and inspect the inferred result. Then assign the mapper to a named variable with its intended input. Try the same call with a widened record and compare the two types. If the difference is observable in a real operation, such as arithmetic on a projected total, record that operation as a positive check. Prefer a check that uses the result over a broad annotation that any result can satisfy.\n\nAvoid “speculative flexibility” where parameter lists encode relationships the API does not use. A function accepting an input and returning a timestamp rarely needs a result type parameter if the result is always the same kind of time. Conversely, two arguments with the same type parameter signal some relationship, but inference can sometimes choose a common supertype that admits both. Test the assertion you actually want: same exact shape, membership in a stated domain, or merely compatibility with a common interface. Those are different API promises.\n\nChoose fallback types that communicate a useful default to ordinary consumers and remain compatible with runtime behavior. A default that says a factory produces a cached record assumes the runtime implementation has a way to produce that record. For a wrapper with a genuinely optional diagnostic channel, a conventional default for the error type may work if the implementation consistently normalizes failures. If runtime code provides no such guarantee, choose a broader type and require the consumer to establish evidence before using it.\n\nWhen releasing a library, treat default changes as a type compatibility decision. A consumer may reference your alias with omitted arguments, store it in a public field and rely on its implied type across packages. Compare declarations and compile real consumer calls under the supported toolchain. Keep an intentionally explicit call in the fixtures for users who specialize the defaults. These two examples can expose different breaks even when the implementation remains untouched.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Infer an input and a projection",
+                                            "language": "typescript",
+                                            "code": "function project<T, R>(rows: readonly T[], select: (row: T) => R): R[] { return rows.map(select); }\nconst names = project([{ lane: \"east\" }], row => row.lane);\nconsole.log(names.join(\",\"));",
+                                            "expectedOutput": "east",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Fall back when no value supplies evidence",
+                                            "language": "typescript",
+                                            "code": "function collect<T = string>(value?: T): T[] { return value === undefined ? [] : [value]; }\nconst empty: string[] = collect();\nconst nums: number[] = collect(8);\nconsole.log(empty.length, nums.join(\",\"));",
+                                            "expectedOutput": "0 8",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Bind a type, then infer the result",
+                                            "language": "typescript",
+                                            "code": "function forRow<T>() {\n    return <R,>(row: T, select: (row: T) => R): R => select(row);\n}\nconst select = forRow<{ amount: number }>();\nconsole.log(select({ amount: 8 }, row => row.amount * 2));",
+                                            "expectedOutput": "16",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Solution 1 — Offer a useful default",
+                                            "language": "typescript",
+                                            "code": "// The default covers the no-candidate call while the argument supplies the numeric candidate.\nfunction list<T = string>(value?: T): T[] { return value === undefined ? [] : [value]; }\nconst named: string[] = list();\nconst values: number[] = list(64);\nconsole.log(named.length, values[0]?.toFixed(0));",
+                                            "expectedOutput": "0 64",
+                                            "linkAfter": 8
+                                        },
+                                        {
+                                            "title": "Solution 2 — Split binding from projection",
+                                            "language": "typescript",
+                                            "code": "// Separate calls let the input be explicit and the output inferred.\nfunction choose<T>() { return <R,>(read: (value: T) => R) => read; }\nconst label = choose<{ total: number }>()(row => String(row.total) + \" USD\");\nconsole.log(label({ total: 14 }));",
+                                            "expectedOutput": "14 USD",
+                                            "linkAfter": 8
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A default supplies a missing type choice. A constraint limits legal choices.",
+                                        "Broader types on variables passed to a call can erase information before inference begins."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Provide a callable that defaults its element type to string and infers number from the value 64. Return an empty collection for omitted values.\n2. Bind an input type with a total field, then infer a string result from a formatter and print 14 USD.\n\nReference solutions: Examples 4 and 5, in exercise order.",
+                                        "starterCode": "// Exercise 1: Offer a useful default\n// TODO: Implement and verify the requested behavior.\n\n// Exercise 2: Split binding from projection\n// TODO: Implement and verify the requested behavior.",
+                                        "hints": [
+                                            "1. Use an optional source for inference and retain a real array even when empty.",
+                                            "2. Use two calls, with a fresh type parameter for the projection."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — Generics",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/generics.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 5.0 const type parameters",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-0.html#const-type-parameters",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 5.4 NoInfer",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-4.html#the-noinfer-utility-type",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Strict function types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-2-6.html#strict-function-types",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Two sources of inference",
+                                            "description": "A typed input supplies the mapper context, and the mapper return supplies the result type.",
+                                            "definition": "flowchart TD\n  A[\"Input records\"] --> B[\"Infer record type\"]\n  B --> C[\"Type mapper parameter\"]\n  C --> D[\"Infer result type\"]\n  D --> E[\"Return result array\"]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "21.1.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Preserve literals and control candidate sources",
+                                    "parentId": "21.1.1.1",
+                                    "explanation": "Literal types are useful when a vocabulary determines future checks. A configuration call may receive a sequence of legal lanes, then choose its startup lane from exactly those values. Ordinary array inference can turn an inline array into a string array. A const type parameter asks for const-like inference where possible at the call. This makes a fresh array or object literal a useful source of a narrower type without routinely asking callers for an assertion. The first example shows a tuple whose first position retains its literal value.\n\nThe inference request does not freeze the object or change JavaScript. A value typed readonly cannot be changed through that view, and an alias may still have mutation rights. If the supplied array was already typed as a string array before the call, its original literals usually are no longer available to infer. In the second example the inferred result still has that broad element type. Fix the declaration where the value originates, or use a runtime validator if the allowed choices are read dynamically. Reading an array from settings storage cannot recover literal information at compile time.\n\n**Make the constraint support the intended candidate.** A readonly tuple is incompatible with a mutable array constraint. Compiler behavior for fresh inline literals has evolved, and a current compiler can infer a precise mutable tuple. A value that is already readonly still cannot satisfy the mutable constraint. The third example contrasts the two declarations. Prefer a readonly constraint for a function that only needs iteration or indexing. If the function must mutate, model that requirement and document observable changes. If it needs to sort temporarily, make a copy inside the function and preserve the caller's immutable view.\n\nThe fourth example assigns ownership of inference. Without NoInfer, the startup argument can contribute its own member to the same type parameter that comes from the lane list. If the compiler infers a broader union, a misspelled startup choice can become a member of the inferred domain. NoInfer asks the checker to leave that argument out of inference for the marked type. The call still checks the argument against the type found from the lane list. This separates the source that defines vocabulary from the consumers that are checked against it.\n\nNeither feature validates a configuration whose values have already been widened. A string array says its members are strings. It cannot express the proposition that a particular string is present during execution. The fifth example puts a membership check at that dynamic boundary. Write that check close to the caller that assembled the lookup or include it in public APIs that promise a verified choice regardless of caller type. Consider changes over time when returning a successful result. Membership proven against a mutable alias can be invalidated by later changes, so choose snapshot semantics when that distinction matters.\n\nWhen adopting these features in a library, add two negative examples. In the first, pass an inline literal list and reject a misspelled choice. In the second, assign the list to a deliberately broad variable first and see whether the runtime check still rejects an unknown value. An expected diagnostic attached to an inline call demonstrates the type API. The broad-variable call demonstrates the behavior available to configuration and JS consumers. Readers can then see where the expensive runtime defense is necessary for correctness and what each type feature actually buys them.\n\nCheck downstream signatures for undesired narrowness. Literal inference can make a returned options structure more precise and simultaneously make it inconvenient to update. Consumers who want to persist or edit the result can project it into an appropriate mutable type. Decide whether the helper’s purpose is capturing an immutable configuration or filling a mutable process state. Expose a return type matching that purpose, especially when generating declarations that other teams must maintain.\n\nConst parameters and NoInfer address separate design questions. One concerns how much information flows from an eligible expression. The other concerns which argument is allowed to influence a particular type choice. A good review identifies both the authoritative input and the possible widening steps along its path. Keep an ordinary call with no explicit type arguments in the regression suite, because that is how a consumer finds out whether the designed relationship actually works.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Capture literal positions",
+                                            "language": "typescript",
+                                            "code": "function capture<const T extends readonly string[]>(values: T): T { return values; }\nconst lanes = capture([\"cold\", \"dry\"]);\nconst preferred: \"cold\" = lanes[0];\nconsole.log(preferred);",
+                                            "expectedOutput": "cold",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Observe an already widened list",
+                                            "language": "typescript",
+                                            "code": "function capture<const T extends readonly string[]>(values: T): T { return values; }\nconst existing = [\"cold\", \"dry\"];\nconst lanes: string[] = capture(existing);\nconsole.log(lanes.join(\"/\"));",
+                                            "expectedOutput": "cold/dry",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Use a compatible readonly constraint",
+                                            "language": "typescript",
+                                            "code": "function mutable<const T extends string[]>(values: T): T { return values; }\nfunction readonlyList<const T extends readonly string[]>(values: T): T { return values; }\nconst existing = [\"cold\", \"dry\"] as const;\n// @ts-expect-error An existing readonly tuple cannot be given to the mutable API.\nif (false) mutable(existing);\nconst preserved: \"cold\" = readonlyList(existing)[0];\nconsole.log(preserved);",
+                                            "expectedOutput": "cold",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Check a dependent argument after inference",
+                                            "language": "typescript",
+                                            "code": "function startup<T extends string>(lanes: readonly T[], initial: NoInfer<T>): T {\n    return lanes.includes(initial) ? initial : lanes[0] ?? initial;\n}\nconsole.log(startup([\"cold\", \"dry\"], \"dry\"));\n// @ts-expect-error Only the list may supply candidates.\nif (false) startup([\"cold\", \"dry\"], \"fast\");",
+                                            "expectedOutput": "dry",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Validate a dynamic choice",
+                                            "language": "typescript",
+                                            "code": "function lookup(lanes: readonly string[], initial: string): string | undefined {\n    return lanes.includes(initial) ? initial : undefined;\n}\nconst lanes: string[] = [\"cold\"];\nconsole.log(lookup(lanes, \"cold\"), lookup(lanes, \"fast\"));",
+                                            "expectedOutput": "cold undefined",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Solution 1 — Retain a numeric tuple",
+                                            "language": "typescript",
+                                            "code": "// The readonly constraint accepts the exact tuple candidate and the index retains its first literal.\nfunction delay<const T extends readonly [number, ...number[]]>(values: T): T[0] { return values[0]; }\nconst first: 0 = delay([0, 100]);\nconsole.log(first);",
+                                            "expectedOutput": "0",
+                                            "linkAfter": 8
+                                        },
+                                        {
+                                            "title": "Solution 2 — Validate typed and dynamic selection",
+                                            "language": "typescript",
+                                            "code": "// NoInfer assigns the list authority at compile time and includes enforces membership at runtime.\nfunction select<T extends string>(columns: readonly T[], value: NoInfer<T>): T | undefined {\n    return columns.includes(value) ? value : undefined;\n}\nconsole.log(select([\"total\", \"id\"], \"total\"));\n// @ts-expect-error The list does not declare status.\nif (false) select([\"total\", \"id\"], \"status\");\nconst dynamic: string[] = [\"total\"];\nconsole.log(select(dynamic, \"id\"));",
+                                            "expectedOutput": "total\nundefined",
+                                            "linkAfter": 8
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A const type parameter does not narrow a variable that was widened earlier.",
+                                        "NoInfer does not protect a literal union after the caller replaces it with string."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Capture the exact first item from an inline tuple of retry delays. Verify a zero value survives as literal zero.\n2. Build a selector for report columns. Let the column list control inference and reject unknown values at runtime for callers with widened arrays.\n\nReference solutions: Examples 6 and 7, in exercise order.",
+                                        "starterCode": "// Exercise 1: Retain a numeric tuple\n// TODO: Implement and verify the requested behavior.\n\n// Exercise 2: Validate typed and dynamic selection\n// TODO: Implement and verify the requested behavior.",
+                                        "hints": [
+                                            "1. Constrain the parameter to a nonempty readonly sequence of numbers.",
+                                            "2. Use NoInfer for the choice and return undefined when the membership check fails."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — Generics",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/generics.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 5.0 const type parameters",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-0.html#const-type-parameters",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 5.4 NoInfer",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-4.html#the-noinfer-utility-type",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Strict function types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-2-6.html#strict-function-types",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Where precision comes from",
+                                            "description": "Follow the source from expression through inference to runtime.",
+                                            "columns": ["Input", "Checker evidence", "Runtime obligation"],
+                                            "rows": [
+                                                [
+                                                    "Inline readonly tuple",
+                                                    "Literal element positions",
+                                                    "Check membership if dynamic callers are supported"
+                                                ],
+                                                ["Widened variable", "Array element type", "Validate actual values"],
+                                                [
+                                                    "NoInfer choice",
+                                                    "Compatibility with inferred domain",
+                                                    "Apply the same selection policy"
+                                                ]
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "goal": "Choose type parameters, constraints and inference sources for APIs that preserve the relationship between inputs and outputs."
+        },
+        {
+            "id": "21.2",
+            "level": "lesson",
+            "title": "Protect interchangeable implementations",
+            "parentId": "21",
+            "introduction": "Reason about assignability, retain discriminant and payload correlation, then verify a typed event bus.",
+            "children": [
+                {
+                    "id": "21.2.1",
+                    "level": "topic",
+                    "title": "Variance and correlated events",
+                    "parentId": "21.2",
+                    "introduction": "Reason about assignability, retain discriminant and payload correlation, then verify a typed event bus.",
+                    "children": [
+                        {
+                            "id": "21.2.1.1",
+                            "level": "section",
+                            "title": "Variance and correlated events",
+                            "parentId": "21.2.1",
+                            "children": [
+                                {
+                                    "id": "21.2.1.1.1",
+                                    "level": "subsection",
+                                    "title": "Reason about variance through reads and writes",
+                                    "parentId": "21.2.1.1",
+                                    "explanation": "Variance describes how an assignment between type arguments relates to an assignment between their containers. Suppose a parcel with a tracking number is usable wherever a parcel is expected. A producer of tracked parcels can fulfill a request for a producer of parcels, because each value the consumer obtains carries the base shape. The converse can fail because a caller that expects a tracked result may read a property the broader producer never supplied. The first example exercises the assignment in the safe direction and still uses the original concrete output.\n\nA consumer operates in the opposite direction. A listener accepting all parcels can stand in for a listener only required to accept tracked parcels. A listener specialized to tracked parcels cannot fulfill a contract whose caller can pass every kind of parcel. Under strictFunctionTypes, TypeScript checks ordinary function parameter types contravariantly in relevant assignments. The second example demonstrates the broad consumer serving the narrow dispatch, and the negative fixture tests the unsafe substitution. Read the question as “what may this caller supply?” before attempting to identify which type should accept which assignment.\n\nA mutable cell combines both roles, so a safe interface using a get function and a set function is invariant in the stored type. The third example shows the rejected widening: if a tracked cell could be treated as a broad cell, a caller could write an ordinary parcel and another client could read it as tracked. Exposing a function-valued setter is significant. TypeScript deliberately exempts method signatures from strict contravariant parameter checking in relevant comparisons. The fourth example uses that exception to accept a narrow method as a broader one. The method handles invalid input defensively so the mismatch can be seen without a crash.\n\nStructural checks compare how a type parameter actually occurs. A phantom parameter that occurs nowhere in a structure does not make those structures unrelated. Explicit variance annotations are an advanced facility for comparisons between instantiations of the same generic type. They are chiefly useful when the compiler needs information it cannot reliably infer, such as some circular structure, or where an identified performance problem warrants a precise annotation. They should match how the structure already behaves. They do not change comparisons that proceed structurally between unrelated shapes.\n\nThe fifth example isolates a read capability. When a caller only needs to observe state, a read projection removes its ability to write an incompatible value. A readonly reference is still an alias and can see later writes. It also does not deeply freeze nested objects. If observation requires a stable image of state for comparison or publication, provide an immutable snapshot or a domain-specific copy with a documented lifetime.\n\nUse a small assignability matrix in review. Place the safe directions in a positive fixture and the illegal directions beside explicit expected diagnostics. Set strictness in the actual project used by consumers. A package can have tests compiled in a strict local project while a consumer compiles analogous calls under looser rules. Broad API declarations intended for external use need runtime handling consistent with the underlying language and the documented version support.\n\nThe method exception can be particularly surprising when refactoring interfaces. Changing a property declaration to method syntax may permit a callback registration previously rejected with the same apparent parameter and return types. Such a change deserves a regression fixture that actually attempts an unsafe substitution. Consumers using class methods as implementations can still satisfy an interface with a function-valued property; check the target type controlling the assignment. The important point is the contract tested at the site where two independently typed values are compared.\n\nA helpful design exercise is to trace one object through two aliases. Start with a special parcel held by a narrow cell. Imagine a widened alias writing a legal base value. Then inspect the first alias on its next read and identify the property that can fail. If the failure is real, remove the capability from the widened interface or refuse that assignment. Equal runtime class names and compile-time mutability markers alone do not solve a mixed compatibility promise.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Widen a producer safely",
+                                            "language": "typescript",
+                                            "code": "type Parcel = { id: string };\ntype Tracked = Parcel & { scan: string };\nconst precise: () => Tracked = () => ({ id: \"P1\", scan: \"ok\" });\nconst broad: () => Parcel = precise;\nconsole.log(broad().id, precise().scan);",
+                                            "expectedOutput": "P1 ok",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Use a broad consumer for tracked dispatch",
+                                            "language": "typescript",
+                                            "code": "type Parcel = { id: string };\ntype Tracked = Parcel & { scan: string };\nconst all = (p: Parcel) => p.id;\nconst trackedOnly: (p: Tracked) => string = all;\n// @ts-expect-error A scan is not available on all parcels.\nconst unsafe: (p: Parcel) => string = (p: Tracked) => p.scan;\nconsole.log(trackedOnly({ id: \"P2\", scan: \"ok\" }));",
+                                            "expectedOutput": "P2",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Reject a widened mutable cell",
+                                            "language": "typescript",
+                                            "code": "type Cell<T> = { get: () => T; set: (value: T) => void };\ntype Base = { id: string };\ntype Rich = Base & { zone: string };\nlet value: Rich = { id: \"P3\", zone: \"A\" };\nconst rich: Cell<Rich> = { get: () => value, set: next => { value = next; } };\n// @ts-expect-error Cell<Base> would permit writes without zone.\nconst wide: Cell<Base> = rich;\nconsole.log(rich.get().zone);",
+                                            "expectedOutput": "A",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Observe method bivariance",
+                                            "language": "typescript",
+                                            "code": "type Method<T> = { handle(value: T): void };\ntype Base = { id: string };\ntype Rich = Base & { scan: string };\nconst narrow: Method<Rich> = { handle(p) { console.log(p.scan ?? \"missing\"); } };\nconst broad: Method<Base> = narrow;\nbroad.handle({ id: \"P4\" });",
+                                            "expectedOutput": "missing",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Expose a read capability",
+                                            "language": "typescript",
+                                            "code": "type Reading<T> = { read: () => T };\nconst raw = { id: \"P5\", zone: \"B\" };\nconst narrow: Reading<typeof raw> = { read: () => raw };\nconst broad: Reading<{ id: string }> = narrow;\nconsole.log(broad.read().id);",
+                                            "expectedOutput": "P5",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Solution 1 — Check transit callback substitution",
+                                            "language": "typescript",
+                                            "code": "// The broad callback safely handles every value produced by a scan-only caller.\ntype Transit = { id: string };\ntype Scan = Transit & { scan: string };\ntype Observer<T> = { onItem: (item: T) => void };\nconst observer: Observer<Transit> = { onItem: p => console.log(p.id) };\nconst scanObserver: Observer<Scan> = observer;\nscanObserver.onItem({ id: \"T1\", scan: \"A\" });\n// @ts-expect-error A narrow handler cannot read all Transit values.\nconst invalid: Observer<Transit> = { onItem: (p: Scan) => console.log(p.scan) };",
+                                            "expectedOutput": "T1",
+                                            "linkAfter": 8
+                                        },
+                                        {
+                                            "title": "Solution 2 — Observe two states through one reader",
+                                            "language": "typescript",
+                                            "code": "// Removing writes from the interface does not give past reads snapshot semantics.\nconst parcel = { stage: \"pending\" };\nconst reader: { read: () => Readonly<{ stage: string }> } = { read: () => parcel };\nconsole.log(reader.read().stage);\nparcel.stage = \"ready\";\nconsole.log(reader.read().stage);",
+                                            "expectedOutput": "pending\nready",
+                                            "linkAfter": 8
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A method signature can admit a parameter substitution that a function-valued property rejects.",
+                                        "Erasable variance annotations cannot enforce runtime ownership."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Give a transit reporter a broad consumer and check that a scanner-only consumer cannot replace it. Print the parcel ID.\n2. Expose parcel state under a read-only interface and demonstrate that one business update changes later observations.\n\nReference solutions: Examples 6 and 7, in exercise order.",
+                                        "starterCode": "// Exercise 1: Check transit callback substitution\n// TODO: Implement and verify the requested behavior.\n\n// Exercise 2: Observe two states through one reader\n// TODO: Implement and verify the requested behavior.",
+                                        "hints": [
+                                            "1. Declare the handler as a function-valued property.",
+                                            "2. The reader is an alias to live state."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — Generics",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/generics.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 5.0 const type parameters",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-0.html#const-type-parameters",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 5.4 NoInfer",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-4.html#the-noinfer-utility-type",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Strict function types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-2-6.html#strict-function-types",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Parcel assignability matrix",
+                                            "description": "Tracked parcels can stand in for base parcels. Function properties use strict checking.",
+                                            "columns": ["Capability", "Tracked to base", "Base to tracked"],
+                                            "rows": [
+                                                ["Producer", "Allowed", "Rejected"],
+                                                ["Consumer", "Rejected", "Allowed"],
+                                                ["Read/write cell", "Rejected", "Rejected"],
+                                                ["Method consumer", "Can be allowed", "Allowed"]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "21.2.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Keep keys and payloads correlated",
+                                    "parentId": "21.2.1.1",
+                                    "explanation": "An event map ties a finite set of names to payload shapes. The key relationship is useful both at registration and when a producer emits. Readers can navigate a single map to see the available events and associated data. Indexed access expresses the selected payload. The first example reads a value for a known key, which gives a precise object type. This technique works naturally for callers that select one literal key. It is also applicable to typed command tables and UI-independent field selectors.\n\nA key parameter instantiated with a union changes the lookup. The indexed value can become the union of all payloads for those keys. Separate values drawn from those two unions can represent an inconsistent pair. The second example builds one of these inconsistent pairs that typechecks under the broad shape, then checks it by hand. Making the payload parameter NoInfer can stop it from widening a type chosen from a literal key. That cannot solve the case where the key itself is already a union, because the resulting indexed type still includes several payloads.\n\nConstruct a union of complete alternatives in that case. The third example uses a mapped type followed by indexed access to combine the per-key object types. A runtime branch based on the discriminant can then establish the payload shape. This technique preserves an invariant across queue storage and forwarding functions. A union of argument tuples supplies a similar relationship for APIs that prefer a two-argument call style. Preserve the tuple or envelope as one value until control flow supplies enough evidence to split it.\n\nA correlated envelope is still structurally checked. Two events whose payload shapes are mutually assignable may be mistaken for one another even after the relationship is modeled. If business semantics require distinguishing these values, retain an explicit provenance field or use brands constructed at a validated boundary. This is especially important for IDs that share the same primitive representation. If two event variants genuinely carry identical payload types, duplicating properties purely for the checker may be unnecessary. The discriminant itself may be all that downstream consumers need to distinguish behaviors.\n\nReview a forwarding path in three stages. First, produce a candidate payload, preferably through an explicit envelope or tuple at the source. Next, store or transfer that value without spreading its fields into unrelated variables. Finally, narrow the discriminant at the consumer and perform an operation unique to its payload. Include an expected diagnostic for a mismatched pair where both individual values are valid. A typo in the event key only tests vocabulary checking and gives no evidence about correlation.\n\nIf a function receives an event from another process, the compile-time union describes only the validated representation. Parse the incoming data as unknown and verify the discriminant, required payload and relevant constraints before constructing that representation. A type assertion from unvalidated JSON changes what the checker knows and leaves every invalid combination intact. For long-lived event contracts, consider locating this decoding procedure in the transport adapter so the in-process bus can work with normalized values.\n\nCorrelated data often becomes less obvious after incremental changes. A reviewer may see a broad key extracted for logging and later observe that it was reused for dispatch. The event object can still be perfectly typed at the point of receipt. The regression entered when the dispatch took the logged key from one scope and a separately handled payload from another. Keep dispatch operations accepting the intact event as far as possible, and let logging use its field independently. This design protects the relationship while leaving room to record latency, identifiers and event counts.\n\nAn exhaustiveness check in a dispatch switch helps when the event map evolves. Place a never check in the default branch so adding a new route fails compilation unless it is explicitly handled. Give the new route a runtime fixture too, since the type error disappears once a branch exists even if the branch has the wrong behavior.\n\nThere are cases when a key union is correct. A query that returns all selectable values may legitimately promise the union independent of a concrete dispatch. In that API, callers should narrow the result or operate uniformly on it. Do not force a correlated envelope onto a projection that is deliberately set-valued. The substitute design is justified where only a subset of key and value combinations can ever be legal.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Select one field from an event map",
+                                            "language": "typescript",
+                                            "code": "type Payload = { queued: { id: string }; moved: { aisle: number } };\nconst queued: Payload[\"queued\"] = { id: \"Q1\" };\nconsole.log(queued.id);",
+                                            "expectedOutput": "Q1",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Observe the mismatch admitted by independent unions",
+                                            "language": "typescript",
+                                            "code": "type Payload = { queued: { id: string }; moved: { aisle: number } };\nconst event: { key: keyof Payload; data: Payload[keyof Payload] } = { key: \"queued\", data: { aisle: 3 } };\nconsole.log(event.key, \"id\" in event.data);",
+                                            "expectedOutput": "queued false",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Preserve the pair in a discriminated union",
+                                            "language": "typescript",
+                                            "code": "type Payload = { queued: { id: string }; moved: { aisle: number } };\ntype Signal = { [K in keyof Payload]: { key: K; data: Payload[K] } }[keyof Payload];\nfunction label(value: Signal): string {\n    return value.key === \"queued\" ? value.data.id : String(value.data.aisle);\n}\nconsole.log(label({ key: \"moved\", data: { aisle: 3 } }));\n// @ts-expect-error This is a legal payload for the other event only.\nif (false) label({ key: \"queued\", data: { aisle: 3 } });",
+                                            "expectedOutput": "3",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Solution 1 — Narrow a correlated tuple",
+                                            "language": "typescript",
+                                            "code": "// A tuple union keeps each event name attached to only one payload type.\ntype Feed = [\"loaded\", number] | [\"erased\", string];\nfunction show(...event: Feed): string {\n    return event[0] === \"loaded\" ? \"units \" + event[1] : \"reason \" + event[1];\n}\nconsole.log(show(\"erased\", \"lost\"));\n// @ts-expect-error A numeric payload belongs to loaded.\nif (false) show(\"erased\", 2);",
+                                            "expectedOutput": "reason lost",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Forward intact queue items",
+                                            "language": "typescript",
+                                            "code": "// The compiler narrows the payload when each complete queue entry is narrowed.\ntype Signal = { key: \"received\"; data: { id: string } } | { key: \"counted\"; data: { count: number } };\nconst queue: Signal[] = [{ key: \"received\", data: { id: \"R1\" } }, { key: \"counted\", data: { count: 4 } }];\nconsole.log(queue.map(entry => entry.key === \"received\" ? entry.data.id : entry.data.count).join(\"/\"));",
+                                            "expectedOutput": "R1/4",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Independent unions offer every cross-pairing admitted by their value sets.",
+                                        "A callback that already widened an event key cannot rely on literal-key inference elsewhere."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Model loaded events with numeric units and erased events with a string reason as a union of tuples. Print reason lost from an erased event.\n2. Store a legal receipt and count event in one queue and label both without a cast.\n\nReference solutions: Examples 4 and 5, in exercise order.",
+                                        "starterCode": "// Exercise 1: Narrow a correlated tuple\n// TODO: Implement and verify the requested behavior.\n\n// Exercise 2: Forward intact queue items\n// TODO: Implement and verify the requested behavior.",
+                                        "hints": [
+                                            "1. Use the first tuple position as the discriminant.",
+                                            "2. Narrow the envelope in the same callback that consumes the data."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — Generics",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/generics.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 5.0 const type parameters",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-0.html#const-type-parameters",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 5.4 NoInfer",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-4.html#the-noinfer-utility-type",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Strict function types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-2-6.html#strict-function-types",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Preserve evidence through dispatch",
+                                            "description": "Construction and storage preserve each complete event until the consumer can select its behavior.",
+                                            "definition": "flowchart TD\n  A[\"Construct envelope\"] --> B[\"Queue envelope\"]\n  B --> C{\"Inspect event key\"}\n  C -->|Queued| D[\"Read identifier\"]\n  C -->|Moved| E[\"Read aisle\"]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "21.2.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Design and verify a typed event bus",
+                                    "parentId": "21.2.1.1",
+                                    "explanation": "A bus is a runtime delivery mechanism with a static registration contract. Start by choosing the supported delivery semantics. In this lab, delivery is synchronous, and registrations return idempotent removal functions. The first example builds a single typed channel, takes a snapshot before delivery and uses separate wrappers so registering the same function twice creates two independent registrations. Snapshot semantics mean a change to registrations during delivery affects later emissions. They also allow a listener removed during a dispatch to run once in that dispatch if it was present when the snapshot was taken.\n\nA bus with a small vocabulary can compose one channel per payload and switch over a discriminated envelope when emitting. This arrangement avoids a heterogeneous collection of callbacks accepting different types. The second example shows the typed handler observing only its channel. In a production bus that supports dozens of keys, a runtime registry may be more practical. If the implementation erases its internal callback types, establish a narrow invariant that each key must retrieve only registrations validated for that key. Keep casts private, verify the erasure path, and avoid exposing an unchecked underlying registration API.\n\nListener errors need a separate contract. The third example uses a synchronous emitter that stops when a handler throws. A bus may instead isolate listener exceptions and record a combined result. Make that policy explicit because otherwise callers cannot predict whether delivery partially occurred. In all designs a returned promise can escape a void callback. A bus that accepts asynchronous listeners should advertise completion through a separate async-aware mechanism and state whether delivery is sequential, parallel or bounded. Select an error channel that matches the delivery policy.\n\nThe fourth example creates a compile test for a wrong pairing. An event name from one branch and a payload from another must fail as a single envelope. The fifth example removes a listener during dispatch and demonstrates what snapshot delivery means. This runtime fixture matters even with correct types because the checker cannot see whether the emitter uses a live collection, a snapshot, a mutable array reused between calls, or a separate queued job. A bus that documents snapshot behavior should preserve the fixture as part of its compatibility suite.\n\n**Implement the lab.** Define the event map, derive a union of envelopes and write one typed channel per supported route. Give each channel a registration method returning a cleanup callback, and pick a duplicate-registration policy. Use a switch to narrow the envelope before handing the payload to its channel. Add one positive emission per route. Add expected compile errors for crossing the event and payload and substituting a handler whose accepted data is narrower than what the event can supply. Capture runtime evidence with a subscription removed twice and an event published after the removal.\n\nWatch for reentrant delivery. A listener may call publish while another publish is in progress, causing a later event to reach some observers before other observers have received the original one. If a single total order is a promised feature, use a queue or disallow reentrancy explicitly and test what happens when a listener attempts it. A snapshot solves mutations to the listener set during one iteration and leaves the ordering of nested publishes as a separate implementation choice.\n\nUI code, command-line tools and background services can all use this design without depending on a framework. An adapter may convert external deliveries to typed envelopes after validation. Keep conversion, retry and deduplication outside a synchronous in-process bus unless its published role includes those behaviors. A typed event name guarantees only that the sender and receiver agree about shape in checked calls. It does not establish durable delivery or exactly-once processing across a process crash.\n\n**Run the laboratory as a consumer would.** Save the warehouse bus solution as an ESM TypeScript module using an .mts extension. Typecheck with strict mode and unchecked index access enabled, then emit for an ES2022 target and execute the resulting .mjs file in Node. Expect the queued identifier and counted total on separate lines. Keep the crossed payload in a branch that never executes, and leave its expected diagnostic beside the offending call. Temporarily remove the comment and confirm the diagnostic concerns the missing identifier. Restore the comment and typecheck again. If a future refactor admits the call, the compiler will report an unused expected-error directive.\n\nNow change the counted payload type to include a warehouse identifier. Start with a real producer and follow the compile failures through the facade. The producer must construct the new property. A consumer that never uses it can continue accepting the data if its handler accepts the wider declared shape. An adapter that creates the older serialized shape needs explicit migration or a separate contract. This exercise reveals which references own event construction and which only depend on a compatible view of the result. It also shows why changing a generic map centralizes errors without automatically migrating code in other repositories.\n\nTest duplicate registration by registering a named callback twice and storing both cleanup functions. Publish once, remove only the first registration, then publish again. With the wrappers used in the first example, the callback runs twice on the first publication and once on the second. If the channel stored the original callback directly in a set, repeated registration would collapse to a single entry. That is a possible deliberate contract for a bus, but the corresponding cleanup semantics would have to be stated clearly. This behavior cannot be inferred from the generic listener type.\n\nA team adding tenant or request context may be tempted to put another generic parameter on every route. First determine whether that context varies with the event name. If every emission has the same context shape, an envelope wrapping the already correlated event can carry it once. If different event classes impose different context requirements, include the relevant context in each correlated alternative and test wrong context pairings. This preserves the reason for the additional parameter and avoids turning every listener into a generic callback that must handle combinations the producer cannot create.\n\nSeparate telemetry from subscribers used to carry out business actions. Telemetry listeners often tolerate isolated failures, while a required workflow action may need to determine the returned operation outcome. If both are registered through the same void callback API, a caller cannot tell which failure policy applies. Move required work to an explicit operation or introduce a separate contract for acknowledged delivery. Test an error at the first callback and at a later callback to establish which work already ran. An exception cannot reverse earlier side effects without a distinct compensation or transactional design.\n\nClose the lab by reviewing the declarations as if the bus were published. Imagine a caller who obtains the registration function through an interface, a caller who supplies an event union produced by another module, and a JavaScript consumer who can call with any shape. The first caller exposes variance mistakes, the second exposes correlation mistakes, and the third reminds you where runtime validation belongs. Keep the exported vocabulary substantially smaller than the internal listener machinery so that future changes to the implementation have fewer client-facing commitments.\n\nIn a production review, compare the complexity of the implementation with the number of cases actually supported. A one-to-one table of runtime dispatch actions can make adding an event visible in compile fixtures. An explicit switch is useful when each case needs distinct side effects. Whatever design is chosen, preserve a public contract test at the dispatch boundary. It will catch both unwanted widening and the accidental loss of correlation during an internal refactor.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Register and remove a listener",
+                                            "language": "typescript",
+                                            "code": "function channel<T>() {\n    const handlers = new Set<(value: T) => void>();\n    return {\n        on(handler: (value: T) => void) {\n            const entry = (value: T) => handler(value);\n            handlers.add(entry);\n            return () => { handlers.delete(entry); };\n        },\n        emit(value: T) { for (const handler of [...handlers]) handler(value); }\n    };\n}\nconst notices = channel<string>();\nconst off = notices.on(value => console.log(value));\nnotices.emit(\"ready\");\noff();\nnotices.emit(\"done\");",
+                                            "expectedOutput": "ready",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Give each route a typed channel",
+                                            "language": "typescript",
+                                            "code": "type Event = { key: \"queued\"; data: string } | { key: \"counted\"; data: number };\nconst handlers = { queued: (id: string) => console.log(id), counted: (n: number) => console.log(n * 2) };\nfunction emit(event: Event): void {\n    if (event.key === \"queued\") handlers.queued(event.data);\n    else handlers.counted(event.data);\n}\nemit({ key: \"counted\", data: 5 });",
+                                            "expectedOutput": "10",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Observe fail-fast delivery",
+                                            "language": "typescript",
+                                            "code": "const listeners = [() => { throw new Error(\"stop\"); }, () => console.log(\"later\")];\ntry {\n    for (const listener of listeners) listener();\n} catch (error: unknown) {\n    if (error instanceof Error) console.log(error.message);\n}",
+                                            "expectedOutput": "stop",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Reject a cross-paired emission",
+                                            "language": "typescript",
+                                            "code": "type Event = { key: \"queued\"; data: string } | { key: \"counted\"; data: number };\nfunction emit(event: Event): void { console.log(event.key, event.data); }\n// @ts-expect-error A counted event expects a number.\nif (false) emit({ key: \"counted\", data: \"A1\" });\nemit({ key: \"queued\", data: \"A1\" });",
+                                            "expectedOutput": "queued A1",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Observe removal across dispatches",
+                                            "language": "typescript",
+                                            "code": "const handlers = new Set<() => void>();\nconst second = () => console.log(\"second\");\nhandlers.add(() => { console.log(\"first\"); handlers.delete(second); });\nhandlers.add(second);\nfor (const h of [...handlers]) h();\nfor (const h of [...handlers]) h();",
+                                            "expectedOutput": "first\nsecond\nfirst",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Solution 1 — Implement the warehouse bus",
+                                            "language": "typescript",
+                                            "code": "// A discriminated dispatch and per-route channels preserve the pairing from registration to delivery.\ntype Data = { queued: { id: string }; counted: { units: number } };\ntype Event = { [K in keyof Data]: { key: K; value: Data[K] } }[keyof Data];\nfunction channel<T>() {\n    const entries = new Set<(data: T) => void>();\n    return {\n        on(handler: (data: T) => void): () => void {\n            const entry = (data: T) => handler(data);\n            entries.add(entry);\n            return () => { entries.delete(entry); };\n        },\n        send(value: T) { for (const handler of [...entries]) handler(value); }\n    };\n}\nconst queued = channel<Data[\"queued\"]>();\nconst counted = channel<Data[\"counted\"]>();\nfunction emit(event: Event): void {\n    switch (event.key) {\n        case \"queued\": queued.send(event.value); break;\n        case \"counted\": counted.send(event.value); break;\n        default: event satisfies never;\n    }\n}\nconst off = queued.on(value => console.log(\"queued\", value.id));\ncounted.on(value => console.log(\"counted\", value.units));\nemit({ key: \"queued\", value: { id: \"P1\" } });\noff();\noff();\nemit({ key: \"queued\", value: { id: \"P2\" } });\nemit({ key: \"counted\", value: { units: 6 } });\n// @ts-expect-error The queued route requires an id.\nif (false) emit({ key: \"queued\", value: { units: 6 } });",
+                                            "expectedOutput": "queued P1\ncounted 6",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Solution 2 — Prove listener compatibility",
+                                            "language": "typescript",
+                                            "code": "// The producer supplies the actual range, so a registration must accept every permitted stage.\ntype State = { stage: \"pending\" | \"confirmed\" };\nfunction send(handler: (value: State) => void): void { handler({ stage: \"pending\" }); }\nsend(value => console.log(value.stage));\n// @ts-expect-error The handler must support pending.\nif (false) send((value: { stage: \"confirmed\" }) => console.log(value.stage));",
+                                            "expectedOutput": "pending",
+                                            "linkAfter": 14
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "The event map proves relationship and says nothing about dispatch timing or error isolation.",
+                                        "Deduplicating by original function reference can make two registrations share an unexpected lifecycle."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Build a two-route warehouse bus and record queued P1 and counted 6. Remove the queued listener twice and demonstrate it never sees P2. Reject a crossed payload in a type fixture.\n2. Demonstrate that a subscriber demanding a confirmed status cannot be registered on a channel that also emits pending. Deliver pending to a compatible handler.\n\nReference solutions: Examples 6 and 7, in exercise order.",
+                                        "starterCode": "// Exercise 1: Implement the warehouse bus\n// TODO: Implement and verify the requested behavior.\n\n// Exercise 2: Prove listener compatibility\n// TODO: Implement and verify the requested behavior.",
+                                        "hints": [
+                                            "1. Share channel construction and keep each channel type concrete at the route boundary.",
+                                            "2. Write a function-valued registration parameter taking the complete payload shape."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — Generics",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/generics.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 5.0 const type parameters",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-0.html#const-type-parameters",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 5.4 NoInfer",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-4.html#the-noinfer-utility-type",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Strict function types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-2-6.html#strict-function-types",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Event bus lifecycle",
+                                            "description": "Dispatch selects a typed channel and then delivers to the snapshot owned by that emission.",
+                                            "definition": "flowchart TD\n  A[\"Register\"] --> B[\"Typed channel\"]\n  C[\"Emit envelope\"] --> D[\"Narrow key\"]\n  D --> B\n  B --> E[\"Snapshot and invoke\"]"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "goal": "Reason about assignability, retain discriminant and payload correlation, then verify a typed event bus."
+        }
+    ]
+}
