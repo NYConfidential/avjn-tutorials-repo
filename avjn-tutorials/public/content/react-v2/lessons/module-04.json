@@ -31,7 +31,7 @@
                                     "level": "subsection",
                                     "title": "Effects Versus Event Handlers",
                                     "parentId": "4.1.1.1",
-                                    "explanation": "Code in a React component falls into three kinds:\n\n- **Rendering code** calculates JSX from props, state and context, and must stay pure.\n- **Event handlers** run because the user did something specific: clicked, typed, submitted.\n- **Effects** run because the component is on screen with certain values, and something outside React has to match them.\n\nThe question to ask is **why the code runs**.\n\n- \"Because the user pressed this button\": put it in the handler, where you know exactly what happened.\n- \"Because this component is visible with these values, however we got here\": it is an Effect.\n\nA chat connection belongs in an Effect; sending a message belongs in a click handler.\n\nThe same function can serve both: the Effect connects whenever the room is shown, and the handler sends over that connection when asked.\n\nThe split matters because the two have **different guarantees**.\n\nA handler runs once per user action. An Effect may run any number of times:\n\n- on appearing\n- on every dependency change\n- twice in StrictMode\n- again when a tree hidden by Activity is shown\n\nSo anything that must happen exactly once per intent, such as charging a card or creating an order, cannot live in an Effect.\n\nConversely, anything that must hold while the screen is visible cannot live only in a handler. Users also arrive by the back button, a deep link or a restored session.\n\nThe hard cases sit between the two:\n\n- A \"page viewed\" analytics event is caused by the screen appearing, so an Effect is right. The duplicate in development is harmless there, or filtered by the tool.\n- A POST that records a purchase is caused by a click, even if a route change follows it.\n\nIn review, the smell to look for is **state used as a relay**: a handler sets submitted to true, and an Effect watches it and does the real work.\n\nThat loses the cause, delays the work by a render and can repeat it.",
+                                    "explanation": "Code in a React component falls into three kinds:\n\n- **Rendering code** calculates JSX from props, state and context, and must stay pure.\n- **Event handlers** run because the user did something specific: clicked, typed, submitted.\n- **Effects** run because the component is on screen with certain values, and something outside React has to match them.\n\nThe question to ask is **why the code runs**.\n\n- \"Because the user pressed this button\": put it in the handler, where you know exactly what happened.\n- \"Because this component is visible with these values, however we got here\": it is an Effect.\n\nA chat connection belongs in an Effect; sending a message belongs in a click handler.\n\nThe same function can serve both: the Effect connects whenever the room is shown, and the handler sends over that connection when asked.\n\nThe split matters because the two have **different guarantees**.\n\nA handler runs once per user action. An Effect may run any number of times:\n\n- on appearing\n- on every dependency change\n- twice in StrictMode\n- again when a tree hidden by Activity is shown\n\nSo anything that must happen exactly once per intent, such as charging a card or creating an order, cannot live in an Effect.\n\nConversely, anything that must hold while the screen is visible cannot live only in a handler. Users also arrive by the back button, a deep link or a restored session.\n\nThe hard cases sit between the two:\n\n- A \"page viewed\" analytics event is caused by the screen appearing, so an Effect is right. The duplicate in development is harmless there, or filtered by the tool.\n- A POST that records a purchase is caused by a click, even if a route change follows it.\n\nIn review, the smell to look for is **state used as a relay**: a handler sets submitted to true, and an Effect watches it and does the real work.\n\nThat loses the cause, delays the work by a render and can repeat it.\n\n**Trace the cause**\n\nStart by listing the entry paths. A user can reach the same product through a direct URL, history or a catalog click. Every committed entry can require synchronization. The Add button, however, owns the mutation intent and can pass the exact product and quantity selected at that moment. Retrying a purchase safely also needs application-level deduplication.",
                                     "declarations": [
                                         {
                                             "type": "useEffect",
@@ -47,6 +47,26 @@
                                             "code": "import { useEffect, useState } from \"react\";\n\nexport default function Room({ roomId = \"general\" }) {\n    const [draft, setDraft] = useState(\"\");\n\n    // Runs because the room is on screen\n    useEffect(() => {\n        console.log(`join ${roomId}`); // Output 1: join general\n        return () => console.log(`leave ${roomId}`);\n    }, [roomId]);\n\n    // Runs because the user pressed Send\n    function handleSend() {\n        console.log(`send \"${draft}\"`);\n        setDraft(\"\");\n    }\n\n    return (\n        <form action={handleSend}>\n            <input\n                aria-label=\"Message\"\n                value={draft}\n                onChange={(e) => setDraft(e.target.value)}\n            />\n            <button>Send</button>\n        </form>\n    );\n}",
                                             "runnable": true,
                                             "expectedOutput": "join general"
+                                        },
+                                        {
+                                            "title": "Synchronize route selection",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\n\nexport function DocumentCategory({ category }: { category: string }) {\n    useEffect(() => {\n        document.documentElement.dataset.category = category;\n        return () => { delete document.documentElement.dataset.category; };\n    }, [category]);\n\n    return <h1>{category}</h1>;\n}"
+                                        },
+                                        {
+                                            "title": "Submit without a render relay",
+                                            "language": "tsx",
+                                            "code": "export function AddLine({ id, qty, add }: {\n    id: string; qty: number; add: (line: { id: string; qty: number }) => void;\n}) {\n    return <button onClick={() => add({ id, qty })}>Add</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Call useEffect(() => { console.log('viewed', id); }, [id]) in Product. Bind onClick={() => console.log('added', id)} to the button. Viewing p1 and then p2 logs both views; clicking once on p2 logs one add for p2. A development replay can repeat the initial view."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Record the p2 view on entry. Changing quantity alone creates no view or add record. Each actual Add click records its own intent with p2 and the quantity captured in that click. A transport retry for either intent would reuse that intent's idempotency identifier."
                                         }
                                     ],
                                     "pitfalls": [
@@ -54,7 +74,7 @@
                                         "Setting a flag in a handler only so that an Effect notices it and does the work. Do the work in the handler."
                                     ],
                                     "exercise": {
-                                        "prompt": "A page shows a product. It must record a \"viewed\" entry whenever the product is on screen and record \"added to cart\" when the button is pressed. Decide which code goes where and write both.",
+                                        "prompt": "1. A page shows a product. It must record a \"viewed\" entry whenever the product is on screen and record \"added to cart\" when the button is pressed. Decide which code goes where and write both.\n\n2. Enter product p2 via browser Back, change quantity, then click Add twice. Identify which operations should be recorded and which values each should use.",
                                         "starterCode": "export default function Product({ id = \"p1\" }) {\n    // TODO: log \"viewed <id>\" while this product is shown\n    // TODO: log \"added <id>\" when the button is pressed\n    return <button>Add to cart</button>;\n}",
                                         "hints": [
                                             "The view log depends on id, so list id as a dependency.",
@@ -73,6 +93,19 @@
                                             "url": "https://react.dev/learn/separating-events-from-effects",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Where the work belongs",
+                                            "description": "Choose the owner by the cause and lifetime of the work.",
+                                            "columns": ["Work", "Cause", "Owner"],
+                                            "rows": [
+                                                ["Build product label", "Current inputs", "Render"],
+                                                ["Add to cart", "A click", "Handler"],
+                                                ["Keep subscription open", "Committed room", "Effect"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -80,7 +113,7 @@
                                     "level": "subsection",
                                     "title": "Connecting to External Systems",
                                     "parentId": "4.1.1.1",
-                                    "explanation": "An **external system** is anything React does not manage, for example:\n\n- a network connection\n- a browser API such as document.title, IntersectionObserver or matchMedia\n- a timer or a media element\n- a third-party store, or a widget from a non-React library\n\nReact only knows how to update the DOM from your JSX, so keeping everything else in step is your job.\n\nAn Effect describes how to start **synchronizing** and, by returning a function, how to stop. React:\n\n1. Runs the setup after the component is committed.\n2. Runs the old cleanup, then the new setup, when a dependency changes.\n3. Runs the cleanup a last time when the component goes away.\n\nThink \"connect and disconnect\", not \"mount and unmount\".\n\nThe Effect has its **own lifecycle**, which can start and stop many times while the component stays on screen.\n\nThis is why each independent process deserves its **own Effect**.\n\nIf one Effect both opens a chat connection and logs a page view, a change that only matters to one of them redoes both.\n\nSplit by what is being synchronized, not by when the code happens to run.\n\nIt also explains what React does not promise:\n\n- The setup is not a one-time constructor, so it must tolerate being run again.\n- The cleanup must release everything the setup acquired, including work still in flight.\n- Effects run only in the browser, so server-rendered output must not depend on them.\n\nIn production code, **think about failure** too. A connection can drop and a subscription can throw.\n\nAn error thrown in setup reaches the nearest error boundary, while one thrown later in a socket callback does not.\n\nFor subscriptions that only read a value, **useSyncExternalStore** is safer than a hand-written Effect with state, because it avoids showing stale or inconsistent data.\n\nFor data fetching, prefer the framework or a query library.",
+                                    "explanation": "An **external system** is anything React does not manage, for example:\n\n- a network connection\n- a browser API such as document.title, IntersectionObserver or matchMedia\n- a timer or a media element\n- a third-party store, or a widget from a non-React library\n\nReact only knows how to update the DOM from your JSX, so keeping everything else in step is your job.\n\nAn Effect describes how to start **synchronizing** and, by returning a function, how to stop. React:\n\n1. Runs the setup after the component is committed.\n2. Runs the old cleanup, then the new setup, when a dependency changes.\n3. Runs the cleanup a last time when the component goes away.\n\nThink \"connect and disconnect\", not \"mount and unmount\".\n\nThe Effect has its **own lifecycle**, which can start and stop many times while the component stays on screen.\n\nThis is why each independent process deserves its **own Effect**.\n\nIf one Effect both opens a chat connection and logs a page view, a change that only matters to one of them redoes both.\n\nSplit by what is being synchronized, not by when the code happens to run.\n\nIt also explains what React does not promise:\n\n- The setup is not a one-time constructor, so it must tolerate being run again.\n- The cleanup must release everything the setup acquired, including work still in flight.\n- Effects run only in the browser, so server-rendered output must not depend on them.\n\nIn production code, **think about failure** too. A connection can drop and a subscription can throw.\n\nAn error thrown in setup reaches the nearest error boundary, while one thrown later in a socket callback does not.\n\nFor subscriptions that only read a value, **useSyncExternalStore** is safer than a hand-written Effect with state, because it avoids showing stale or inconsistent data.\n\nFor data fetching, prefer the framework or a query library.\n\n**Define ownership before setup**\n\nName the browser property, service or subscription the component owns. An exclusive owner can save a previous value and restore it on exit. If several independently mounted components write the same property, their cleanup order can restore an obsolete value. Give that resource one owner at the route or provider boundary and pass it the selected value.",
                                     "declarations": [
                                         {
                                             "type": "useEffect",
@@ -102,6 +135,26 @@
                                             "code": "import { useEffect } from \"react\";\n\nfunction createConnection(roomId: string) {\n    return {\n        connect: () => console.log(`connected to ${roomId}`), // Output 1: connected to travel\n        disconnect: () => console.log(`left ${roomId}`),\n    };\n}\n\nfunction ChatRoom({ roomId }: { roomId: string }) {\n    useEffect(() => {\n        const connection = createConnection(roomId);\n        connection.connect();\n        // Stops exactly what the setup started\n        return () => connection.disconnect();\n    }, [roomId]);\n\n    return <h2>Room: {roomId}</h2>;\n}\n\nexport default function App() {\n    return <ChatRoom roomId=\"travel\" />;\n}",
                                             "runnable": true,
                                             "expectedOutput": "connected to travel"
+                                        },
+                                        {
+                                            "title": "Restore an attribute",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\n\nexport function useLanguageAttribute(language: string) {\n    useEffect(() => {\n        const previous = document.documentElement.lang;\n        document.documentElement.lang = language;\n        return () => { document.documentElement.lang = previous; };\n    }, [language]);\n}"
+                                        },
+                                        {
+                                            "title": "Subscribe to connection state",
+                                            "language": "tsx",
+                                            "code": "import { useEffect, useState } from \"react\";\n\nexport function OnlineBadge() {\n    const [online, setOnline] = useState(true);\n    useEffect(() => {\n        const sync = () => setOnline(navigator.onLine);\n        window.addEventListener(\"online\", sync);\n        window.addEventListener(\"offline\", sync);\n        sync();\n        return () => {\n            window.removeEventListener(\"online\", sync);\n            window.removeEventListener(\"offline\", sync);\n        };\n    }, []);\n    return <output>{online ? \"Online\" : \"Offline\"}</output>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Inside an effect keyed by room, capture const previous = document.title, assign document.title = `Chat: ${room}`, and return () => { document.title = previous; }. The cleanup runs before the replacement setup and when the owner unmounts."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Starting at Home, the trace is A, B, Home, A. A's cleanup overwrites B, and B saved A. Put title ownership in their common parent. Derive the desired title there and have one effect save and restore the document value."
                                         }
                                     ],
                                     "pitfalls": [
@@ -109,7 +162,7 @@
                                         "Writing a setup with no matching cleanup, which leaves old connections running after the prop changes."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write a component that sets document.title to \"Chat: <room>\" and restores the previous title when it leaves the screen.",
+                                        "prompt": "1. Write a component that sets document.title to \"Chat: <room>\" and restores the previous title when it leaves the screen.\n\n2. Two sibling components both set the document title and restore their captured values. A mounts, B mounts, A unmounts, then B unmounts. Trace the resulting titles and propose a fix.",
                                         "starterCode": "export default function Title({ room = \"travel\" }) {\n    // TODO: set the title, then restore the old one in cleanup\n    return <p>{room}</p>;\n}",
                                         "hints": [
                                             "Read document.title into a variable inside the setup, before you change it.",
@@ -143,7 +196,7 @@
                                     "level": "subsection",
                                     "title": "When Effects Run",
                                     "parentId": "4.1.1.2",
-                                    "explanation": "React works in **phases**:\n\n1. **Render**: it calls your components.\n2. **Commit**: it applies changes to the DOM and attaches refs.\n3. **Effects**: it runs them.\n\nuseEffect therefore always sees a DOM that already matches the render it belongs to.\n\nRendering can be paused, restarted or thrown away. A commit happens in one uninterrupted step, and only committed renders get their Effects run.\n\nFor an update **not caused by an interaction**, React normally lets the browser paint first and runs the Effect afterwards, so slow setup does not delay the screen.\n\nAn Effect caused by a click or key press may run before the paint. React also flushes pending Effects early when a layout effect sets state.\n\nSo useEffect gives **no timing promise** relative to painting:\n\n- Use useLayoutEffect when something must happen before the user sees the frame.\n- Defer with requestAnimationFrame plus a timeout only when it must happen after.\n\n**Order** within one commit:\n\n- All cleanups from the previous render run before the new setups.\n- A child's Effects run before its parent's, following the order in which the tree completes.\n- Siblings run in order.\n\nThis surprises people who set up something in a parent, such as an SDK or a global listener, and expect a child's Effect to find it ready. The child runs first.\n\nInitialize such things outside the component tree, pass them down once they exist, or have the child cope with them being absent.\n\nEffects run **only on the client**. During server rendering they are skipped, and after hydration they run as usual.\n\nA value only an Effect can provide, such as the window width, therefore appears one render late, which can cause a visible jump.\n\nDesign the server output so that it is acceptable before the Effect runs.",
+                                    "explanation": "React works in **phases**:\n\n1. **Render**: it calls your components.\n2. **Commit**: it applies changes to the DOM and attaches refs.\n3. **Effects**: it runs them.\n\nuseEffect therefore always sees a DOM that already matches the render it belongs to.\n\nRendering can be paused, restarted or thrown away. A commit happens in one uninterrupted step, and only committed renders get their Effects run.\n\nFor an update **not caused by an interaction**, React normally lets the browser paint first and runs the Effect afterwards, so slow setup does not delay the screen.\n\nAn Effect caused by a click or key press may run before the paint. React also flushes pending Effects early when a layout effect sets state.\n\nSo useEffect gives **no timing promise** relative to painting:\n\n- Use useLayoutEffect when something must happen before the user sees the frame.\n- Defer with requestAnimationFrame plus a timeout only when it must happen after.\n\n**Order** within one commit:\n\n- All cleanups from the previous render run before the new setups.\n- A child's Effects run before its parent's, following the order in which the tree completes.\n- Siblings run in order.\n\nThis surprises people who set up something in a parent, such as an SDK or a global listener, and expect a child's Effect to find it ready. The child runs first.\n\nInitialize such things outside the component tree, pass them down once they exist, or have the child cope with them being absent.\n\nEffects run **only on the client**. During server rendering they are skipped, and after hydration they run as usual.\n\nA value only an Effect can provide, such as the window width, therefore appears one render late, which can cause a visible jump.\n\nDesign the server output so that it is acceptable before the Effect runs.\n\n**Track each resource independently**\n\nA render log can appear even for work React abandons. Instrument the setup and cleanup when the question is whether a resource was acquired. Give each owner a distinct identity and compare the setup and cleanup pair for that identity. Avoid making cross-component log order part of your application contract.",
                                     "declarations": [
                                         {
                                             "type": "useEffect",
@@ -159,6 +212,26 @@
                                             "code": "import { useEffect } from \"react\";\n\nfunction Child() {\n    console.log(\"render child\"); // Output 2: render child\n    useEffect(() => {\n        console.log(\"child effect\"); // Output 3: child effect\n    }, []);\n    return <p>Child</p>;\n}\n\nexport default function Parent() {\n    console.log(\"render parent\"); // Output 1: render parent\n    useEffect(() => {\n        console.log(\"parent effect\"); // Output 4: parent effect\n    }, []);\n    return <Child />;\n}",
                                             "runnable": true,
                                             "expectedOutput": "render parent\nrender child\nchild effect\nparent effect"
+                                        },
+                                        {
+                                            "title": "Log cleanup with the old key",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\n\nexport function RoomTrace({ room }: { room: string }) {\n    useEffect(() => {\n        console.log(\"open\", room);\n        return () => console.log(\"close\", room);\n    }, [room]);\n    return <p>{room}</p>;\n}"
+                                        },
+                                        {
+                                            "title": "Inspect a committed node",
+                                            "language": "tsx",
+                                            "code": "import { useEffect, useRef } from \"react\";\n\nexport function CommittedHeading({ title }: { title: string }) {\n    const heading = useRef<HTMLHeadingElement>(null);\n    useEffect(() => {\n        console.log(heading.current?.textContent);\n    }, [title]);\n    return <h2 ref={heading}>{title}</h2>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Render <Child label=\"A\" /> and <Child label=\"B\" /> as siblings under the same parent. For the starter’s synchronous tree in the React build used for the lab, both child setups log before the parent, giving A, B, parent on the initial production mount. On unmount each child logs its cleanup. With root StrictMode in development, render and initial setup/cleanup are additionally replayed. Label both children so each setup is paired with its own cleanup."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Room A stays connected. Speculative render work for B creates no effect subscription. If C then commits, the effect disconnects A and connects C. Confirm this by logging resource identifiers in setup and cleanup."
                                         }
                                     ],
                                     "pitfalls": [
@@ -166,7 +239,7 @@
                                         "Measuring the DOM in useEffect and then moving an element, which can show one frame in the wrong place."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a second child to the example and predict the full log before you run it.",
+                                        "prompt": "1. Add a second child to the example and predict the full log before you run it.\n\n2. A render for room B is abandoned while A has already committed. Which room is connected until the next successful commit?",
                                         "starterCode": "import { useEffect } from \"react\";\n\nexport default function Parent() {\n    useEffect(() => console.log(\"parent\"), []);\n    // TODO: render two children that log in an Effect\n    return null;\n}",
                                         "hints": [
                                             "Siblings run their Effects in the order they appear.",
@@ -192,7 +265,7 @@
                                     "level": "subsection",
                                     "title": "useLayoutEffect Before Paint",
                                     "parentId": "4.1.1.2",
-                                    "explanation": "**useLayoutEffect** has the same signature as useEffect but runs at a different moment: after React has updated the DOM and **before the browser paints**.\n\nState you set inside it is rendered synchronously, so the user only ever sees the final result.\n\nIts main use is **measure, then adjust**:\n\n- Read the size of a tooltip and decide whether to place it above or below its target.\n- Keep a chat list scrolled to the bottom when messages arrive.\n- Restore a scroll position.\n\nWith useEffect these can show one frame in the wrong place, which reads as a flicker. It often happens only on slower devices, so it is easy to miss in development.\n\nThe price is that it **blocks painting**. Everything inside it, plus the extra render its state update causes, delays the frame.\n\nReact also has to flush the other pending Effects early, which removes some of the benefit of deferring them.\n\n- Keep the work short.\n- Read layout once before writing to the DOM, to avoid forced reflows.\n- Prefer useEffect whenever nothing visible depends on the result.\n\nIt does **nothing during server rendering**, because there is no layout to measure.\n\nServer HTML is painted before any of your code runs, so a layout effect cannot fix it. Instead:\n\n- render a safe default,\n- hide the part until hydration, or\n- render it on the client only.\n\nBefore reaching for it, check whether CSS or the platform can do the job:\n\n- scroll anchoring\n- flexbox with column-reverse\n- position-try for popovers, in browsers that support it\n\nA related hook, **useInsertionEffect**, runs even earlier. It exists for CSS-in-JS libraries that inject styles; application code should not need it.\n\nIn reviews, a useLayoutEffect with no DOM read is usually a timing hack that hides an ordering problem.",
+                                    "explanation": "**useLayoutEffect** has the same signature as useEffect but runs at a different moment: after React has updated the DOM and **before the browser paints**.\n\nState you set inside it is rendered synchronously, so the user only ever sees the final result.\n\nIts main use is **measure, then adjust**:\n\n- Read the size of a tooltip and decide whether to place it above or below its target.\n- Keep a chat list scrolled to the bottom when messages arrive.\n- Restore a scroll position.\n\nWith useEffect these can show one frame in the wrong place, which reads as a flicker. It often happens only on slower devices, so it is easy to miss in development.\n\nThe price is that it **blocks painting**. Everything inside it, plus the extra render its state update causes, delays the frame.\n\nReact also has to flush the other pending Effects early, which removes some of the benefit of deferring them.\n\n- Keep the work short.\n- Read layout once before writing to the DOM, to avoid forced reflows.\n- Prefer useEffect whenever nothing visible depends on the result.\n\nIt does **nothing during server rendering**, because there is no layout to measure.\n\nServer HTML is painted before any of your code runs, so a layout effect cannot fix it. Instead:\n\n- render a safe default,\n- hide the part until hydration, or\n- render it on the client only.\n\nBefore reaching for it, check whether CSS or the platform can do the job:\n\n- scroll anchoring\n- flexbox with column-reverse\n- position-try for popovers, in browsers that support it\n\nA related hook, **useInsertionEffect**, runs even earlier. It exists for CSS-in-JS libraries that inject styles; application code should not need it.\n\nIn reviews, a useLayoutEffect with no DOM read is usually a timing hack that hides an ordering problem.\n\n**Measure the box that controls placement**\n\nChoose a layout effect when the first paint would otherwise show visibly incorrect positioning. Keep its synchronous work limited to the layout read and the state needed for placement. Measure the text element separately from a badge that the measurement controls. Including the badge can change the measured width and make the threshold self-reinforcing.",
                                     "declarations": [
                                         {
                                             "type": "useLayoutEffect",
@@ -213,6 +286,26 @@
                                             "language": "tsx",
                                             "code": "import { useLayoutEffect, useRef, useState } from \"react\";\n\nexport default function Tooltip() {\n    const ref = useRef<HTMLDivElement>(null);\n    const [height, setHeight] = useState(0);\n\n    useLayoutEffect(() => {\n        const box = ref.current!.getBoundingClientRect();\n        // Re-renders before the browser paints\n        setHeight(box.height);\n    }, []);\n\n    const above = 100 - height >= 0;\n\n    return (\n        <div ref={ref} role=\"tooltip\">\n            Placed {above ? \"above\" : \"below\"} the target\n        </div>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Read a committed rectangle",
+                                            "language": "tsx",
+                                            "code": "import { useLayoutEffect, useRef, useState } from \"react\";\n\nexport function WidthLabel({ text }: { text: string }) {\n    const label = useRef<HTMLSpanElement>(null);\n    const [width, setWidth] = useState(0);\n    useLayoutEffect(() => {\n        setWidth(Math.round(label.current?.getBoundingClientRect().width ?? 0));\n    }, [text]);\n    return <><span ref={label} style={{ display: \"inline-block\" }}>{text}</span> <output>{width}px</output></>;\n}"
+                                        },
+                                        {
+                                            "title": "Observe subsequent resizing",
+                                            "language": "tsx",
+                                            "code": "import { useLayoutEffect } from \"react\";\n\nexport function useObserveElement(node: Element | null, report: (width: number) => void) {\n    useLayoutEffect(() => {\n        if (!node) return;\n        const update = () => report(node.getBoundingClientRect().width);\n        const observer = new ResizeObserver(update);\n        update();\n        observer.observe(node);\n        return () => observer.disconnect();\n    }, [node, report]);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Attach a ref to an inline-block span containing only the heading text. In a layout effect keyed by the title, call setWide((ref.current?.getBoundingClientRect().width ?? 0) > 300). Render the marker as a sibling after the span. For changes caused by viewport resizing or late fonts, also observe the measured span."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Measure once in the layout effect to place the initial indicator. Observe the text span with ResizeObserver, measure on notifications and disconnect on cleanup. Test a width at 300 pixels and a larger width after font loading. Only the larger width shows the marker."
                                         }
                                     ],
                                     "pitfalls": [
@@ -220,7 +313,7 @@
                                         "Expecting it to help server-rendered HTML; the server has no layout, so render a safe default or render that part on the client only."
                                     ],
                                     "exercise": {
-                                        "prompt": "Measure the width of a heading before paint and show \"(wide)\" after it when it is over 300 pixels.",
+                                        "prompt": "1. Measure the width of a heading before paint and show \"(wide)\" after it when it is over 300 pixels.\n\n2. A heading can change width when a font finishes loading, with the same title prop. Extend the measurement plan and describe how you would confirm it.",
                                         "starterCode": "export default function Heading() {\n    // TODO: ref the h2, measure it in useLayoutEffect\n    return <h2>Quarterly report</h2>;\n}",
                                         "hints": [
                                             "getBoundingClientRect().width gives the rendered width.",
@@ -258,7 +351,7 @@
                                     "level": "subsection",
                                     "title": "Reading the Dependency Array",
                                     "parentId": "4.1.2.1",
-                                    "explanation": "The second argument of useEffect lists the values the Effect reads that can change between renders: props, state, context, and anything declared in the component body from them.\n\nThese are called **reactive values**.\n\nReact compares each entry with its value from the previous run using **Object.is**, and re-runs the Effect if any differs.\n\n- **No array**: the Effect runs after every commit.\n- **Empty array**: the Effect reads nothing reactive, so it starts when the component appears and stops when it goes away.\n\n**You do not choose the dependencies; the code does.**\n\nTo change the list, change what the Effect reads:\n\n- move a constant outside the component,\n- move a helper inside the Effect, or\n- turn a read of state into an updater.\n\nSome values **never need listing** because React guarantees their identity: state setters, dispatch functions and ref objects from useRef in the same component. The linter knows this.\n\nA ref that arrives as a prop must be listed, because the parent could pass a different one.\n\n**ref.current** and mutable globals such as location.pathname do not belong in the array either. Changing them does not render the component, so the Effect would not be checked at the right time.\n\nSubscribe to such values with useSyncExternalStore instead.\n\nObject.is has two consequences worth knowing:\n\n- NaN equals NaN, so it does not loop.\n- A mutated array or object looks unchanged, so an Effect can miss updates if state is mutated.\n\nThe array must also keep the same length between renders.\n\nThe mental shift for seniors coming from lifecycle methods: the array is **not a trigger list**. It states what the current synchronization depends on.\n\nIf the statement is false, the component works until the day the missing value changes, and then fails in a way that is hard to reproduce.",
+                                    "explanation": "The second argument of useEffect lists the values the Effect reads that can change between renders: props, state, context, and anything declared in the component body from them.\n\nThese are called **reactive values**.\n\nReact compares each entry with its value from the previous run using **Object.is**, and re-runs the Effect if any differs.\n\n- **No array**: the Effect runs after every commit.\n- **Empty array**: the Effect reads nothing reactive, so it starts when the component appears and stops when it goes away.\n\n**You do not choose the dependencies; the code does.**\n\nTo change the list, change what the Effect reads:\n\n- move a constant outside the component,\n- move a helper inside the Effect, or\n- turn a read of state into an updater.\n\nSome values **never need listing** because React guarantees their identity: state setters, dispatch functions and ref objects from useRef in the same component. The linter knows this.\n\nA ref that arrives as a prop must be listed, because the parent could pass a different one.\n\n**ref.current** and mutable globals such as location.pathname do not belong in the array either. Changing them does not render the component, so the Effect would not be checked at the right time.\n\nSubscribe to such values with useSyncExternalStore instead.\n\nObject.is has two consequences worth knowing:\n\n- NaN equals NaN, so it does not loop.\n- A mutated array or object looks unchanged, so an Effect can miss updates if state is mutated.\n\nThe array must also keep the same length between renders.\n\nThe mental shift for seniors coming from lifecycle methods: the array is **not a trigger list**. It states what the current synchronization depends on.\n\nIf the statement is false, the component works until the day the missing value changes, and then fails in a way that is hard to reproduce.\n\n**Predict what restarts the process**\n\nRead the effect body and cleanup together. A cleanup can close over a value even if setup barely uses it. Dependencies describe the reactive inputs to one synchronization process. Write down which input changes should replace the process and compare that list with the values the code actually reads. Break apart processes with independent lifetimes.",
                                     "declarations": [
                                         {
                                             "type": "useEffect",
@@ -274,6 +367,26 @@
                                             "code": "import { useEffect, useState } from \"react\";\n\nexport default function Search({ scope = \"docs\" }) {\n    const [query] = useState(\"hooks\");\n\n    // After every commit\n    useEffect(() => {\n        console.log(\"committed\"); // Output 1: committed\n    });\n\n    // Once, when the component appears\n    useEffect(() => {\n        console.log(\"appeared\"); // Output 2: appeared\n    }, []);\n\n    // Again only when scope or query changes\n    useEffect(() => {\n        console.log(`search ${scope} for ${query}`); // Output 3: search docs for hooks\n    }, [scope, query]);\n\n    return <p>{query}</p>;\n}",
                                             "runnable": true,
                                             "expectedOutput": "committed\nappeared\nsearch docs for hooks"
+                                        },
+                                        {
+                                            "title": "Key work by two primitives",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\n\nexport function useRoomRecord(server: string, room: string) {\n    useEffect(() => {\n        const key = JSON.stringify([server, room]);\n        sessionStorage.setItem(\"room\", key);\n        return () => sessionStorage.removeItem(\"room\");\n    }, [server, room]);\n}"
+                                        },
+                                        {
+                                            "title": "Capture the subscription owner",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\n\nexport function useChannel(channel: EventTarget, listener: EventListener) {\n    useEffect(() => {\n        channel.addEventListener(\"message\", listener);\n        return () => channel.removeEventListener(\"message\", listener);\n    }, [channel, listener]);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Use [name, count]. The complete effect is useEffect(() => { document.title = `${SITE}: ${name} (${count})`; }, [name, count]);. SITE is a module constant. Changing count from 2 to 3 updates the title from Shop: Cart (2) to Shop: Cart (3)."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The connection depends on server and room. Read theme in an Effect Event invoked by the connection effect if it is diagnostic context only. If theme is sent to configure the connection, include it as an input or give it a separate synchronization process."
                                         }
                                     ],
                                     "pitfalls": [
@@ -281,7 +394,7 @@
                                         "Forgetting the array entirely on an Effect that sets state, which can loop."
                                     ],
                                     "exercise": {
-                                        "prompt": "Give the Effect below the correct dependency array and explain why each entry is there.",
+                                        "prompt": "1. Give the Effect below the correct dependency array and explain why each entry is there.\n\n2. An effect connects with server and room and logs the current theme on connect. List the dependencies for the connection and explain where theme should be read.",
                                         "starterCode": "import { useEffect } from \"react\";\n\nconst SITE = \"Shop\";\n\nexport default function Page({ name = \"Cart\", count = 2 }) {\n    useEffect(() => {\n        document.title = `${SITE}: ${name} (${count})`;\n    }); // TODO: add dependencies\n    return null;\n}",
                                         "hints": [
                                             "SITE is declared outside the component, so it never changes between renders.",
@@ -307,7 +420,7 @@
                                     "level": "subsection",
                                     "title": "Objects and Functions as Dependencies",
                                     "parentId": "4.1.2.1",
-                                    "explanation": "An object, array or function created in the component body is **new on every render**.\n\nObject.is sees a different value each time, so an Effect that depends on it re-runs after every render, even when the contents are the same.\n\nWith a subscription or a connection this means constant reconnecting. If the Effect sets state, it can loop.\n\n**Fix it at the source**, in roughly this order:\n\n1. Move the creation inside the Effect and depend on the primitive values it is built from.\n2. Move it outside the component if it uses no props or state.\n3. If an object arrives as a prop, destructure the fields you need during render and depend on those. This also survives a parent that builds the object inline.\n4. If a function arrives as a prop and only needs to be called, not reacted to, wrap it in an **Effect Event**.\n\n**useMemo** and **useCallback** also work, but they are the last resort:\n\n- They only hold if their own dependencies are stable.\n- They move the problem up to whoever creates the value.\n- React documents memoization as a performance optimization, not a correctness guarantee.\n\nReact Compiler memoizes many of these values for you, which hides some loops. Code that is only correct because something happens to be cached is fragile.\n\nThe **hidden versions** catch experienced developers:\n\n- A default such as options = {} in the parameter list is a new object whenever the prop is omitted.\n- A value returned from a custom hook or third-party hook may be rebuilt on every call.\n- An array produced by filter or map is always new.\n\nWhen an Effect runs more often than expected, find which dependency changes: log each one's identity against the previous run, or use the Profiler.\n\nDo not compare them with JSON.stringify inside the array.",
+                                    "explanation": "An object, array or function created in the component body is **new on every render**.\n\nObject.is sees a different value each time, so an Effect that depends on it re-runs after every render, even when the contents are the same.\n\nWith a subscription or a connection this means constant reconnecting. If the Effect sets state, it can loop.\n\n**Fix it at the source**, in roughly this order:\n\n1. Move the creation inside the Effect and depend on the primitive values it is built from.\n2. Move it outside the component if it uses no props or state.\n3. If an object arrives as a prop, destructure the fields you need during render and depend on those. This also survives a parent that builds the object inline.\n4. If a function arrives as a prop and only needs to be called, not reacted to, wrap it in an **Effect Event**.\n\n**useMemo** and **useCallback** also work, but they are the last resort:\n\n- They only hold if their own dependencies are stable.\n- They move the problem up to whoever creates the value.\n- React documents memoization as a performance optimization, not a correctness guarantee.\n\nReact Compiler memoizes many of these values for you, which hides some loops. Code that is only correct because something happens to be cached is fragile.\n\nThe **hidden versions** catch experienced developers:\n\n- A default such as options = {} in the parameter list is a new object whenever the prop is omitted.\n- A value returned from a custom hook or third-party hook may be rebuilt on every call.\n- An array produced by filter or map is always new.\n\nWhen an Effect runs more often than expected, find which dependency changes: log each one's identity against the previous run, or use the Profiler.\n\nDo not compare them with JSON.stringify inside the array.\n\n**Separate resource keys from options objects**\n\nReact compares individual dependencies with Object.is. A newly allocated object gives React a different key even when its fields match. Moving configuration construction inside the effect documents the actual inputs. A shared client object can still be a legitimate dependency if replacing the client means a different resource must be connected.",
                                     "declarations": [
                                         {
                                             "type": "useCallback",
@@ -334,6 +447,26 @@
                                             "code": "import { useEffect, useState } from \"react\";\n\nfunction connect(options: { url: string; roomId: string }) {\n    console.log(`open ${options.url}/${options.roomId}`); // Output 1: open wss://chat.example/react\n    return () => console.log(\"close\");\n}\n\nconst URL_BASE = \"wss://chat.example\";\n\nexport default function Chat({ roomId = \"react\" }) {\n    const [draft, setDraft] = useState(\"\");\n\n    useEffect(() => {\n        // Created inside, so it is not a dependency\n        const options = { url: URL_BASE, roomId };\n        return connect(options);\n    }, [roomId]);\n\n    return (\n        <input\n            aria-label=\"Message\"\n            value={draft}\n            onChange={(e) => setDraft(e.target.value)}\n        />\n    );\n}",
                                             "runnable": true,
                                             "expectedOutput": "open wss://chat.example/react"
+                                        },
+                                        {
+                                            "title": "Build options where they are used",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\n\nexport function useRoomChannel(room: string) {\n    useEffect(() => {\n        const channel = new BroadcastChannel(`chat:${room}`);\n        return () => channel.close();\n    }, [room]);\n}"
+                                        },
+                                        {
+                                            "title": "Destructure primitives at the boundary",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\n\nexport function usePolling(settings: { url: string; intervalMs: number }) {\n    const { url, intervalMs } = settings;\n    useEffect(() => {\n        const timer = window.setInterval(() => console.log(\"poll\", url), intervalMs);\n        return () => window.clearInterval(timer);\n    }, [url, intervalMs]);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Inside the effect create const options = { roomId }; then open the connection with those options and return its cleanup. Use [roomId] for the dependency array if roomId is the only reactive input. Typing updates the draft and leaves the connection active."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Read const { url, intervalMs } = settings outside the effect and use those two primitives in its setup and dependency array. Keep display label in render. A new label with the same URL and interval leaves the timer active."
                                         }
                                     ],
                                     "pitfalls": [
@@ -341,7 +474,7 @@
                                         "Adding JSON.stringify to the array to force value comparison; it is slow, breaks on functions and hides the design problem."
                                     ],
                                     "exercise": {
-                                        "prompt": "This component reconnects on every keystroke. Change it so it reconnects only when roomId changes.",
+                                        "prompt": "1. This component reconnects on every keystroke. Change it so it reconnects only when roomId changes.\n\n2. A parent sends a fresh settings object with the same URL and an updated display label. Show how a polling effect can keep its timer across this update.",
                                         "starterCode": "import { useEffect, useState } from \"react\";\n\nexport default function Chat({ roomId = \"react\" }) {\n    const [draft, setDraft] = useState(\"\");\n    const options = { roomId, secure: true };\n    useEffect(() => {\n        console.log(\"connect\", options.roomId);\n    }, [options]);\n    return (\n        <input\n            value={draft}\n            onChange={(e) => setDraft(e.target.value)}\n        />\n    );\n}",
                                         "hints": ["Move options into the Effect.", "Then the only reactive value left is roomId."]
                                     },
@@ -364,13 +497,33 @@
                                     "level": "subsection",
                                     "title": "Fixing Lint Warnings Honestly",
                                     "parentId": "4.1.2.1",
-                                    "explanation": "The **exhaustive-deps** rule in eslint-plugin-react-hooks checks that the array matches what the Effect reads.\n\nA warning means the Effect can run with values from an earlier render.\n\nSilencing it with a disable comment does not fix that. It only removes the report, and keeps removing it for every value added to that Effect later.\n\nTreat the warning as a **design question**, and ask these in turn:\n\n1. Should this code be in an Effect at all, or in an event handler?\n2. Is the value really reactive, or can it move outside the component or inside the Effect?\n3. Is current state read only to compute the next state, so that an updater function removes the read?\n4. Is one Effect doing two unrelated jobs that should be split?\n5. Is part of the logic an event that should see the latest values without restarting the process? That is what useEffectEvent is for.\n\nAfter any of these, the correct array and the behaviour you want agree.\n\nThe classic temptation is **\"run this once\"**. Usually the real requirement is something else:\n\n- **once per app load**: module scope or the entry file\n- **once per user action**: a handler\n- **once per value of an id**: just an honest dependency on that id\n\nThe rule **has limits**:\n\n- It cannot see through refs or external mutable objects.\n- It trusts that you listed what a helper defined outside reads.\n\nIt does check custom Effect-like hooks if you configure them, although React's advice is to avoid writing those.\n\nIn a large codebase, make the rule an error and review every existing disable comment.\n\nTreat each as a possible bug: fix it with a test that changes the omitted value, because that is the case that was never exercised.",
+                                    "explanation": "The **exhaustive-deps** rule in eslint-plugin-react-hooks checks that the array matches what the Effect reads.\n\nA warning means the Effect can run with values from an earlier render.\n\nSilencing it with a disable comment does not fix that. It only removes the report, and keeps removing it for every value added to that Effect later.\n\nTreat the warning as a **design question**, and ask these in turn:\n\n1. Should this code be in an Effect at all, or in an event handler?\n2. Is the value really reactive, or can it move outside the component or inside the Effect?\n3. Is current state read only to compute the next state, so that an updater function removes the read?\n4. Is one Effect doing two unrelated jobs that should be split?\n5. Is part of the logic an event that should see the latest values without restarting the process? That is what useEffectEvent is for.\n\nAfter any of these, the correct array and the behaviour you want agree.\n\nThe classic temptation is **\"run this once\"**. Usually the real requirement is something else:\n\n- **once per app load**: module scope or the entry file\n- **once per user action**: a handler\n- **once per value of an id**: just an honest dependency on that id\n\nThe rule **has limits**:\n\n- It cannot see through refs or external mutable objects.\n- It trusts that you listed what a helper defined outside reads.\n\nIt does check custom Effect-like hooks if you configure them, although React's advice is to avoid writing those.\n\nIn a large codebase, make the rule an error and review every existing disable comment.\n\nTreat each as a possible bug: fix it with a test that changes the omitted value, because that is the case that was never exercised.\n\n**Match reads to the update being performed**\n\nFunctional updates help when the process only needs to calculate next state from previous state. A timer still needs a scheduling dependency when its delay is configurable. Start by deciding which change requires rescheduling and which should simply change the next calculation. Then use the smallest truthful dependency list the resulting code permits.",
                                     "codeExamples": [
                                         {
                                             "title": "An updater removes the dependency",
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\nexport default function Clock() {\n    const [ticks, setTicks] = useState(0);\n\n    useEffect(() => {\n        const id = setInterval(() => {\n            // No need to read ticks, so it is not a dependency\n            setTicks((t) => t + 1);\n        }, 1000);\n        return () => clearInterval(id);\n    }, []);\n\n    return <p>Ticks: {ticks}</p>;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Increment using queued state",
+                                            "language": "tsx",
+                                            "code": "import { useEffect, useState } from \"react\";\n\nexport function TickCounter() {\n    const [ticks, setTicks] = useState(0);\n    useEffect(() => {\n        const id = window.setInterval(() => setTicks(t => t + 1), 1000);\n        return () => window.clearInterval(id);\n    }, []);\n    return <output>{ticks}</output>;\n}"
+                                        },
+                                        {
+                                            "title": "Keep a real scheduling dependency",
+                                            "language": "tsx",
+                                            "code": "import { useEffect, useState } from \"react\";\n\nexport function DelayedCounter({ delay }: { delay: number }) {\n    const [ticks, setTicks] = useState(0);\n    useEffect(() => {\n        const id = window.setInterval(() => setTicks(t => t + 1), delay);\n        return () => window.clearInterval(id);\n    }, [delay]);\n    return <output>{ticks}</output>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Use setCount(count => count + 1) inside the interval callback and remove the captured count read. Return clearInterval for the same interval handle. An empty dependency list is now valid if the interval delay is a literal and the effect reads no changing props."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Keep setCount(c => c + 1) and add delay to the dependency array. Updating count keeps the current timer. Updating delay clears the old timer and installs a replacement configured with the new delay."
                                         }
                                     ],
                                     "pitfalls": [
@@ -378,7 +531,7 @@
                                         "Adding every dependency the linter asks for without restructuring, then living with an Effect that restarts constantly."
                                     ],
                                     "exercise": {
-                                        "prompt": "Fix the warning on this Effect without disabling the rule and without restarting the interval each second.",
+                                        "prompt": "1. Fix the warning on this Effect without disabling the rule and without restarting the interval each second.\n\n2. Add a configurable delay to the interval. Predict what should happen when count changes and when delay changes.",
                                         "starterCode": "import { useEffect, useState } from \"react\";\n\nexport default function Total({ step = 5 }) {\n    const [total, setTotal] = useState(0);\n    useEffect(() => {\n        const id = setInterval(() => setTotal(total + step), 1000);\n        return () => clearInterval(id);\n    }, []);\n    return <p>{total}</p>;\n}",
                                         "hints": [
                                             "An updater function receives the current total.",
@@ -412,7 +565,7 @@
                                     "level": "subsection",
                                     "title": "Returning a Cleanup Function",
                                     "parentId": "4.1.2.2",
-                                    "explanation": "The function you return from an Effect is its **cleanup**. React calls it:\n\n- before running the Effect again with new dependencies, and\n- once more when the component is removed.\n\nIt closes over the props and state of the run that created it, so it undoes exactly that run: after the room changes from news to sport, the cleanup still says news.\n\nA good cleanup **mirrors the setup**:\n\n- connect and disconnect\n- subscribe and unsubscribe\n- start and stop\n- add and remove\n\nThe test: setup, cleanup, setup should be indistinguishable to the user from a single setup. If it is not, something was left behind.\n\nCleanup is also where you deal with **unfinished work**.\n\nA request cannot always be cancelled, but its result can be ignored or the fetch aborted.\n\nA promise that resolves to a resource, such as a connection opened asynchronously, needs care: if cleanup runs first, the Effect must close the resource when it arrives.\n\nA common pattern is a local cancelled flag checked after each await.\n\nThe Effect function itself **must not be async**, because an async function returns a promise where React expects a cleanup or nothing. Define an async function inside and call it.\n\nSome things **cannot be undone**, such as a request the server already received. Those usually mean the code belongs in an event handler.\n\nCleanup also does not run when the tab is closed or the process dies. Anything that must reach a server then needs the pagehide or visibilitychange events and **navigator.sendBeacon**.\n\nErrors thrown in cleanup go to the nearest error boundary like errors in setup, so cleanup should tolerate a setup that only partly succeeded.",
+                                    "explanation": "The function you return from an Effect is its **cleanup**. React calls it:\n\n- before running the Effect again with new dependencies, and\n- once more when the component is removed.\n\nIt closes over the props and state of the run that created it, so it undoes exactly that run: after the room changes from news to sport, the cleanup still says news.\n\nA good cleanup **mirrors the setup**:\n\n- connect and disconnect\n- subscribe and unsubscribe\n- start and stop\n- add and remove\n\nThe test: setup, cleanup, setup should be indistinguishable to the user from a single setup. If it is not, something was left behind.\n\nCleanup is also where you deal with **unfinished work**.\n\nA request cannot always be cancelled, but its result can be ignored or the fetch aborted.\n\nA promise that resolves to a resource, such as a connection opened asynchronously, needs care: if cleanup runs first, the Effect must close the resource when it arrives.\n\nA common pattern is a local cancelled flag checked after each await.\n\nThe Effect function itself **must not be async**, because an async function returns a promise where React expects a cleanup or nothing. Define an async function inside and call it.\n\nSome things **cannot be undone**, such as a request the server already received. Those usually mean the code belongs in an event handler.\n\nCleanup also does not run when the tab is closed or the process dies. Anything that must reach a server then needs the pagehide or visibilitychange events and **navigator.sendBeacon**.\n\nErrors thrown in cleanup go to the nearest error boundary like errors in setup, so cleanup should tolerate a setup that only partly succeeded.\n\n**Capture the acquired resource**\n\nTie each release operation to the resource acquired by that setup. Capturing a local disposer is safer than looking up the current resource in a mutable registry at cleanup time. If an effect starts several resources, consider grouping their cancellation. Confirm that partial setup failures release anything already acquired when setup can throw.",
                                     "declarations": [
                                         {
                                             "type": "useEffect",
@@ -428,6 +581,26 @@
                                             "code": "import { useEffect, useState } from \"react\";\n\nexport default function Watcher() {\n    const [topic, setTopic] = useState(\"news\");\n\n    useEffect(() => {\n        console.log(`subscribe ${topic}`); // Output 1: subscribe news\n        return () => console.log(`unsubscribe ${topic}`); // Output 2: unsubscribe news\n    }, [topic]);\n\n    // Change the topic once, to show the order\n    useEffect(() => {\n        const id = setTimeout(() => setTopic(\"sport\"), 10);\n        return () => clearTimeout(id);\n    }, []);\n\n    // Output 3: subscribe sport\n    return <p>{topic}</p>;\n}",
                                             "runnable": true,
                                             "expectedOutput": "subscribe news\nunsubscribe news\nsubscribe sport"
+                                        },
+                                        {
+                                            "title": "Return the exact disposer",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\n\nexport function useMembership(room: string, join: (room: string) => () => void) {\n    useEffect(() => join(room), [join, room]);\n}"
+                                        },
+                                        {
+                                            "title": "Abort a group of listeners",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\n\nexport function useFocusTrace(node: HTMLElement | null) {\n    useEffect(() => {\n        if (!node) return;\n        const lifetime = new AbortController();\n        node.addEventListener(\"focus\", () => console.log(\"focus\"), { signal: lifetime.signal });\n        node.addEventListener(\"blur\", () => console.log(\"blur\"), { signal: lifetime.signal });\n        return () => lifetime.abort();\n    }, [node]);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "With join imported from a stable module, call useEffect(() => { const leave = join(roomId); return leave; }, [roomId]). A prop version of join belongs in the array as well. The disposer closes the room acquired by its corresponding setup."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Create one AbortController in each setup, pass its signal to both addEventListener calls, and call controller.abort() in cleanup. A new target needs a fresh controller. Aborting the earlier controller releases only the earlier pair."
                                         }
                                     ],
                                     "pitfalls": [
@@ -435,7 +608,7 @@
                                         "Cleaning up with a variable stored outside the Effect that a later run has already overwritten."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write an Effect that joins a room with join(roomId), which returns a leave function, and cleans up properly.",
+                                        "prompt": "1. Write an Effect that joins a room with join(roomId), which returns a leave function, and cleans up properly.\n\n2. An effect installs focus and blur listeners on the same node. Design cleanup that releases both after a target change or unmount.",
                                         "starterCode": "function join(roomId: string) {\n    console.log(\"join\", roomId);\n    return () => console.log(\"leave\", roomId);\n}\n\nexport default function Lobby({ roomId = \"a\" }) {\n    // TODO: join on screen, leave on change or removal\n    return <p>{join.name}</p>;\n}",
                                         "hints": ["You can return the leave function directly.", "roomId is the only dependency."]
                                     },
@@ -451,6 +624,14 @@
                                             "url": "https://react.dev/learn/lifecycle-of-reactive-effects",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Room replacement",
+                                            "description": "The previous setup owns the cleanup used when a room changes.",
+                                            "definition": "sequenceDiagram\n    participant R as React\n    participant S as Chat service\n    R->>S: Open room A\n    R->>S: Close room A\n    R->>S: Open room B\n    R->>S: Close room B"
+                                        }
                                     ]
                                 },
                                 {
@@ -458,7 +639,7 @@
                                     "level": "subsection",
                                     "title": "Timers and Event Listeners",
                                     "parentId": "4.1.2.2",
-                                    "explanation": "Timers, listeners, observers and subscriptions **keep running until you stop them**, even after the component that started them is gone.\n\nThe callback holds its closure alive, and with it props, state and possibly detached DOM nodes.\n\nEach re-run of the Effect without a cleanup adds another one, so a bug that starts as one duplicate grows with every navigation.\n\nKeep a **handle** on what you created and release it in the same Effect:\n\n- clearTimeout, clearInterval or cancelAnimationFrame\n- observer.disconnect\n- removeEventListener with the same function reference and the same capture setting\n\nAn **AbortController** is often the tidiest: one abort removes every listener registered with its signal and can cancel a fetch at the same time.\n\nIn the browser, type a timer id as ReturnType<typeof setTimeout> so it stays correct when Node types are also installed, or call window.setTimeout to get a number.\n\nSeveral details matter in real applications:\n\n- **High-frequency events** such as scroll, pointermove and resize should not set state on every event. Store the latest value and update once per frame.\n- IntersectionObserver and ResizeObserver are designed for the common cases.\n- **Passive listeners** let scrolling stay smooth.\n- React attaches its own handlers at the root, so stopPropagation in a native listener can change which React handlers run. Prefer JSX handlers on your own elements.\n\n**Intervals drift** and are throttled in background tabs, so compute elapsed time from timestamps instead of counting ticks.\n\nTo find leaks, navigate to and from the screen several times, then check the listener count and detached nodes in the browser's memory tools.",
+                                    "explanation": "Timers, listeners, observers and subscriptions **keep running until you stop them**, even after the component that started them is gone.\n\nThe callback holds its closure alive, and with it props, state and possibly detached DOM nodes.\n\nEach re-run of the Effect without a cleanup adds another one, so a bug that starts as one duplicate grows with every navigation.\n\nKeep a **handle** on what you created and release it in the same Effect:\n\n- clearTimeout, clearInterval or cancelAnimationFrame\n- observer.disconnect\n- removeEventListener with the same function reference and the same capture setting\n\nAn **AbortController** is often the tidiest: one abort removes every listener registered with its signal and can cancel a fetch at the same time.\n\nIn the browser, type a timer id as ReturnType<typeof setTimeout> so it stays correct when Node types are also installed, or call window.setTimeout to get a number.\n\nSeveral details matter in real applications:\n\n- **High-frequency events** such as scroll, pointermove and resize should not set state on every event. Store the latest value and update once per frame.\n- IntersectionObserver and ResizeObserver are designed for the common cases.\n- **Passive listeners** let scrolling stay smooth.\n- React attaches its own handlers at the root, so stopPropagation in a native listener can change which React handlers run. Prefer JSX handlers on your own elements.\n\n**Intervals drift** and are throttled in background tabs, so compute elapsed time from timestamps instead of counting ticks.\n\nTo find leaks, navigate to and from the screen several times, then check the listener count and detached nodes in the browser's memory tools.\n\n**Unsubscribe using the same registration**\n\nThe listener function and capture setting identify the DOM registration that cleanup must remove. Scope keyboard shortcuts narrowly when the page contains text inputs or dialogs. A global key display is useful for this lab; production features also need an explicit policy about editable targets, held keys and reserved shortcuts.",
                                     "declarations": [
                                         {
                                             "type": "AbortController",
@@ -479,6 +660,26 @@
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\nexport default function WindowWatcher() {\n    const [info, setInfo] = useState(\"waiting\");\n\n    useEffect(() => {\n        const controller = new AbortController();\n        const { signal } = controller;\n\n        window.addEventListener(\n            \"resize\",\n            () => setInfo(`width ${window.innerWidth}`),\n            { signal },\n        );\n        window.addEventListener(\"blur\", () => setInfo(\"away\"), {\n            signal,\n        });\n\n        return () => controller.abort();\n    }, []);\n\n    return <p>{info}</p>;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Track global key events",
+                                            "language": "tsx",
+                                            "code": "import { useEffect, useState } from \"react\";\n\nexport function KeyDisplay() {\n    const [key, setKey] = useState(\"\");\n    useEffect(() => {\n        const read = (event: KeyboardEvent) => setKey(event.key);\n        window.addEventListener(\"keydown\", read, true);\n        return () => window.removeEventListener(\"keydown\", read, true);\n    }, []);\n    return <output>{key}</output>;\n}"
+                                        },
+                                        {
+                                            "title": "Schedule a cancellable notification",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\n\nexport function useReminder(delay: number, notify: () => void) {\n    useEffect(() => {\n        const id = window.setTimeout(notify, delay);\n        return () => window.clearTimeout(id);\n    }, [delay, notify]);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Use state for the last key. In an effect, define const handle = (event: KeyboardEvent) => setKey(event.key), register it with window.addEventListener(\"keydown\", handle), and remove that same handle in cleanup. Render key in an output element."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "window.addEventListener(\"keydown\", handle, true) registers a capturing listener. Cleanup must call window.removeEventListener(\"keydown\", handle, true). A call without true attempts to remove a noncapturing registration and leaves the capturing registration installed."
                                         }
                                     ],
                                     "pitfalls": [
@@ -486,7 +687,7 @@
                                         "Starting an interval in a handler or during render with nothing that ever clears it."
                                     ],
                                     "exercise": {
-                                        "prompt": "Build a component that shows the last key pressed anywhere on the page.",
+                                        "prompt": "1. Build a component that shows the last key pressed anywhere on the page.\n\n2. Add a listener with capture enabled and demonstrate why removing it without options can leave it active.",
                                         "starterCode": "import { useState } from \"react\";\n\nexport default function LastKey() {\n    const [key] = useState(\"\");\n    // TODO: listen for keydown on window and clean up\n    return <p>Last key: {key}</p>;\n}",
                                         "hints": [
                                             "The event type is KeyboardEvent.",
@@ -512,7 +713,7 @@
                                     "level": "subsection",
                                     "title": "Why Development Runs Effects Twice",
                                     "parentId": "4.1.2.2",
-                                    "explanation": "In development, inside **StrictMode**, React:\n\n1. Mounts each component.\n2. Immediately runs every Effect's cleanup.\n3. Runs the setups again, keeping the state.\n\nCallback refs are attached, detached and attached again in the same way. Components, updaters and memo calculations are called twice.\n\nProduction does none of this. Since React 19.3 the extra Effect cycle also happens during hydration.\n\n**This is a test, not a bug.** It rehearses a tree being hidden and shown again, which Activity does in production, and a user navigating away and back.\n\nIt exposes a missing or partial cleanup at once: two connections, two timers, doubled list entries.\n\nThe fix is a **symmetrical cleanup**.\n\nA ref that blocks the second run only hides the problem: the simulated unmount still stops the process, the flag prevents it from restarting, and the component is left dead. In real navigation the leak remains.\n\nThink through the common cases:\n\n- A **subscription** needs an unsubscribe.\n- A **fetch** needs an abort or an ignore flag. The doubled request in the Network tab disappears in production.\n- An **imperative widget** needs a destroy call, or a method that is safe to repeat.\n- A **one-time app initialization** does not belong in a component Effect. Run it at module level or in the entry file, with a guard if it can be imported twice.\n- A **POST with server side effects** should move to the event that caused it. The server should accept an idempotency key in any case, since networks retry.\n\nRemoving StrictMode to silence the duplicate logs trades a visible warning for a production bug.\n\nIf the noise is the complaint, React DevTools can dim the second set of console messages.",
+                                    "explanation": "In development, inside **StrictMode**, React:\n\n1. Mounts each component.\n2. Immediately runs every Effect's cleanup.\n3. Runs the setups again, keeping the state.\n\nCallback refs are attached, detached and attached again in the same way. Components, updaters and memo calculations are called twice.\n\nProduction does none of this. Since React 19.3 the extra Effect cycle also happens during hydration.\n\n**This is a test, not a bug.** It rehearses a tree being hidden and shown again, which Activity does in production, and a user navigating away and back.\n\nIt exposes a missing or partial cleanup at once: two connections, two timers, doubled list entries.\n\nThe fix is a **symmetrical cleanup**.\n\nA ref that blocks the second run only hides the problem: the simulated unmount still stops the process, the flag prevents it from restarting, and the component is left dead. In real navigation the leak remains.\n\nThink through the common cases:\n\n- A **subscription** needs an unsubscribe.\n- A **fetch** needs an abort or an ignore flag. The doubled request in the Network tab disappears in production.\n- An **imperative widget** needs a destroy call, or a method that is safe to repeat.\n- A **one-time app initialization** does not belong in a component Effect. Run it at module level or in the entry file, with a guard if it can be imported twice.\n- A **POST with server side effects** should move to the event that caused it. The server should accept an idempotency key in any case, since networks retry.\n\nRemoving StrictMode to silence the duplicate logs trades a visible warning for a production bug.\n\nIf the noise is the complaint, React DevTools can dim the second set of console messages.\n\n**Test symmetry with an active count**\n\nUse a resource invariant to debug replay. After setup, cleanup and setup again, there should be one active resource per owner, even though the historical setup log contains two entries. After final cleanup there should be none. A ref that skips the second setup also prevents the effect from establishing a resource it actually needs.",
                                     "declarations": [
                                         {
                                             "type": "StrictMode",
@@ -534,6 +735,26 @@
                                             "code": "import { StrictMode, useEffect } from \"react\";\nimport { createRoot } from \"react-dom/client\";\n\nfunction Feed() {\n    useEffect(() => {\n        console.log(\"start\"); // Output 1: start\n        return () => console.log(\"stop\"); // Output 2: stop\n    }, []);\n    // Output 3: start\n    return <p>Feed</p>;\n}\n\n// As in main.tsx: StrictMode around the root\ncreateRoot(document.getElementById(\"root\")!).render(\n    <StrictMode>\n        <Feed />\n    </StrictMode>,\n);",
                                             "runnable": true,
                                             "expectedOutput": "start\nstop\nstart"
+                                        },
+                                        {
+                                            "title": "Register one active owner",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\n\nexport function usePresence(id: string, active: Set<string>) {\n    useEffect(() => {\n        active.add(id);\n        return () => { active.delete(id); };\n    }, [active, id]);\n}"
+                                        },
+                                        {
+                                            "title": "Scope a connection to each setup",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\n\nexport function useLocationChannel(topic: string) {\n    useEffect(() => {\n        const channel = new BroadcastChannel(topic);\n        channel.postMessage({ type: \"joined\" });\n        return () => channel.close();\n    }, [topic]);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "If the entry represents live membership, add it in setup and remove the same entry in cleanup. If it represents a historical action, record it at the user event boundary. An external analytics collector may intentionally retain repeated view entries or deduplicate with a separately defined event policy."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Replay cleanup failed to decrement or close the first acquired connection. Each setup must acquire one connection and its disposer must release that connection. Assert 1 after replay and 0 after final unmount."
                                         }
                                     ],
                                     "pitfalls": [
@@ -541,7 +762,7 @@
                                         "Removing StrictMode to make the duplicate logs disappear."
                                     ],
                                     "exercise": {
-                                        "prompt": "This Effect adds a duplicate entry in development. Make it safe.",
+                                        "prompt": "1. This Effect adds a duplicate entry in development. Make it safe.\n\n2. A connection counter is 2 after initial StrictMode replay and 1 after final unmount. Which operation is missing, and what values should the test assert?",
                                         "starterCode": "import { useEffect } from \"react\";\n\nconst listeners: string[] = [];\n\nexport default function Register({ name = \"a\" }) {\n    useEffect(() => {\n        listeners.push(name);\n    }, [name]);\n    return <p>{listeners.length}</p>;\n}",
                                         "hints": [
                                             "The cleanup should remove the entry that setup added.",
@@ -559,6 +780,59 @@
                                             "name": "Synchronizing with Effects",
                                             "url": "https://react.dev/learn/synchronizing-with-effects",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "chart",
+                                            "chart": "line",
+                                            "dataKind": "illustrative",
+                                            "title": "Active connections during development replay",
+                                            "description": "The horizontal axis indexes setup, replay cleanup, replay setup, and final cleanup. The vertical axis counts active connections. These values are illustrative.",
+                                            "series": [
+                                                {
+                                                    "name": "Symmetric cleanup",
+                                                    "points": [
+                                                        {
+                                                            "x": 1,
+                                                            "y": 1
+                                                        },
+                                                        {
+                                                            "x": 2,
+                                                            "y": 0
+                                                        },
+                                                        {
+                                                            "x": 3,
+                                                            "y": 1
+                                                        },
+                                                        {
+                                                            "x": 4,
+                                                            "y": 0
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "name": "Missing cleanup",
+                                                    "points": [
+                                                        {
+                                                            "x": 1,
+                                                            "y": 1
+                                                        },
+                                                        {
+                                                            "x": 2,
+                                                            "y": 1
+                                                        },
+                                                        {
+                                                            "x": 3,
+                                                            "y": 2
+                                                        },
+                                                        {
+                                                            "x": 4,
+                                                            "y": 2
+                                                        }
+                                                    ]
+                                                }
+                                            ]
                                         }
                                     ]
                                 }
@@ -584,7 +858,7 @@
                                     "level": "subsection",
                                     "title": "Deriving Data During Render",
                                     "parentId": "4.1.3.1",
-                                    "explanation": "If a value can be calculated from existing props or state, **calculate it while rendering**.\n\nStoring it in state and updating that state from an Effect goes like this:\n\n1. The screen renders with the old value.\n2. React commits it.\n3. It renders again with the new one.\n\nThat costs a second pass over the whole subtree and creates **two sources of truth** that can disagree.\n\nA **plain const** is enough for filtering, sorting, formatting, joining names, totals and validation messages.\n\nIt is always consistent with its inputs, needs no dependency list and cannot go stale.\n\nThe larger benefit: with less state there are fewer combinations to test.\n\nIf a calculation is measurably slow, memoize it with **useMemo**, or let React Compiler do it.\n\nMeasure first in a production build with CPU throttling; most derivations over a few hundred items take well under a millisecond.\n\nWhen the input changes on every keystroke and the list is large, **useDeferredValue** or virtualization helps more than caching.\n\nThe same rule applies to **selection**. Keep selectedId in state and look the item up during render, instead of storing a copy of the item.\n\nWhen the list refreshes, the selection shows the new data. If the item was deleted it becomes undefined, without any synchronization code.\n\nPatterns to challenge in review:\n\n- useState followed by a useEffect whose only job is to call that setter.\n- useState(props.value), which copies a prop once and then ignores later changes.\n\nThe second is correct only if the prop is meant as a starting value. Naming it initialValue or defaultValue says so.",
+                                    "explanation": "If a value can be calculated from existing props or state, **calculate it while rendering**.\n\nStoring it in state and updating that state from an Effect goes like this:\n\n1. The screen renders with the old value.\n2. React commits it.\n3. It renders again with the new one.\n\nThat costs a second pass over the whole subtree and creates **two sources of truth** that can disagree.\n\nA **plain const** is enough for filtering, sorting, formatting, joining names, totals and validation messages.\n\nIt is always consistent with its inputs, needs no dependency list and cannot go stale.\n\nThe larger benefit: with less state there are fewer combinations to test.\n\nIf a calculation is measurably slow, memoize it with **useMemo**, or let React Compiler do it.\n\nMeasure first in a production build with CPU throttling; most derivations over a few hundred items take well under a millisecond.\n\nWhen the input changes on every keystroke and the list is large, **useDeferredValue** or virtualization helps more than caching.\n\nThe same rule applies to **selection**. Keep selectedId in state and look the item up during render, instead of storing a copy of the item.\n\nWhen the list refreshes, the selection shows the new data. If the item was deleted it becomes undefined, without any synchronization code.\n\nPatterns to challenge in review:\n\n- useState followed by a useEffect whose only job is to call that setter.\n- useState(props.value), which copies a prop once and then ignores later changes.\n\nThe second is correct only if the prop is meant as a starting value. Naming it initialValue or defaultValue says so.\n\n**Identify the canonical inputs**\n\nA stored derived value gives the component two sources of truth. When the input changes, the effect-based version can commit a frame with old derived state before its update runs. Compute the value from the current props and state instead. If the calculation is measurable, optimize that computation separately while retaining the same ownership.",
                                     "declarations": [
                                         {
                                             "type": "useDeferredValue",
@@ -611,6 +885,26 @@
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\n\ninterface Item {\n    name: string;\n    price: number;\n}\n\nconst ITEMS: Item[] = [\n    { name: \"Pen\", price: 2 },\n    { name: \"Bag\", price: 30 },\n];\n\nexport default function Cart() {\n    const [max, setMax] = useState(50);\n\n    // Derived on every render, always in step\n    const shown = ITEMS.filter((item) => item.price <= max);\n    const total = shown.reduce((sum, item) => sum + item.price, 0);\n\n    return (\n        <>\n            <button onClick={() => setMax(10)}>Cheap only</button>\n            <p>\n                {shown.length} items, total {total}\n            </p>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Derive a display name",
+                                            "language": "tsx",
+                                            "code": "export function DisplayName({ given, family }: { given: string; family: string }) {\n    const full = [given, family].filter(Boolean).join(\" \");\n    return <span>{full}</span>;\n}"
+                                        },
+                                        {
+                                            "title": "Filter the current snapshot",
+                                            "language": "tsx",
+                                            "code": "export function FilteredList({ words, query }: { words: string[]; query: string }) {\n    const visible = words.filter(word => word.includes(query));\n    return <section><output>{visible.length}</output><p>{visible.join(\", \")}</p></section>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Remove both React imports. The component body becomes const full = `${first} ${last}`; return <h2>{full}</h2>;. With the defaults the heading renders Ada Byron on the first commit."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Store the query and receive or store the source list. Compute visible from the query in the render, then render visible and visible.length together. The committed count and rows both describe the same query snapshot."
                                         }
                                     ],
                                     "pitfalls": [
@@ -618,7 +912,7 @@
                                         "Reaching for useMemo on every derived value before measuring."
                                     ],
                                     "exercise": {
-                                        "prompt": "Remove the unnecessary state and Effect from this component.",
+                                        "prompt": "1. Remove the unnecessary state and Effect from this component.\n\n2. A list is filtered by query and rendered with a count. The query changes twice before commit. What should the component store and display?",
                                         "starterCode": "import { useEffect, useState } from \"react\";\n\nexport default function Name({ first = \"Ada\", last = \"Byron\" }) {\n    const [full, setFull] = useState(\"\");\n    useEffect(() => {\n        setFull(`${first} ${last}`);\n    }, [first, last]);\n    return <h2>{full}</h2>;\n}",
                                         "hints": ["A const in the component body replaces both.", "Nothing else needs to change."]
                                     },
@@ -636,7 +930,7 @@
                                     "level": "subsection",
                                     "title": "Handling User Actions in Events",
                                     "parentId": "4.1.3.1",
-                                    "explanation": "An Effect **cannot tell why** the component rendered.\n\nIf it sends a request or shows a notification because some state is set, it does so again whenever that state is present again:\n\n- after a reload that restores it\n- after a remount\n- after an undo\n- when the component is shown again by Activity or back navigation\n\nAn **event handler knows the cause**. It runs once for that action, has the event object, and can await the result and react to it.\n\nIf two buttons both add to a cart and notify, write one function and call it from both handlers. Sharing code is a reason for a function, not for an Effect.\n\nHandlers also make **async flows readable**, all in one place and in order:\n\n1. Submit.\n2. Disable the button.\n3. Await the response.\n4. Show the error or navigate.\n\nWith Effects, the same flow becomes flags and watchers spread over the component.\n\nIn React 19, **form actions** and **useActionState** give this shape built-in pending and error state, and transitions keep the screen responsive while the work runs.\n\n**Guard the obvious races** in the handler:\n\n- A double click can submit twice before the disabled state is painted only in unusual cases.\n- A slow network invites a second attempt, so disable while pending and make the server idempotent.\n- Do not rely on the component still being mounted when the await finishes. Setting state after unmount is a harmless no-op, but navigating or showing a toast may not be what the user wants by then.\n\nKeep Effects for work that follows from the component being shown: connecting, subscribing, reporting an impression.\n\nThe quick test: imagine the page reloading with the same state. **Should this happen again?** If not, it belongs in the handler.",
+                                    "explanation": "An Effect **cannot tell why** the component rendered.\n\nIf it sends a request or shows a notification because some state is set, it does so again whenever that state is present again:\n\n- after a reload that restores it\n- after a remount\n- after an undo\n- when the component is shown again by Activity or back navigation\n\nAn **event handler knows the cause**. It runs once for that action, has the event object, and can await the result and react to it.\n\nIf two buttons both add to a cart and notify, write one function and call it from both handlers. Sharing code is a reason for a function, not for an Effect.\n\nHandlers also make **async flows readable**, all in one place and in order:\n\n1. Submit.\n2. Disable the button.\n3. Await the response.\n4. Show the error or navigate.\n\nWith Effects, the same flow becomes flags and watchers spread over the component.\n\nIn React 19, **form actions** and **useActionState** give this shape built-in pending and error state, and transitions keep the screen responsive while the work runs.\n\n**Guard the obvious races** in the handler:\n\n- A double click can submit twice before the disabled state is painted only in unusual cases.\n- A slow network invites a second attempt, so disable while pending and make the server idempotent.\n- Do not rely on the component still being mounted when the await finishes. Setting state after unmount is a harmless no-op, but navigating or showing a toast may not be what the user wants by then.\n\nKeep Effects for work that follows from the component being shown: connecting, subscribing, reporting an impression.\n\nThe quick test: imagine the page reloading with the same state. **Should this happen again?** If not, it belongs in the handler.\n\n**Keep the triggering payload in scope**\n\nA handler receives the causal data before any later navigation or state update. Capture identifiers and form data there, then report or persist that operation from the same control path. If results arrive asynchronously, model pending and failed operations explicitly. Use rendering state to report progress while keeping the side effect tied to the event.",
                                     "declarations": [
                                         {
                                             "type": "useActionState",
@@ -650,6 +944,26 @@
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\n\nexport default function Product() {\n    const [cart, setCart] = useState<string[]>([]);\n    const [notice, setNotice] = useState(\"\");\n\n    // Called only by user actions\n    function add(name: string) {\n        setCart((items) => [...items, name]);\n        setNotice(`Added ${name}`);\n    }\n\n    return (\n        <>\n            <button onClick={() => add(\"Mug\")}>Add mug</button>\n            <button onClick={() => add(\"Cap\")}>Add cap</button>\n            <p role=\"status\">{notice}</p>\n            <p>{cart.length} in cart</p>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Send the clicked item",
+                                            "language": "tsx",
+                                            "code": "export function FavoriteButton({ id, save }: { id: string; save: (id: string) => void }) {\n    return <button onClick={() => save(id)}>Favorite</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Read a submitted form value",
+                                            "language": "tsx",
+                                            "code": "export function RenameForm({ rename }: { rename: (value: string) => void }) {\n    return <form action={data => {\n        const value = data.get(\"name\");\n        if (typeof value === \"string\" && value.trim()) rename(value.trim());\n    }}><input name=\"name\" aria-label=\"Name\" /><button>Rename</button></form>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Move window.alert to handleLike and call it in the same branch that performs the like. Remove the effect and any trigger state used solely to make the alert run. Mounting a post that is already liked causes no alert."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Restoring the liked state and clicking Unlike create no like notification. The later Like click records and notifies using the post ID captured by that handler. If persistence can fail, choose explicitly whether the notification represents an attempt or confirmed success."
                                         }
                                     ],
                                     "pitfalls": [
@@ -657,7 +971,7 @@
                                         "Posting analytics for a click from an Effect, which loses which control was used."
                                     ],
                                     "exercise": {
-                                        "prompt": "Move the alert out of the Effect so it appears only when the user likes the post.",
+                                        "prompt": "1. Move the alert out of the Effect so it appears only when the user likes the post.\n\n2. Given a post restored as liked from persisted state, then unliked and liked again, specify when the notification should appear.",
                                         "starterCode": "import { useEffect, useState } from \"react\";\n\nexport default function Post() {\n    const [liked, setLiked] = useState(false);\n    useEffect(() => {\n        if (liked) console.log(\"thanks\");\n    }, [liked]);\n    return <button onClick={() => setLiked(true)}>Like</button>;\n}",
                                         "hints": ["The handler can do two things in a row.", "Delete the Effect afterwards."]
                                     },
@@ -680,13 +994,33 @@
                                     "level": "subsection",
                                     "title": "Breaking Effect Chains",
                                     "parentId": "4.1.3.1",
-                                    "explanation": "An **Effect chain** is a series of Effects where each sets state that triggers the next.\n\n- Every link costs another render and commit.\n- The screen shows the intermediate states.\n- The order of events is hidden across several places.\n\nTo understand what one click does, a reader has to follow dependency arrays around the file.\n\nChains are also **fragile**. Restoring an earlier state, from history, storage or a server, sets off the chain again although nothing happened.\n\nAdding a new way to change the first value silently triggers every later step.\n\nThe fix:\n\n- Calculate what you can during render.\n- Compute all the next state together in the event handler that started it. React batches the updates into one render, so there is no intermediate frame.\n- When several values change as one step under rules, move them into a **reducer**.\n\nWith a reducer, the action names what happened, and one function decides everything that follows. That function can be unit tested without rendering.\n\nNote one limit of handlers: state read after calling a setter **still holds the old value**.\n\nCompute the next value into a variable and use it for the rest of the decision, or let the reducer do it.\n\nA chain is justified only when each step truly synchronizes with something outside React, such as loading countries, then loading the cities of the selected country.\n\nEven then, a data library with dependent queries or a route loader handles cancellation, caching and errors better than two hand-written Effects. It can also reveal a **waterfall** that the server could answer in one request.\n\nTo untangle an existing chain, work from the user action forward:\n\n1. List what each Effect sets.\n2. Move the logic into the handler one link at a time.\n3. Keep a test that asserts the final state after each step.",
+                                    "explanation": "An **Effect chain** is a series of Effects where each sets state that triggers the next.\n\n- Every link costs another render and commit.\n- The screen shows the intermediate states.\n- The order of events is hidden across several places.\n\nTo understand what one click does, a reader has to follow dependency arrays around the file.\n\nChains are also **fragile**. Restoring an earlier state, from history, storage or a server, sets off the chain again although nothing happened.\n\nAdding a new way to change the first value silently triggers every later step.\n\nThe fix:\n\n- Calculate what you can during render.\n- Compute all the next state together in the event handler that started it. React batches the updates into one render, so there is no intermediate frame.\n- When several values change as one step under rules, move them into a **reducer**.\n\nWith a reducer, the action names what happened, and one function decides everything that follows. That function can be unit tested without rendering.\n\nNote one limit of handlers: state read after calling a setter **still holds the old value**.\n\nCompute the next value into a variable and use it for the rest of the decision, or let the reducer do it.\n\nA chain is justified only when each step truly synchronizes with something outside React, such as loading countries, then loading the cities of the selected country.\n\nEven then, a data library with dependent queries or a route loader handles cancellation, caching and errors better than two hand-written Effects. It can also reveal a **waterfall** that the server could answer in one request.\n\nTo untangle an existing chain, work from the user action forward:\n\n1. List what each Effect sets.\n2. Move the logic into the handler one link at a time.\n3. Keep a test that asserts the final state after each step.\n\n**Compute one transition per interaction**\n\nFollow the causal chain from the event to each state write. Values ultimately derived from one operation can be computed in the same transition. Keeping the transition in a reducer also works when several event types affect the same invariant. Test by reconstructing the published state after a single click and after two queued updates.",
                                     "codeExamples": [
                                         {
                                             "title": "One handler instead of three Effects",
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\n\nexport default function Game() {\n    const [gold, setGold] = useState(0);\n    const [round, setRound] = useState(1);\n\n    // Derived, not stored\n    const over = round > 3;\n\n    function playCard() {\n        if (over) return;\n        const next = gold + 1;\n        // All consequences are decided here\n        if (next < 3) {\n            setGold(next);\n        } else {\n            setGold(0);\n            setRound(round + 1);\n        }\n    }\n\n    return (\n        <button onClick={playCard}>\n            {over ? \"Game over\" : `Round ${round}, gold ${gold}`}\n        </button>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Update a pair in one transition",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nexport function AdvanceRound() {\n    const [state, setState] = useState({ score: 0, round: 1 });\n    return <button onClick={() => setState(s => ({ score: s.score + 2, round: s.round + 1 }))}>\n        Round {state.round}, score {state.score}\n    </button>;\n}"
+                                        },
+                                        {
+                                            "title": "Derive threshold status from points",
+                                            "language": "tsx",
+                                            "code": "export function PointStatus({ points, required }: { points: number; required: number }) {\n    const remaining = Math.max(0, required - points);\n    return <output>{remaining === 0 ? \"Ready\" : `${remaining} remaining`}</output>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Store totalXP with useState(0). The button handler calls setTotalXP(total => total + 5). In render calculate const level = 1 + Math.floor(totalXP / 10) and const xp = totalXP % 10. The display advances from Level 1, xp 0 to Level 1, xp 5 and then Level 2, xp 0. Delete the synchronization effect."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Both updater functions receive the preceding queued result, so the count transitions from 0 to 1 to 2. Render eligibility as count >= 2. Each displayed count and eligibility flag comes from the same state snapshot."
                                         }
                                     ],
                                     "pitfalls": [
@@ -694,7 +1028,7 @@
                                         "Storing flags such as isGameOver that are already implied by other state."
                                     ],
                                     "exercise": {
-                                        "prompt": "Replace the two Effects with logic in the click handler and a derived value.",
+                                        "prompt": "1. Replace the two Effects with logic in the click handler and a derived value.\n\n2. Two increment actions are queued in the same handler with a count of zero. Derive the final count with a threshold of two.",
                                         "starterCode": "import { useEffect, useState } from \"react\";\n\nexport default function Level() {\n    const [xp, setXp] = useState(0);\n    const [level, setLevel] = useState(1);\n    useEffect(() => {\n        if (xp >= 10) {\n            setLevel((l) => l + 1);\n            setXp(0);\n        }\n    }, [xp]);\n    return (\n        <button onClick={() => setXp(xp + 5)}>\n            Level {level}, xp {xp}\n        </button>\n    );\n}",
                                         "hints": [
                                             "Work out the next xp first, then decide what to set.",
@@ -723,13 +1057,33 @@
                                     "level": "subsection",
                                     "title": "Resetting State Without Effects",
                                     "parentId": "4.1.3.2",
-                                    "explanation": "When a component shows a different record, its local state often has to start again: a comment draft for one profile must not appear on another.\n\nReact keeps state **by position in the tree**, so rendering the same component in the same place with a new userId keeps the old draft.\n\nClearing it from an Effect has problems:\n\n- It shows the old draft for one frame.\n- It only clears the fields you remember.\n- It misses state in nested children.\n\nInstead, give the component a **key** that identifies the record.\n\nA new key makes React discard the old instance, with its state, refs and DOM, and create a fresh one. Effects clean up and set up again, which is usually what you want for a per-record subscription.\n\nThe **trade-off** is that everything is rebuilt:\n\n- Focus and scroll position are lost.\n- Entry animations replay.\n- Data is refetched unless a cache holds it.\n\nPut the key on the smallest subtree whose state truly belongs to the record, for example the form rather than the whole page.\n\nIf the user expects to return to a draft, the state should not be discarded at all: keep drafts in a parent or a store, indexed by id.\n\nIf only part of the state depends on the record, prefer **deriving during render** over resetting. Store the selected id rather than the selected object, so a changed list cannot leave a stale selection behind.\n\nAs a rare last option, React allows **calling a setter during render**, guarded by a comparison with the previous value held in state. React re-renders at once, before children and before commit.\n\nIt is harder to read than a key or derivation, and is easy to turn into a loop.\n\nA common bug is a key built from Math.random or an unstable id. It resets the form on every render and makes typing impossible.",
+                                    "explanation": "When a component shows a different record, its local state often has to start again: a comment draft for one profile must not appear on another.\n\nReact keeps state **by position in the tree**, so rendering the same component in the same place with a new userId keeps the old draft.\n\nClearing it from an Effect has problems:\n\n- It shows the old draft for one frame.\n- It only clears the fields you remember.\n- It misses state in nested children.\n\nInstead, give the component a **key** that identifies the record.\n\nA new key makes React discard the old instance, with its state, refs and DOM, and create a fresh one. Effects clean up and set up again, which is usually what you want for a per-record subscription.\n\nThe **trade-off** is that everything is rebuilt:\n\n- Focus and scroll position are lost.\n- Entry animations replay.\n- Data is refetched unless a cache holds it.\n\nPut the key on the smallest subtree whose state truly belongs to the record, for example the form rather than the whole page.\n\nIf the user expects to return to a draft, the state should not be discarded at all: keep drafts in a parent or a store, indexed by id.\n\nIf only part of the state depends on the record, prefer **deriving during render** over resetting. Store the selected id rather than the selected object, so a changed list cannot leave a stale selection behind.\n\nAs a rare last option, React allows **calling a setter during render**, guarded by a comparison with the previous value held in state. React re-renders at once, before children and before commit.\n\nIt is harder to read than a key or derivation, and is easy to turn into a loop.\n\nA common bug is a key built from Math.random or an unstable id. It resets the form on every render and makes typing impossible.\n\n**Choose the reset boundary**\n\nA key changes the identity of the subtree at its parent position. Use an entity key at the smallest boundary that owns the disposable state, because descendants also lose state and are recreated. If draft restoration is a requirement, put drafts in a map above that boundary and choose which draft to display by entity ID.",
                                     "codeExamples": [
                                         {
                                             "title": "A key resets the whole form",
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\n\nfunction CommentForm({ user }: { user: string }) {\n    const [draft, setDraft] = useState(\"\");\n\n    return (\n        <textarea\n            aria-label={`Comment on ${user}`}\n            value={draft}\n            onChange={(e) => setDraft(e.target.value)}\n        />\n    );\n}\n\nexport default function Profile() {\n    const [user, setUser] = useState(\"ada\");\n\n    return (\n        <>\n            <button\n                onClick={() =>\n                    setUser(user === \"ada\" ? \"lin\" : \"ada\")\n                }\n            >\n                Switch profile\n            </button>\n            {/* A new key means new state */}\n            <CommentForm key={user} user={user} />\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Reset one draft owner",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nfunction Editor() {\n    const [draft, setDraft] = useState(\"\");\n    return <input aria-label=\"Draft\" value={draft} onChange={e => setDraft(e.target.value)} />;\n}\n\nexport function RecordEditor({ recordId }: { recordId: string }) {\n    return <Editor key={recordId} />;\n}"
+                                        },
+                                        {
+                                            "title": "Track progress outside the keyed child",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nexport function RestorableDraft({ id }: { id: string }) {\n    const [drafts, setDrafts] = useState<Record<string, string>>({});\n    return <input aria-label=\"Draft\" value={drafts[id] ?? \"\"} onChange={event => {\n        const text = event.currentTarget.value;\n        setDrafts(current => ({ ...current, [id]: text }));\n    }} />;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Move selected answer into an Answer component and render it as <Answer key={question.id} question={question} />. Initialize that component's selection to null. Switching questions remounts the Answer subtree and starts with no selection. Keep the quiz score in its parent."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "For clearing, key the selection-owning child by question ID and store selection inside. For restoration, keep a selection map keyed by question ID in the parent, then read and update that entry. Returning to A now retrieves its earlier entry."
                                         }
                                     ],
                                     "pitfalls": [
@@ -737,7 +1091,7 @@
                                         "Putting the key on an element inside the component: it must be where the component is rendered."
                                     ],
                                     "exercise": {
-                                        "prompt": "A quiz question keeps the previous answer selected when the next question appears. Fix it without an Effect.",
+                                        "prompt": "1. A quiz question keeps the previous answer selected when the next question appears. Fix it without an Effect.\n\n2. Switch A to B and back to A. First require each switch to clear selection, then require restoring A's selection. Explain the state ownership difference.",
                                         "starterCode": "import { useState } from \"react\";\n\nfunction Question({ text }: { text: string }) {\n    const [answer, setAnswer] = useState(\"\");\n    return (\n        <label>\n            {text}\n            <input\n                value={answer}\n                onChange={(e) => setAnswer(e.target.value)}\n            />\n        </label>\n    );\n}\n\nexport default function Quiz() {\n    const [n, setN] = useState(1);\n    return (\n        <>\n            <Question text={`Question ${n}`} />\n            <button onClick={() => setN(n + 1)}>Next</button>\n        </>\n    );\n}",
                                         "hints": [
                                             "Which value identifies the question?",
@@ -763,13 +1117,33 @@
                                     "level": "subsection",
                                     "title": "Notifying Parents from Handlers",
                                     "parentId": "4.1.3.2",
-                                    "explanation": "A child that must tell its parent about a change should **call the callback in the same event handler** that changes its own state.\n\nBoth updates happen in one event, so React batches them into a single render pass and parent and child never disagree on screen.\n\nCalling onChange from an Effect that watches the child's state goes wrong in several ways:\n\n- The child renders and paints first, then the parent updates in a second pass.\n- The Effect also runs on mount, reporting a change that never happened.\n- The parent's callback is often a new function on every render, so listing it as a dependency re-notifies on each parent render, which can loop.\n\nOften the better design is to **lift the state**: the parent owns the value and the child is **controlled**, receiving value and onChange.\n\nThere is then one source of truth and nothing to synchronize. The cost is that the parent re-renders on every change, which matters only if the parent subtree is large.\n\nReusable components often support both, as inputs do:\n\n- value plus onChange for **controlled** use\n- defaultValue for **uncontrolled** use\n\nDecide once per instance, and warn or document that switching between the two is not supported.\n\nIn the uncontrolled path, the handler updates internal state and calls the callback. In the controlled path, it only calls the callback.\n\nThe same advice applies to **data**. A child that fetches and then pushes the result up through an Effect makes data flow backwards and renders twice.\n\nFetch in the parent, or in a shared cache both can read, and pass the data down.",
+                                    "explanation": "A child that must tell its parent about a change should **call the callback in the same event handler** that changes its own state.\n\nBoth updates happen in one event, so React batches them into a single render pass and parent and child never disagree on screen.\n\nCalling onChange from an Effect that watches the child's state goes wrong in several ways:\n\n- The child renders and paints first, then the parent updates in a second pass.\n- The Effect also runs on mount, reporting a change that never happened.\n- The parent's callback is often a new function on every render, so listing it as a dependency re-notifies on each parent render, which can loop.\n\nOften the better design is to **lift the state**: the parent owns the value and the child is **controlled**, receiving value and onChange.\n\nThere is then one source of truth and nothing to synchronize. The cost is that the parent re-renders on every change, which matters only if the parent subtree is large.\n\nReusable components often support both, as inputs do:\n\n- value plus onChange for **controlled** use\n- defaultValue for **uncontrolled** use\n\nDecide once per instance, and warn or document that switching between the two is not supported.\n\nIn the uncontrolled path, the handler updates internal state and calls the callback. In the controlled path, it only calls the callback.\n\nThe same advice applies to **data**. A child that fetches and then pushes the result up through an Effect makes data flow backwards and renders twice.\n\nFetch in the parent, or in a shared cache both can read, and pass the data down.\n\n**Let the parent accept or reject intent**\n\nControlled inputs make the source of truth visible in the API. The child expresses a requested change and renders the value supplied by its owner. This distinction lets the parent reject a change, coordinate several controls, or log a user request exactly where the decision is made. A prop update arriving from elsewhere should update the display without echoing another request.",
                                     "codeExamples": [
                                         {
                                             "title": "Update and notify together",
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\n\ninterface ToggleProps {\n    onChange: (on: boolean) => void;\n}\n\nfunction Toggle({ onChange }: ToggleProps) {\n    const [on, setOn] = useState(false);\n\n    function handleClick() {\n        const next = !on;\n        setOn(next);\n        // Same event, so both updates batch\n        onChange(next);\n    }\n\n    return (\n        <button aria-pressed={on} onClick={handleClick}>\n            Alerts\n        </button>\n    );\n}\n\nexport default function Settings() {\n    const [status, setStatus] = useState(\"off\");\n\n    return (\n        <>\n            <Toggle\n                onChange={(on) => setStatus(on ? \"on\" : \"off\")}\n            />\n            <p>Alerts are {status}</p>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Request the next boolean",
+                                            "language": "tsx",
+                                            "code": "export function SwitchButton({ enabled, request }: {\n    enabled: boolean; request: (next: boolean) => void;\n}) {\n    return <button aria-pressed={enabled} onClick={() => request(!enabled)}>Alerts</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Apply one update in the owner",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nexport function AlertSettings({ canEdit }: { canEdit: boolean }) {\n    const [enabled, setEnabled] = useState(false);\n    return <button aria-pressed={enabled} onClick={() => {\n        if (canEdit) setEnabled(!enabled);\n    }}>Alerts</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Define Toggle props as { on: boolean; onChange: (next: boolean) => void }. Render a button with aria-pressed={on} and onClick={() => onChange(!on)}. Delete local state and the change effect. The parent passes its state and setter."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Both controls keep rendering the existing owner value. The clicked control requests true exactly once. When the owner later accepts a request, it updates the boolean and both controls reflect it from their props."
                                         }
                                     ],
                                     "pitfalls": [
@@ -777,7 +1151,7 @@
                                         "Keeping the same value in both parent and child and syncing them."
                                     ],
                                     "exercise": {
-                                        "prompt": "Turn Toggle into a controlled component that receives on and onChange and holds no state.",
+                                        "prompt": "1. Turn Toggle into a controlled component that receives on and onChange and holds no state.\n\n2. Render two controls bound to the same boolean. Predict what happens after one of them requests true and the owner rejects it.",
                                         "starterCode": "import { useState } from \"react\";\n\nfunction Toggle() {\n    const [on, setOn] = useState(false);\n    return <button onClick={() => setOn(!on)}>{String(on)}</button>;\n}\n\nexport default function Settings() {\n    return <Toggle />;\n}",
                                         "hints": ["Move useState into Settings.", "The button calls onChange(!on)."]
                                     },
@@ -817,7 +1191,7 @@
                                     "level": "subsection",
                                     "title": "Reading Latest Values with useEffectEvent",
                                     "parentId": "4.1.4.1",
-                                    "explanation": "Sometimes an Effect should **restart** when one value changes but merely **read** another.\n\nA chat should reconnect when the room changes, not when the theme changes, yet the \"connected\" notification should use the current theme.\n\n- Listing theme reconnects needlessly.\n- Leaving it out shows the old theme.\n\n**useEffectEvent**, stable since React 19.2, separates the two. It wraps the non-reactive part in a function that always sees the props and state of the latest committed render.\n\nThat function is not listed as a dependency. The values that define the synchronization stay in the array.\n\n**Pass the reactive values as arguments** rather than reading them inside.\n\nIn the chat, call onConnected(roomId): if the message arrives late, it still names the room this Effect run connected to, while the theme is whatever is current now.\n\nThe parameter documents which values belong to the run and which are looked up.\n\nIt replaces the older **latest-ref pattern**, where a ref is assigned in an Effect and read from the callback.\n\nThat works, but takes more code, depends on the order of Effects and is easy to get wrong by assigning during render, which breaks purity. On React 18 the ref pattern is still the workaround.\n\nThe judgment is in deciding **what is an event**. Ask whether a change to the value should redo the work.\n\n- Usually should not: a logging context, a theme, a shopping cart count sent with a page view, or a callback prop such as onMessage.\n- Usually should: a server URL, room or user id.\n\nHiding one of the second kind inside an Effect Event leaves the component connected to the wrong thing, with no warning from the linter.\n\nSo it is not a tool for silencing exhaustive-deps: use it only where ignoring later changes is the behaviour you would describe to a user.",
+                                    "explanation": "Sometimes an Effect should **restart** when one value changes but merely **read** another.\n\nA chat should reconnect when the room changes, not when the theme changes, yet the \"connected\" notification should use the current theme.\n\n- Listing theme reconnects needlessly.\n- Leaving it out shows the old theme.\n\n**useEffectEvent**, stable since React 19.2, separates the two. It wraps the non-reactive part in a function that always sees the props and state of the latest committed render.\n\nThat function is not listed as a dependency. The values that define the synchronization stay in the array.\n\n**Pass the reactive values as arguments** rather than reading them inside.\n\nIn the chat, call onConnected(roomId): if the message arrives late, it still names the room this Effect run connected to, while the theme is whatever is current now.\n\nThe parameter documents which values belong to the run and which are looked up.\n\nIt replaces the older **latest-ref pattern**, where a ref is assigned in an Effect and read from the callback.\n\nThat works, but takes more code, depends on the order of Effects and is easy to get wrong by assigning during render, which breaks purity. On React 18 the ref pattern is still the workaround.\n\nThe judgment is in deciding **what is an event**. Ask whether a change to the value should redo the work.\n\n- Usually should not: a logging context, a theme, a shopping cart count sent with a page view, or a callback prop such as onMessage.\n- Usually should: a server URL, room or user id.\n\nHiding one of the second kind inside an Effect Event leaves the component connected to the wrong thing, with no warning from the linter.\n\nSo it is not a tool for silencing exhaustive-deps: use it only where ignoring later changes is the behaviour you would describe to a user.\n\n**Distinguish trigger from observation**\n\nA visit is tied to the committed URL, while cart size is context captured at that visit. Pass the triggering URL explicitly into the Effect Event so the causal value is visible in its signature. Current context may change independently between external callbacks. If a value should itself produce a new event, keep it as a dependency.",
                                     "declarations": [
                                         {
                                             "type": "useEffectEvent",
@@ -833,6 +1207,26 @@
                                             "code": "import { useEffect, useEffectEvent } from \"react\";\n\ninterface Props {\n    roomId?: string;\n    theme?: \"light\" | \"dark\";\n}\n\nexport default function Chat(props: Props) {\n    const { roomId = \"react\", theme = \"dark\" } = props;\n\n    const onConnected = useEffectEvent((room: string) => {\n        console.log(`${room} connected (${theme})`); // Output 1: react connected (dark)\n    });\n\n    useEffect(() => {\n        const id = setTimeout(() => onConnected(roomId), 5);\n        return () => clearTimeout(id);\n    }, [roomId]);\n\n    return <h2>{roomId}</h2>;\n}",
                                             "runnable": true,
                                             "expectedOutput": "react connected (dark)"
+                                        },
+                                        {
+                                            "title": "Attach current diagnostics to a tick",
+                                            "language": "tsx",
+                                            "code": "import { useEffect, useEffectEvent } from \"react\";\n\nexport function useHeartbeat(label: string) {\n    const report = useEffectEvent(() => console.log(\"heartbeat\", label));\n    useEffect(() => {\n        const timer = window.setInterval(() => report(), 1000);\n        return () => window.clearInterval(timer);\n    }, []);\n}"
+                                        },
+                                        {
+                                            "title": "Log using the triggering URL",
+                                            "language": "tsx",
+                                            "code": "import { useEffect, useEffectEvent } from \"react\";\n\nexport function useVisit(url: string, cartSize: number) {\n    const log = useEffectEvent((visited: string) => console.log(visited, cartSize));\n    useEffect(() => { log(url); }, [url]);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Create const onVisit = useEffectEvent((visitedUrl: string) => logVisit(visitedUrl, cartSize)). Call it from useEffect(() => { onVisit(url); }, [url]). Changing cartSize alone triggers no visit, and the next URL change includes the latest committed cart size."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The records are (/a, 0) and (/b, 2). Adding items on /a creates no new visit. When /b commits, the effect passes /b and the Effect Event samples the current cart size."
                                         }
                                     ],
                                     "pitfalls": [
@@ -840,7 +1234,7 @@
                                         "Adding the Effect Event to the dependency array; its identity changes on every render, on purpose."
                                     ],
                                     "exercise": {
-                                        "prompt": "Log a page visit when url changes, including the current cart size, without logging again when the cart changes.",
+                                        "prompt": "1. Log a page visit when url changes, including the current cart size, without logging again when the cart changes.\n\n2. Visit /a with an empty cart, add two items, then navigate to /b. Predict the visit records, ignoring development replay.",
                                         "starterCode": "import { useEffect } from \"react\";\n\nexport default function Page({ url = \"/home\", items = 0 }) {\n    useEffect(() => {\n        console.log(url, items);\n    }, [url, items]);\n    return null;\n}",
                                         "hints": [
                                             "The visit is caused by url; the cart size is only read.",
@@ -866,7 +1260,7 @@
                                     "level": "subsection",
                                     "title": "Limits of Effect Events",
                                     "parentId": "4.1.4.1",
-                                    "explanation": "An **Effect Event** is part of an Effect, not a general callback.\n\n- Call it only from Effects or other Effect Events, including from timers and subscriptions that an Effect sets up.\n- Do not call it during render or from a click handler.\n- Do not pass it to child components or other hooks.\n- Do not put it in a dependency array.\n\nThe React Hooks ESLint plugin enforces these rules.\n\nIt deliberately has **no stable identity**: the function is different on every render.\n\nThat makes a mistaken dependency show up immediately, as an Effect that restarts constantly, instead of appearing to work. So it must not be handed to a memoized child or an external API that compares functions.\n\nThe restriction follows from what it promises. It reads values from the **latest committed render**, which is well defined after commit but not while React is rendering.\n\nA click handler needs no such help, since handlers are recreated with each render and already see current values.\n\nA child that needs a callback should receive an ordinary function, or a useCallback one when identity matters.\n\n**Custom hooks** are where it helps most. A hook such as useInterval or useWindowEvent takes a callback from its caller.\n\nWrapping that callback in an Effect Event inside the hook means:\n\n- callers can pass inline functions,\n- the subscription is created once per delay or event name, and\n- the latest callback is always used.\n\nThe wrapper stays inside the hook's own Effect.\n\nOne caveat for libraries: the hook needs React 19.2 or later, so a package that supports React 18 cannot rely on it.\n\nAnd because it only runs from Effects, it cannot provide a **stable event handler** to pass down, which some codebases had written their own useEvent helpers for.",
+                                    "explanation": "An **Effect Event** is part of an Effect, not a general callback.\n\n- Call it only from Effects or other Effect Events, including from timers and subscriptions that an Effect sets up.\n- Do not call it during render or from a click handler.\n- Do not pass it to child components or other hooks.\n- Do not put it in a dependency array.\n\nThe React Hooks ESLint plugin enforces these rules.\n\nIt deliberately has **no stable identity**: the function is different on every render.\n\nThat makes a mistaken dependency show up immediately, as an Effect that restarts constantly, instead of appearing to work. So it must not be handed to a memoized child or an external API that compares functions.\n\nThe restriction follows from what it promises. It reads values from the **latest committed render**, which is well defined after commit but not while React is rendering.\n\nA click handler needs no such help, since handlers are recreated with each render and already see current values.\n\nA child that needs a callback should receive an ordinary function, or a useCallback one when identity matters.\n\n**Custom hooks** are where it helps most. A hook such as useInterval or useWindowEvent takes a callback from its caller.\n\nWrapping that callback in an Effect Event inside the hook means:\n\n- callers can pass inline functions,\n- the subscription is created once per delay or event name, and\n- the latest callback is always used.\n\nThe wrapper stays inside the hook's own Effect.\n\nOne caveat for libraries: the hook needs React 19.2 or later, so a package that supports React 18 cannot rely on it.\n\nAnd because it only runs from Effects, it cannot provide a **stable event handler** to pass down, which some codebases had written their own useEvent helpers for.\n\n**Declare Effect Events next to their effect**\n\nThe Effect Event belongs to the component or custom hook defining the effect. Exposing it to callers would obscure where it is allowed to run. A hook can receive an ordinary callback, create its own Effect Event internally, and have its setup install a local listener that delegates to the event.",
                                     "declarations": [
                                         {
                                             "type": "useEffectEvent",
@@ -887,6 +1281,26 @@
                                             "language": "tsx",
                                             "code": "import { useEffect, useEffectEvent, useState } from \"react\";\n\nfunction useInterval(callback: () => void, delay: number) {\n    const onTick = useEffectEvent(callback);\n\n    useEffect(() => {\n        const id = setInterval(() => onTick(), delay);\n        return () => clearInterval(id);\n    }, [delay]);\n}\n\nexport default function Counter() {\n    const [count, setCount] = useState(0);\n    const [step, setStep] = useState(1);\n\n    // Changing step does not restart the timer\n    useInterval(() => setCount(count + step), 1000);\n\n    return (\n        <button onClick={() => setStep(step + 1)}>{count}</button>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Type a keyboard subscription",
+                                            "language": "tsx",
+                                            "code": "import { useEffect, useEffectEvent } from \"react\";\n\nexport function useEscape(handler: () => void) {\n    const onEscape = useEffectEvent(handler);\n    useEffect(() => {\n        const listener = (event: KeyboardEvent) => { if (event.key === \"Escape\") onEscape(); };\n        window.addEventListener(\"keydown\", listener);\n        return () => window.removeEventListener(\"keydown\", listener);\n    }, []);\n}"
+                                        },
+                                        {
+                                            "title": "Bridge a typed window event",
+                                            "language": "tsx",
+                                            "code": "import { useEffect, useEffectEvent } from \"react\";\n\nexport function useWindowEvent<K extends keyof WindowEventMap>(type: K, handler: (event: WindowEventMap[K]) => void) {\n    const deliver = useEffectEvent(handler);\n    useEffect(() => {\n        const listener = (event: WindowEventMap[K]) => deliver(event);\n        window.addEventListener(type, listener);\n        return () => window.removeEventListener(type, listener);\n    }, [type]);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Define useWindowEvent<K extends keyof WindowEventMap>(type: K, handler: (event: WindowEventMap[K]) => void). Wrap handler with useEffectEvent. In the effect define a local listener to call the wrapper, add it with type, and remove the same listener in cleanup. Depend on type."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The event name change removes the old keydown registration and installs keyup. A new callback with the same name does not replace the listener. The existing listener invokes the latest callback through its local Effect Event."
                                         }
                                     ],
                                     "pitfalls": [
@@ -894,7 +1308,7 @@
                                         "Calling it from an event handler to read fresh values; a handler already sees the latest render's values."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write useWindowEvent(type, handler) so that a new handler on each render does not re-subscribe.",
+                                        "prompt": "1. Write useWindowEvent(type, handler) so that a new handler on each render does not re-subscribe.\n\n2. The event name changes from keydown to keyup, then only the callback changes. Specify which update should rebuild the listener.",
                                         "starterCode": "function useWindowEvent(type: string, handler: (e: Event) => void) {\n    // TODO: subscribe once per type and call the latest handler\n}\n\nexport default function App() {\n    useWindowEvent(\"focus\", () => console.log(\"focus\"));\n    return null;\n}",
                                         "hints": ["Wrap handler with useEffectEvent.", "Only type belongs in the array."]
                                     },
@@ -920,13 +1334,33 @@
                                     "level": "subsection",
                                     "title": "Infinite Loops",
                                     "parentId": "4.1.4.2",
-                                    "explanation": "A **loop** happens when an Effect changes something that makes it run again. The usual forms are:\n\n- setting state in an Effect with no dependency array\n- depending on the same state the Effect sets\n- depending on an object, array or function that is recreated by the render the Effect causes\n\nThe **symptom depends on timing**.\n\n- Synchronous updates, as in a layout effect or an Effect that runs after a click: React stops with \"Maximum update depth exceeded\".\n- A passive Effect: React may only log that warning, or say nothing and keep going.\n- An asynchronous loop (fetch, set a new array, render, fetch again): no error at all.\n\nThe asynchronous kind shows up as a busy CPU, a hot laptop and a flood of requests, sometimes first noticed on the server bill.\n\nSetting a **primitive** to the value it already has ends the cycle, because React bails out.\n\nAn **object or array** never does: two empty arrays are different references, so setItems([]) in an Effect that depends on items loops forever.\n\nFirst ask whether the Effect is needed. Derived values belong in render.\n\nIf it is needed:\n\n- Depend on stable primitives.\n- Move object construction inside.\n- Use an updater so the Effect does not read the state it writes.\n- Give default values such as an empty array a constant declared outside the component.\n\nTo **diagnose**, find which dependency changes: log them, or keep the previous values in a ref and compare in an Effect. The Profiler shows a long series of commits from one component.\n\nA guard such as \"only fetch if not loaded\" can stop the symptom while leaving the unstable dependency in place, so fix the identity as well.",
+                                    "explanation": "A **loop** happens when an Effect changes something that makes it run again. The usual forms are:\n\n- setting state in an Effect with no dependency array\n- depending on the same state the Effect sets\n- depending on an object, array or function that is recreated by the render the Effect causes\n\nThe **symptom depends on timing**.\n\n- Synchronous updates, as in a layout effect or an Effect that runs after a click: React stops with \"Maximum update depth exceeded\".\n- A passive Effect: React may only log that warning, or say nothing and keep going.\n- An asynchronous loop (fetch, set a new array, render, fetch again): no error at all.\n\nThe asynchronous kind shows up as a busy CPU, a hot laptop and a flood of requests, sometimes first noticed on the server bill.\n\nSetting a **primitive** to the value it already has ends the cycle, because React bails out.\n\nAn **object or array** never does: two empty arrays are different references, so setItems([]) in an Effect that depends on items loops forever.\n\nFirst ask whether the Effect is needed. Derived values belong in render.\n\nIf it is needed:\n\n- Depend on stable primitives.\n- Move object construction inside.\n- Use an updater so the Effect does not read the state it writes.\n- Give default values such as an empty array a constant declared outside the component.\n\nTo **diagnose**, find which dependency changes: log them, or keep the previous values in a ref and compare in an Effect. The Profiler shows a long series of commits from one component.\n\nA guard such as \"only fetch if not loaded\" can stop the symptom while leaving the unstable dependency in place, so fix the identity as well.\n\n**Find the update that changes a dependency**\n\nAn effect loop requires both a state update and a subsequent dependency change. Log each dependency in adjacent commits, then compare values with Object.is. Inspect arrays and functions first when the printed values look the same. Fix ownership by removing derived state, or stabilize the actual input of the external process.",
                                     "codeExamples": [
                                         {
                                             "title": "A loop and its repair",
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\nfunction load(tag: string) {\n    return Promise.resolve([`${tag} one`, `${tag} two`]);\n}\n\nexport default function Posts({ tag = \"react\" }) {\n    const [posts, setPosts] = useState<string[]>([]);\n\n    // Loops: const query = { tag }; ... [query]\n    useEffect(() => {\n        let ignore = false;\n        load(tag).then((data) => {\n            if (!ignore) setPosts(data);\n        });\n        return () => {\n            ignore = true;\n        };\n    }, [tag]);\n\n    return <p>{posts.join(\", \")}</p>;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Compute a stable derivation",
+                                            "language": "tsx",
+                                            "code": "export function ActiveUsers({ users }: { users: readonly { name: string; active: boolean }[] }) {\n    const active = users.filter(user => user.active);\n    return <output>{active.map(user => user.name).join(\", \")}</output>;\n}"
+                                        },
+                                        {
+                                            "title": "Make an increment event-driven",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nexport function ManualCounter() {\n    const [count, setCount] = useState(0);\n    return <button onClick={() => setCount(c => c + 1)}>{count}</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "The effect spreads log into a fresh array and sets it. React sees the new array in [log] and schedules the effect again. For this component’s one visible stamp, delete both state and effect and return <p>1</p>. If the requirement is instead an external view log, record it in that system from an effect and leave it out of local derived state."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "A new array changes identity regardless of whether its length changes. A length guard can also skip valid substitutions of rows. Derive the filtered array from source rows and query in render. Add useMemo only if measuring supports avoiding the repeated calculation."
                                         }
                                     ],
                                     "pitfalls": [
@@ -934,7 +1368,7 @@
                                         "Setting an object or array from an Effect that depends on that same state."
                                     ],
                                     "exercise": {
-                                        "prompt": "Explain why this component never stops, then fix it.",
+                                        "prompt": "1. Explain why this component never stops, then fix it.\n\n2. An effect creates a new filtered array in state, and its dependency is that same state. Explain why checking length alone is an incomplete fix.",
                                         "starterCode": "import { useEffect, useState } from \"react\";\n\nexport default function Stamp() {\n    const [log, setLog] = useState<string[]>([]);\n    useEffect(() => {\n        setLog([...log, \"seen\"]);\n    }, [log]);\n    return <p>{log.length}</p>;\n}",
                                         "hints": [
                                             "Each run creates a new array.",
@@ -960,13 +1394,33 @@
                                     "level": "subsection",
                                     "title": "Stale Closures",
                                     "parentId": "4.1.4.2",
-                                    "explanation": "Every render has its own props and state. A function created during a render **closes over** those values and keeps them for as long as it lives.\n\nThis is normally what you want: a delayed alert shows the message as it was when the button was clicked.\n\nIt becomes a bug when something set up once should follow later values. A timer, listener or subscription created on the first render goes on seeing the first render's values: a **stale closure**.\n\nThe same thing happens with:\n\n- an incomplete useCallback or useMemo dependency list\n- a callback stored in a ref only once\n- a handler registered on a third-party object, such as a map or editor instance, at creation time\n\n**Choose the fix by intent:**\n\n- The process should restart when the value changes: list it as a dependency.\n- The callback only computes the next state: use an updater such as setCount(c => c + 1), which needs no read at all.\n- It should read the latest value without restarting: use an Effect Event.\n- The callback belongs to a non-React object outside an Effect's reach: keep the latest value in a ref updated in an Effect.\n\n**Async handlers** have a related version. After an await, the variables still hold the values from the render where the handler started, even if the user has changed the form since.\n\nUsually that is correct, since you want to submit what was submitted. When you need the current value, read it from a ref or use an updater.\n\nThe bug is **hard to spot** because the first interaction works. Tests that render, act once and assert will pass.\n\nWrite the test that changes the prop or state and then triggers the old subscription, and let the exhaustive-deps rule catch the static cases.",
+                                    "explanation": "Every render has its own props and state. A function created during a render **closes over** those values and keeps them for as long as it lives.\n\nThis is normally what you want: a delayed alert shows the message as it was when the button was clicked.\n\nIt becomes a bug when something set up once should follow later values. A timer, listener or subscription created on the first render goes on seeing the first render's values: a **stale closure**.\n\nThe same thing happens with:\n\n- an incomplete useCallback or useMemo dependency list\n- a callback stored in a ref only once\n- a handler registered on a third-party object, such as a map or editor instance, at creation time\n\n**Choose the fix by intent:**\n\n- The process should restart when the value changes: list it as a dependency.\n- The callback only computes the next state: use an updater such as setCount(c => c + 1), which needs no read at all.\n- It should read the latest value without restarting: use an Effect Event.\n- The callback belongs to a non-React object outside an Effect's reach: keep the latest value in a ref updated in an Effect.\n\n**Async handlers** have a related version. After an await, the variables still hold the values from the render where the handler started, even if the user has changed the form since.\n\nUsually that is correct, since you want to submit what was submitted. When you need the current value, read it from a ref or use an updater.\n\nThe bug is **hard to spot** because the first interaction works. Tests that render, act once and assert will pass.\n\nWrite the test that changes the prop or state and then triggers the old subscription, and let the exhaustive-deps rule catch the static cases.\n\n**Choose intentional snapshot or latest value**\n\nClosures capturing an earlier render are often exactly what a user action needs. A delayed confirmation may refer to the item selected when the user clicked. Monitoring an ongoing screen uses a different time boundary and can require the latest committed value. Write down when the sample should be taken before selecting an implementation.",
                                     "codeExamples": [
                                         {
                                             "title": "The updater sees the current count",
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\nexport default function Counter() {\n    const [count, setCount] = useState(0);\n\n    useEffect(() => {\n        const id = setInterval(() => {\n            // setCount(count + 1) would stick at 1\n            setCount((c) => c + 1);\n        }, 100);\n        return () => clearInterval(id);\n    }, []);\n\n    return <output>{count}</output>;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Keep the click-time value",
+                                            "language": "tsx",
+                                            "code": "export function ConfirmDraft({ draft }: { draft: string }) {\n    return <button onClick={() => {\n        const submitted = draft;\n        queueMicrotask(() => console.log(\"submitted\", submitted));\n    }}>Save</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Read latest state at timeout",
+                                            "language": "tsx",
+                                            "code": "import { useEffect, useEffectEvent } from \"react\";\n\nexport function useInitialReport(count: number) {\n    const report = useEffectEvent(() => console.log(count));\n    useEffect(() => {\n        const timer = window.setTimeout(() => report(), 3000);\n        return () => window.clearTimeout(timer);\n    }, []);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Wrap the alert in const alertLatest = useEffectEvent(() => window.alert(count)). Schedule () => alertLatest() in a mount effect with a 3000 ms timeout. Clear the handle in cleanup. Clicking within the window updates what the callback reads without restarting the timeout."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The message should report A. Capture the submitted draft in the Save handler and pass that value to the callback. A latest-state read would describe a different edit. Schedule against the operation lifetime if the confirmation should be cancelled on unmount."
                                         }
                                     ],
                                     "pitfalls": [
@@ -974,7 +1428,7 @@
                                         "Registering a listener with an empty array that reads props directly."
                                     ],
                                     "exercise": {
-                                        "prompt": "The alert below always reports 0. Make it report the current number of clicks three seconds after mount.",
+                                        "prompt": "1. The alert below always reports 0. Make it report the current number of clicks three seconds after mount.\n\n2. Schedule a confirmation for draft A by clicking Save, then edit the field to B before it fires. Which value is correct if the message describes the submitted draft?",
                                         "starterCode": "import { useEffect, useState } from \"react\";\n\nexport default function Report() {\n    const [clicks, setClicks] = useState(0);\n    useEffect(() => {\n        const id = setTimeout(() => console.log(clicks), 3000);\n        return () => clearTimeout(id);\n    }, []);\n    return (\n        <button onClick={() => setClicks(clicks + 1)}>Click</button>\n    );\n}",
                                         "hints": [
                                             "You want to read, not react.",
@@ -1000,7 +1454,7 @@
                                     "level": "subsection",
                                     "title": "Race Conditions",
                                     "parentId": "4.1.4.2",
-                                    "explanation": "When an Effect starts a request and the input changes before the answer arrives, two requests are in flight.\n\nThey can finish in either order, so the older one may overwrite the newer result. This is a **race condition**.\n\nIt rarely happens on a fast development machine and often on a mobile network.\n\nThe **cleanup** is the place to handle it, because React runs it before the next Effect. Two options:\n\n- Set a local **ignore flag** and check it before setting state. This works for any promise.\n- Abort with an **AbortController** and ignore the AbortError. This also frees the connection and can let the server stop work, but needs an API that accepts a signal.\n\nEach run has its own flag or controller, so only the newest run can write.\n\n**Handle the other states** too:\n\n- Clear or mark the old result when the query changes, or the screen shows results for the previous query under the new one.\n- Storing the query alongside the data lets render decide whether what you hold is current.\n- A rejected request needs its own path.\n- A loading flag set by the old run must not end the new run's spinner.\n\nThe same race exists **outside Effects**. Two clicks on Save can complete out of order: disable while pending, queue the calls, or send a version number that the server checks.\n\nHand-written fetching also leaves you without caching, deduplication, prefetching or server rendering. Nested components that each fetch in an Effect create request **waterfalls**.\n\nIn real applications a framework loader, Server Components or a library such as TanStack Query handles these together, and is usually the better choice.\n\nKeep the manual pattern for small widgets and to understand what those tools do.",
+                                    "explanation": "When an Effect starts a request and the input changes before the answer arrives, two requests are in flight.\n\nThey can finish in either order, so the older one may overwrite the newer result. This is a **race condition**.\n\nIt rarely happens on a fast development machine and often on a mobile network.\n\nThe **cleanup** is the place to handle it, because React runs it before the next Effect. Two options:\n\n- Set a local **ignore flag** and check it before setting state. This works for any promise.\n- Abort with an **AbortController** and ignore the AbortError. This also frees the connection and can let the server stop work, but needs an API that accepts a signal.\n\nEach run has its own flag or controller, so only the newest run can write.\n\n**Handle the other states** too:\n\n- Clear or mark the old result when the query changes, or the screen shows results for the previous query under the new one.\n- Storing the query alongside the data lets render decide whether what you hold is current.\n- A rejected request needs its own path.\n- A loading flag set by the old run must not end the new run's spinner.\n\nThe same race exists **outside Effects**. Two clicks on Save can complete out of order: disable while pending, queue the calls, or send a version number that the server checks.\n\nHand-written fetching also leaves you without caching, deduplication, prefetching or server rendering. Nested components that each fetch in an Effect create request **waterfalls**.\n\nIn real applications a framework loader, Server Components or a library such as TanStack Query handles these together, and is usually the better choice.\n\nKeep the manual pattern for small widgets and to understand what those tools do.\n\n**Make stale response handling observable**\n\nUse controllable promises to reproduce a race. Start request A, then start B and resolve B first. Resolve A after B to expose older code that applies every result. Test failed stale requests too, since an ignored successful result provides little protection if its older failure can still overwrite current status.",
                                     "declarations": [
                                         {
                                             "type": "AbortController",
@@ -1015,6 +1469,26 @@
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\nfunction search(q: string, signal: AbortSignal) {\n    return new Promise<string>((resolve, reject) => {\n        const id = setTimeout(\n            () => resolve(`results for ${q}`),\n            20,\n        );\n        signal.addEventListener(\"abort\", () => {\n            clearTimeout(id);\n            reject(new DOMException(\"aborted\", \"AbortError\"));\n        });\n    });\n}\n\nexport default function Search() {\n    const [query, setQuery] = useState(\"react\");\n    const [result, setResult] = useState(\"\");\n\n    useEffect(() => {\n        const controller = new AbortController();\n        search(query, controller.signal)\n            .then(setResult)\n            .catch((error: Error) => {\n                if (error.name !== \"AbortError\")\n                    setResult(\"failed\");\n            });\n        return () => controller.abort();\n    }, [query]);\n\n    return (\n        <>\n            <input\n                aria-label=\"Search\"\n                value={query}\n                onChange={(e) => setQuery(e.target.value)}\n            />\n            <p>{result}</p>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Ignore a non-cancellable result",
+                                            "language": "tsx",
+                                            "code": "import { useEffect, useState } from \"react\";\n\nexport function useLatestResult<T>(key: string, read: (k: string) => Promise<T>) {\n    const [result, setResult] = useState<{ key: string; data: T } | { key: string; failed: true }>();\n    useEffect(() => {\n        let ignored = false;\n        read(key).then(\n            data => { if (!ignored) setResult({ key, data }); },\n            () => { if (!ignored) setResult({ key, failed: true }); },\n        );\n        return () => { ignored = true; };\n    }, [key, read]);\n    return result?.key === key ? result : undefined;\n}"
+                                        },
+                                        {
+                                            "title": "Cancel an in-flight fetch",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\n\nexport function useFetchTrace(url: string) {\n    useEffect(() => {\n        const request = new AbortController();\n        void fetch(url, { signal: request.signal }).then(response => {\n            if (!request.signal.aborted) console.log(response.status);\n        }).catch((error: unknown) => {\n            if (!request.signal.aborted) console.error(error);\n        });\n        return () => request.abort();\n    }, [url]);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Declare let ignored = false in setup. Guard every success or error state write with !ignored. Return a cleanup that sets ignored = true. Give each request its own flag by declaring it inside the effect keyed to the active input."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The final view continues to show B's data and no error from A. Use deferred promises in a fake loader. Resolve B, assert B is shown, reject A, then assert that data and error are unchanged."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1022,7 +1496,7 @@
                                         "Treating the AbortError as a real failure and showing an error message."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add an ignore flag to this Effect so a slow old answer cannot win.",
+                                        "prompt": "1. Add an ignore flag to this Effect so a slow old answer cannot win.\n\n2. Start A and B in that order. Let B succeed and A reject. State the final view and how to verify the result without relying on clock timing.",
                                         "starterCode": "import { useEffect, useState } from \"react\";\n\nconst load = (id: number) => Promise.resolve(`user ${id}`);\n\nexport default function User({ id = 1 }) {\n    const [name, setName] = useState(\"\");\n    useEffect(() => {\n        load(id).then(setName);\n    }, [id]);\n    return <p>{name}</p>;\n}",
                                         "hints": ["Declare let ignore = false inside the Effect.", "The cleanup sets it to true."]
                                     },
@@ -1037,6 +1511,14 @@
                                             "name": "You Might Not Need an Effect",
                                             "url": "https://react.dev/learn/you-might-not-need-an-effect",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Older request resolves last",
+                                            "description": "The A response arrives after B. Cleanup makes A ineligible to update the view.",
+                                            "definition": "sequenceDiagram\n    participant C as Component\n    participant L as Loader\n    C->>L: Start A\n    C->>C: Mark A stale\n    C->>L: Start B\n    L-->>C: Resolve B\n    C->>C: Show B\n    L-->>C: Resolve A\n    C->>C: Ignore A"
                                         }
                                     ]
                                 }
