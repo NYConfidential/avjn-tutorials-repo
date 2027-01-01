@@ -23,7 +23,7 @@ The planned phase word allocations are estimates. The final ranges in the baseli
 | T02B | 21–24 | 20,530 | [Completion report](T02B-Completion-Report.md) |
 | T02C | 25–28 | 20,356 | [Completion report](T02C-Completion-Report.md) |
 
-T02D has added modules 29–31 with 14,066 instructional words. The independent track currently contains 73,532 words. Module 32 and the remaining T02 cross-track work are tracked above.
+T02D has added modules 29–32 with 19,148 instructional words, completing the 16-module independent TypeScript track at 78,614 words. The original T02 scope above separately tracks cross-track work.
 
 ## Validation for each assignment
 
