@@ -3172,7 +3172,7 @@
                                     "level": "subsection",
                                     "title": "What Triggers a Render",
                                     "parentId": "1.3.3.1",
-                                    "explanation": "**Rendering** means React calling a component to compute what it should show. It is triggered by:\n\n- the first root.render\n- a state update\n- a change of a context value that the component reads\n\nA useSyncExternalStore subscription, which state libraries use, ends in the same kind of update. Props are not a trigger of their own: they change because a parent rendered.\n\nWhen a component renders, React by default renders its **whole subtree**, whether or not props changed. It can skip a child in a few cases:\n\n- The child is wrapped in **memo** and its props are equal by Object.is.\n- The element is the very same object as last time, as with children passed down from above.\n- The **React Compiler** has memoized it for you.\n\nA new object, array or function prop defeats memo, while a context change reaches a consumer even through memo.\n\n**Setting state does not change the variable** in the running render. The update is queued, and React renders later with the new snapshot.\n\n- Since React 18, all updates are **batched**, including those in promises and timeouts, so three setters in one handler give one render.\n- Use an **updater**, setCount(c => c + 1), when the next value depends on the previous one.\n\nIf the new value is identical to the current state by **Object.is**, React skips the update. It may still call that component once before bailing out without rendering its children. Mutating an object and passing it back is therefore ignored: the reference is the same.\n\nRendering is usually cheap, and a render that changes nothing does not touch the DOM. **Optimize when measurement shows a slow interaction.**\n\n1. Start with structure: move state down to where it is used, or pass an expensive subtree in as children.\n2. Reach for memo after those.\n3. Mark updates as non-urgent with **startTransition**, which lets typing interrupt a heavy render.",
+                                    "explanation": "**Rendering** means React calling a component to compute what it should show. It is triggered by:\n\n- the first root.render\n- a state update\n- a change of a context value that the component reads\n\nA useSyncExternalStore subscription, which state libraries use, ends in the same kind of update. Props are not a trigger of their own: they change because a parent rendered.\n\nWhen a component renders, React by default renders its **whole subtree**, whether or not props changed. It can skip a child in a few cases:\n\n- The child is wrapped in **memo** and its props are equal by Object.is.\n- The element is the very same object as last time, as with children passed down from above.\n- The **React Compiler** has memoized it for you.\n\nA new object, array or function prop defeats memo, while a context change reaches a consumer even through memo.\n\n**Setting state does not change the variable** in the running render. The update is queued, and React renders later with the new snapshot.\n\n- Since React 18, all updates are **batched**, including those in promises and timeouts, so three setters in one handler give one render.\n- Use an **updater**, setCount(c => c + 1), when the next value depends on the previous one.\n\nIf the new value is identical to the current state by **Object.is**, React skips the update. It may still call that component once before bailing out without rendering its children. Mutating an object and passing it back is therefore ignored: the reference is the same.\n\nRendering is usually cheap, and a render that changes nothing does not touch the DOM. **Optimize when measurement shows a slow interaction.**\n\n1. Start with structure: move state down to where it is used, or pass an expensive subtree in as children.\n2. Reach for memo after those.\n3. Mark updates as non-urgent with **startTransition**, which lets typing interrupt a heavy render.\n\n**Trace an update from the source.** Begin with the event or subscription that requested the update. In a parent and child pair, identify which state setter was called. If both bodies log, read those messages as evidence of render work. A profiler commit or a DOM observation provides different evidence: it shows when React applied an update. In development a body can also log during StrictMode checks. Keep initial mount separate from subsequent user-driven updates when comparing a trace.\n\nLocal state changes typically begin at the component that owns that state. If a parent updates, React can call children during the same render work even when their visible content is unchanged. The component call count can depend on composition, React optimizations and development configuration. Use the same environment and same interaction for both measurements. Capture visible output and focus alongside performance measurements so an optimization cannot silently introduce a remount.\n\nA local variable belongs to one invocation. An event handler can mutate the variable captured by its current closure, but React has no state update to schedule. Starting a new invocation initializes a new binding. Use state when the new value affects the screen, and a ref when an event needs to remember a value between renders without requesting a render.",
                                     "declarations": [
                                         {
                                             "type": "memo",
@@ -3196,6 +3196,21 @@
                                             "title": "Passing an element lets React skip it",
                                             "language": "tsx",
                                             "code": "import { useState, type ReactNode } from \"react\";\n\nfunction ColorPicker({ children }: { children: ReactNode }) {\n    const [color, setColor] = useState(\"#06f\");\n    return (\n        <div style={{ color }}>\n            <input type=\"color\" value={color} onChange={(e) => setColor(e.target.value)} />\n            {children}\n        </div>\n    );\n}\n\nfunction SlowChart() {\n    return <p>Expensive chart</p>;\n}\n\nexport function Page() {\n    // Picking a color does not call SlowChart again\n    return (\n        <ColorPicker>\n            <SlowChart />\n        </ColorPicker>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Follow a parent update to a child prop",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nfunction Label({ label }: { label: string }) {\n    return <output>{label}</output>;\n}\n\nexport function ParentProbe() {\n    const [enabled, setEnabled] = useState(false);\n    return (\n        <>\n            <button onClick={() => setEnabled(value => !value)}>Toggle</button>\n            <Label label={enabled ? \"Running\" : \"Stopped\"} />\n        </>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Explain the plain and state values",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nexport function Counters() {\n    let plain = 0;\n    const [state, setState] = useState(0);\n    return (\n        <>\n            <button onClick={() => { plain += 1; }}>Plain: {plain}</button>\n            <button onClick={() => setState(n => n + 1)}>State: {state}</button>\n        </>\n    );\n}\n\n// After three Plain clicks and one State click: Plain: 0, State: 1.\n// The Plain clicks schedule no React update. The State update reruns the\n// component with a new plain binding initialized to zero."
+                                        },
+                                        {
+                                            "title": "Solution 2 — Isolate the update owner",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nfunction Counter({ name }: { name: string }) {\n    const [count, setCount] = useState(0);\n    return <button onClick={() => setCount(n => n + 1)}>{name}: {count}</button>;\n}\n\nexport function TwoCounters() {\n    return <><Counter name=\"Left\" /><Counter name=\"Right\" /></>;\n}\n\n// Click Left twice. Its state owner is the Left instance. Labels are Left: 2\n// and Right: 0, because Right has a separate state slot."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3204,7 +3219,7 @@
                                         "Mutating state and calling the setter with the same object. React sees no change."
                                     ],
                                     "exercise": {
-                                        "prompt": "Click Plain three times, then State once. What do the two buttons show, and why?",
+                                        "prompt": "1. Click Plain three times, then State once. What do the two buttons show, and why?\n2. Create two counter instances. Click one counter twice and verify which state owner schedules an update and which label changes.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "",
                                         "hints": ["A render runs the function again from the top."]
                                     },
@@ -3225,6 +3240,14 @@
                                             "url": "https://react.dev/reference/react/memo",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "An interaction that queues an update",
+                                            "description": "The event handler queues state. React renders the changed state and may apply DOM changes during commit.",
+                                            "definition": "flowchart TD\n A[\"Click handler\"] --> B[\"Queue state update\"]\n B --> C[\"Render with next state\"]\n C --> D{\"Host changes needed?\"}\n D -->|\"yes\"| E[\"Apply DOM changes\"]\n D -->|\"no\"| F[\"Keep existing DOM\"]"
+                                        }
                                     ]
                                 },
                                 {
@@ -3232,12 +3255,32 @@
                                     "level": "subsection",
                                     "title": "Comparing the Old and New Tree",
                                     "parentId": "1.3.3.1",
-                                    "explanation": "React decides what to keep by comparing the new tree of elements with the previous one. A minimal edit between arbitrary trees is too expensive to find, so React uses two rules that run in linear time:\n\n1. Elements of a **different type** replace the whole subtree.\n2. Children are matched by **key**, or by position when there is no key.\n\nIf the **type** at a position is the same, React keeps the instance: its state, effects and DOM node survive, and only changed props are applied. If the type differs, the old subtree unmounts. It runs its cleanups and loses its state and DOM, including focus, scroll position and typed text.\n\n**State belongs to a place in the tree**, not to a line of JSX.\n\n- Two branches of a condition that return the same component in the same place share state.\n- A false from {show && <Banner />} still occupies a slot, so the siblings after it do not move.\n- Wrapping content in a new div, or changing a wrapper from div to section, rebuilds everything inside.\n- A component declared inside another is a new type on every render, so it remounts each time.\n\n**Keys** must be stable and unique among siblings.\n\n- An index is acceptable for a static list that is never reordered, filtered or prepended to.\n- Otherwise state sticks to the position, and a half-typed value appears on another row.\n- Random keys remount every item on every render.\n\nKeys are also a **design tool**. Giving a form key={userId} resets all of its state when the user changes, with no effect that would first show stale values. The cost is that the DOM is rebuilt, so don't use a key to reset something large when only one field needs it.\n\nThe term **virtual DOM** describes this comparison loosely. It is not automatically faster than hand-written DOM code. Its value is that you write the result and React derives the changes.",
+                                    "explanation": "React decides what to keep by comparing the new tree of elements with the previous one. A minimal edit between arbitrary trees is too expensive to find, so React uses two rules that run in linear time:\n\n1. Elements of a **different type** replace the whole subtree.\n2. Children are matched by **key**, or by position when there is no key.\n\nIf the **type** at a position is the same, React keeps the instance: its state, effects and DOM node survive, and only changed props are applied. If the type differs, the old subtree unmounts. It runs its cleanups and loses its state and DOM, including focus, scroll position and typed text.\n\n**State belongs to a place in the tree**, not to a line of JSX.\n\n- Two branches of a condition that return the same component in the same place share state.\n- A false from {show && <Banner />} still occupies a slot, so the siblings after it do not move.\n- Wrapping content in a new div, or changing a wrapper from div to section, rebuilds everything inside.\n- A component declared inside another is a new type on every render, so it remounts each time.\n\n**Keys** must be stable and unique among siblings.\n\n- An index is acceptable for a static list that is never reordered, filtered or prepended to.\n- Otherwise state sticks to the position, and a half-typed value appears on another row.\n- Random keys remount every item on every render.\n\nKeys are also a **design tool**. Giving a form key={userId} resets all of its state when the user changes, with no effect that would first show stale values. The cost is that the DOM is rebuilt, so don't use a key to reset something large when only one field needs it.\n\nThe term **virtual DOM** describes this comparison loosely. It is not automatically faster than hand-written DOM code. Its value is that you write the result and React derives the changes.\n\n**Model identity before running the sample.** For two consecutive renders, write down the parent, child type and key if one exists. A stable key gives siblings a way to match the same logical item across reordering. It has meaning only in the same parent. A new component type at the same keyed position still changes the identity. Use IDs assigned when domain items are created, including locally created drafts. A temporary ID should be stable through editing and sorting and should survive the server response if the editor must continue uninterrupted.\n\nA key decides whether the old instance is kept. It cannot preserve an unmounted instance for later. If the product asks for a fresh editor every time the selected contact changes, a contact key implements that policy. If users need to return to their unfinished drafts, give an owner above the changing editor instance a map keyed by contact. State should then be restored by the domain ID even if React mounts a new editor.\n\nA useful regression fixture types distinct text into two rows, reorders them, removes one and inserts a new row. Verify the surviving row's value and focus where the interaction requires focus stability. Then check the new row starts with its own empty state. An array of identical inputs can hide a mismatch because the user has no way to identify which value was preserved.",
                                     "codeExamples": [
                                         {
                                             "title": "Same position, different key",
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\n\nfunction Draft() {\n    const [text, setText] = useState(\"\");\n    return (\n        <input\n            aria-label=\"Message\"\n            value={text}\n            onChange={(e) => setText(e.target.value)}\n        />\n    );\n}\n\nexport function Chat({ contactId }: { contactId: string }) {\n    // A new key gives each contact an empty draft\n    return <Draft key={contactId} />;\n}"
+                                        },
+                                        {
+                                            "title": "Reset a typed draft by changing its identity",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nfunction Draft({ name }: { name: string }) {\n    const [text, setText] = useState(\"\");\n    return <input aria-label={name} value={text} onChange={e => setText(e.currentTarget.value)} />;\n}\n\nexport function Compose({ account }: { account: { id: string; name: string } }) {\n    return <Draft key={account.id} name={account.name} />;\n}"
+                                        },
+                                        {
+                                            "title": "Preserve each row while its position changes",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nfunction Row({ title }: { title: string }) {\n    const [note, setNote] = useState(\"\");\n    return <input aria-label={title} value={note} onChange={e => setNote(e.currentTarget.value)} />;\n}\n\nexport function Rows({ items }: { items: readonly { id: string; title: string }[] }) {\n    return <section>{items.map(item => <Row key={item.id} title={item.title} />)}</section>;\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Observe reuse without the contact key",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nfunction Draft({ contactId }: { contactId: string }) {\n    const [text, setText] = useState(\"\");\n    return <input aria-label={`Message to ${contactId}`} value={text}\n        onChange={e => setText(e.currentTarget.value)} />;\n}\n\nexport function Chat({ contactId }: { contactId: string }) {\n    return <Draft contactId={contactId} />;\n}\n\n// Render with contact A and enter text. Render the same Chat with contact B.\n// The label names B. The value still contains A's text because Draft is reused."
+                                        },
+                                        {
+                                            "title": "Solution 2 — Lift contact drafts above the editor",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\ntype Contact = \"Ada\" | \"Lin\";\n\nexport function Compose() {\n    const [contact, setContact] = useState<Contact>(\"Ada\");\n    const [drafts, setDrafts] = useState<Partial<Record<Contact, string>>>({});\n\n    return (\n        <>\n            <button onClick={() => setContact(\"Ada\")}>Open Ada</button>\n            <button onClick={() => setContact(\"Lin\")}>Open Lin</button>\n            <input key={contact} aria-label={`Message to ${contact}`}\n                value={drafts[contact] ?? \"\"}\n                onChange={event => {\n                    const text = event.currentTarget.value;\n                    setDrafts(previous => ({ ...previous, [contact]: text }));\n                }} />\n        </>\n    );\n}"
                                         }
                                     ],
                                     "pitfalls": [
@@ -3246,7 +3289,7 @@
                                         "Defining a component inside another component. Its subtree loses its state on every parent render."
                                     ],
                                     "exercise": {
-                                        "prompt": "Remove the key from Draft. What happens to the typed text when contactId changes?",
+                                        "prompt": "1. Remove the key from Draft. What happens to the typed text when contactId changes?\n2. Keep separate drafts for two contacts even after switching the active editor. Store the draft strings in their parent and verify that both reappear when you switch back.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "",
                                         "hints": ["The type and position stay the same."]
                                     },
@@ -3262,6 +3305,20 @@
                                             "url": "https://react.dev/learn/rendering-lists",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Identity after an input update",
+                                            "description": "Start from a mounted editor with text. Changing the component identity resets its local state.",
+                                            "columns": ["Change", "Identity outcome", "Local text"],
+                                            "rows": [
+                                                ["Update contact prop, same identity", "Reuse", "Preserved"],
+                                                ["Change contact key", "Replace", "Reset"],
+                                                ["Reorder keyed sibling", "Reuse within parent", "Follows its key"],
+                                                ["Unmount and mount again", "New instance", "Reset"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -3269,7 +3326,7 @@
                                     "level": "subsection",
                                     "title": "Updating the DOM",
                                     "parentId": "1.3.3.1",
-                                    "explanation": "React's work has two phases:\n\n- The **render phase** calls components and compares elements. It should be free of side effects, and concurrent rendering can pause, restart or abandon it.\n- The **commit phase** applies the result: it inserts, updates and removes nodes. It is synchronous and can't be interrupted, so the user never sees half of an update.\n\nThe **order around a commit** explains several bugs:\n\n1. React mutates the DOM.\n2. It attaches refs and runs layout effects.\n3. The browser paints.\n4. Ordinary effects run, usually afterwards, although effects caused by an interaction may run before the paint.\n\n**useLayoutEffect** is for measuring and adjusting layout without a visible flicker, such as positioning a tooltip. It blocks painting, so keep it short. Code that only has to run after the screen updates, such as analytics, belongs in **useEffect**.\n\n**Only differences are written.** An input whose props did not change keeps its value, focus and selection, and a CSS animation on an untouched node keeps running. That is also why third-party widgets can live inside an element that React renders empty and then leaves alone.\n\n**The DOM is not current during rendering.** A ref read while rendering shows the previous commit or null. Right after calling a setter, the DOM is also still the old one.\n\nWhen an imperative step needs the new nodes at once, such as scrolling to a row you just added, **flushSync** from react-dom commits synchronously. It gives up batching and can force Suspense fallbacks to show, so use it sparingly.\n\nWhen performance matters, separate the two costs:\n\n- A **slow render** is React and your components. Memoization helps.\n- A **slow commit or paint** is often large DOM changes, forced layout or CSS.\n- List virtualization helps with both.\n\nThe Performance panel shows which one you have.",
+                                    "explanation": "React's work has two phases:\n\n- The **render phase** calls components and compares elements. It should be free of side effects, and concurrent rendering can pause, restart or abandon it.\n- The **commit phase** applies the result: it inserts, updates and removes nodes. It is synchronous and can't be interrupted, so the user never sees half of an update.\n\nThe **order around a commit** explains several bugs:\n\n1. React mutates the DOM.\n2. It attaches refs and runs layout effects.\n3. The browser paints.\n4. Ordinary effects run, usually afterwards, although effects caused by an interaction may run before the paint.\n\n**useLayoutEffect** is for measuring and adjusting layout without a visible flicker, such as positioning a tooltip. It blocks painting, so keep it short. Code that only has to run after the screen updates, such as analytics, belongs in **useEffect**.\n\n**Only differences are written.** An input whose props did not change keeps its value, focus and selection, and a CSS animation on an untouched node keeps running. That is also why third-party widgets can live inside an element that React renders empty and then leaves alone.\n\n**The DOM is not current during rendering.** A ref read while rendering shows the previous commit or null. Right after calling a setter, the DOM is also still the old one.\n\nWhen an imperative step needs the new nodes at once, such as scrolling to a row you just added, **flushSync** from react-dom commits synchronously. It gives up batching and can force Suspense fallbacks to show, so use it sparingly.\n\nWhen performance matters, separate the two costs:\n\n- A **slow render** is React and your components. Memoization helps.\n- A **slow commit or paint** is often large DOM changes, forced layout or CSS.\n- List virtualization helps with both.\n\nThe Performance panel shows which one you have.\n\n**Inspect a commit at the boundary that matters.** A component invocation can return a new collection of element objects while the renderer retains most of the DOM nodes. For verification, store the input node obtained before an update and query it again after the update. Node equality shows whether the platform object was reused. Inspect booleans or strings such as the input's focus and current value alongside that comparison. An uncontrolled input is a useful probe because replacing it usually loses edits made directly through the browser.\n\nA DOM observer can isolate changes in a small subtree. Choose the observation flags that match the question. Text replacement can be visible as character data or child-list changes. Attributes are a separate category and property changes are not always attribute changes. In particular, comparing an input's value attribute and property can answer different questions. As a rule, verify what the DOM exposes to the user and log platform mutation details as diagnostic evidence.\n\nIf an imperative operation needs a freshly committed node, first try a ref used at the appropriate lifecycle boundary. A synchronous flush can be necessary for integration with a host API that reads the DOM before returning. It changes timing and can flush unrelated work, so keep it small. A measurement that only needs the next committed layout belongs behind a ref callback or an appropriately scoped effect instead.",
                                     "declarations": [
                                         {
                                             "type": "useLayoutEffect",
@@ -3300,6 +3357,21 @@
                                             "title": "Scroll to a row right after adding it",
                                             "language": "tsx",
                                             "code": "import { useRef, useState } from \"react\";\nimport { flushSync } from \"react-dom\";\n\nexport function Log() {\n    const [lines, setLines] = useState([\"start\"]);\n    const list = useRef<HTMLUListElement>(null);\n\n    function add() {\n        flushSync(() => setLines((old) => [...old, `line ${old.length}`]));\n        // The new row is already in the DOM here\n        list.current?.lastElementChild?.scrollIntoView();\n    }\n\n    return (\n        <>\n            <button onClick={add}>Add</button>\n            <ul ref={list}>\n                {lines.map((line) => (\n                    <li key={line}>{line}</li>\n                ))}\n            </ul>\n        </>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Retain the editor while an adjacent label changes",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nexport function StatusEditor() {\n    const [paused, setPaused] = useState(false);\n    return (\n        <>\n            <button onClick={() => setPaused(value => !value)}>Toggle status</button>\n            <output>{paused ? \"Paused\" : \"Active\"}</output>\n            <input aria-label=\"Unsaved comment\" defaultValue=\"\" />\n        </>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Change only the clock heading",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nexport function ClockProbe() {\n    const [seconds, setSeconds] = useState(0);\n    return (\n        <>\n            <button onClick={() => setSeconds(n => n + 1)}>Advance</button>\n            <h1>{`Second ${seconds}`}</h1>\n            <input aria-label=\"Note\" />\n        </>\n    );\n}\n\n// Inspect the heading and input, then click Advance. The h1 displays its new\n// text while the existing input and its contents are retained."
+                                        },
+                                        {
+                                            "title": "Solution 2 — Compare the browser nodes",
+                                            "language": "javascript",
+                                            "code": "// Run in the browser console after mounting StatusEditor.\nconst selector = 'input[aria-label=\"Unsaved comment\"]';\nconst original = document.querySelector(selector);\nif (!original) throw new Error(\"Mount StatusEditor before running the probe\");\n\noriginal.value = \"Draft\";\nconst toggle = [...document.querySelectorAll(\"button\")]\n    .find(button => button.textContent === \"Toggle status\");\nif (!toggle) throw new Error(\"Toggle status button not found\");\ntoggle.click();\n\n// Wait for the commit before inspecting the result.\nrequestAnimationFrame(() => {\n    const current = document.querySelector(selector);\n    console.log(current === original, current?.value); // true, \"Draft\"\n});"
                                         }
                                     ],
                                     "pitfalls": [
@@ -3308,7 +3380,7 @@
                                         "Keeping your own references to nodes React may remove."
                                     ],
                                     "exercise": {
-                                        "prompt": "In the browser, inspect the page while the time prop changes. Which element flashes as modified?",
+                                        "prompt": "1. In the browser, inspect the page while the time prop changes. Which element flashes as modified?\n2. Use a browser console to identify whether a status update reused the editor element. Record the node comparison and the typed value after clicking Toggle status.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "",
                                         "hints": ["The Elements tab highlights changed nodes."]
                                     },
@@ -3329,6 +3401,26 @@
                                             "url": "https://react.dev/reference/react-dom/flushSync",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "chart",
+                                            "chart": "bar",
+                                            "dataKind": "illustrative",
+                                            "title": "What a status update changes",
+                                            "description": "In the StatusEditor example, one visible output changes and the input element keeps its identity. The values are expectations for one toggle, not profiler measurements.",
+                                            "categories": ["Status label changed", "Editor replaced"],
+                                            "yAxis": {
+                                                "label": "Observed outcomes",
+                                                "unit": "count"
+                                            },
+                                            "series": [
+                                                {
+                                                    "name": "One toggle",
+                                                    "values": [1, 0]
+                                                }
+                                            ]
+                                        }
                                     ]
                                 }
                             ]
@@ -3344,7 +3436,7 @@
                                     "level": "subsection",
                                     "title": "Same Inputs, Same Output",
                                     "parentId": "1.3.3.2",
-                                    "explanation": "A **pure component** returns the same JSX for the same props, state and context, and changes nothing that existed before it was called.\n\nReact is built on that assumption. It may call a component twice, skip it when inputs are unchanged, pause a render to handle a click, or throw away a half-finished tree. Server rendering and the React Compiler's automatic memoization depend on the same rule.\n\n**Impurity** is often subtle:\n\n- Sorting or reversing a prop array mutates it in place. Use toSorted or copy first.\n- Date.now, Math.random, new Date or a changing global give a different result on each call. In server rendering that produces a **hydration mismatch**.\n- Writing to a ref during render makes the output depend on how many times React called you.\n\nThe one accepted exception is **lazy initialization**, such as if (ref.current === null) ref.current = create(), which gives the same result every time.\n\n**Local mutation is fine.** Building an array with push inside the render is pure, because nothing outside can observe it. So is computing a derived value on each render, which is usually better than copying it into state and keeping it in step with an effect.\n\nWhere changing values are legitimate, **make them inputs**:\n\n- Pass the current time as a prop, or keep it in state that a timer updates.\n- Generate an ID when the item is created, in an event handler.\n- Use **useId** for matching label and input IDs across server and client.\n- Read a mutable external store with **useSyncExternalStore**, which keeps concurrent renders from showing two different values on one screen (**tearing**).\n\n**Module-level variables** deserve suspicion in any render path. On a server, one module serves many requests, so a cached \"current user\" can leak from one visitor to another.",
+                                    "explanation": "A **pure component** returns the same JSX for the same props, state and context, and changes nothing that existed before it was called.\n\nReact is built on that assumption. It may call a component twice, skip it when inputs are unchanged, pause a render to handle a click, or throw away a half-finished tree. Server rendering and the React Compiler's automatic memoization depend on the same rule.\n\n**Impurity** is often subtle:\n\n- Sorting or reversing a prop array mutates it in place. Use toSorted or copy first.\n- Date.now, Math.random, new Date or a changing global give a different result on each call. In server rendering that produces a **hydration mismatch**.\n- Writing to a ref during render makes the output depend on how many times React called you.\n\nThe one accepted exception is **lazy initialization**, such as if (ref.current === null) ref.current = create(), which gives the same result every time.\n\n**Local mutation is fine.** Building an array with push inside the render is pure, because nothing outside can observe it. So is computing a derived value on each render, which is usually better than copying it into state and keeping it in step with an effect.\n\nWhere changing values are legitimate, **make them inputs**:\n\n- Pass the current time as a prop, or keep it in state that a timer updates.\n- Generate an ID when the item is created, in an event handler.\n- Use **useId** for matching label and input IDs across server and client.\n- Read a mutable external store with **useSyncExternalStore**, which keeps concurrent renders from showing two different values on one screen (**tearing**).\n\n**Module-level variables** deserve suspicion in any render path. On a server, one module serves many requests, so a cached \"current user\" can leak from one visitor to another.\n\n**Pick inputs that can expose impurity.** Render the same component twice with an identical input reference. If the returned UI or the original input changes, identify the mutable value shared across calls. Sorting props in place can scramble the caller's order and break other consumers that use the same array. Using an array copy protects the original array order. If the items are objects, mutating an item through a copied array would still affect the caller. Copy the container and preserve the items, or construct a derived view model when the display needs additional fields.\n\nInputs include props, state and context used by the component. A value such as the current clock time is external unless it was already read by an owner and passed in with the render input. Capturing time in a click handler is appropriate for a user event. Presenting a clock that keeps ticking calls for an external timer and cleanup. Pass a fixed clock value to a component when comparing server and client markup. Independently sampling the clock while producing both can put different text in the same position.\n\nPurity still allows locally created intermediate objects and arrays to be populated inside one invocation. Check whether the value was made there and whether anything outside that call can observe it before return. A local accumulator is safe when it is recreated from current inputs. A module-level accumulator creates an order dependency across users, requests or retries.",
                                     "declarations": [
                                         {
                                             "type": "useId",
@@ -3366,6 +3458,32 @@
                                             "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nlet guests = 0;\nfunction Impure() {\n    guests += 1;\n    return <li>Guest {guests}</li>;\n}\n\nfunction Pure({ guest }: { guest: number }) {\n    return <li>Guest {guest}</li>;\n}\n\nconsole.log(renderToStaticMarkup(<Impure />)); // Output 1: <li>Guest 1</li>\nconsole.log(renderToStaticMarkup(<Impure />)); // Output 2: <li>Guest 2</li>\nconsole.log(renderToStaticMarkup(<Pure guest={1} />)); // Output 3: <li>Guest 1</li>\nconsole.log(renderToStaticMarkup(<Pure guest={1} />)); // Output 4: <li>Guest 1</li>",
                                             "expectedOutput": "<li>Guest 1</li>\n<li>Guest 2</li>\n<li>Guest 1</li>\n<li>Guest 1</li>",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Call a pure formatter twice with the same timestamp",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nfunction Timestamp({ iso }: { iso: string }) {\n    return <time dateTime={iso}>{iso.slice(11, 16)} UTC</time>;\n}\n\nconst iso = \"2026-12-01T15:30:00Z\";\nconsole.log(renderToStaticMarkup(<Timestamp iso={iso} />));\nconsole.log(renderToStaticMarkup(<Timestamp iso={iso} />));",
+                                            "expectedOutput": "<time dateTime=\"2026-12-01T15:30:00Z\">15:30 UTC</time>\n<time dateTime=\"2026-12-01T15:30:00Z\">15:30 UTC</time>",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Derive a label without editing the original record",
+                                            "language": "tsx",
+                                            "code": "type Customer = Readonly<{ name: string; balance: number }>;\n\nexport function CustomerState({ customer }: { customer: Customer }) {\n    const display = { name: customer.name.trim(), owesMoney: customer.balance > 0 };\n    return <p>{display.name}: {display.owesMoney ? \"Balance due\" : \"Paid\"}</p>;\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Copy the array before sorting",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nfunction Sorted({ names }: { names: readonly string[] }) {\n    return <p>{[...names].sort().join(\", \")}</p>;\n}\n\nconst names = [\"Lin\", \"Ada\"];\nconsole.log(renderToStaticMarkup(<Sorted names={names} />));\nconsole.log(names.join(\", \"));",
+                                            "expectedOutput": "<p>Ada, Lin</p>\nLin, Ada",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Solution 2 — Test repeatable rendering with shared input",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nfunction Sorted({ names, reverse = false }: { names: readonly string[]; reverse?: boolean }) {\n    const order = [...names].sort();\n    return <p>{(reverse ? order.reverse() : order).join(\", \")}</p>;\n}\n\nconst names = Object.freeze([\"Zoe\", \"Lin\", \"Ada\"]);\nconsole.log(renderToStaticMarkup(<Sorted names={names} reverse />));\nconsole.log(renderToStaticMarkup(<Sorted names={names} />));\nconsole.log(names.join(\", \"));",
+                                            "expectedOutput": "<p>Zoe, Lin, Ada</p>\n<p>Ada, Lin, Zoe</p>\nZoe, Lin, Ada",
+                                            "runnable": true
                                         }
                                     ],
                                     "pitfalls": [
@@ -3374,7 +3492,7 @@
                                         "Caching per-user data in a module variable used during server rendering. Requests share it."
                                     ],
                                     "exercise": {
-                                        "prompt": "Make this component pure.",
+                                        "prompt": "1. Make this component pure.\n2. Use a frozen list and render two independent sorted displays from the same input. Assert that the first render has no effect on the caller or the second render.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "function Sorted({ names }: { names: string[] }) {\n    names.sort();\n    return <p>{names.join(\", \")}</p>;\n}",
                                         "hints": ["toSorted returns a new array."]
                                     },
@@ -3395,6 +3513,20 @@
                                             "url": "https://react.dev/reference/react/useSyncExternalStore",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Sort without crossing ownership",
+                                            "description": "Safe transformations preserve the input array and the input records.",
+                                            "columns": ["Operation", "Changes original array", "Changes original records"],
+                                            "rows": [
+                                                ["names.sort()", "Yes", "No"],
+                                                ["[...names].sort()", "No", "No"],
+                                                ["Write to a record after copying the array", "No", "Yes"],
+                                                ["Map records to new display values", "No", "No"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -3402,7 +3534,7 @@
                                     "level": "subsection",
                                     "title": "Spotting Side Effects in Render",
                                     "parentId": "1.3.3.2",
-                                    "explanation": "A **side effect** is anything a render does besides computing its result, such as:\n\n- a request or a write to storage\n- a timer or a subscription\n- a log sent to a server\n- a change to document.title or to an object from outside\n\nIn render it runs as often as React chooses to call the component, including calls whose result is thrown away.\n\n**Ask what causes the work:**\n\n- A **user action**, such as buying an item: put it in the event handler, which runs once per action and knows which action it was.\n- **Being on screen**, such as a chat connection: use an effect with a cleanup that undoes it.\n- Only a **calculation** from props and state: it is not an effect at all. Compute it during render.\n\nMoving a purchase into an effect because \"it is a side effect\" is a classic mistake, since the effect can run again on remount.\n\n**Data fetching** is usually better handled by a framework's loaders, server components or a query library. By hand in an effect, you must deal with races, caching and cancellation yourself.\n\n**StrictMode** helps in development:\n\n- It calls components, initializers, updaters and reducers twice.\n- It runs each effect's setup, cleanup and setup again.\n\nIt exposes many problems, not all: an effect that is wrong only when dependencies change will not show. The lint rules purity, globals, refs and set-state-in-render find others statically. Neither proves correctness.\n\nReact has one sanctioned case of **updating state during rendering**: a component may set its own state behind a condition, to adjust it when a prop changes, and React restarts the render at once. Updating another component that way is an error. Most such cases are better solved by computing the value or changing a key.\n\nSome calls made during render are safe because they are **idempotent**, such as preload and preconnect from react-dom, which React deduplicates.",
+                                    "explanation": "A **side effect** is anything a render does besides computing its result, such as:\n\n- a request or a write to storage\n- a timer or a subscription\n- a log sent to a server\n- a change to document.title or to an object from outside\n\nIn render it runs as often as React chooses to call the component, including calls whose result is thrown away.\n\n**Ask what causes the work:**\n\n- A **user action**, such as buying an item: put it in the event handler, which runs once per action and knows which action it was.\n- **Being on screen**, such as a chat connection: use an effect with a cleanup that undoes it.\n- Only a **calculation** from props and state: it is not an effect at all. Compute it during render.\n\nMoving a purchase into an effect because \"it is a side effect\" is a classic mistake, since the effect can run again on remount.\n\n**Data fetching** is usually better handled by a framework's loaders, server components or a query library. By hand in an effect, you must deal with races, caching and cancellation yourself.\n\n**StrictMode** helps in development:\n\n- It calls components, initializers, updaters and reducers twice.\n- It runs each effect's setup, cleanup and setup again.\n\nIt exposes many problems, not all: an effect that is wrong only when dependencies change will not show. The lint rules purity, globals, refs and set-state-in-render find others statically. Neither proves correctness.\n\nReact has one sanctioned case of **updating state during rendering**: a component may set its own state behind a condition, to adjust it when a prop changes, and React restarts the render at once. Updating another component that way is an error. Most such cases are better solved by computing the value or changing a key.\n\nSome calls made during render are safe because they are **idempotent**, such as preload and preconnect from react-dom, which React deduplicates.\n\n**Place the side effect by its cause.** Begin by writing the event that makes the external action necessary. If a record is submitted by a user, a submit handler should own the request. If a document title needs to reflect the currently committed page, keep the synchronization in an effect that depends on the relevant title. Keep arithmetic and JSX branching in render so every render attempt describes the same UI from the same inputs.\n\nMoving a setter to an effect is not sufficient by itself. Decide what happens during the first committed render, when dependencies change, and during cleanup. When a resource registration has a matching unregister, hold both together so a development setup and cleanup cycle can reveal leaks. For a persistence write, the effect should update only the key owned by this component. A storage operation can fail because of storage policy or capacity, so the application should surface or handle that failure at its own persistence boundary.\n\nAn event test can count calls to an injected external function. Re-render the component with new props while asserting that the function stays unused. Then invoke the intended event and check the exact payload once. A synchronization test covers dependency changes and repeated setup with cleanup. This split makes the ownership of the external action explicit in both the component and the test.",
                                     "declarations": [
                                         {
                                             "type": "StrictMode",
@@ -3421,6 +3553,21 @@
                                             "title": "Cleanup makes an effect safe to repeat",
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\nexport function Width() {\n    const [width, setWidth] = useState(() => window.innerWidth);\n\n    useEffect(() => {\n        const update = () => setWidth(window.innerWidth);\n        window.addEventListener(\"resize\", update);\n        return () => window.removeEventListener(\"resize\", update);\n    }, []);\n\n    return <p>{width}px wide</p>;\n}"
+                                        },
+                                        {
+                                            "title": "Inject the external operation at the event boundary",
+                                            "language": "tsx",
+                                            "code": "type Draft = Readonly<{ id: string; text: string }>;\n\nexport function SaveDraft({ draft, save }: { draft: Draft; save: (draft: Draft) => void }) {\n    return <button type=\"button\" onClick={() => save(draft)}>Save draft</button>;\n}\n\n// A caller supplies persistence. Re-rendering SaveDraft does not invoke save."
+                                        },
+                                        {
+                                            "title": "Solution 1 — Persist a committed cart total",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\n\nexport function Cart({ total, saveTotal }: { total: number; saveTotal: (total: number) => void }) {\n    useEffect(() => {\n        saveTotal(total);\n    }, [saveTotal, total]);\n\n    return <button>Pay {total}</button>;\n}\n\n// Supply a stable saveTotal from the owning layer, with storage error handling.\n// A retry writes the same key and value. A separate click handler owns payment."
+                                        },
+                                        {
+                                            "title": "Solution 2 — Restore the previous document title",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\n\nexport function PageTitle({ title }: { title: string }) {\n    useEffect(() => {\n        const previous = document.title;\n        document.title = title;\n        return () => { document.title = previous; };\n    }, [title]);\n\n    return <h1>{title}</h1>;\n}\n\n// Mount one title owner. Change title from Notes to Review, then unmount.\n// The document title returns to its value before mounting the owner."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3429,7 +3576,7 @@
                                         "Moving a user action such as a purchase into an effect, which can run again when the component remounts."
                                     ],
                                     "exercise": {
-                                        "prompt": "Find the side effect and move it.",
+                                        "prompt": "1. Find the side effect and move it.\n2. Implement a component that synchronizes the page title while mounted and releases it when removed. Verify a title change and cleanup.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "function Cart({ total }: { total: number }) {\n    localStorage.setItem(\"total\", String(total));\n    return <button>Pay {total}</button>;\n}",
                                         "hints": ["It could go in the handler that changes the total, or in an effect."]
                                     },
@@ -3454,6 +3601,14 @@
                                             "name": "StrictMode (React docs)",
                                             "url": "https://react.dev/reference/react/StrictMode",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Where external work belongs",
+                                            "description": "User events own their requested operations. Effects synchronize outside state with committed props or state.",
+                                            "definition": "flowchart TD\n A[\"What requires the work?\"] -->|\"A user action\"| B[\"Event handler\"]\n A -->|\"A value now committed\"| C[\"Effect and cleanup\"]\n A -->|\"A display calculation\"| D[\"Render\"]"
                                         }
                                     ]
                                 }
