@@ -3,7 +3,7 @@
     "level": "module",
     "title": "Getting Started",
     "parentId": null,
-    "introduction": "Coming soon",
+    "introduction": "Set up a typed React project, trace what the toolchain does, and build a first component. Use compiler and browser feedback to distinguish data-contract errors from rendering problems.",
     "children": [
         {
             "id": "1.1",
@@ -867,7 +867,7 @@
                     "level": "topic",
                     "title": "Configuring TypeScript",
                     "parentId": "1.1",
-                    "introduction": "Coming soon",
+                    "introduction": "Trace configuration from the app and Node projects to the checks and transformations they control. Try faulty and corrected configurations in a disposable Vite project.",
                     "children": [
                         {
                             "id": "1.1.3.1",
@@ -880,7 +880,7 @@
                                     "level": "subsection",
                                     "title": "The Split tsconfig Files",
                                     "parentId": "1.1.3.1",
-                                    "explanation": "A **tsconfig** file describes one TypeScript program: which files belong to it and which globals and rules apply. A Vite app has code for two environments:\n\n- Files in **src** run in a browser, so they need the DOM library and Vite's client types.\n- **vite.config.ts** runs in Node, so it needs Node's types and no DOM.\n\nOne program for both would let a component read process.env and compile, then fail in the browser.\n\nThe template therefore uses a **solution file**. tsconfig.json has \"files\": [] and only references tsconfig.app.json and tsconfig.node.json.\n\n- **tsc -b** (build mode) walks the references and checks each project with its own options.\n- It can skip up-to-date projects by reading a .tsbuildinfo file.\n- Plain **tsc** at the root compiles the root's own file list, which is empty, so it succeeds without checking anything.\n\nThat is a common way for a CI job to pass while the code is broken.\n\n**References do not pass options down.** To share settings, put them in a base file and use **extends** in each project. extends merges compilerOptions, but include, exclude and files from the child replace the parent's.\n\nThe same split grows with the codebase.\n\n- Tests often need their own project, because they add globals that production code must not see.\n- In a monorepo, each package gets a project with **composite** set to true. It then emits declarations, and dependents check against those rather than the sources.\n- That cuts editor and build time, at the cost of keeping references in step with package dependencies.\n\nEditors pick the project that includes the file you have open. A file that no project includes is checked with default options. So strange errors in a new folder often mean that include does not cover it.\n\nTo see what is really in a program, run tsc -p tsconfig.app.json with **--showConfig** or **--listFiles**.",
+                                    "explanation": "A **tsconfig** file describes one TypeScript program: which files belong to it and which globals and rules apply. A Vite app has code for two environments:\n\n- Files in **src** run in a browser, so they need the DOM library and Vite's client types.\n- **vite.config.ts** runs in Node, so it needs Node's types and no DOM.\n\nOne program for both would let a component read process.env and compile, then fail in the browser.\n\nThe template therefore uses a **solution file**. tsconfig.json has \"files\": [] and only references tsconfig.app.json and tsconfig.node.json.\n\n- **tsc -b** (build mode) walks the references and checks each project with its own options.\n- It can skip up-to-date projects by reading a .tsbuildinfo file.\n- Plain **tsc** at the root compiles the root's own file list, which is empty, so it succeeds without checking anything.\n\nThat is a common way for a CI job to pass while the code is broken.\n\n**References do not pass options down.** To share settings, put them in a base file and use **extends** in each project. extends merges compilerOptions, but include, exclude and files from the child replace the parent's.\n\nThe same split grows with the codebase.\n\n- Tests often need their own project, because they add globals that production code must not see.\n- In a monorepo, each package gets a project with **composite** set to true. It then emits declarations, and dependents check against those rather than the sources.\n- That cuts editor and build time, at the cost of keeping references in step with package dependencies.\n\nEditors pick the project that includes the file you have open. A file that no project includes is checked with default options. So strange errors in a new folder often mean that include does not cover it.\n\nTo see what is really in a program, run tsc -p tsconfig.app.json with **--showConfig** or **--listFiles**.\n\n**Locate the owner of a compiler option.** Run tsc --showConfig -p tsconfig.app.json and trace a resolved option back to the app config or its extends chain. The root references determine build order, while extends determines inheritance. Keep browser DOM options with browser sources and Node tool options with tool sources.",
                                     "codeExamples": [
                                         {
                                             "title": "tsconfig.json",
@@ -891,15 +891,31 @@
                                             "title": "Sharing options with extends",
                                             "language": "json",
                                             "code": "{\n    \"extends\": \"./tsconfig.base.json\",\n    \"compilerOptions\": {\n        \"lib\": [\"ES2023\", \"DOM\"],\n        \"types\": [\"vite/client\"]\n    },\n    \"include\": [\"src\"]\n}"
+                                        },
+                                        {
+                                            "title": "Inspect the two effective configs",
+                                            "language": "bash",
+                                            "code": "npx tsc --showConfig -p tsconfig.app.json\nnpx tsc --showConfig -p tsconfig.node.json"
+                                        },
+                                        {
+                                            "title": "Solution 1 — The Split tsconfig Files",
+                                            "language": "json",
+                                            "code": "{\n    \"compilerOptions\": { \"noUncheckedIndexedAccess\": true },\n    \"include\": [\"src\"]\n}"
+                                        },
+                                        {
+                                            "title": "Solution 2 — Locate the owner of a compiler option",
+                                            "language": "text",
+                                            "code": "// tsconfig.base.json\n{ \"compilerOptions\": { \"strict\": true } }\n\n// tsconfig.app.json\n{ \"extends\": \"./tsconfig.base.json\", \"include\": [\"src\"] }"
                                         }
                                     ],
                                     "pitfalls": [
                                         "Running plain tsc --noEmit at the root. With \"files\": [] it checks nothing; use tsc -b.",
                                         "Adding compiler options to tsconfig.json and expecting the other two to inherit them. References do not inherit.",
-                                        "Adding Node types to the app project to silence one error. Browser code can then use Node globals that do not exist."
+                                        "Adding Node types to the app project to silence one error. Browser code can then use Node globals that do not exist.",
+                                        "Treating references as inheritance can silently leave both projects using different settings."
                                     ],
                                     "exercise": {
-                                        "prompt": "Which of the three files would you edit to add an option for your components?",
+                                        "prompt": "1. Keep app-specific index safety in tsconfig.app.json. Which value should a maintainer confirm in the resolved config?\n2. Add the strict option to a common base, then show how a child consumes it without replacing its own include.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "",
                                         "hints": ["Ask which one includes src."]
                                     },
@@ -915,6 +931,15 @@
                                             "url": "https://www.typescriptlang.org/tsconfig/",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Locate the owner of a compiler option",
+                                            "description": "Locate the owner of a compiler option.",
+                                            "columns": ["Root references", "App config", "Node config"],
+                                            "rows": [["Build selection", "src and DOM", "vite.config.ts and Node"]]
+                                        }
                                     ]
                                 },
                                 {
@@ -922,7 +947,7 @@
                                     "level": "subsection",
                                     "title": "JSX and Module Options",
                                     "parentId": "1.1.3.1",
-                                    "explanation": "The options that matter here describe the gap between what tsc sees and what the bundler does.\n\n**\"moduleResolution\": \"bundler\"** resolves imports the way Vite does: package exports maps are honoured, and relative imports need no file extension.\n\n- \"module\" set to esnext or preserve leaves import syntax for the bundler.\n- For code that Node runs directly, **nodenext** is the right setting, because Node's rules are stricter.\n- Using bundler resolution in a published library can produce output that consumers can't load.\n\nThe other options in the template:\n\n- **\"noEmit\": true** makes tsc a pure checker, since Vite produces the JavaScript.\n- **\"jsx\": \"react-jsx\"** selects the automatic runtime.\n- **\"verbatimModuleSyntax\": true** keeps every import and export you wrote except those marked type, so a type-only import must say import type.\n\nWithout verbatimModuleSyntax, the compiler removes unused-looking imports. A single-file transpiler can't always tell which those are, and that changes whether a module's side effects run.\n\nThese options decide what your code may use:\n\n- **\"lib\"** chooses the built-in declarations. It adds no polyfills, so a method that type-checks can still be missing in an old browser.\n- **\"target\"** controls syntax that tsc emits. Vite ignores it in favour of build.target.\n- **\"types\"** lists the global type packages to include.\n\nTypeScript 6.0 changed the **types** default to an empty list. So upgrades often fail with \"Cannot find name 'process'\" or missing test globals until you name them. vite/client declares what importing a CSS or image file gives, and the shape of import.meta.env.\n\n**\"skipLibCheck\": true**, also in the template, skips checking .d.ts files. It speeds up builds but hides conflicts between libraries. It also skips your own declaration files, so mistakes there go unreported.\n\nTypeScript 6.0 also **deprecates** baseUrl and moduleResolution node, and TypeScript 7 removes them. Configuration copied from older projects needs updating.",
+                                    "explanation": "The options that matter here describe the gap between what tsc sees and what the bundler does.\n\n**\"moduleResolution\": \"bundler\"** resolves imports the way Vite does: package exports maps are honoured, and relative imports need no file extension.\n\n- \"module\" set to esnext or preserve leaves import syntax for the bundler.\n- For code that Node runs directly, **nodenext** is the right setting, because Node's rules are stricter.\n- Using bundler resolution in a published library can produce output that consumers can't load.\n\nThe other options in the template:\n\n- **\"noEmit\": true** makes tsc a pure checker, since Vite produces the JavaScript.\n- **\"jsx\": \"react-jsx\"** selects the automatic runtime.\n- **\"verbatimModuleSyntax\": true** keeps every import and export you wrote except those marked type, so a type-only import must say import type.\n\nWithout verbatimModuleSyntax, the compiler removes unused-looking imports. A single-file transpiler can't always tell which those are, and that changes whether a module's side effects run.\n\nThese options decide what your code may use:\n\n- **\"lib\"** chooses the built-in declarations. It adds no polyfills, so a method that type-checks can still be missing in an old browser.\n- **\"target\"** controls syntax that tsc emits. Vite ignores it in favour of build.target.\n- **\"types\"** lists the global type packages to include.\n\nTypeScript 6.0 changed the **types** default to an empty list. So upgrades often fail with \"Cannot find name 'process'\" or missing test globals until you name them. vite/client declares what importing a CSS or image file gives, and the shape of import.meta.env.\n\n**\"skipLibCheck\": true**, also in the template, skips checking .d.ts files. It speeds up builds but hides conflicts between libraries. It also skips your own declaration files, so mistakes there go unreported.\n\nTypeScript 6.0 also **deprecates** baseUrl and moduleResolution node, and TypeScript 7 removes them. Configuration copied from older projects needs updating.\n\n**Distinguish type imports from emitted imports.** With react-jsx, the JSX transform handles the runtime helper import. With verbatimModuleSyntax, use import type for declarations used only by the checker. Inspect both type-check results and generated JavaScript when diagnosing a missing export.",
                                     "codeExamples": [
                                         {
                                             "title": "The main options",
@@ -933,15 +958,31 @@
                                             "title": "Importing a type",
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\nimport type { ReactNode } from \"react\";\n\nexport function Panel({ children }: { children: ReactNode }) {\n    const [open] = useState(true);\n    return open ? <section>{children}</section> : null;\n}"
+                                        },
+                                        {
+                                            "title": "Use a type-only import alongside a runtime import",
+                                            "language": "tsx",
+                                            "code": "import { useId } from \"react\";\nimport type { ReactNode } from \"react\";\n\nexport function FieldLabel({ children }: { children: ReactNode }) {\n    return <label id={useId()}>{children}</label>;\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — JSX and Module Options",
+                                            "language": "ts",
+                                            "code": "import type { ReactNode } from \"react\";\n\nexport type CardProps = { children: ReactNode };"
+                                        },
+                                        {
+                                            "title": "Solution 2 — Distinguish type imports from emitted imports",
+                                            "language": "tsx",
+                                            "code": "import { Fragment } from \"react\";\nimport type { ReactNode } from \"react\";\n\nexport function Details({ children }: { children: ReactNode }) {\n    return <Fragment>{children}</Fragment>;\n}\n// Fragment is a runtime value; ReactNode is erased."
                                         }
                                     ],
                                     "pitfalls": [
                                         "Importing a type with a normal import under verbatimModuleSyntax, which is a compile error.",
                                         "Copying options from an old tutorial: moduleResolution node and baseUrl are deprecated in TypeScript 6.0 and removed in 7.",
-                                        "Reading lib as a polyfill setting. It only changes what the checker believes exists."
+                                        "Reading lib as a polyfill setting. It only changes what the checker believes exists.",
+                                        "Bundler module resolution matches the app build assumptions. A package consumed directly by Node may require different settings."
                                     ],
                                     "exercise": {
-                                        "prompt": "Fix this import so it passes with verbatimModuleSyntax.",
+                                        "prompt": "1. Fix the starter import for verbatimModuleSyntax.\n2. Export a typed JSX component and identify which imports survive in JavaScript.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "import { ReactNode } from \"react\";\n\nexport type CardProps = { children: ReactNode };",
                                         "hints": ["ReactNode exists only as a type."]
                                     },
@@ -962,6 +1003,18 @@
                                             "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-6-0.html",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Distinguish type imports from emitted imports",
+                                            "description": "Distinguish type imports from emitted imports.",
+                                            "columns": ["Syntax", "Checker responsibility", "Runtime import"],
+                                            "rows": [
+                                                ["import type", "Resolve the declaration", "Erased"],
+                                                ["import value", "Check the symbol", "Preserved"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -969,7 +1022,7 @@
                                     "level": "subsection",
                                     "title": "Type Checking Without Emitting",
                                     "parentId": "1.1.3.1",
-                                    "explanation": "Vite transforms one file at a time and discards types, so **a type error never stops the dev server or vite build**. Checking needs the whole program and runs as a separate step: tsc with noEmit, or tsc -b across project references.\n\nThat split means **you decide** where errors are caught:\n\n- The **editor** checks open files and whatever it has loaded. That is fast feedback but not proof: change a shared type and a file you never opened can break.\n- The **build script** should run tsc -b before vite build.\n- **CI** should run it on every pull request.\n- During development, **tsc -b --watch** in a second terminal shows the full list.\n\nSome teams prefer a Vite plugin that puts errors in the browser, accepting more work during development.\n\nThe same property affects **tests**. Vitest strips types too, so a test run can be green while the types are wrong. Run the checker as its own CI job, which also lets it run in parallel.\n\nOn a large codebase the check becomes the slow part.\n\n- **What helps:** incremental build information, project references and skipLibCheck.\n- **What shows where time goes:** --extendedDiagnostics or --generateTrace.\n- **Frequent causes:** enormous inferred unions and deeply recursive types.\n\nTypeScript 7's native compiler is much faster at the same checks.\n\n**Suppressions** deserve a policy.\n\n- **// @ts-ignore** hides any error on the next line, for ever.\n- **// @ts-expect-error** fails once there is no error left, so it can't rot unnoticed.\n- It still hides every error on that line, not only the one you meant. Keep the line small and write why after the colon.\n\nThe same directive is useful in type tests, to assert that a call must not compile.\n\nAt run time nothing enforces any of this. In the second example the wrong value is stored unchanged.",
+                                    "explanation": "Vite transforms one file at a time and discards types, so **a type error never stops the dev server or vite build**. Checking needs the whole program and runs as a separate step: tsc with noEmit, or tsc -b across project references.\n\nThat split means **you decide** where errors are caught:\n\n- The **editor** checks open files and whatever it has loaded. That is fast feedback but not proof: change a shared type and a file you never opened can break.\n- The **build script** should run tsc -b before vite build.\n- **CI** should run it on every pull request.\n- During development, **tsc -b --watch** in a second terminal shows the full list.\n\nSome teams prefer a Vite plugin that puts errors in the browser, accepting more work during development.\n\nThe same property affects **tests**. Vitest strips types too, so a test run can be green while the types are wrong. Run the checker as its own CI job, which also lets it run in parallel.\n\nOn a large codebase the check becomes the slow part.\n\n- **What helps:** incremental build information, project references and skipLibCheck.\n- **What shows where time goes:** --extendedDiagnostics or --generateTrace.\n- **Frequent causes:** enormous inferred unions and deeply recursive types.\n\nTypeScript 7's native compiler is much faster at the same checks.\n\n**Suppressions** deserve a policy.\n\n- **// @ts-ignore** hides any error on the next line, for ever.\n- **// @ts-expect-error** fails once there is no error left, so it can't rot unnoticed.\n- It still hides every error on that line, not only the one you meant. Keep the line small and write why after the colon.\n\nThe same directive is useful in type tests, to assert that a call must not compile.\n\nAt run time nothing enforces any of this. In the second example the wrong value is stored unchanged.\n\n**Separate serving, checking and production output.** In a Vite React project, save a valid JavaScript expression whose declared type is intentionally wrong. Compare the editor, a standalone checker, and the build script. A working dev page establishes that the transform succeeded. A build that runs tsc first also checks the type contract.",
                                     "codeExamples": [
                                         {
                                             "title": "Check the project",
@@ -982,15 +1035,31 @@
                                             "code": "const port: number = 5173;\n\n// @ts-expect-error: a string is not a number\nconst bad: number = \"5173\";\n\nconsole.log(typeof port, typeof bad); // Output 1: number string",
                                             "expectedOutput": "number string",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Make build depend on the type-check",
+                                            "language": "json",
+                                            "code": "{\n    \"scripts\": {\n        \"typecheck\": \"tsc -b\",\n        \"build\": \"npm run typecheck && vite build\"\n    }\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Type Checking Without Emitting",
+                                            "language": "tsx",
+                                            "code": "export default function App() {\n    const label: number = \"Ready\"; // Intentional assignment error for the lab.\n    return <p>{label}</p>;\n}\n// Editor and tsc report the assignment. Vite alone can render Ready.\n// Correct label's type to string and run npm run build to restore the passing build."
+                                        },
+                                        {
+                                            "title": "Solution 2 — Separate serving, checking and production output",
+                                            "language": "ts",
+                                            "code": "function statusLabel(code: number): string {\n    return String(code);\n}\n\nif (false) {\n    // @ts-expect-error A text code must remain invalid.\n    statusLabel(\"200\");\n}"
                                         }
                                     ],
                                     "pitfalls": [
                                         "Believing the code is fine because the page renders, or because the tests pass.",
                                         "Silencing errors with // @ts-ignore, which stays quiet even after the problem is gone.",
-                                        "Relying on the editor alone. It does not report errors in files it has not checked."
+                                        "Relying on the editor alone. It does not report errors in files it has not checked.",
+                                        "Using a quick refresh as a substitute for a type-check misses errors that erase cleanly."
                                     ],
                                     "exercise": {
-                                        "prompt": "Introduce a type error in App.tsx. What do the browser, the editor and npm run build each show?",
+                                        "prompt": "1. In the lab, add a type mismatch in App.tsx and compare the three paths.\n2. Add a tolerant test fixture without suppressing every future error in the file.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "",
                                         "hints": ["Only two of the three complain."]
                                     },
@@ -1006,6 +1075,19 @@
                                             "url": "https://www.typescriptlang.org/tsconfig/",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Separate serving, checking and production output",
+                                            "description": "Separate serving, checking and production output.",
+                                            "columns": ["Path", "Expected result for a type mismatch"],
+                                            "rows": [
+                                                ["Vite transform", "Can serve the expression"],
+                                                ["TypeScript checker", "Reports the incompatible assignment"],
+                                                ["Build with tsc first", "Exits before Vite emits the bundle"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -1013,7 +1095,7 @@
                                     "level": "subsection",
                                     "title": "Path Aliases for Imports",
                                     "parentId": "1.1.3.1",
-                                    "explanation": "A **path alias** lets an import say @/features/cart instead of ../../../features/cart. It reads better, survives moving the importing file, and signals which imports leave the current folder.\n\nThe catch is that several tools **resolve imports independently**. paths in a tsconfig only tells TypeScript where to look for types. It never rewrites the emitted import.\n\nWhatever runs or bundles the code must agree:\n\n- Vite 8 reads tsconfig paths when resolve.tsconfigPaths is true, or you can write resolve.alias by hand.\n- A test runner that does not use the Vite config needs the same mapping.\n- So does a Node script or a lint import rule.\n\nVite's documentation notes that reading tsconfig paths has a performance cost, so a single explicit alias is a sound choice too.\n\nWithout **baseUrl**, each target in paths is resolved relative to the tsconfig file that declares it. In the split setup, the alias goes in tsconfig.app.json, the project that includes src. Libraries need care: if you publish declarations that mention @/, consumers can't resolve them.\n\nNode has a standard alternative. The **imports** field of package.json defines **subpath imports** that start with #.\n\n- Node, TypeScript (with bundler or nodenext resolution) and Vite all understand them without extra plugins.\n- TypeScript 6.0 also allows the #/ prefix.\n- Consider it when the same files run under both Node and a bundler.\n\nAliases also affect **architecture**. A short path to anywhere makes it easy for one feature to reach into another's internals.\n\n- Pair aliases with a lint rule that allows imports only through each feature's public entry file.\n- Avoid large **barrel files**, which pull more modules into the dev server and can defeat code splitting.",
+                                    "explanation": "A **path alias** lets an import say @/features/cart instead of ../../../features/cart. It reads better, survives moving the importing file, and signals which imports leave the current folder.\n\nThe catch is that several tools **resolve imports independently**. paths in a tsconfig only tells TypeScript where to look for types. It never rewrites the emitted import.\n\nWhatever runs or bundles the code must agree:\n\n- Vite 8 reads tsconfig paths when resolve.tsconfigPaths is true, or you can write resolve.alias by hand.\n- A test runner that does not use the Vite config needs the same mapping.\n- So does a Node script or a lint import rule.\n\nVite's documentation notes that reading tsconfig paths has a performance cost, so a single explicit alias is a sound choice too.\n\nWithout **baseUrl**, each target in paths is resolved relative to the tsconfig file that declares it. In the split setup, the alias goes in tsconfig.app.json, the project that includes src. Libraries need care: if you publish declarations that mention @/, consumers can't resolve them.\n\nNode has a standard alternative. The **imports** field of package.json defines **subpath imports** that start with #.\n\n- Node, TypeScript (with bundler or nodenext resolution) and Vite all understand them without extra plugins.\n- TypeScript 6.0 also allows the #/ prefix.\n- Consider it when the same files run under both Node and a bundler.\n\nAliases also affect **architecture**. A short path to anywhere makes it easy for one feature to reach into another's internals.\n\n- Pair aliases with a lint rule that allows imports only through each feature's public entry file.\n- Avoid large **barrel files**, which pull more modules into the dev server and can defeat code splitting.\n\n**Follow the alias through both resolvers.** An import can pass editor resolution and still fail at runtime. After adding an alias, check the app TypeScript project and Vite independently. Ensure only the intended prefix maps to the source root, and check import casing on a case-sensitive filesystem.",
                                     "codeExamples": [
                                         {
                                             "title": "tsconfig.app.json",
@@ -1024,15 +1106,31 @@
                                             "title": "vite.config.ts",
                                             "language": "ts",
                                             "code": "import react from \"@vitejs/plugin-react\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({\n    plugins: [react()],\n    resolve: { tsconfigPaths: true },\n});"
+                                        },
+                                        {
+                                            "title": "Consume a source alias",
+                                            "language": "tsx",
+                                            "code": "import { Banner } from \"@/components/Banner\";\n\nexport default function App() {\n    return <Banner />;\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Path Aliases for Imports",
+                                            "language": "text",
+                                            "code": "// tsconfig.app.json (merge into the existing compilerOptions)\n{ \"compilerOptions\": { \"paths\": { \"@/*\": [\"./src/*\"] } } }\n\n// vite.config.ts\nimport { fileURLToPath } from \"node:url\";\nimport react from \"@vitejs/plugin-react\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({\n    plugins: [react()],\n    resolve: { alias: { \"@\": fileURLToPath(new URL(\"./src\", import.meta.url)) } },\n});\n\n// src/components/Banner.tsx\nexport function Banner() { return <h1>Inventory</h1>; }\n\n// src/App.tsx\nimport { Banner } from \"@/components/Banner\";\nexport default function App() { return <Banner />; }"
+                                        },
+                                        {
+                                            "title": "Solution 2 — Follow the alias through both resolvers",
+                                            "language": "bash",
+                                            "code": "npx tsc -p tsconfig.app.json --noEmit\n# Restore resolve.alias in vite.config.ts, then rerun the dev server.\nnpm run dev\n# In a separate terminal, verify production resolution too.\nnpm run build"
                                         }
                                     ],
                                     "pitfalls": [
                                         "Configuring only TypeScript, so the editor is happy and the app fails to resolve the import.",
                                         "Adding many aliases. One for src is usually enough.",
-                                        "Publishing a library whose declaration files still contain an alias. Consumers cannot resolve it."
+                                        "Publishing a library whose declaration files still contain an alias. Consumers cannot resolve it.",
+                                        "An alias rooted in the process working directory can change meaning when the same config is launched from another folder."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add the @/ alias to a project and import a component through it.",
+                                        "prompt": "1. Add @/ to both resolvers and import Banner from App.tsx.\n2. Diagnose an alias that passes the editor but fails in the dev server. Record the checks after correcting the Vite config.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "",
                                         "hints": ["Change both files.", "Restart the dev server after editing the config."]
                                     },
@@ -1053,6 +1151,18 @@
                                             "url": "https://nodejs.org/api/packages.html#subpath-imports",
                                             "license": "MIT"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Follow the alias through both resolvers",
+                                            "description": "Follow the alias through both resolvers.",
+                                            "columns": ["Resolver", "Configuration", "First symptom"],
+                                            "rows": [
+                                                ["TypeScript", "compilerOptions.paths", "Cannot find module in the checker"],
+                                                ["Vite", "resolve.alias", "Failed import in dev or bundle"]
+                                            ]
+                                        }
                                     ]
                                 }
                             ]
@@ -1068,7 +1178,7 @@
                                     "level": "subsection",
                                     "title": "What Strict Mode Catches",
                                     "parentId": "1.1.3.2",
-                                    "explanation": "**strict** turns on a family of checks, and it is the default since TypeScript 6.0.\n\n- **strictNullChecks** is the most valuable: null and undefined stop belonging to every type, so \"not there\" has to be handled.\n- **noImplicitAny** reports places where a type can't be inferred and would silently switch checking off.\n\nThe others matter in React code too:\n\n- **strictFunctionTypes** checks function-typed parameters contravariantly. A handler that needs a MouseEvent can't be passed where any Event may arrive.\n- Method syntax in a type is exempt, so write callbacks as properties, onSave: (user: User) => void, to get the stricter check.\n- **strictPropertyInitialization** requires class fields to be assigned.\n- **useUnknownInCatchVariables** makes a caught value unknown, because JavaScript can throw anything.\n- **noImplicitThis** and **strictBindCallApply** close smaller holes.\n\nNaming strict also means that a future TypeScript version may add checks to the family and report new errors after an upgrade.\n\nSome useful checks are **outside strict**: noUncheckedIndexedAccess, exactOptionalPropertyTypes, noImplicitOverride and noFallthroughCasesInSwitch. Choose them deliberately, since they are cheapest in a new project.\n\n**Migrating** an old codebase is a planning question. Turning everything on at once can produce thousands of errors and a long branch that conflicts daily. A common route:\n\n- Enable one flag at a time, noImplicitAny and then strictNullChecks.\n- Or move folders into a strict project reference one by one.\n- Count suppressions in CI so the number only falls.\n\nThe non-null operator **!** and **as** are the tempting shortcuts. Each one is an unchecked claim that will fail at run time if it is wrong.\n\n**Narrowing** has limits worth knowing. A check on a mutable variable is forgotten inside a callback that runs later, if the variable is reassigned somewhere. Copy it to a const first.",
+                                    "explanation": "**strict** turns on a family of checks, and it is the default since TypeScript 6.0.\n\n- **strictNullChecks** is the most valuable: null and undefined stop belonging to every type, so \"not there\" has to be handled.\n- **noImplicitAny** reports places where a type can't be inferred and would silently switch checking off.\n\nThe others matter in React code too:\n\n- **strictFunctionTypes** checks function-typed parameters contravariantly. A handler that needs a MouseEvent can't be passed where any Event may arrive.\n- Method syntax in a type is exempt, so write callbacks as properties, onSave: (user: User) => void, to get the stricter check.\n- **strictPropertyInitialization** requires class fields to be assigned.\n- **useUnknownInCatchVariables** makes a caught value unknown, because JavaScript can throw anything.\n- **noImplicitThis** and **strictBindCallApply** close smaller holes.\n\nNaming strict also means that a future TypeScript version may add checks to the family and report new errors after an upgrade.\n\nSome useful checks are **outside strict**: noUncheckedIndexedAccess, exactOptionalPropertyTypes, noImplicitOverride and noFallthroughCasesInSwitch. Choose them deliberately, since they are cheapest in a new project.\n\n**Migrating** an old codebase is a planning question. Turning everything on at once can produce thousands of errors and a long branch that conflicts daily. A common route:\n\n- Enable one flag at a time, noImplicitAny and then strictNullChecks.\n- Or move folders into a strict project reference one by one.\n- Count suppressions in CI so the number only falls.\n\nThe non-null operator **!** and **as** are the tempting shortcuts. Each one is an unchecked claim that will fail at run time if it is wrong.\n\n**Narrowing** has limits worth knowing. A check on a mutable variable is forgotten inside a callback that runs later, if the variable is reassigned somewhere. Copy it to a const first.\n\n**Keep absence in the input contract.** An optional user prop allows omission. Refine it before reading name and handle empty text separately. The same component can now accept a loading-state owner that has not loaded the user yet. Give an explicit return type when the caller depends on a fallback string.",
                                     "codeExamples": [
                                         {
                                             "title": "Two errors that strict finds",
@@ -1081,15 +1191,31 @@
                                             "title": "Method syntax is checked less strictly",
                                             "language": "ts",
                                             "code": "type Named = { name: string };\ntype Admin = { name: string; role: string };\n\ntype Loose = { save(user: Named): void };\ntype Strict = { save: (user: Named) => void };\n\nconst saveAdmin = (user: Admin) => console.log(user.role.length);\n\n// Allowed, although save may be given a user without a role\nexport const loose: Loose = { save: saveAdmin };\n\n// @ts-expect-error: the parameter type is too narrow\nexport const strict: Strict = { save: saveAdmin };"
+                                        },
+                                        {
+                                            "title": "Expose a fallback as part of a prop contract",
+                                            "language": "tsx",
+                                            "code": "type Person = { name: string };\n\nexport function Greeting({ user }: { user?: Person }) {\n    const name = user?.name.trim();\n    return <p>{name ? `Hello, ${name}` : \"Welcome\"}</p>;\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — What Strict Mode Catches",
+                                            "language": "ts",
+                                            "code": "type User = { name: string };\n\nfunction initial(user?: User): string {\n    return user?.name.trim().charAt(0).toUpperCase() || \"?\";\n}\n\nconsole.log(initial(), initial({ name: \"Ada\" })); // ? A"
+                                        },
+                                        {
+                                            "title": "Solution 2 — Keep absence in the input contract",
+                                            "language": "ts",
+                                            "code": "type OnSelect = (id: string | undefined) => void;\n\nfunction clearSelection(onSelect: OnSelect): void {\n    onSelect(undefined);\n}\n\nclearSelection((id) => console.log(id ?? \"No selection\"));"
                                         }
                                     ],
                                     "pitfalls": [
                                         "Setting strict to false to get rid of errors. The bugs stay.",
                                         "Answering every possibly-null error with ! instead of handling the case.",
-                                        "Declaring callbacks with method syntax, save(user: Admin): void, which lets a too-narrow handler through."
+                                        "Declaring callbacks with method syntax, save(user: Admin): void, which lets a too-narrow handler through.",
+                                        "A non-null assertion leaves the runtime failure in place. Strict also leaves unchecked index protection as a separate option."
                                     ],
                                     "exercise": {
-                                        "prompt": "Make initials safe when no user is passed.",
+                                        "prompt": "1. Make the initial safe for an omitted user and for an empty name.\n2. Write a callback contract that accepts undefined and call it with an omitted selection.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "type User = { name: string };\n\nfunction initial(user?: User) {\n    return user.name[0];\n}",
                                         "hints": ["Use ?. and ?? to supply a fallback."]
                                     },
@@ -1110,6 +1236,19 @@
                                             "url": "https://www.typescriptlang.org/tsconfig/#strictFunctionTypes",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Keep absence in the input contract",
+                                            "description": "Keep absence in the input contract.",
+                                            "columns": ["Input", "Checked branch"],
+                                            "rows": [
+                                                ["User omitted", "Fallback"],
+                                                ["Name empty", "Fallback"],
+                                                ["Name present", "Uppercase initial"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -1117,7 +1256,7 @@
                                     "level": "subsection",
                                     "title": "Guarding Array Access",
                                     "parentId": "1.1.3.2",
-                                    "explanation": "TypeScript types items[5] as the element type, and a lookup on Record<string, T> as T, although either may be missing. That is a deliberate hole: most indexing is in bounds, and checking all of it would be noisy.\n\n**noUncheckedIndexedAccess** closes it by adding undefined to the type of any read through an index signature or array index. It is not part of strict and not in the template.\n\nThe friction is uneven:\n\n- for...of, map and filter are unaffected, because they give you elements that exist.\n- const [first] = items becomes possibly undefined, which is correct for an empty array.\n- Tuples keep exact types for known positions, so the pair from useState is unchanged.\n- The annoying case is a classic **for loop**: the compiler does not connect i < items.length with items[i]. Use for...of or entries(), or read into a const and check it.\n\n**Writes are not affected**: assigning items[i] still takes the element type. Checking i in items or items.length > 0 does not narrow items[0] either, so test the value itself.\n\nWhether to enable it is a **trade-off**.\n\n- For code that parses data, joins lists by ID or does index arithmetic, it finds real crashes.\n- In an old codebase it can produce a very large number of errors, many in places that are safe by construction.\n- A team that answers with ! gains nothing.\n\nEstimate first by running tsc with the flag once.\n\nA related flag, **noPropertyAccessFromIndexSignature**, is different. It only requires bracket syntax for keys that come from an index signature, which marks them visibly as uncertain.\n\nFor a dictionary whose keys are dynamic, **Map** is often clearer anyway. get already returns T | undefined, and keys such as \"constructor\" cause no surprises.",
+                                    "explanation": "TypeScript types items[5] as the element type, and a lookup on Record<string, T> as T, although either may be missing. That is a deliberate hole: most indexing is in bounds, and checking all of it would be noisy.\n\n**noUncheckedIndexedAccess** closes it by adding undefined to the type of any read through an index signature or array index. It is not part of strict and not in the template.\n\nThe friction is uneven:\n\n- for...of, map and filter are unaffected, because they give you elements that exist.\n- const [first] = items becomes possibly undefined, which is correct for an empty array.\n- Tuples keep exact types for known positions, so the pair from useState is unchanged.\n- The annoying case is a classic **for loop**: the compiler does not connect i < items.length with items[i]. Use for...of or entries(), or read into a const and check it.\n\n**Writes are not affected**: assigning items[i] still takes the element type. Checking i in items or items.length > 0 does not narrow items[0] either, so test the value itself.\n\nWhether to enable it is a **trade-off**.\n\n- For code that parses data, joins lists by ID or does index arithmetic, it finds real crashes.\n- In an old codebase it can produce a very large number of errors, many in places that are safe by construction.\n- A team that answers with ! gains nothing.\n\nEstimate first by running tsc with the flag once.\n\nA related flag, **noPropertyAccessFromIndexSignature**, is different. It only requires bracket syntax for keys that come from an index signature, which marks them visibly as uncertain.\n\nFor a dictionary whose keys are dynamic, **Map** is often clearer anyway. get already returns T | undefined, and keys such as \"constructor\" cause no surprises.\n\n**Test the boundary cases of indexed data.** Enable noUncheckedIndexedAccess when a missing index is a normal possibility. Bind the indexed read to a local constant before narrowing. A tuple with a required first element encodes a stronger input contract when the caller already proved the collection is nonempty.",
                                     "declarations": [
                                         {
                                             "type": "Array<T>",
@@ -1150,15 +1289,31 @@
                                             "code": "const counts: Record<string, number> = {};\nconst safer = new Map<string, number>();\n\n// A plain object inherits keys such as constructor\nconsole.log(typeof counts[\"constructor\"]); // Output 1: function\nconsole.log(safer.get(\"constructor\")); // Output 2: undefined",
                                             "expectedOutput": "function\nundefined",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Require a nonempty list at the boundary",
+                                            "language": "ts",
+                                            "code": "function heading(items: readonly [string, ...string[]]): string {\n    return items[0].trim();\n}\n\nconsole.log(heading([\" Orders \"])); // Orders"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Guarding Array Access",
+                                            "language": "ts",
+                                            "code": "function first(items: readonly string[]): string {\n    return items[0]?.trim() ?? \"empty\";\n}\n\nconsole.log(first([])); // empty\nconsole.log(JSON.stringify(first([\" \"]))); // \"\""
+                                        },
+                                        {
+                                            "title": "Solution 2 — Test the boundary cases of indexed data",
+                                            "language": "ts",
+                                            "code": "const labels: Record<string, string> = { home: \"Home\" };\n\nfunction labelFor(path: string): string {\n    return labels[path] ?? \"Unknown page\";\n}\n\nconsole.log(labelFor(\"/missing\")); // Unknown page"
                                         }
                                     ],
                                     "pitfalls": [
                                         "Trusting items[0] on a list that can be empty.",
                                         "Expecting strict to include this check. You must turn it on separately.",
-                                        "Silencing each new error with !, which restores the original hole and adds noise."
+                                        "Silencing each new error with !, which restores the original hole and adds noise.",
+                                        "A nonempty input can still have a blank first string. Decide whether your fallback covers missing entries, blank strings or both."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write first so it returns \"empty\" for an empty array without using !.",
+                                        "prompt": "1. Return empty for an empty array and preserve a deliberately blank first string.\n2. Look up the middle label from a sparse dictionary and provide a fallback for missing entries.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "function first(items: string[]) {\n    return items[0].trim();\n}",
                                         "hints": ["?. and ?? do it in one line."]
                                     },
@@ -1168,6 +1323,18 @@
                                             "name": "TSConfig reference: noUncheckedIndexedAccess",
                                             "url": "https://www.typescriptlang.org/tsconfig/#noUncheckedIndexedAccess",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Test the boundary cases of indexed data",
+                                            "description": "Test the boundary cases of indexed data.",
+                                            "columns": ["Shape", "Index 0 with unchecked index protection"],
+                                            "rows": [
+                                                ["readonly string[]", "string or undefined"],
+                                                ["readonly [string, ...string[]]", "string"]
+                                            ]
                                         }
                                     ]
                                 }
