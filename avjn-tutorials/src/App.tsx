@@ -233,7 +233,7 @@ function App() {
                             </button>
                         </Tag>
                         <div className="app-brand">
-                            <h1 className={tutorial.title.length > 20 ? "long-title" : undefined}>
+                            <h1 className={tutorial.title.length > 18 ? "long-title" : undefined}>
                                 <Tag name="TitleButton">
                                     <button
                                         type="button"

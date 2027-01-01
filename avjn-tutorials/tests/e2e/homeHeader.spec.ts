@@ -90,7 +90,7 @@ for (const width of [290, 360, 820, 1280]) {
         await page.goto("/");
         const sign = page.getByRole("button", { name: "Warnings for React TypeScript Tutorial" });
         await expect(sign).toBeVisible();
-        const title = page.locator(".tutorial-card-title", { hasText: "React" });
+        const title = page.locator(".tutorial-card-title", { hasText: "React TypeScript Tutorial" });
         const [box, head] = [(await sign.boundingBox())!, (await title.boundingBox())!];
 
         expect(Math.abs(box.y + box.height / 2 - (head.y + head.height / 2))).toBeLessThan(3);
