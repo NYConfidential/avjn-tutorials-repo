@@ -1,0 +1,694 @@
+{
+    "id": "27",
+    "level": "module",
+    "title": "TypeScript Compiler Configuration and Build Graphs",
+    "parentId": null,
+    "introduction": "Choose compiler options from real host requirements, compare production and test programs, and diagnose incremental changes through a two-project build graph.",
+    "children": [
+        {
+            "id": "27.1",
+            "level": "lesson",
+            "title": "Configure a real compilation program",
+            "parentId": "27",
+            "introduction": "Compare effective production and test programs and make strictness and deliverable responsibilities explicit.",
+            "goal": "Compare effective production and test programs and make strictness and deliverable responsibilities explicit.",
+            "children": [
+                {
+                    "id": "27.1.1",
+                    "level": "topic",
+                    "title": "Strictness, absence semantics and emit",
+                    "parentId": "27.1",
+                    "introduction": "Compare effective production and test programs and make strictness and deliverable responsibilities explicit.",
+                    "children": [
+                        {
+                            "id": "27.1.1.1",
+                            "level": "section",
+                            "title": "Strictness, absence semantics and emit",
+                            "parentId": "27.1.1",
+                            "children": [
+                                {
+                                    "id": "27.1.1.1.1",
+                                    "level": "subsection",
+                                    "title": "Compose strict configurations for actual hosts",
+                                    "parentId": "27.1.1.1",
+                                    "explanation": "Compiler options describe assumptions about source, consumers and runtime. A useful configuration starts with concrete entry points. Decide whether a project is a Node service, a browser bundle, a published library, or a test host. List which files belong to each checking program. State which tool produces JavaScript and which host executes it. With that information, review a compiler option based on the assumption it encodes. Copying an organization's base configuration can provide consistency, but each child project still needs to represent its own environment and file membership.\n\nStrict is a family switch for semantic checks, including strict null handling, implicit any checks, function type compatibility and other related checks. The set may evolve with TypeScript versions. It is useful to enable strict explicitly in a shared config and record exceptions individually. Two valuable checks covered in the next subsections, exact optional property types and unchecked indexed access, are separate options. Read the effective project configuration before inferring which diagnostics should appear. The first example takes a function with an implicit any and shows how a strict child configuration reports the issue.\n\nA TSConfig can extend a base. Shared options serve as defaults and child options can override them. Top-level file selection deserves careful attention because include, exclude and files are overridden by a child when set there. Exclude filters discovery through include. It does not prevent an imported file from joining the program. An explicit imported source can reveal why an unexpected file is being checked even though its directory appears in exclude. The second example preserves such an import and demonstrates that membership follows the dependency graph.\n\nThe production and test projects often need different ambient environments. A browser application can use DOM libraries, while a server-only library may configure an ECMAScript lib without DOM. A test project can add Node or test framework types. Global test conveniences should not leak into the production type universe. Choose environment-specific defaults and let a shared project model only the capabilities it actually uses. The third fixture uses a test-only ambient symbol to demonstrate how separate projects expose different names. It keeps that symbol out of production while allowing the test to be checked.\n\nUse showConfig to examine defaults and overrides that have reached the command line. Use explainFiles to answer why a file is included. In a very large program, capture the relevant lines rather than treating a full listing as required reading. Run the compiler with the intended project file. Passing source files directly selects command-line compilation and can bypass the TSConfig in normal usage. Current TypeScript also diagnoses some cases where a config is present and files were supplied explicitly without opting to ignore that config. Use project mode for project assumptions, and isolated fixtures for command-line option experiments.\n\nPay attention to where relative paths are anchored. Settings inherited from another config can resolve relative paths against the config that defined them. This affects output directories, file patterns and path mappings. A reusable base should declare shared semantic options and avoid accidental assumptions about every consumer's directory tree. Set root and output directories in each project that owns an artifact. Otherwise builds may overwrite each other or silently pick up artifacts as additional source inputs.\n\nA production config should enforce the semantic properties required by its real entry points. A test config can deliberately widen file membership while retaining strictness for application sources reached through the test graph. If a test runner transpiles TypeScript without full checking, define a separate project check to catch type mistakes in test fixtures and APIs. Avoid picking the loosest config as the common check for both environments. That can hide missing globals or unsupported dependencies until the runtime or release process exercises a path that tests never use.\n\nFor first-time adoption in a service, keep the base options small and readable. Check the current project under a pinned compiler. Group failures by option and start with the ones that change boundary assumptions, such as null checks and unsafe catch variables. Fix a bounded area rather than relaxing a global option reflexively. If a temporary exception is needed, anchor it to an owner and a particular boundary so the rest of the program continues to benefit. The exercise asks you to compare effective settings and file membership because those two observations can explain apparent project disagreements without changing a single application line.\n\nWhen reporting a compiler issue from an editor, compare the editor's TypeScript version and project association with the CLI. A standalone file can belong to an inferred editor project while a different command checks a configured project. A CI invocation and a developer invocation can also point at different config paths. Pin the intended project and compiler before changing the code in response to conflicting diagnostics.\n\nCompare a configuration with the source tree it describes before broadening any glob. In a package with scripts at the root and library code under a source directory, adding a recursive pattern can include development helpers that run in another host. A focused include keeps legitimate inputs visible while dependency imports still pull in files they need. To move a script into its own configuration, record the runtime and necessary globals, then use the effective config and a clean compilation to inspect the result. This procedure is more reliable than reasoning only from which directory an editor shows the script in.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Find an implicit any under an inherited strict policy",
+                                            "language": "bash",
+                                            "code": "cat > base.json <<'FILE_0'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\"},\"include\":[\"ignored.ts\"]}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"extends\":\"./base.json\",\"include\":[\"main.ts\"]}\nFILE_1\ncat > main.ts <<'FILE_2'\nexport function read(value) { return value; }\nFILE_2\nif tsc -p tsconfig.json --noEmit > diagnostics.log; then exit 1; fi\ngrep -q TS7006 diagnostics.log\necho TS7006",
+                                            "expectedOutput": "TS7006",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Explain why an excluded file is still in the program",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"compilerOptions\":{\"strict\":true,\"module\":\"NodeNext\",\"noEmit\":true},\"include\":[\"main.ts\"],\"exclude\":[\"internal\"]}\nFILE_1\ncat > main.ts <<'FILE_2'\nimport { active } from \"./internal/flag.js\";\nvoid active;\nFILE_2\nmkdir -p internal\ncat > internal/flag.ts <<'FILE_3'\nexport const active = true;\nFILE_3\ntsc -p tsconfig.json --explainFiles > files.log\ngrep -q \"internal/flag.ts\" files.log\necho \"import reaches excluded file\"",
+                                            "expectedOutput": "import reaches excluded file",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Isolate test-only ambient names from production",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > base.json <<'FILE_1'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"noEmit\":true,\"types\":[]}}\nFILE_1\ncat > tsconfig.prod.json <<'FILE_2'\n{\"extends\":\"./base.json\",\"include\":[\"src/**/*.ts\"]}\nFILE_2\ncat > tsconfig.test.json <<'FILE_3'\n{\"extends\":\"./base.json\",\"include\":[\"tests/**/*.ts\"]}\nFILE_3\nmkdir -p src\ncat > src/main.ts <<'FILE_4'\nexport const status = \"ready\";\nFILE_4\nmkdir -p tests\ncat > tests/globals.d.ts <<'FILE_5'\ndeclare const fixtureLabel: string;\nFILE_5\nmkdir -p tests\ncat > tests/probe.ts <<'FILE_6'\nimport { status } from \"../src/main.js\";\nconst combined: string = fixtureLabel + status;\nvoid combined;\nFILE_6\ntsc -p tsconfig.test.json\necho \"test check passed\"\nprintf 'console.log(fixtureLabel);\\n' >> src/main.ts\nif tsc -p tsconfig.prod.json > prod.log; then exit 1; fi\ngrep -q \"TS2304.*fixtureLabel\" prod.log\necho \"production rejects fixtureLabel\"",
+                                            "expectedOutput": "test check passed\nproduction rejects fixtureLabel",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Inspect the effective inherited setting",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > base.json <<'FILE_1'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"noEmit\":true,\"types\":[]}}\nFILE_1\ncat > tsconfig.prod.json <<'FILE_2'\n{\"extends\":\"./base.json\",\"include\":[\"src/**/*.ts\"]}\nFILE_2\ncat > tsconfig.test.json <<'FILE_3'\n{\"extends\":\"./base.json\",\"include\":[\"tests/**/*.ts\"]}\nFILE_3\nmkdir -p src\ncat > src/main.ts <<'FILE_4'\nexport const status = \"ready\";\nFILE_4\nmkdir -p tests\ncat > tests/globals.d.ts <<'FILE_5'\ndeclare const fixtureLabel: string;\nFILE_5\nmkdir -p tests\ncat > tests/probe.ts <<'FILE_6'\nimport { status } from \"../src/main.js\";\nconst combined: string = fixtureLabel + status;\nvoid combined;\nFILE_6\ntsc -p tsconfig.prod.json --showConfig > effective.json\nnode -e 'const x = require(\"./effective.json\"); console.log(x.compilerOptions.strict, x.compilerOptions.noEmit, x.include[0]);'",
+                                            "expectedOutput": "true true src/**/*.ts",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Solution 1 — Confirm the active production inputs",
+                                            "language": "bash",
+                                            "code": "# The compiler explains both its inherited semantic setting and the effective file membership.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > base.json <<'FILE_1'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"noEmit\":true,\"types\":[]}}\nFILE_1\ncat > tsconfig.prod.json <<'FILE_2'\n{\"extends\":\"./base.json\",\"include\":[\"src/**/*.ts\"]}\nFILE_2\ncat > tsconfig.test.json <<'FILE_3'\n{\"extends\":\"./base.json\",\"include\":[\"tests/**/*.ts\"]}\nFILE_3\nmkdir -p src\ncat > src/main.ts <<'FILE_4'\nexport const status = \"ready\";\nFILE_4\nmkdir -p tests\ncat > tests/globals.d.ts <<'FILE_5'\ndeclare const fixtureLabel: string;\nFILE_5\nmkdir -p tests\ncat > tests/probe.ts <<'FILE_6'\nimport { status } from \"../src/main.js\";\nconst combined: string = fixtureLabel + status;\nvoid combined;\nFILE_6\ntsc -p tsconfig.prod.json --showConfig > effective.json\ntsc -p tsconfig.prod.json --explainFiles > files.log\ngrep -q \"src/main.ts\" files.log\n! grep -q \"tests/globals.d.ts\" files.log\nnode -e 'console.log(require(\"./effective.json\").compilerOptions.strict)'",
+                                            "expectedOutput": "true",
+                                            "linkAfter": 10
+                                        },
+                                        {
+                                            "title": "Solution 2 — Run test and production environment checks",
+                                            "language": "bash",
+                                            "code": "# A supported test global has a well-defined compiler scope and does not leak to production.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > base.json <<'FILE_1'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"noEmit\":true,\"types\":[]}}\nFILE_1\ncat > tsconfig.prod.json <<'FILE_2'\n{\"extends\":\"./base.json\",\"include\":[\"src/**/*.ts\"]}\nFILE_2\ncat > tsconfig.test.json <<'FILE_3'\n{\"extends\":\"./base.json\",\"include\":[\"tests/**/*.ts\"]}\nFILE_3\nmkdir -p src\ncat > src/main.ts <<'FILE_4'\nexport const status = \"ready\";\nFILE_4\nmkdir -p tests\ncat > tests/globals.d.ts <<'FILE_5'\ndeclare const fixtureLabel: string;\nFILE_5\nmkdir -p tests\ncat > tests/probe.ts <<'FILE_6'\nimport { status } from \"../src/main.js\";\nconst combined: string = fixtureLabel + status;\nvoid combined;\nFILE_6\ntsc -p tsconfig.test.json\necho \"test check passed\"\nprintf 'console.log(fixtureLabel);\\n' >> src/main.ts\nif tsc -p tsconfig.prod.json > prod.log; then exit 1; fi\ngrep -q \"TS2304.*fixtureLabel\" prod.log\necho \"production rejects fixtureLabel\"",
+                                            "expectedOutput": "test check passed\nproduction rejects fixtureLabel",
+                                            "linkAfter": 10
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A child include overrides the inherited include when present.",
+                                        "An import can include a file that exclude filters from glob discovery."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Verify that a production child inherits strictness and checks only its production entry graph.\n2. Build a valid test fixture that depends on an ambient name unavailable in production.\n\nReference solutions: Examples 5 and 6, in exercise order.",
+                                        "starterCode": "# Exercise 1: Confirm the active production inputs\n# TODO: Implement and check the requested behavior.\n\n# Exercise 2: Run test and production environment checks\n# TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Read showConfig and explainFiles from the same child project.",
+                                            "2. Use a test-specific declaration included only by the test config."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Project References",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/project-references.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 5.6 — Build Behavior",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-6.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Choosing Compiler Options",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/guides/choosing-compiler-options.html",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Configuration investigation",
+                                            "description": "Use the command matching the evidence you need.",
+                                            "columns": ["Command", "Evidence"],
+                                            "rows": [
+                                                ["tsc -p path --showConfig", "Effective options and project input selection"],
+                                                [
+                                                    "tsc -p path --explainFiles",
+                                                    "Why a source or declaration belongs to the program"
+                                                ],
+                                                ["tsc -p path --traceResolution", "Candidate resolution and selected targets"]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "27.1.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Model absence and uncertain indexing with strict options",
+                                    "parentId": "27.1.1.1",
+                                    "explanation": "An optional property describes a property that may be absent. Reading the property can yield undefined, but absence and the presence of a property whose value is undefined are observably different in JavaScript. Object.hasOwn, object spread and enumeration can distinguish them. The exact optional property types setting preserves that distinction when assigning to optional properties. An optional property declared with value type string can be omitted or supplied with a string. Explicit undefined assignment requires undefined to appear in the property type.\n\nThe first example contrasts two JavaScript objects. Their property access returns the same value, but ownership differs. A common business case is a patch object that carries update instructions. Omitting a field can mean keep its old value. Supplying a new field value can mean replace it. A present undefined is a third JavaScript state, even if an application eventually maps it to absence or disallows it. Model the states your protocol can represent. JSON object serialization usually drops properties with undefined values, so undefined is an unreliable way to represent an explicit clear request on a JSON boundary. A deliberate null or a named operation is easier to carry through the transport.\n\nThe second example uses an exact optional config to reject sending undefined for a field that can only be omitted or replaced. A negative type check keeps the rule visible in source. If a domain needs explicit clearing, define a field that accepts null or use a discriminated operation with set and clear variants. On reading a possibly absent property, narrow at the point where the value is needed. Do not conflate a presence check with type validation of untrusted input. A decoded value must still satisfy its field type before entering domain code.\n\nUndeclared indexed access is a related but independent source of uncertainty. An array element may be missing. A dictionary's type may promise that any value found under a key has a certain shape, yet no value exists for arbitrary keys. With noUncheckedIndexedAccess, an access through an index signature or uncertain array index includes undefined. A tuple can still provide precise types for statically known valid positions. The third example reads a dictionary only after preserving and checking the maybe-undefined result, then provides a meaningful fallback.\n\nIn a model where each possible key is required and known, a union of keys with a corresponding record can express total coverage. Use a finite record after validating which keys are legal and confirming that every one is initialized. Treat inputs from users and network messages as unknown until verified. A record indexed by the broad string type is a different promise, and assuming total coverage there can produce unexpected undefined reads. If the source naturally represents a lookup, a Map makes optional lookup results explicit even without the indexed access option. Use the model that best communicates key constraints.\n\nArray length and iteration also deserve attention. An indexed access inside a user-written loop may still be typed as possibly undefined. If you need each present value, prefer ordinary iteration over a dense array whose construction you control, or explicitly validate and narrow the indexed value. Sparse arrays and external data complicate iteration expectations, so reject or normalize them when the domain requires contiguous entries. Avoid non-null assertions merely to silence a warning. A non-null assertion provides no runtime evidence and can let a bug recur when inputs change.\n\nA safe rollout can start with selected projects or boundary-heavy modules. Catalog whether failures concern absence, explicit undefined or incomplete indexing. Change public signatures only when the domain meaning warrants it. Repair code by preserving a precise value locally before narrowing and by adding defaults at meaningful policy boundaries. Avoid scattering fallback values in business logic when the intended response to absence is an error or explicit missing state. Verify test cases for absent values, values equal to zero or the empty string, and supplied-but-invalid values.\n\nWhen optional objects are merged, spread semantics apply to own enumerable properties. A present undefined can overwrite a previous value even though a field read on the patch would also be undefined if absent. This makes it unsafe to normalize by reading the property alone when presence matters. Use the operation at the boundary where the distinction is needed, then convert to a stable domain representation that callers can reason about.\n\nFor the exercises, implement one patch case where absence means keep and null means clear. Then read an uncertain dictionary key and preserve legitimate zero rather than falling back through truthiness. These checks belong in a runtime fixture as well as a type fixture because observable output should communicate the business distinction, not simply compiler compliance.\n\nIf you adopt exact optional property types in a published library, consider that consumers may compile with different settings. Tests can preserve the API's own supported usage without requiring everyone to opt into the same strictness flags. A decoder for externally supplied patches still determines presence and validates values at runtime. Keep the API's semantics stable across downstream configurations by documenting whether omission, null and explicit undefined have different meanings. If the operation accepts clear deliberately, add an acceptance case that survives a JSON round trip. JSON serialization behavior is one reason to design the patch model and the checker model together.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Differentiate absent and undefined-valued properties",
+                                            "language": "typescript",
+                                            "code": "const absent = {};\nconst present = { value: undefined };\nconsole.log(Object.hasOwn(absent, \"value\"), Object.hasOwn(present, \"value\"));",
+                                            "expectedOutput": "false true",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Reject explicit undefined under exact optional properties",
+                                            "language": "bash",
+                                            "code": "cat > probe.ts <<'FILE_0'\nconst ok: { name?: string } = {};\n// @ts-expect-error undefined is not an accepted present value\nconst bad: { name?: string } = { name: undefined };\nconsole.log(Object.keys(ok).length, Object.keys(bad).length);\nFILE_0\ntsc --strict --target ES2022 --module NodeNext --exactOptionalPropertyTypes probe.ts\nnode probe.js",
+                                            "expectedOutput": "0 1",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Handle an indexed lookup with an explicit fallback",
+                                            "language": "typescript",
+                                            "code": "const scores: Record<string, number> = { zero: 0 };\nfunction read(key: string): number { return scores[key] ?? -1; }\nconsole.log(read(\"zero\"), read(\"missing\"));",
+                                            "expectedOutput": "0 -1",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Use known tuple positions and uncertain array positions",
+                                            "language": "typescript",
+                                            "code": "const pair: readonly [string, number] = [\"count\", 2];\nconst list: string[] = [];\nconsole.log(pair[0], pair[1], list[5] ?? \"missing\");",
+                                            "expectedOutput": "count 2 missing",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "See JSON preserve null but omit undefined",
+                                            "language": "typescript",
+                                            "code": "console.log(JSON.stringify({ omit: undefined, clear: null }));",
+                                            "expectedOutput": "{\"clear\":null}",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 1 — Preserve, replace or clear a label",
+                                            "language": "typescript",
+                                            "code": "// An own-field check distinguishes preservation from an intentional null clear.\ntype Patch = { label?: string | null };\nfunction apply(previous: string, patch: Patch): string | null {\n    if (!Object.hasOwn(patch, \"label\")) return previous;\n    return patch.label ?? null;\n}\nconsole.log(apply(\"old\", {}), apply(\"old\", { label: \"new\" }), apply(\"old\", { label: null }));",
+                                            "expectedOutput": "old new null",
+                                            "linkAfter": 10
+                                        },
+                                        {
+                                            "title": "Solution 2 — Keep valid zero distinct from absence",
+                                            "language": "typescript",
+                                            "code": "// Nullish fallback preserves legal falsy values such as zero.\nconst amounts: Record<string, number> = { first: 0 };\nfunction amount(key: string): number { return amounts[key] ?? 99; }\nconsole.log(amount(\"first\"), amount(\"second\"));",
+                                            "expectedOutput": "0 99",
+                                            "linkAfter": 10
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Using truthiness for lookup fallback discards valid zero values.",
+                                        "A non-null assertion does not supply runtime evidence that an index exists."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Implement a patch where absent preserves the original label and null clears it.\n2. Read a record that can contain zero, and use a fallback only for missing entries.\n\nReference solutions: Examples 6 and 7, in exercise order.",
+                                        "starterCode": "// Exercise 1: Preserve, replace or clear a label\n// TODO: Implement and check the requested behavior.\n\n// Exercise 2: Keep valid zero distinct from absence\n// TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Check ownership and keep clear an explicit transport value.",
+                                            "2. Use a nullish fallback in a program with checked indexed access."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Project References",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/project-references.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 5.6 — Build Behavior",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-6.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Choosing Compiler Options",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/guides/choosing-compiler-options.html",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Optional and indexed values",
+                                            "description": "The two extra strict options protect different operations.",
+                                            "columns": ["Operation", "Relevant option", "Result"],
+                                            "rows": [
+                                                [
+                                                    "Assign present undefined",
+                                                    "exactOptionalPropertyTypes",
+                                                    "Allowed only if the property permits undefined"
+                                                ],
+                                                [
+                                                    "Read optional property",
+                                                    "Strict null checks",
+                                                    "Value type can include undefined"
+                                                ],
+                                                ["Read uncertain index", "noUncheckedIndexedAccess", "Allow for undefined"],
+                                                [
+                                                    "Read a known tuple position",
+                                                    "Tuple type",
+                                                    "The position can be guaranteed by the tuple"
+                                                ]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "27.1.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Choose checking and emit responsibilities",
+                                    "parentId": "27.1.1.1",
+                                    "explanation": "Emit settings govern outputs, while type checking governs what TypeScript can prove about the program. Align the two with the build architecture. A Node package may use the compiler for JavaScript and declarations. A frontend project may use a bundler to produce JavaScript and run TypeScript with noEmit separately. A library can use a transpiler for runtime files and ask TypeScript to emit only declarations. Each plan needs an owner for every expected artifact and a check that the owner produced it.\n\nThe first example shows how noEmit can run a full semantic check and leave the output directory untouched. Use it for type-only fixtures, test configurations or bundler-fed app source where TypeScript should not write JavaScript. NoEmit does not make invalid code valid. It means successful checking is the useful result of that command. Compare it with emitDeclarationOnly, which writes a real declaration artifact and requires declaration generation to be enabled. Once emitted, declarations become inputs to consumer projects and need their own verification.\n\nThe second fixture demonstrates the difference between errors and emitted files. Depending on configuration, a compiler can report errors and still produce JavaScript. With noEmitOnError, diagnostics prevent writing output from that run. Pay attention to previously existing files. Blocking emit on a failing run does not delete artifacts from an earlier success. A release job can accidentally ship that stale output if it ignores the compiler's status and reuses the directory. Use an isolated output directory or a clean build and ensure that the pipeline stops promotion on a compile error.\n\nSet rootDir and outDir to make the artifact layout predictable. RootDir helps establish how source paths are projected into the output directory. It does not independently select which inputs are included. Imported files can extend the compilation program beyond the initially matched source patterns. Include, files, references and resolution determine membership. If an imported file would require an output path outside the chosen root, the compiler may flag the mismatch. Resolve the architectural boundary rather than expanding rootDir indiscriminately until the build passes.\n\nTarget and lib affect different parts of the contract. Target is used by the compiler when choosing emitted language features and also influences default libraries. A lib override changes available type declarations, not the host's actual APIs. For instance, adding a library describing a newer platform does not install missing methods in a deployed older platform. Test or polyfill the host behavior deliberately. The third fixture writes down the supported target and proves that a particular output file exists and runs directly.\n\nSingle-file transpilers introduce a separate constraint. Isolated modules reports certain code patterns that cannot be reliably transformed by tools that inspect one source file at a time. This check aids compatibility with the emitter but does not replace semantic type checking. A fast transpile pipeline can be valuable for development feedback, provided CI also runs the project check. If TypeScript itself emits JavaScript, confirm the intended module and target choice by inspecting the artifact and invoking the supported runtime.\n\nWhen several tools contribute to delivery, define two acceptance questions per package. First, which command proves that the types match the source and consumer assumptions? Second, which command produces and tests the actual runtime artifacts? A build command that calls both in sequence is simple to reason about. Parallel jobs can work well with explicit dependencies and an integration check on the final artifact. In either arrangement, pack or deploy only output from the known successful run. Don't infer that because a build directory exists, the compiler was the producer or its age is appropriate.\n\nUse config names to distinguish their responsibilities, such as a shared base, a production build, and a no-emit test check. Record which package entry the emitted file supports and how to execute it. An owner of a failing check should be able to find that command and its output without guessing between overlapping configurations.\n\nFor the exercises, verify absence of JavaScript from a type-only check and absence of a new artifact on a deliberately failed guarded build. Then rebuild the corrected source and run it before reporting success. Contrast the presence of output with the process exit code. Good delivery automation pays attention to both distinctions and never assumes an old artifact was refreshed by a failing command.\n\nDistinguish source maps from runtime shims. A source map helps map an emitted position back to source when a debugging tool can find its sources. It does not provide an API missing in the program's host. Likewise, a lower JavaScript target can transform selected language syntax without installing the platform facilities that your code invokes. Verify both what the compiler emits and what the supported host provides. This makes target changes reviewable, particularly when a library claims compatibility with an older Node installation or a browser deployment with a separate compatibility policy.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Run a semantic check without emitting files",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\nmkdir -p src\ncat > src/main.ts <<'FILE_1'\nexport function total(a: number, b: number): number { return a + b; }\nconsole.log(total(2, 3));\nFILE_1\ntsc --strict --target ES2022 --module NodeNext --noEmit --outDir dist src/main.ts\ntest ! -e dist/main.js\necho \"checked without JavaScript\"",
+                                            "expectedOutput": "checked without JavaScript",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Block a failing build from producing a fresh output",
+                                            "language": "bash",
+                                            "code": "cat > main.ts <<'FILE_0'\nconst value: number = \"invalid\";\nconsole.log(value);\nFILE_0\nif tsc --strict --target ES2022 --module NodeNext --noEmitOnError --outDir dist main.ts > diagnostics.log; then exit 1; fi\ngrep -q TS2322 diagnostics.log\ntest ! -e dist/main.js\necho \"diagnostic and no JavaScript\"",
+                                            "expectedOutput": "diagnostic and no JavaScript",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Run the planned output path",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\nmkdir -p src\ncat > src/main.ts <<'FILE_1'\nexport function total(a: number, b: number): number { return a + b; }\nconsole.log(total(2, 3));\nFILE_1\ncat > tsconfig.json <<'FILE_2'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"]}\nFILE_2\ntsc -p tsconfig.json\nnode dist/main.js",
+                                            "expectedOutput": "5",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Separate JavaScript from declaration-only output",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\nmkdir -p src\ncat > src/main.ts <<'FILE_1'\nexport function total(a: number, b: number): number { return a + b; }\nconsole.log(total(2, 3));\nFILE_1\ntsc --strict --target ES2022 --module NodeNext --declaration --emitDeclarationOnly --outDir types src/main.ts\ntest ! -e types/main.js\ncat types/main.d.ts",
+                                            "expectedOutput": "export declare function total(a: number, b: number): number;",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Solution 1 — Check without replacing build artifacts",
+                                            "language": "bash",
+                                            "code": "# A semantic check can be a separate gate without producing another output tree.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\nmkdir -p src\ncat > src/main.ts <<'FILE_1'\nexport function total(a: number, b: number): number { return a + b; }\nconsole.log(total(2, 3));\nFILE_1\ntsc --strict --target ES2022 --module NodeNext --noEmit --outDir checked src/main.ts\ntest ! -e checked/main.js\necho \"no output written\"",
+                                            "expectedOutput": "no output written",
+                                            "linkAfter": 10
+                                        },
+                                        {
+                                            "title": "Solution 2 — Repair without confusing stale and fresh output",
+                                            "language": "bash",
+                                            "code": "# Old output can survive a failed build, so the status and fresh execution both matter.\ncat > main.ts <<'FILE_0'\nconst value: number = 1;\nconsole.log(value);\nFILE_0\ntsc --strict --target ES2022 --module NodeNext --noEmitOnError --outDir dist main.ts\nprintf 'const value: number = \"bad\";\\n' > main.ts\nif tsc --strict --target ES2022 --module NodeNext --noEmitOnError --outDir dist main.ts > diagnostics; then exit 1; fi\nnode dist/main.js\nprintf 'console.log(2);\\n' > main.ts\ntsc --strict --target ES2022 --module NodeNext --noEmitOnError --outDir dist main.ts\nnode dist/main.js",
+                                            "expectedOutput": "1\n2",
+                                            "linkAfter": 10
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "An existing output directory is not evidence of a successful current build.",
+                                        "Adding a lib declaration does not install the corresponding API at runtime."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Run a no-emit check for the production source and verify that it produced no output.\n2. Show that a failed guarded build preserves an earlier output, then rebuild and verify the new artifact.\n\nReference solutions: Examples 5 and 6, in exercise order.",
+                                        "starterCode": "# Exercise 1: Check without replacing build artifacts\n# TODO: Implement and check the requested behavior.\n\n# Exercise 2: Repair without confusing stale and fresh output\n# TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Use an isolated output directory and test that the file is absent.",
+                                            "2. Use an initial valid file and compare old versus repaired behavior."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Project References",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/project-references.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 5.6 — Build Behavior",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-6.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Choosing Compiler Options",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/guides/choosing-compiler-options.html",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Compiler output choices",
+                                            "description": "Separate emit behavior from the semantic status of the check.",
+                                            "columns": ["Option", "Intended effect"],
+                                            "rows": [
+                                                ["noEmit", "Check without producing output"],
+                                                ["emitDeclarationOnly", "Generate declarations but no JavaScript"],
+                                                ["noEmitOnError", "Prevent this run from emitting when there are diagnostics"],
+                                                ["outDir", "Choose an output destination"]
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "27.2",
+            "level": "lesson",
+            "title": "Build and diagnose project dependencies",
+            "parentId": "27",
+            "introduction": "Inspect declarations and verbose build reasons, then reproduce a downstream type failure after a dependency change.",
+            "goal": "Inspect declarations and verbose build reasons, then reproduce a downstream type failure after a dependency change.",
+            "children": [
+                {
+                    "id": "27.2.1",
+                    "level": "topic",
+                    "title": "References, incremental builds and configuration lab",
+                    "parentId": "27.2",
+                    "introduction": "Inspect declarations and verbose build reasons, then reproduce a downstream type failure after a dependency change.",
+                    "children": [
+                        {
+                            "id": "27.2.1.1",
+                            "level": "section",
+                            "title": "References, incremental builds and configuration lab",
+                            "parentId": "27.2.1",
+                            "children": [
+                                {
+                                    "id": "27.2.1.1.1",
+                                    "level": "subsection",
+                                    "title": "Build across declaration boundaries",
+                                    "parentId": "27.2.1.1",
+                                    "explanation": "Project references model relationships among TypeScript projects. Each referenced project defines its inputs, compiler options and outputs. A consumer project can declare that it depends on another project and use its declaration output as the type boundary. The compiler's build mode can order projects and determine which ones need work. A reference is not a runtime alias or an npm install rule. The package graph and runtime imports still have to connect the program successfully.\n\nA referenced project generally enables composite. Composite imposes constraints so the compiler can locate its outputs and understand its source set. For instance, implementation files participating in the project must be accounted for by configured root inputs. Declaration emit is part of this model. Choose explicit include patterns and output locations for each package. If production, tooling and tests all write to one directory, their outputs and build state can overwrite each other. The first example builds a small dependency and consumer in topological order and executes the consumer after both outputs exist.\n\nA solution config coordinates several leaf projects through references and commonly lists an empty files array of its own. The empty list helps avoid treating the solution as an additional compilation of everything. Define the dependency edges on the actual consuming projects. Merely listing two packages at the root does not encode a dependency between them. A package that imports from another should have an appropriate reference when their build relationship depends on TypeScript declaration outputs. The second example compares the build plan with the membership of the solution.\n\nRun build mode using the intended root config. Typechecking a leaf using ordinary project mode may require declarations from a previous build to already exist. An IDE can use project-reference redirects and make navigation look seamless even when the build artifacts are missing. Confirm the intended CI build command from a clean directory. When build output is consumed by another project, changes in a public declaration can affect downstream checks while changes confined to JavaScript or private implementation may allow the downstream declaration signature to remain stable.\n\nBuild mode can expose mistakes in dependency structure. Cyclic references cannot provide a clean build order. If project A and project B need one another's declared types, inspect whether shared contracts belong in a dependency used by both or whether an internal detail escaped a package boundary. Introduce shared contracts only when they represent a coherent dependency and keep runtime initialization out of pure shared types. Avoid solving an architectural cycle by widening source includes until both projects happen to compile in one large program, unless consolidation is the actual design decision.\n\nThe third example checks a dependency's published signature from its emitted declaration. It shows that the application uses the dependency boundary and that the source class or helper can evolve privately. This is an effective reason to design reference boundaries around stable interfaces. Very fine project splits can add configuration and invocation overhead with little benefit. Very large projects can make unrelated edits expensive. Select boundaries that track deployment, ownership or major semantic dependencies and measure before tuning smaller divisions.\n\nReferences do not determine how a package name resolves. A workspace package installation or a portable relative import can give the runtime a resolvable path in a fixture. In larger systems, prefer installed workspace dependencies whose package manifests describe their entry points. An alias that sends the compiler straight to dependency source can blur the declaration boundary and may cause source files outside the intended scope to appear in the consumer program. Review resolution traces if inputs and referenced outputs disagree.\n\nWhen a project uses the same source in more than one environment, it can be useful to have different top-level projects check the shared code under different assumptions. Give each distinct build an independent output and metadata location. Separate a no-emit environment checker from an emitting composite dependency. A referenced production package should publish a clear declaration contract, while a top-level test command may simply check and run through its own runner.\n\nFor the exercises, build a two-project DAG under an empty solution config and inspect where the result files were written. Then introduce an invalid usage after a change to the dependency's public return. Check that build mode surfaces the dependent diagnostic. Record which config was responsible for that diagnostic rather than assuming that a failing command necessarily failed in its own root program.\n\nA successful project graph can still be a poor architecture if every package reads every other package's output directory. Prefer dependency names and public entry points in real workspace packages, with references representing the build relationship. Keep the teaching fixture's explicit relative dist path confined to the example. When packaging, test the installed consumer independently because build mode can succeed with filesystem access that an installed consumer does not have. If you introduce a shared project, check that it scales ownership and reduces dependency cycles instead of becoming an unbounded collection of unrelated types.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Build a two-project graph in dependency order",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"files\":[],\"references\":[{\"path\":\"./lib\"},{\"path\":\"./app\"}]}\nFILE_1\nmkdir -p lib\ncat > lib/tsconfig.json <<'FILE_2'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"]}\nFILE_2\nmkdir -p app\ncat > app/tsconfig.json <<'FILE_3'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"],\"references\":[{\"path\":\"../lib\"}]}\nFILE_3\nmkdir -p lib/src\ncat > lib/src/calc.ts <<'FILE_4'\nexport function count(): number { return 2; }\nFILE_4\nmkdir -p app/src\ncat > app/src/main.ts <<'FILE_5'\nimport { count } from \"../../lib/dist/calc.js\";\nconst value: number = count();\nconsole.log(value + 1);\nFILE_5\ntsc -b --verbose > plan.log\ntest -f lib/dist/calc.d.ts && test -f app/dist/main.js\nnode app/dist/main.js",
+                                            "expectedOutput": "3",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Read the solution build plan without emitting",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"files\":[],\"references\":[{\"path\":\"./lib\"},{\"path\":\"./app\"}]}\nFILE_1\nmkdir -p lib\ncat > lib/tsconfig.json <<'FILE_2'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"]}\nFILE_2\nmkdir -p app\ncat > app/tsconfig.json <<'FILE_3'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"],\"references\":[{\"path\":\"../lib\"}]}\nFILE_3\nmkdir -p lib/src\ncat > lib/src/calc.ts <<'FILE_4'\nexport function count(): number { return 2; }\nFILE_4\nmkdir -p app/src\ncat > app/src/main.ts <<'FILE_5'\nimport { count } from \"../../lib/dist/calc.js\";\nconst value: number = count();\nconsole.log(value + 1);\nFILE_5\ntsc -b --dry --verbose > plan.log\ngrep -q \"lib/tsconfig.json\" plan.log\ngrep -q \"app/tsconfig.json\" plan.log\ntest ! -e lib/dist/calc.d.ts\necho \"lib and app are planned\"",
+                                            "expectedOutput": "lib and app are planned",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Inspect the signature consumed across the boundary",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"files\":[],\"references\":[{\"path\":\"./lib\"},{\"path\":\"./app\"}]}\nFILE_1\nmkdir -p lib\ncat > lib/tsconfig.json <<'FILE_2'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"]}\nFILE_2\nmkdir -p app\ncat > app/tsconfig.json <<'FILE_3'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"],\"references\":[{\"path\":\"../lib\"}]}\nFILE_3\nmkdir -p lib/src\ncat > lib/src/calc.ts <<'FILE_4'\nexport function count(): number { return 2; }\nFILE_4\nmkdir -p app/src\ncat > app/src/main.ts <<'FILE_5'\nimport { count } from \"../../lib/dist/calc.js\";\nconst value: number = count();\nconsole.log(value + 1);\nFILE_5\ntsc -b\ncat lib/dist/calc.d.ts",
+                                            "expectedOutput": "export declare function count(): number;",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Detect a cyclic project reference",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"files\":[],\"references\":[{\"path\":\"./lib\"},{\"path\":\"./app\"}]}\nFILE_1\nmkdir -p lib\ncat > lib/tsconfig.json <<'FILE_2'\n{\"compilerOptions\":{\"composite\":true},\"include\":[\"src/**/*.ts\"],\"references\":[{\"path\":\"../app\"}]}\nFILE_2\nmkdir -p app\ncat > app/tsconfig.json <<'FILE_3'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"],\"references\":[{\"path\":\"../lib\"}]}\nFILE_3\nmkdir -p lib/src\ncat > lib/src/calc.ts <<'FILE_4'\nexport function count(): number { return 2; }\nFILE_4\nmkdir -p app/src\ncat > app/src/main.ts <<'FILE_5'\nimport { count } from \"../../lib/dist/calc.js\";\nconst value: number = count();\nconsole.log(value + 1);\nFILE_5\nif tsc -b > diagnostics; then exit 1; fi\ngrep -q TS6202 diagnostics\necho \"cycle rejected\"",
+                                            "expectedOutput": "cycle rejected",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Solution 1 — Build and run the referenced graph",
+                                            "language": "bash",
+                                            "code": "# The empty root owns orchestration while the referenced projects own outputs.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"files\":[],\"references\":[{\"path\":\"./lib\"},{\"path\":\"./app\"}]}\nFILE_1\nmkdir -p lib\ncat > lib/tsconfig.json <<'FILE_2'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"]}\nFILE_2\nmkdir -p app\ncat > app/tsconfig.json <<'FILE_3'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"],\"references\":[{\"path\":\"../lib\"}]}\nFILE_3\nmkdir -p lib/src\ncat > lib/src/calc.ts <<'FILE_4'\nexport function count(): number { return 2; }\nFILE_4\nmkdir -p app/src\ncat > app/src/main.ts <<'FILE_5'\nimport { count } from \"../../lib/dist/calc.js\";\nconst value: number = count();\nconsole.log(value + 1);\nFILE_5\ntsc -b\ntest -f lib/dist/calc.d.ts\nnode app/dist/main.js",
+                                            "expectedOutput": "3",
+                                            "linkAfter": 10
+                                        },
+                                        {
+                                            "title": "Solution 2 — Detect the broken consumer after a signature change",
+                                            "language": "bash",
+                                            "code": "# A project reference exposes the updated declaration to the dependent program.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"files\":[],\"references\":[{\"path\":\"./lib\"},{\"path\":\"./app\"}]}\nFILE_1\nmkdir -p lib\ncat > lib/tsconfig.json <<'FILE_2'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"]}\nFILE_2\nmkdir -p app\ncat > app/tsconfig.json <<'FILE_3'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"],\"references\":[{\"path\":\"../lib\"}]}\nFILE_3\nmkdir -p lib/src\ncat > lib/src/calc.ts <<'FILE_4'\nexport function count(): number { return 2; }\nFILE_4\nmkdir -p app/src\ncat > app/src/main.ts <<'FILE_5'\nimport { count } from \"../../lib/dist/calc.js\";\nconst value: number = count();\nconsole.log(value + 1);\nFILE_5\ntsc -b\nnode app/dist/main.js\nprintf 'export function count(): string { return \"two\"; }\\n' > lib/src/calc.ts\nif tsc -b --verbose > changed.log; then exit 1; fi\ngrep -q \"app/src/main.ts.*TS2322\" changed.log\necho \"consumer: TS2322\"",
+                                            "expectedOutput": "3\nconsumer: TS2322",
+                                            "linkAfter": 10
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "References order compiler projects but do not implement runtime module lookup.",
+                                        "Cyclic references have no valid topological build order."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Build with an empty solution file list and prove both declaration and JavaScript artifacts exist.\n2. Make a dependency change incompatible with the consuming numeric assignment.\n\nReference solutions: Examples 5 and 6, in exercise order.",
+                                        "starterCode": "# Exercise 1: Build and run the referenced graph\n# TODO: Implement and check the requested behavior.\n\n# Exercise 2: Detect the broken consumer after a signature change\n# TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Use build mode on the root solution and run the app output.",
+                                            "2. Inspect the dependent diagnostic after changing the declared return type."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Project References",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/project-references.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 5.6 — Build Behavior",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-6.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Choosing Compiler Options",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/guides/choosing-compiler-options.html",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Build dependency graph",
+                                            "description": "The solution schedules leaf programs, and the application checks against library declarations.",
+                                            "definition": "flowchart TD\n A[\"Solution build\"] --> B[\"Library project\"]\n A --> C[\"Application project\"]\n B --> D[\"Library declaration and JS\"]\n D --> C\n C --> E[\"Application output\"]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "27.2.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Explain incremental rebuilds with bounded evidence",
+                                    "parentId": "27.2.1.1",
+                                    "explanation": "Incremental builds reuse metadata from earlier compiler runs. TypeScript can save information in a tsbuildinfo file so it can avoid redoing some work when inputs and project boundaries remain compatible. A warm build can be faster than a cold build, but its result is only interpretable if you identify what changed and which outputs the build reused. The metadata is not part of the public package API. Keep it with build output or another isolated cache location owned by that configuration.\n\nThe first experiment runs the same project twice and inspects build mode's reason for considering a project up to date. Observe compiler status rather than depending on seconds elapsed. Warm timings may be dominated by process start, filesystem cache or unrelated machine activity. A project can make a meaningful reduction in files examined while still producing a small wall-clock difference on a compact fixture. Preserve both cold and warm commands so a later reader can reproduce the conditions.\n\nThe second experiment changes an implementation while preserving the exported declaration signature. It rebuilds the dependency and compares the declaration before and after. The runtime behavior changes. The unchanged declaration explains why dependent type work can often be reduced, though exact scheduling depends on compiler version, timestamps, inputs and build state. Do not claim that a particular dependent always avoids all work. Observe the build's decisions and verify downstream outputs for the relevant compiler. Diagram edges describe semantic relationships. Verbose logs describe the actual scheduling of a particular invocation.\n\nChange a public signature in contrast. A dependent that reads the affected output type can now need checking or fail. The third example makes an application expect a numeric result and then changes the dependency to return a string. Confirm a precise assignment diagnostic. This contrast gives you two different invalidation scenarios from the same graph rather than comparing two unrelated codebases. Avoid deleting incremental metadata between the before and after runs unless a cold-build comparison is the purpose.\n\nCapture build diagnostics at the right level. Extended diagnostics produces counts and timings that can help separate parse, resolution, checking and emit costs. List files or explain files tells you about scope. Trace resolution explains how particular imports were resolved. Build verbose explains ordering and up-to-date decisions. A trace or profiler can offer deeper detail, but start with bounded observations from a known project. One overloaded utility can dominate type-instantiation counts, while accidental file inclusion can add many parse and bind inputs. Those need different repairs.\n\nA good performance measurement identifies exact compiler version, root config, command, fixture, cache state and repeated observations under comparable conditions. Report whether charts show actual measurements or illustrative values. An illustration can map how the graph should respond to categories of changes, while a measured chart must include provenance. In the chart here, use counts from a deliberately defined sample scenario, not estimates of production compile time. Work a build graph backward from the output changed and assemble evidence before proposing optimization.\n\nIn CI, cache keys should align with compiler version, dependency lockfile and compiler configuration, and should account for build outputs that the metadata assumes exist. Sharing one build info location across parallel checks can make experiments unreliable. Keep runtime artifacts from one invocation distinct from cached metadata, and never use reusable state as a substitute for passing a clean build when preparing release evidence. To diagnose discrepancies, verify a clean build independently and then compare with the incremental case.\n\nIncremental builds can make local development faster, but their goal is to reach the same correct result as the equivalent clean invocation. If a changed file seems ignored, check that the file belongs to the correct config, that the command points to that config, and that file synchronization wrote it before the build began. A stale output comparison often reveals that you are looking at a different project directory or executable. Compare the full output path and inspect the headers of the build log before assuming a compiler correctness issue.\n\nFor the exercises, describe the reason for a warm build and then change one public type promise. Record which declarations changed, which consumer failed and what the new type relationship is. The results give you confidence that the project boundary is both visible to the builder and consequential to the consuming code.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Observe an unchanged warm build",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"files\":[],\"references\":[{\"path\":\"./lib\"},{\"path\":\"./app\"}]}\nFILE_1\nmkdir -p lib\ncat > lib/tsconfig.json <<'FILE_2'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"]}\nFILE_2\nmkdir -p app\ncat > app/tsconfig.json <<'FILE_3'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"],\"references\":[{\"path\":\"../lib\"}]}\nFILE_3\nmkdir -p lib/src\ncat > lib/src/calc.ts <<'FILE_4'\nexport function count(): number { return 2; }\nFILE_4\nmkdir -p app/src\ncat > app/src/main.ts <<'FILE_5'\nimport { count } from \"../../lib/dist/calc.js\";\nconst value: number = count();\nconsole.log(value + 1);\nFILE_5\ntsc -b --verbose > first.log\ntsc -b --verbose > warm.log\ntest \"$(grep -ci \" is up to date \" warm.log)\" -eq 2\necho \"two projects up to date\"",
+                                            "expectedOutput": "two projects up to date",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Keep a signature stable through an implementation edit",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"files\":[],\"references\":[{\"path\":\"./lib\"},{\"path\":\"./app\"}]}\nFILE_1\nmkdir -p lib\ncat > lib/tsconfig.json <<'FILE_2'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"]}\nFILE_2\nmkdir -p app\ncat > app/tsconfig.json <<'FILE_3'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"],\"references\":[{\"path\":\"../lib\"}]}\nFILE_3\nmkdir -p lib/src\ncat > lib/src/calc.ts <<'FILE_4'\nexport function count(): number { return 2; }\nFILE_4\nmkdir -p app/src\ncat > app/src/main.ts <<'FILE_5'\nimport { count } from \"../../lib/dist/calc.js\";\nconst value: number = count();\nconsole.log(value + 1);\nFILE_5\ntsc -b\ncp lib/dist/calc.d.ts original.d.ts\nprintf 'export function count(): number { return 4; }\\n' > lib/src/calc.ts\ntsc -b --verbose > edit.log\ncmp original.d.ts lib/dist/calc.d.ts\nnode app/dist/main.js",
+                                            "expectedOutput": "5",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Invalidate a dependent with a changed declaration",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"files\":[],\"references\":[{\"path\":\"./lib\"},{\"path\":\"./app\"}]}\nFILE_1\nmkdir -p lib\ncat > lib/tsconfig.json <<'FILE_2'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"]}\nFILE_2\nmkdir -p app\ncat > app/tsconfig.json <<'FILE_3'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"],\"references\":[{\"path\":\"../lib\"}]}\nFILE_3\nmkdir -p lib/src\ncat > lib/src/calc.ts <<'FILE_4'\nexport function count(): number { return 2; }\nFILE_4\nmkdir -p app/src\ncat > app/src/main.ts <<'FILE_5'\nimport { count } from \"../../lib/dist/calc.js\";\nconst value: number = count();\nconsole.log(value + 1);\nFILE_5\ntsc -b\nnode app/dist/main.js\nprintf 'export function count(): string { return \"two\"; }\\n' > lib/src/calc.ts\nif tsc -b --verbose > changed.log; then exit 1; fi\ngrep -q \"app/src/main.ts.*TS2322\" changed.log\necho \"consumer: TS2322\"",
+                                            "expectedOutput": "3\nconsumer: TS2322",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Read structural fields from extended diagnostics",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"files\":[],\"references\":[{\"path\":\"./lib\"},{\"path\":\"./app\"}]}\nFILE_1\nmkdir -p lib\ncat > lib/tsconfig.json <<'FILE_2'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"]}\nFILE_2\nmkdir -p app\ncat > app/tsconfig.json <<'FILE_3'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"],\"references\":[{\"path\":\"../lib\"}]}\nFILE_3\nmkdir -p lib/src\ncat > lib/src/calc.ts <<'FILE_4'\nexport function count(): number { return 2; }\nFILE_4\nmkdir -p app/src\ncat > app/src/main.ts <<'FILE_5'\nimport { count } from \"../../lib/dist/calc.js\";\nconst value: number = count();\nconsole.log(value + 1);\nFILE_5\ntsc -b\ntsc -p app/tsconfig.json --extendedDiagnostics > diagnostics\ngrep -q \"^Files:\" diagnostics\ngrep -q \"^Types:\" diagnostics\necho \"file and type counts available\"",
+                                            "expectedOutput": "file and type counts available",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Solution 1 — Explain the warm state",
+                                            "language": "bash",
+                                            "code": "# Compiler scheduling is stronger evidence than a single elapsed-time measurement.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"files\":[],\"references\":[{\"path\":\"./lib\"},{\"path\":\"./app\"}]}\nFILE_1\nmkdir -p lib\ncat > lib/tsconfig.json <<'FILE_2'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"]}\nFILE_2\nmkdir -p app\ncat > app/tsconfig.json <<'FILE_3'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"],\"references\":[{\"path\":\"../lib\"}]}\nFILE_3\nmkdir -p lib/src\ncat > lib/src/calc.ts <<'FILE_4'\nexport function count(): number { return 2; }\nFILE_4\nmkdir -p app/src\ncat > app/src/main.ts <<'FILE_5'\nimport { count } from \"../../lib/dist/calc.js\";\nconst value: number = count();\nconsole.log(value + 1);\nFILE_5\ntsc -b --verbose > first.log\ntsc -b --verbose > warm.log\ntest \"$(grep -ci \" is up to date \" warm.log)\" -eq 2\necho \"two projects up to date\"",
+                                            "expectedOutput": "two projects up to date",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Trace failure and verify recovery",
+                                            "language": "bash",
+                                            "code": "# The runtime output confirms that recovery rebuilt and executed the compatible artifact.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"files\":[],\"references\":[{\"path\":\"./lib\"},{\"path\":\"./app\"}]}\nFILE_1\nmkdir -p lib\ncat > lib/tsconfig.json <<'FILE_2'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"]}\nFILE_2\nmkdir -p app\ncat > app/tsconfig.json <<'FILE_3'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"],\"references\":[{\"path\":\"../lib\"}]}\nFILE_3\nmkdir -p lib/src\ncat > lib/src/calc.ts <<'FILE_4'\nexport function count(): number { return 2; }\nFILE_4\nmkdir -p app/src\ncat > app/src/main.ts <<'FILE_5'\nimport { count } from \"../../lib/dist/calc.js\";\nconst value: number = count();\nconsole.log(value + 1);\nFILE_5\ntsc -b\nnode app/dist/main.js\nprintf 'export function count(): string { return \"two\"; }\\n' > lib/src/calc.ts\nif tsc -b --verbose > changed.log; then exit 1; fi\ngrep -q \"app/src/main.ts.*TS2322\" changed.log\necho \"consumer: TS2322\"\nprintf 'export function count(): number { return 4; }\\n' > lib/src/calc.ts\ntsc -b\nnode app/dist/main.js",
+                                            "expectedOutput": "3\nconsumer: TS2322\n5",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "An unchanged declaration does not imply unchanged runtime behavior.",
+                                        "One elapsed time is not a repeatable measurement of incremental compilation."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Observe both projects up to date when nothing changes.\n2. Change a public signature and recover after observing the dependent error.\n\nReference solutions: Examples 5 and 6, in exercise order.",
+                                        "starterCode": "# Exercise 1: Explain the warm state\n# TODO: Implement and check the requested behavior.\n\n# Exercise 2: Trace failure and verify recovery\n# TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Capture verbose output on the second invocation.",
+                                            "2. Restore a compatible declaration, then run the emitted consumer."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Project References",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/project-references.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 5.6 — Build Behavior",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-6.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Choosing Compiler Options",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/guides/choosing-compiler-options.html",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Diagnostics by question",
+                                            "description": "Use the smallest relevant compiler signal.",
+                                            "columns": ["Question", "Compiler evidence"],
+                                            "rows": [
+                                                ["Which projects are scheduled?", "Build mode with verbose logging"],
+                                                ["Why did this file join?", "Explain files"],
+                                                ["Which paths were tried?", "Trace resolution"],
+                                                [
+                                                    "How much compiler work was observed?",
+                                                    "Extended diagnostics with controlled conditions"
+                                                ]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "27.2.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Lab — distinguish configuration from invalidation",
+                                    "parentId": "27.2.1.1",
+                                    "explanation": "In this lab you will compare a production check and a test check, then trace an invalidation through a small TypeScript workspace. The production entry consumes a numeric result from a dependency. The test environment sees a controlled global fixture that does not exist in production. The production graph emits to its own output directories. The test project checks without emitting. The point of combining these cases is to practice asking two different questions, one about file membership and another about build dependencies.\n\nRun each shell recipe in a separate empty folder with Node 24 and TypeScript 6 available. Begin with the production and test project snapshots. Use showConfig when a setting seems inherited or overridden, and use explainFiles to determine why a file joins the program. Keep the two file lists explicit. A test can legitimately import production code and therefore check it as part of the test program. The reverse, production depending on a test-only type or helper, usually signals that a path points in the wrong direction or a shared abstraction belongs somewhere else.\n\nThe first fixture shows that the test-only ambient type is visible only to the test configuration. It checks a valid test probe and a deliberate attempt to use the same symbol in production. The failure expresses an environment mismatch, the same kind of mismatch that can result when a Node-only global crosses into a browser entry. The safe fix is to keep the ownership boundary visible and supply a portable dependency if production actually needs the behavior. Adding the test global to every configuration would make the wrong code appear valid.\n\nThe second fixture builds a dependency and a consumer via a root solution config. Before the first build, verify no previous declaration outputs exist. Build with verbose logging and record the order. Then rebuild without edits and see the up-to-date decisions. If a folder still rebuilds unexpectedly, inspect compiler options, source timestamps, generated inputs and the existence of its declared outputs. The builder uses the graph and observed artifact state. A repeatable fixture should avoid background generators that rewrite only timestamps.\n\nThe third fixture changes a public function result after the first successful build. Compare declarations and run build mode again. A consumer that relied on the previous result type now reports a diagnostic. Treat this as a public compatibility event and decide whether to keep the existing signature, migrate consumers, or introduce a separate operation for the new behavior. Compare with an implementation-only change that modifies a returned value while keeping its declared type. That second case may change runtime assertions, yet the consumer's static type contract can remain valid.\n\nPut the useful evidence in a short log. Include the compiler version, the command, the config path and the output that distinguishes the cause. Distinguish a diagnostic reported by an application project from a dependency project failing to emit. In build mode, some compiler versions continue building projects following upstream diagnostics unless the appropriate stop option is chosen. CI needs to respect a failing process exit status and protect downstream promotion even when some artifacts were produced. Confirm the behavior of the pinned version when build continuation matters.\n\nIf the structure is later migrated to package subpath exports, leave the semantic project reference graph intact while replacing the teaching fixture's relative output link with a runtime package entry. Run a packed consumer as in module 26. That demonstrates both the compiler's build ordering and the runtime contract of the installed package. The relative links here are deliberate to expose build artifacts without introducing workspace tooling to the invalidation exercise.\n\nUse the final chart to plan scenarios. It illustrates how many declaration boundaries change under selected edits in this two-project fixture. Read it alongside the dependency graph. An edit can affect runtime output without affecting a public declaration, and an unchanged declaration can still coexist with some build bookkeeping. Timing claims would require repeated measurements and details about cache state and hardware. For a build graph lesson, the location of the changed output and the reported reason are stronger evidence than a single timing figure.\n\nFinish with a repeatable check that distinguishes the assumptions of the two configurations and exercises one downstream type failure. Then restore a valid dependency signature and re-run the intended build command. Confirm that the rebuilt consumer runs with the expected output. Recovery matters because a project can continue to show a failure while it is reading an obsolete declaration or stale tracking file. Recorded steps let a teammate replay the clean, warm, failed and recovered states without guessing what was changed.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Compare production and test compiler universes",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > base.json <<'FILE_1'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"noEmit\":true,\"types\":[]}}\nFILE_1\ncat > tsconfig.prod.json <<'FILE_2'\n{\"extends\":\"./base.json\",\"include\":[\"src/**/*.ts\"]}\nFILE_2\ncat > tsconfig.test.json <<'FILE_3'\n{\"extends\":\"./base.json\",\"include\":[\"tests/**/*.ts\"]}\nFILE_3\nmkdir -p src\ncat > src/main.ts <<'FILE_4'\nexport const status = \"ready\";\nFILE_4\nmkdir -p tests\ncat > tests/globals.d.ts <<'FILE_5'\ndeclare const fixtureLabel: string;\nFILE_5\nmkdir -p tests\ncat > tests/probe.ts <<'FILE_6'\nimport { status } from \"../src/main.js\";\nconst combined: string = fixtureLabel + status;\nvoid combined;\nFILE_6\ntsc -p tsconfig.test.json\necho \"test check passed\"\nprintf 'console.log(fixtureLabel);\\n' >> src/main.ts\nif tsc -p tsconfig.prod.json > prod.log; then exit 1; fi\ngrep -q \"TS2304.*fixtureLabel\" prod.log\necho \"production rejects fixtureLabel\"",
+                                            "expectedOutput": "test check passed\nproduction rejects fixtureLabel",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Establish cold and warm build outcomes",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"files\":[],\"references\":[{\"path\":\"./lib\"},{\"path\":\"./app\"}]}\nFILE_1\nmkdir -p lib\ncat > lib/tsconfig.json <<'FILE_2'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"]}\nFILE_2\nmkdir -p app\ncat > app/tsconfig.json <<'FILE_3'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"],\"references\":[{\"path\":\"../lib\"}]}\nFILE_3\nmkdir -p lib/src\ncat > lib/src/calc.ts <<'FILE_4'\nexport function count(): number { return 2; }\nFILE_4\nmkdir -p app/src\ncat > app/src/main.ts <<'FILE_5'\nimport { count } from \"../../lib/dist/calc.js\";\nconst value: number = count();\nconsole.log(value + 1);\nFILE_5\ntsc -b --verbose > first.log\ntsc -b --verbose > warm.log\ntest \"$(grep -ci \" is up to date \" warm.log)\" -eq 2\necho \"two projects up to date\"",
+                                            "expectedOutput": "two projects up to date",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Follow a public signature change into the dependent",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"files\":[],\"references\":[{\"path\":\"./lib\"},{\"path\":\"./app\"}]}\nFILE_1\nmkdir -p lib\ncat > lib/tsconfig.json <<'FILE_2'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"]}\nFILE_2\nmkdir -p app\ncat > app/tsconfig.json <<'FILE_3'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"],\"references\":[{\"path\":\"../lib\"}]}\nFILE_3\nmkdir -p lib/src\ncat > lib/src/calc.ts <<'FILE_4'\nexport function count(): number { return 2; }\nFILE_4\nmkdir -p app/src\ncat > app/src/main.ts <<'FILE_5'\nimport { count } from \"../../lib/dist/calc.js\";\nconst value: number = count();\nconsole.log(value + 1);\nFILE_5\ntsc -b\nnode app/dist/main.js\nprintf 'export function count(): string { return \"two\"; }\\n' > lib/src/calc.ts\nif tsc -b --verbose > changed.log; then exit 1; fi\ngrep -q \"app/src/main.ts.*TS2322\" changed.log\necho \"consumer: TS2322\"",
+                                            "expectedOutput": "3\nconsumer: TS2322",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Confirm project-specific metadata is emitted",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"files\":[],\"references\":[{\"path\":\"./lib\"},{\"path\":\"./app\"}]}\nFILE_1\nmkdir -p lib\ncat > lib/tsconfig.json <<'FILE_2'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"]}\nFILE_2\nmkdir -p app\ncat > app/tsconfig.json <<'FILE_3'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"],\"references\":[{\"path\":\"../lib\"}]}\nFILE_3\nmkdir -p lib/src\ncat > lib/src/calc.ts <<'FILE_4'\nexport function count(): number { return 2; }\nFILE_4\nmkdir -p app/src\ncat > app/src/main.ts <<'FILE_5'\nimport { count } from \"../../lib/dist/calc.js\";\nconst value: number = count();\nconsole.log(value + 1);\nFILE_5\ntsc -b\ntest -f lib/tsconfig.tsbuildinfo && test -f app/tsconfig.tsbuildinfo\necho \"separate metadata files\"",
+                                            "expectedOutput": "separate metadata files",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Rebuild the repaired graph and rerun the consumer",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"files\":[],\"references\":[{\"path\":\"./lib\"},{\"path\":\"./app\"}]}\nFILE_1\nmkdir -p lib\ncat > lib/tsconfig.json <<'FILE_2'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"]}\nFILE_2\nmkdir -p app\ncat > app/tsconfig.json <<'FILE_3'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"],\"references\":[{\"path\":\"../lib\"}]}\nFILE_3\nmkdir -p lib/src\ncat > lib/src/calc.ts <<'FILE_4'\nexport function count(): number { return 2; }\nFILE_4\nmkdir -p app/src\ncat > app/src/main.ts <<'FILE_5'\nimport { count } from \"../../lib/dist/calc.js\";\nconst value: number = count();\nconsole.log(value + 1);\nFILE_5\ntsc -b\nnode app/dist/main.js\nprintf 'export function count(): string { return \"two\"; }\\n' > lib/src/calc.ts\nif tsc -b --verbose > changed.log; then exit 1; fi\ngrep -q \"app/src/main.ts.*TS2322\" changed.log\necho \"consumer: TS2322\"\nprintf 'export function count(): number { return 4; }\\n' > lib/src/calc.ts\ntsc -b\nnode app/dist/main.js",
+                                            "expectedOutput": "3\nconsumer: TS2322\n5",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 1 — Verify the separate program assumptions",
+                                            "language": "bash",
+                                            "code": "# The same compiler should reach different conclusions when the environments intentionally differ.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > base.json <<'FILE_1'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"noEmit\":true,\"types\":[]}}\nFILE_1\ncat > tsconfig.prod.json <<'FILE_2'\n{\"extends\":\"./base.json\",\"include\":[\"src/**/*.ts\"]}\nFILE_2\ncat > tsconfig.test.json <<'FILE_3'\n{\"extends\":\"./base.json\",\"include\":[\"tests/**/*.ts\"]}\nFILE_3\nmkdir -p src\ncat > src/main.ts <<'FILE_4'\nexport const status = \"ready\";\nFILE_4\nmkdir -p tests\ncat > tests/globals.d.ts <<'FILE_5'\ndeclare const fixtureLabel: string;\nFILE_5\nmkdir -p tests\ncat > tests/probe.ts <<'FILE_6'\nimport { status } from \"../src/main.js\";\nconst combined: string = fixtureLabel + status;\nvoid combined;\nFILE_6\ntsc -p tsconfig.test.json\necho \"test check passed\"\nprintf 'console.log(fixtureLabel);\\n' >> src/main.ts\nif tsc -p tsconfig.prod.json > prod.log; then exit 1; fi\ngrep -q \"TS2304.*fixtureLabel\" prod.log\necho \"production rejects fixtureLabel\"",
+                                            "expectedOutput": "test check passed\nproduction rejects fixtureLabel",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Record clean, failed and recovered results",
+                                            "language": "bash",
+                                            "code": "# Pinned commands and outputs make recovery independently reproducible.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"files\":[],\"references\":[{\"path\":\"./lib\"},{\"path\":\"./app\"}]}\nFILE_1\nmkdir -p lib\ncat > lib/tsconfig.json <<'FILE_2'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"]}\nFILE_2\nmkdir -p app\ncat > app/tsconfig.json <<'FILE_3'\n{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"NodeNext\",\"composite\":true,\"rootDir\":\"src\",\"outDir\":\"dist\"},\"include\":[\"src/**/*.ts\"],\"references\":[{\"path\":\"../lib\"}]}\nFILE_3\nmkdir -p lib/src\ncat > lib/src/calc.ts <<'FILE_4'\nexport function count(): number { return 2; }\nFILE_4\nmkdir -p app/src\ncat > app/src/main.ts <<'FILE_5'\nimport { count } from \"../../lib/dist/calc.js\";\nconst value: number = count();\nconsole.log(value + 1);\nFILE_5\ntsc -b\nnode app/dist/main.js\nprintf 'export function count(): string { return \"two\"; }\\n' > lib/src/calc.ts\nif tsc -b --verbose > changed.log; then exit 1; fi\ngrep -q \"app/src/main.ts.*TS2322\" changed.log\necho \"consumer: TS2322\"\nprintf 'export function count(): number { return 4; }\\n' > lib/src/calc.ts\ntsc -b\nnode app/dist/main.js",
+                                            "expectedOutput": "3\nconsumer: TS2322\n5",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A test runner can execute transformed files without checking test-only types.",
+                                        "Build bookkeeping may run even when the public declaration remains stable."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Protect the production program from a test global while keeping a test fixture valid.\n2. Document a successful build, an incompatible dependency change and the final recovered runtime behavior.\n\nReference solutions: Examples 6 and 7, in exercise order.",
+                                        "starterCode": "# Exercise 1: Verify the separate program assumptions\n# TODO: Implement and check the requested behavior.\n\n# Exercise 2: Record clean, failed and recovered results\n# TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Inspect the intended config and assert the identifier diagnostic.",
+                                            "2. Check the dependent error and run fresh output after repair."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Project References",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/project-references.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 5.6 — Build Behavior",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-6.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Choosing Compiler Options",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/guides/choosing-compiler-options.html",
+                                            "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "chart",
+                                            "chart": "bar",
+                                            "title": "Illustrative declaration changes across edits",
+                                            "description": "Two-project fixture scenarios. Values count changed public declaration boundaries, not build duration.",
+                                            "dataKind": "illustrative",
+                                            "categories": [
+                                                "No edit",
+                                                "Implementation-only edit",
+                                                "Public dependency signature edit"
+                                            ],
+                                            "series": [
+                                                {
+                                                    "name": "Fixture count",
+                                                    "values": [0, 0, 1]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
