@@ -15,6 +15,15 @@ Repository `NYConfidential/avjn-tutorials-repo`, integration branch `dev`. React
 
 The planned phase word allocations are estimates. The final ranges in the baseline and curriculum are the acceptance thresholds. Use the ID classification ledger to review incremental counts and keep changes in instructional scope.
 
+## TypeScript implementation progress
+
+| Increment | Curriculum IDs | Instructional words | Ledger and validation |
+| --- | --- | ---: | --- |
+| T02A | 17–20 | 18,580 | [Completion report](T02A-Completion-Report.md) |
+| T02B | 21–24 | 20,530 | [Completion report](T02B-Completion-Report.md) |
+
+The two increments total 39,110 instructional words against the 78,000-word target. Modules 25–32 and the remaining T02 cross-track work are tracked in the original scope above.
+
 ## Validation for each assignment
 
 1. Pin the current `origin/dev` and diff against it. Scope changes to `react-v2/` JSON or allowed visual types, the authorized registry change when needed and phase documentation. Recheck the V1 tree and all prior stable identifiers; preserve the order of existing code examples.
