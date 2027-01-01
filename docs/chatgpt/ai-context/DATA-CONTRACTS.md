@@ -6,7 +6,7 @@ Source baseline: see [INDEX.md](INDEX.md). Primary references are frontend `src/
 
 `src/app/tutorials.json` registers tutorials; `public/content/<id>/curriculum.json` defines version, title and ordered module/lesson/topic outlines. Modules link to contentFile, quizFile and interviewFile, and may specify topicPractice, outlineOnly and checked. A module's lesson file is a tree: module → lesson → topic → section → subsection. Stable dotted IDs and parentId connect nodes. Branches have children, optional introduction and lesson goal; the module root parentId is null. Subsections have explanation, codeExamples, pitfalls, exercise, quiz, sources, and optional basic/declarations. Preserve IDs, source references and existing knowledge.
 
-React TypeScript V2 places the independent TypeScript chapters after the React modules in its static curriculum. Modules 17–28 use the same lesson, quiz and interview files, with topic IDs linking practice to the curriculum. Each technical subsection uses one numbered exercise set with separately titled reference solutions in the existing example jumps. T02C includes TypeScript snippets and Bash recipes for multi-file fixtures using the existing code renderer. The [T02C completion report](../../react-v2/T02C-Completion-Report.md) records the classification ledger, local fixture verification and per-module remote checkpoints. These conventions were reviewed against the tutorial source at `41a0dd78555a61fdbdcb3ca95a083f7128fbc6b1` and the T02C content.
+React TypeScript V2 places all 16 independent TypeScript chapters after the React modules in the static curriculum. Modules 17–32 use the shared lesson, quiz and interview files, with topic IDs linking practice to the curriculum. Each technical subsection uses a numbered exercise set with separately titled reference solutions in the existing example jumps. T02D uses TypeScript, JavaScript and Bash examples in the existing renderer, plus shared table, Mermaid diagram and chart data structures. The [T02C report](../../react-v2/T02C-Completion-Report.md) and [T02D report](../../react-v2/T02D-Completion-Report.md) record classification, fixture verification and remote checkpoints. The examples and assessment conventions were checked against the feature branch content through `6e675efae8b1584e961037700ff38513204dda88`.
 
 ## Assessments
 
@@ -30,7 +30,7 @@ Frontend `src/app/data/types.ts` defines ListedTutorial with optional contentHas
 
 ## Authoring boundaries
 
-Educational content changes may include JSON and relative SVG/PNG/WebP assets within the authorized tutorial directory. For React V2, keep instructional examples and separately titled exercise solutions distinct in counts; use numbered tasks within the existing exercise field, without introducing schema fields. Preserve stable IDs and validate references before integration. The T02C review covers the authoring conventions above. The registry flag and activation condition were rechecked at `41a0dd78555a61fdbdcb3ca95a083f7128fbc6b1`.
+Educational content changes may include JSON and relative SVG/PNG/WebP assets within the authorized tutorial directory. For React V2, keep instructional examples and separately titled exercise solutions distinct in counts; use numbered tasks within the existing exercise field, without introducing schema fields. Preserve stable IDs and validate references before integration. The T02D review covers the authoring conventions above. The registry flag and activation condition were rechecked at `41a0dd78555a61fdbdcb3ca95a083f7128fbc6b1`.
 
 ## Validation
 
