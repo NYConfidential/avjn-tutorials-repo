@@ -22,6 +22,8 @@ Existing authoritative guidance: [root CLAUDE.md](../../../CLAUDE.md), [app rule
 4. Do not store credentials, private runtime data, or full copies of code. Do not trigger a deployment solely to refresh knowledge unless authorized.
 5. Do not assume feature-branch content is present on dev. Check refs separately.
 
+Targeted documentation synchronization at `41a0dd78555a61fdbdcb3ca95a083f7128fbc6b1`: reviewed tutorial registry/interface, example activation condition and workflow filters; updated corresponding manual notes. Other flagged inputs still require semantic review. The shared manual review baseline and generated sections remain unchanged.
+
 For the full project instructions, see [PROJECT-INSTRUCTIONS.md](PROJECT-INSTRUCTIONS.md). Reference this directory on dev; no separate ChatGPT upload is required if the GitHub connection can read it.
 
 <!-- BEGIN GENERATED AI CONTEXT -->
