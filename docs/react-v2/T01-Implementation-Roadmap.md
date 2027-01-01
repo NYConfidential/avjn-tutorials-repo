@@ -32,7 +32,7 @@ T02D has added modules 29–32 with 19,148 instructional words, completing the 1
 | Increment | Scope | Net React instructional words | Status |
 | --- | --- | ---: | --- |
 | T02SR | TypeScript reader module labels based on curriculum order | 0 | Verified on the T03A feature branch |
-| T03A | React M01 toolchain, setup and first-view lesson | 4,854 | Partial. See the [checkpoint report](T03A-Completion-Report.md). |
+| T03A | React M01 toolchain, setup, debugging and first-view lesson | 5,236 | Partial. See the [checkpoint report](T03A-Completion-Report.md). |
 
 ## Validation for each assignment
 

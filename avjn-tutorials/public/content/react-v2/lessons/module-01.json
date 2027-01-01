@@ -1193,7 +1193,7 @@
                                     "level": "subsection",
                                     "title": "ESLint Rules for React",
                                     "parentId": "1.1.4.1",
-                                    "explanation": "A **linter** catches code that is valid JavaScript and well typed but probably wrong. ESLint reads **eslint.config.js**, the \"flat\" format:\n\n- It is an array of objects applied in order, each with the files it covers.\n- So later entries override earlier ones.\n- The older .eslintrc format is gone in ESLint 10.\n\nFor React the important plugin is **eslint-plugin-react-hooks**.\n\n- **rules-of-hooks** requires Hooks at the top level of a component or custom Hook, because React matches state to Hooks by call order.\n- **exhaustive-deps** compares the dependency list of an effect or memo with the values it reads.\n\nVersion 7's recommended set also includes diagnostics from the **React Compiler**, such as purity, refs, immutability, set-state-in-render, set-state-in-effect and static-components.\n\n- They apply whether or not you use the compiler.\n- Where the compiler can't prove a component safe, it skips optimizing it, so these findings also tell you what you would lose.\n\nTreat an exhaustive-deps warning as a **design signal**. Adding the missing value may make an effect run too often. The fix is usually one of these:\n\n- Move the logic into an event handler.\n- Move an object inside the effect.\n- In React 19.2 and later, wrap non-reactive logic in **useEffectEvent**.\n\nDisabling the line keeps a **stale closure** that reads an old value forever.\n\n**Type-aware rules** are a second decision.\n\n- typescript-eslint's recommendedTypeChecked configuration can find unawaited promises with no-floating-promises, and unsafe any use, which the compiler allows.\n- It needs type information, so linting takes about as long as type checking.\n- Many teams run fast syntax rules on save and typed rules in CI.\n\nFaster linters such as **Oxlint** and **Biome** cover many of these rules. Check that the ones your team relies on exist before switching. Introduce new rules to old code with warnings, or with ESLint's **bulk suppressions** file, so new violations fail while old ones are paid down.",
+                                    "explanation": "A **linter** catches code that is valid JavaScript and well typed but probably wrong. ESLint reads **eslint.config.js**, the \"flat\" format:\n\n- It is an array of objects applied in order, each with the files it covers.\n- So later entries override earlier ones.\n- The older .eslintrc format is gone in ESLint 10.\n\nFor React the important plugin is **eslint-plugin-react-hooks**.\n\n- **rules-of-hooks** requires Hooks at the top level of a component or custom Hook, because React matches state to Hooks by call order.\n- **exhaustive-deps** compares the dependency list of an effect or memo with the values it reads.\n\nVersion 7's recommended set also includes diagnostics from the **React Compiler**, such as purity, refs, immutability, set-state-in-render, set-state-in-effect and static-components.\n\n- They apply whether or not you use the compiler.\n- Where the compiler can't prove a component safe, it skips optimizing it, so these findings also tell you what you would lose.\n\nTreat an exhaustive-deps warning as a **design signal**. Adding the missing value may make an effect run too often. The fix is usually one of these:\n\n- Move the logic into an event handler.\n- Move an object inside the effect.\n- In React 19.2 and later, wrap non-reactive logic in **useEffectEvent**.\n\nDisabling the line keeps a **stale closure** that reads an old value forever.\n\n**Type-aware rules** are a second decision.\n\n- typescript-eslint's recommendedTypeChecked configuration can find unawaited promises with no-floating-promises, and unsafe any use, which the compiler allows.\n- It needs type information, so linting takes about as long as type checking.\n- Many teams run fast syntax rules on save and typed rules in CI.\n\nFaster linters such as **Oxlint** and **Biome** cover many of these rules. Check that the ones your team relies on exist before switching. Introduce new rules to old code with warnings, or with ESLint's **bulk suppressions** file, so new violations fail while old ones are paid down.\n\n**Use lint to find the invariant that changed.** If a Hooks rule points to a call under an early return, write out the call order for both prop values. React associates ordinary Hook state with the order of calls made by a component. Moving a Hook before the return is appropriate when its state should survive a visibility change. Extracting a child is appropriate when the hidden branch should unmount and discard the child's state. Choose the behavior deliberately and test the transition in both directions.\n\nSeparate rules about React behavior from formatting rules. A formatted file can still violate the Hooks call-order rule. TypeScript may accept it because both branches are valid TypeScript. Run the project lint command and preserve the exact diagnostic with the reproduction. Exercise the changed render path afterward to verify state ownership, especially if the fix moved a Hook to a new component.",
                                     "declarations": [
                                         {
                                             "type": "useEffectEvent",
@@ -1207,6 +1207,26 @@
                                             "title": "eslint.config.js",
                                             "language": "ts",
                                             "code": "import js from \"@eslint/js\";\nimport reactHooks from \"eslint-plugin-react-hooks\";\nimport reactRefresh from \"eslint-plugin-react-refresh\";\nimport { defineConfig, globalIgnores } from \"eslint/config\";\nimport globals from \"globals\";\nimport tseslint from \"typescript-eslint\";\n\nexport default defineConfig([\n    globalIgnores([\"dist\"]),\n    {\n        files: [\"**/*.{ts,tsx}\"],\n        extends: [\n            js.configs.recommended,\n            tseslint.configs.recommended,\n            reactHooks.configs.flat.recommended,\n            reactRefresh.configs.vite,\n        ],\n        languageOptions: { globals: globals.browser },\n    },\n]);"
+                                        },
+                                        {
+                                            "title": "Keep state on the component that stays mounted",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nexport function Details({ open }: { open: boolean }) {\n    const [count, setCount] = useState(0);\n    if (!open) return null;\n    return <button onClick={() => setCount(n => n + 1)}>Count {count}</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Mount a stateful detail only when needed",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nfunction DetailCounter() {\n    const [count, setCount] = useState(0);\n    return <button onClick={() => setCount(n => n + 1)}>Detail {count}</button>;\n}\n\nexport function Details({ open }: { open: boolean }) {\n    return open ? <DetailCounter /> : null;\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Call useState before the conditional",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nexport function Details({ show }: { show: boolean }) {\n    const [count] = useState(0);\n    if (!show) return null;\n    return <p>{count}</p>;\n}"
+                                        },
+                                        {
+                                            "title": "Solution 2 — Keep filter state in a stable parent",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nexport function Filter() {\n    const [shown, setShown] = useState(true);\n    const [text, setText] = useState(\"\");\n    return (\n        <>\n            <button onClick={() => setShown(value => !value)}>Toggle filter</button>\n            {shown && <input aria-label=\"Filter\" value={text} onChange={event => {\n                setText(event.currentTarget.value);\n            }} />}\n        </>\n    );\n}\n\n// Type a value, then hide and reopen the input. The Filter component survives,\n// so the value survives. Unmounting Filter itself resets its local state."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1215,7 +1235,7 @@
                                         "Assuming typed rules such as no-floating-promises run with the plain recommended configuration. They do not."
                                     ],
                                     "exercise": {
-                                        "prompt": "This component breaks a rule of Hooks. Fix it.",
+                                        "prompt": "1. This component breaks a rule of Hooks. Fix it.\n2. Make a filter panel preserve its text while hidden. Compare that with an implementation that removes the panel component from the parent tree.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "import { useState } from \"react\";\n\nfunction Details({ show }: { show: boolean }) {\n    if (show) {\n        const [count] = useState(0);\n        return <p>{count}</p>;\n    }\n    return null;\n}",
                                         "hints": ["Call the Hook before the condition."]
                                     },
@@ -1246,6 +1266,18 @@
                                             "url": "https://react.dev/reference/react/useEffectEvent",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Match the Hooks repair to state ownership",
+                                            "description": "Both repairs preserve a consistent call order within each mounted component.",
+                                            "columns": ["Desired behavior", "Hook location", "Hidden state"],
+                                            "rows": [
+                                                ["Restore when shown", "Mounted owner before return", "Retained"],
+                                                ["Start empty when shown", "Child removed when hidden", "Discarded"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -1253,7 +1285,7 @@
                                     "level": "subsection",
                                     "title": "Formatting with Prettier",
                                     "parentId": "1.1.4.1",
-                                    "explanation": "**Prettier** parses a file and prints it again from the syntax tree, so layout stops depending on who wrote the code.\n\n- Reviews discuss behaviour rather than commas.\n- Diffs contain only real changes.\n- There is little to configure or argue about.\n\nIt is deliberately **opinionated**.\n\n- **printWidth** is a target the printer aims for, not a hard limit, and long strings are not split.\n- Where the input matters, such as a blank line or an object you wrote across several lines, it keeps some of your choice.\n- A // prettier-ignore comment protects the rare table that must stay aligned.\n\n**Let each tool do one job.** The linter finds likely bugs and the formatter owns layout. Style rules that disagree with Prettier make the two undo each other, and **eslint-config-prettier** switches those rules off. Running Prettier as an ESLint rule is possible but slower and noisier, and its documentation advises against it.\n\nSet it up like this:\n\n- **Pin the exact version** with --save-exact. Formatting can change in a patch release, and two versions in one team cause endless reformatting.\n- Commit a **.prettierrc** file even if it is nearly empty, so editors know the project uses Prettier.\n- Add **.prettierignore** for generated files.\n- .editorconfig settings such as indentation are read as well.\n\nEnforce it in three places:\n\n1. Format on save in the editor.\n2. A pre-commit hook on staged files, for fast feedback.\n3. **prettier --check** in CI as the actual gate, since hooks can be skipped.\n\nWhen adopting it in an existing repository:\n\n- Reformat everything in one commit that contains nothing else.\n- List that commit in **.git-blame-ignore-revs**, so git blame keeps pointing at the authors of the logic.\n- Merge open branches first, or each of them will conflict.",
+                                    "explanation": "**Prettier** parses a file and prints it again from the syntax tree, so layout stops depending on who wrote the code.\n\n- Reviews discuss behaviour rather than commas.\n- Diffs contain only real changes.\n- There is little to configure or argue about.\n\nIt is deliberately **opinionated**.\n\n- **printWidth** is a target the printer aims for, not a hard limit, and long strings are not split.\n- Where the input matters, such as a blank line or an object you wrote across several lines, it keeps some of your choice.\n- A // prettier-ignore comment protects the rare table that must stay aligned.\n\n**Let each tool do one job.** The linter finds likely bugs and the formatter owns layout. Style rules that disagree with Prettier make the two undo each other, and **eslint-config-prettier** switches those rules off. Running Prettier as an ESLint rule is possible but slower and noisier, and its documentation advises against it.\n\nSet it up like this:\n\n- **Pin the exact version** with --save-exact. Formatting can change in a patch release, and two versions in one team cause endless reformatting.\n- Commit a **.prettierrc** file even if it is nearly empty, so editors know the project uses Prettier.\n- Add **.prettierignore** for generated files.\n- .editorconfig settings such as indentation are read as well.\n\nEnforce it in three places:\n\n1. Format on save in the editor.\n2. A pre-commit hook on staged files, for fast feedback.\n3. **prettier --check** in CI as the actual gate, since hooks can be skipped.\n\nWhen adopting it in an existing repository:\n\n- Reformat everything in one commit that contains nothing else.\n- List that commit in **.git-blame-ignore-revs**, so git blame keeps pointing at the authors of the logic.\n- Merge open branches first, or each of them will conflict.\n\n**Format the same inputs in the editor and CI.** Use the formatter version installed with the project rather than a globally installed copy. Run the check on one file after changing it to verify how the config affects TSX indentation, prop wrapping and import punctuation. Apply formatting from the App's actual repository context so the command finds its configuration and ignore file. If a check differs from the editor output, compare the selected formatter version and configuration path before adjusting rules.\n\nFormatting a changed file can expose unrelated drift in neighboring code. Keep formatter-only churn small and separate from a behavioral change when practical, so a reviewer can find the actual component changes. A read-only check is useful in CI because it identifies files that would change while preserving the checkout for diagnostics. A write command is useful when you are ready to review the resulting diff.",
                                     "codeExamples": [
                                         {
                                             "title": "Install and run",
@@ -1264,6 +1296,21 @@
                                             "title": ".prettierrc.json",
                                             "language": "json",
                                             "code": "{\n    \"printWidth\": 100,\n    \"singleQuote\": true,\n    \"trailingComma\": \"all\"\n}"
+                                        },
+                                        {
+                                            "title": "Check one TSX file with the project formatter",
+                                            "language": "bash",
+                                            "code": "npm exec -- prettier --check src/App.tsx"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Add separate write and check scripts",
+                                            "language": "bash",
+                                            "code": "npm pkg set 'scripts.format=prettier --write .' 'scripts.format:check=prettier --check .'\nnpm run format:check"
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify before and after formatting a file",
+                                            "language": "bash",
+                                            "code": "npm exec -- prettier --check src/App.tsx\n# If the check fails and the changes are intended:\nnpm exec -- prettier --write src/App.tsx\ngit diff -- src/App.tsx\nnpm exec -- prettier --check src/App.tsx"
                                         }
                                     ],
                                     "pitfalls": [
@@ -1272,7 +1319,7 @@
                                         "Mixing a repository-wide reformat into a feature change, which hides the real edits from reviewers."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add format and format:check scripts to package.json.",
+                                        "prompt": "1. Add format and format:check scripts to package.json.\n2. Run a read-only check on one file, then format it and inspect the diff. Identify which command would be appropriate in CI.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "",
                                         "hints": ["One uses --write, the other --check."]
                                     },
@@ -1293,6 +1340,18 @@
                                             "url": "https://prettier.io/docs/options",
                                             "license": "MIT"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Read-only and write modes",
+                                            "description": "Use the read-only check for verification and review the diff after a write.",
+                                            "columns": ["Command", "Updates files", "Common use"],
+                                            "rows": [
+                                                ["prettier --check", "No", "CI and preflight"],
+                                                ["prettier --write", "Yes", "Apply formatting to an intentional scope"]
+                                            ]
+                                        }
                                     ]
                                 }
                             ]
@@ -1309,12 +1368,34 @@
                                     "basic": true,
                                     "title": "Reading TypeScript Errors",
                                     "parentId": "1.1.4.2",
-                                    "explanation": "A **TypeScript error** gives the file and position, a code such as TS2741 and a message. Fix the first error first, because later ones are often its consequences.\n\nA long message is a path from the outside in:\n\n- The first line says what did not fit.\n- Each indented line goes one level deeper.\n- The last line usually names the real problem.\n\nIn the editor, **hover** a value to see the type TypeScript has for it.",
+                                    "explanation": "A **TypeScript error** gives the file and position, a code such as TS2741 and a message. Fix the first error first, because later ones are often its consequences.\n\nA long message is a path from the outside in:\n\n- The first line says what did not fit.\n- Each indented line goes one level deeper.\n- The last line usually names the real problem.\n\nIn the editor, **hover** a value to see the type TypeScript has for it.\n\n**Locate the smallest contract that fails.** Start at the TypeScript source location and find the expected type on the receiving side. Walk a nested diagnostic from the object assignment to the specific property path. Compare the actual value at that path with its expected union or primitive type. Once the mismatch is clear, decide whether the real source value is wrong or whether an adapter is missing. Expanding a prop type to accept an unvalidated string can move the failure into display logic or create an impossible state.\n\nFor TypeScript-first React, split a large JSX prop object into a named value briefly when a compiler diagnostic is hard to read. Check it against the public prop type using a typed annotation or satisfies. This isolates the failure from JSX component overloads. After repairing the input, rerun the project command and keep a negative fixture when preserving the contract deserves a regression check.",
                                     "codeExamples": [
                                         {
                                             "title": "A missing prop",
                                             "language": "tsx",
                                             "code": "type ButtonProps = { label: string; disabled: boolean };\n\nfunction Button({ label, disabled }: ButtonProps) {\n    return <button disabled={disabled}>{label}</button>;\n}\n\nexport function Toolbar() {\n    // TS2741: Property 'disabled' is missing\n    // in type '{ label: string; }' but is\n    // required in type 'ButtonProps'.\n    // @ts-expect-error\n    return <Button label=\"Save\" />;\n}"
+                                        },
+                                        {
+                                            "title": "Check a nested prop object at its source",
+                                            "language": "tsx",
+                                            "code": "type Preferences = { theme: { dark: boolean } };\n\nconst preferences = { theme: { dark: true } } satisfies Preferences;\n\nexport function ThemeBadge() {\n    return <output>{preferences.theme.dark ? \"Dark\" : \"Light\"}</output>;\n}"
+                                        },
+                                        {
+                                            "title": "Adapt a stored preference to the typed view",
+                                            "language": "tsx",
+                                            "code": "type Mode = \"light\" | \"dark\";\n\nfunction parseMode(raw: unknown): Mode | null {\n    return raw === \"light\" || raw === \"dark\" ? raw : null;\n}\n\nexport function ThemeStatus({ saved }: { saved: unknown }) {\n    return <p>{parseMode(saved) ?? \"Unknown theme\"}</p>;\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Identify and repair the nested property",
+                                            "language": "typescript",
+                                            "code": "type Settings = { theme: { dark: boolean } };\n\n// The failing source supplies \"yes\", but Settings[\"theme\"][\"dark\"] is boolean.\nconst settings: Settings = { theme: { dark: true } };\nconsole.log(settings.theme.dark);",
+                                            "expectedOutput": "true",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Solution 2 — Keep the prop contract numeric",
+                                            "language": "tsx",
+                                            "code": "function Count({ value }: { value: number }) {\n    return <output>{value}</output>;\n}\n\n// @ts-expect-error This fixture supplies a string where the prop needs a number.\nconst diagnosticFixture = () => <Count value=\"3\" />;\nvoid diagnosticFixture;\n\nexport function FromText({ text }: { text: string }) {\n    const value = text.trim() === \"\" ? NaN : Number(text);\n    return Number.isSafeInteger(value) && value >= 0\n        ? <Count value={value} />\n        : <output>Invalid count</output>;\n}"
                                         }
                                     ],
                                     "pitfalls": [
@@ -1322,7 +1403,7 @@
                                         "Adding as any to make the message disappear."
                                     ],
                                     "exercise": {
-                                        "prompt": "Run tsc on this code and explain the last line of the message.",
+                                        "prompt": "1. Run tsc on this code and explain the last line of the message.\n2. Create a negative type fixture for a string sent to a numeric count prop. Repair the call using a validated value.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "type Settings = { theme: { dark: boolean } };\n\nconst settings: Settings = { theme: { dark: \"yes\" } };",
                                         "hints": ["The error points at the dark property."]
                                     },
@@ -1338,6 +1419,19 @@
                                             "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "From diagnostic to the boundary",
+                                            "description": "Trace the expected type to the deepest path shown in the diagnostic.",
+                                            "columns": ["Diagnostic area", "Inspect", "Example action"],
+                                            "rows": [
+                                                ["Object shape", "Prop contract", "Name the input value"],
+                                                ["Nested field", "Expected field type", "Compare theme.dark"],
+                                                ["External data", "Runtime decoder", "Reject malformed string"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -1345,12 +1439,32 @@
                                     "level": "subsection",
                                     "title": "Inspecting with React DevTools",
                                     "parentId": "1.1.4.2",
-                                    "explanation": "**React Developer Tools** shows what the browser's Elements tab can't: the component tree.\n\nIn the **Components tab** you can:\n\n- select a component and read or edit its props, state and Hooks\n- find which component rendered it\n- jump to its source and filter out wrappers\n\nThe selected component is available in the console as $r. Editing state there is a quick way to reach an error or empty view that is hard to produce by clicking.\n\nThe **Profiler tab** records commits. For each one it shows which components rendered, how long they took and, with the setting turned on, why: a state change, changed props, a Hook or the parent rendering.\n\n1. Start from the interaction that feels slow.\n2. Find the commit that is expensive, then the subtree that did not need to render.\n3. Fix the cause by moving state down, passing elements as children or memoizing.\n4. Measure again.\n\nA component that renders often but cheaply is seldom the problem. With the React Compiler, the tree marks components it memoized.\n\nSince React 19.2, the browser's own **Performance panel** also shows React tracks. They put rendering and effects on the same timeline as network requests, script and layout. That answers a question the Profiler can't: whether React is the slow part at all.\n\n**Numbers from a development build mislead**, because it does extra checks, and StrictMode calls components twice.\n\n- Measure a production build.\n- A normal production build has profiling turned off. Alias react-dom/client to **react-dom/profiling** when you need component timings.\n- For monitoring in code, the **Profiler component** reports the actual and base duration of a subtree.\n\nNames come from your functions. Anonymous default exports and minification make the tree hard to read, so name components, and set **displayName** for those generated by a factory.",
+                                    "explanation": "**React Developer Tools** shows what the browser's Elements tab can't: the component tree.\n\nIn the **Components tab** you can:\n\n- select a component and read or edit its props, state and Hooks\n- find which component rendered it\n- jump to its source and filter out wrappers\n\nThe selected component is available in the console as $r. Editing state there is a quick way to reach an error or empty view that is hard to produce by clicking.\n\nThe **Profiler tab** records commits. For each one it shows which components rendered, how long they took and, with the setting turned on, why: a state change, changed props, a Hook or the parent rendering.\n\n1. Start from the interaction that feels slow.\n2. Find the commit that is expensive, then the subtree that did not need to render.\n3. Fix the cause by moving state down, passing elements as children or memoizing.\n4. Measure again.\n\nA component that renders often but cheaply is seldom the problem. With the React Compiler, the tree marks components it memoized.\n\nSince React 19.2, the browser's own **Performance panel** also shows React tracks. They put rendering and effects on the same timeline as network requests, script and layout. That answers a question the Profiler can't: whether React is the slow part at all.\n\n**Numbers from a development build mislead**, because it does extra checks, and StrictMode calls components twice.\n\n- Measure a production build.\n- A normal production build has profiling turned off. Alias react-dom/client to **react-dom/profiling** when you need component timings.\n- For monitoring in code, the **Profiler component** reports the actual and base duration of a subtree.\n\nNames come from your functions. Anonymous default exports and minification make the tree hard to read, so name components, and set **displayName** for those generated by a factory.\n\n**Move from the DOM symptom to the owning React component.** Use the component picker to select the input, then find the component supplying its value prop. Inspect the current state in that owner. A temporary edit can establish that the display responds to a state snapshot, but it does not establish that a real event updates the snapshot. Reproduce with the editor state reset and follow the actual event handler to its setter or parent callback.\n\nA controlled field can show a changed DOM value briefly when a user types and then revert when React reapplies its current value. Check the state both before and after the interaction. If the value is owned by a parent, inspect which callback the child receives and whether the parent reads the intended field. A profiler sample can help when the result is correct but the whole page repeatedly renders. Identify the owner and input path before treating a render count as a performance bug.",
                                     "codeExamples": [
                                         {
                                             "title": "Give inspected values good names",
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\n\nexport function SearchBox() {\n    const [query, setQuery] = useState(\"\");\n    return (\n        <input\n            aria-label=\"Search\"\n            value={query}\n            onChange={(e) => setQuery(e.target.value)}\n        />\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Compare state and a DOM value controlled by that state",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nexport function QueryPanel() {\n    const [query, setQuery] = useState(\"\");\n    return (\n        <>\n            <input aria-label=\"Query\" value={query} onChange={e => setQuery(e.currentTarget.value)} />\n            <output>{`Query length: ${query.length}`}</output>\n        </>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Inspect the owner above a controlled input",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nfunction Field({ value, change }: { value: string; change: (value: string) => void }) {\n    return <input aria-label=\"Filter\" value={value} onChange={e => change(e.currentTarget.value)} />;\n}\n\nexport function FilterView() {\n    const [text, setText] = useState(\"Ready\");\n    return <Field value={text} change={setText} />;\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Watch the controlled input reflect the snapshot",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nexport function SearchBox() {\n    const [query, setQuery] = useState(\"\");\n    return <input aria-label=\"Search\" value={query} onChange={e => setQuery(e.currentTarget.value)} />;\n}\n\n// In React DevTools select SearchBox and edit its state to \"react\".\n// The DOM input reflects \"react\". Clear it by typing normally and verify state."
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify both ends of the callback",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nfunction SearchField({ text, onChange }: { text: string; onChange: (value: string) => void }) {\n    return <input aria-label=\"Search\" value={text} onChange={e => onChange(e.currentTarget.value)} />;\n}\n\nexport function SearchOwner() {\n    const [text, setText] = useState(\"\");\n    return <SearchField text={text} onChange={setText} />;\n}\n\n// Type \"stock\". Check SearchOwner state and then SearchField's text prop.\n// Both should show \"stock\". A temporary state edit should reach the same prop."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1359,7 +1473,7 @@
                                         "Looking for component names in the Elements tab."
                                     ],
                                     "exercise": {
-                                        "prompt": "Open the Components tab, select SearchBox and edit its state value. What happens to the input?",
+                                        "prompt": "1. Open the Components tab, select SearchBox and edit its state value. What happens to the input?\n2. Use React DevTools to trace a controlled input value from a presentational child to its parent. Type a new value and check the parent state and child prop.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "",
                                         "hints": ["The state is listed under hooks."]
                                     },
@@ -1380,6 +1494,19 @@
                                             "url": "https://react.dev/reference/dev-tools/react-performance-tracks",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Trace a controlled input in DevTools",
+                                            "description": "Inspect each boundary while reproducing the same input event.",
+                                            "columns": ["Place", "Observe", "Expected"],
+                                            "rows": [
+                                                ["Child input", "Browser value", "Typed value after commit"],
+                                                ["Child component", "Prop supplying value", "Same typed value"],
+                                                ["Parent component", "Owned state", "Updated through callback"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -1387,7 +1514,7 @@
                                     "level": "subsection",
                                     "title": "Breakpoints and Source Maps",
                                     "parentId": "1.1.4.2",
-                                    "explanation": "The browser runs generated JavaScript. A **source map** records how positions in it correspond to your .tsx files, so the debugger shows your code, your names and your line numbers. Vite provides maps in development. A production build omits them unless build.sourcemap is set.\n\nLine **breakpoints** are only the start.\n\n- A **conditional breakpoint** stops when an expression is true, which makes the 500th item reachable.\n- A **logpoint** prints without pausing and without editing the file. That matters when pausing would change timing or close a menu.\n- **Pause on exceptions** stops where an error is thrown, including ones that are later caught.\n- **DOM breakpoints** find the code that changes or removes a node.\n- **Request breakpoints** find who calls a URL.\n\nAdd node_modules to the **ignore list** so stepping does not wander through React's internals.\n\nThe **call stack** of a render shows React's scheduler rather than the parent that passed a bad prop.\n\n- Use the Components tab to see who rendered what.\n- In an event handler or after await, async stack traces show the chain that led there.\n- A value captured in a closure is from the render that created the function. The Scope pane shows this when a stale value bug is in play.\n\n**Production maps** are a trade-off.\n\n- Without them, an error report points into minified code.\n- With build.sourcemap set to true, anyone can read your source.\n- The usual answer is **\"hidden\"**, which writes the maps without the comment that points the browser to them.\n\nWith hidden maps, upload them to your error tracking service and don't deploy them to the public host. Upload the maps from the exact build you ship, or line numbers will be wrong.\n\nA **debugger** statement left in code pauses any user who has developer tools open. Let the linter's no-debugger rule catch it.",
+                                    "explanation": "The browser runs generated JavaScript. A **source map** records how positions in it correspond to your .tsx files, so the debugger shows your code, your names and your line numbers. Vite provides maps in development. A production build omits them unless build.sourcemap is set.\n\nLine **breakpoints** are only the start.\n\n- A **conditional breakpoint** stops when an expression is true, which makes the 500th item reachable.\n- A **logpoint** prints without pausing and without editing the file. That matters when pausing would change timing or close a menu.\n- **Pause on exceptions** stops where an error is thrown, including ones that are later caught.\n- **DOM breakpoints** find the code that changes or removes a node.\n- **Request breakpoints** find who calls a URL.\n\nAdd node_modules to the **ignore list** so stepping does not wander through React's internals.\n\nThe **call stack** of a render shows React's scheduler rather than the parent that passed a bad prop.\n\n- Use the Components tab to see who rendered what.\n- In an event handler or after await, async stack traces show the chain that led there.\n- A value captured in a closure is from the render that created the function. The Scope pane shows this when a stale value bug is in play.\n\n**Production maps** are a trade-off.\n\n- Without them, an error report points into minified code.\n- With build.sourcemap set to true, anyone can read your source.\n- The usual answer is **\"hidden\"**, which writes the maps without the comment that points the browser to them.\n\nWith hidden maps, upload them to your error tracking service and don't deploy them to the public host. Upload the maps from the exact build you ship, or line numbers will be wrong.\n\nA **debugger** statement left in code pauses any user who has developer tools open. Let the linter's no-debugger rule catch it.\n\n**Pick the breakpoint that answers the question.** A breakpoint in an event handler tests whether the event reached application code. A breakpoint in the component body tests whether React invoked the component with a new state snapshot. Put the event breakpoint on an executable line in your TSX module. If it stays unbound, compare the debugger URL and the browser's loaded module path before changing logic. Source maps map transformed JavaScript back to that TSX location. They do not merge two dev origins or attach the debugger to a different tab.\n\nStep through the local calculation and then resume so React can process the scheduled update. Inspect the visible value or use a second breakpoint during rendering. Stepping over a setter inside a handler does not update the closure that is currently paused. A breakpoint in a refresh runtime can show an internal frame unrelated to the originating action. Keep a small call stack with your application file as evidence when deciding whether to debug an event, render or reload.",
                                     "codeExamples": [
                                         {
                                             "title": "Pause in an event handler",
@@ -1398,6 +1525,21 @@
                                             "title": "vite.config.ts with production source maps",
                                             "language": "ts",
                                             "code": "import react from \"@vitejs/plugin-react\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({\n    plugins: [react()],\n    build: { sourcemap: true },\n});"
+                                        },
+                                        {
+                                            "title": "Break on the event and confirm the visible calculation",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nexport function CartTotal() {\n    const [total, setTotal] = useState(0);\n\n    function add() {\n        const unitPrice = 8;\n        const next = total + unitPrice;\n        setTotal(next);\n    }\n\n    return <button onClick={add}>Total {total}</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Step through the addition",
+                                            "language": "tsx",
+                                            "code": "export function StepProbe() {\n    function handleClick() {\n        let sum = 0;\n        sum += 2;\n        sum += 3;\n        console.log(sum);\n    }\n    return <button onClick={handleClick}>Compute</button>;\n}\n\n// Break at the first addition. Step over each executable line.\n// The local sum changes from 0 to 2 to 5."
+                                        },
+                                        {
+                                            "title": "Solution 2 — Compare the handler and render snapshots",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nexport function SnapshotProbe() {\n    const [total, setTotal] = useState(0);\n    function handleClick() {\n        const nextTotal = total + 8;\n        setTotal(nextTotal);\n    }\n    return <button onClick={handleClick}>Total {total}</button>;\n}\n\n// After loading, set breakpoints at the setter and return line.\n// On click, the setter frame has total 0 and nextTotal 8.\n// Resume to the render return line and inspect total 8."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1406,7 +1548,7 @@
                                         "Uploading maps from a different build than the deployed one, which maps errors to the wrong lines."
                                     ],
                                     "exercise": {
-                                        "prompt": "Put a breakpoint inside handleClick and use step over to watch sum change.",
+                                        "prompt": "1. Put a breakpoint inside handleClick and use step over to watch sum change.\n2. Use two breakpoints to compare the old state in the event handler with the state in the next render. Start from zero and add 8.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "",
                                         "hints": ["Sources tab, then open the .tsx file.", "Click the line number."]
                                     },
@@ -1431,6 +1573,27 @@
                                             "name": "no-debugger (ESLint)",
                                             "url": "https://eslint.org/docs/latest/rules/no-debugger",
                                             "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Debug in the right frame",
+                                            "description": "Choose the breakpoint based on the value you need to observe.",
+                                            "columns": ["Breakpoint", "Question", "Expected value"],
+                                            "rows": [
+                                                [
+                                                    "Handler calculation",
+                                                    "Was the event handled?",
+                                                    "Old snapshot and computed value"
+                                                ],
+                                                ["Render return", "Was new state read?", "Next snapshot"],
+                                                [
+                                                    "Network and Sources",
+                                                    "Did the expected file load?",
+                                                    "Matching origin and TSX path"
+                                                ]
+                                            ]
                                         }
                                     ]
                                 }
