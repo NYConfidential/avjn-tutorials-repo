@@ -113,7 +113,7 @@ export function rewriteDeclarations(css: string, selector = ""): string {
  * Sets only what changed. Writing the whole of a rule's text back loses what a shorthand with a variable in it stands
  * for: the lessons' text turned to the browser's serif font that way.
  */
-export function declare(style: CSSStyleDeclaration, before: string, after: string) {
+export function applyDeclaration(style: CSSStyleDeclaration, before: string, after: string) {
     const old = before.split(";");
 
     after.split(";").forEach((declaration, index) => {
@@ -130,7 +130,7 @@ function rewriteRules(rules: CSSRuleList) {
         if (style) {
             const next = rewriteSpaces(rewriteDeclarations(style.cssText, selectorText), selectorText);
             if (next !== style.cssText) {
-                declare(style, style.cssText, next);
+                applyDeclaration(style, style.cssText, next);
             }
         }
         if (cssRules) {
