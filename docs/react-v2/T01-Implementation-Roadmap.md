@@ -27,6 +27,13 @@ The planned phase word allocations are estimates. The final ranges in the baseli
 
 T02D has added modules 29–32 with 19,148 instructional words, completing the 16-module independent TypeScript track at 78,614 words. T02S separates these modules into TypeScript Tutorial and keeps the React-only baseline at 188,423 words. T03 starts React enrichment toward 273,213 React-only words.
 
+## React implementation progress
+
+| Increment | Scope | Net React instructional words | Status |
+| --- | --- | ---: | --- |
+| T02SR | TypeScript reader module labels based on curriculum order | 0 | Verified on the T03A feature branch |
+| T03A | React M01 toolchain, setup and first-view lesson | 4,854 | Partial. See the [checkpoint report](T03A-Completion-Report.md). |
+
 ## Validation for each assignment
 
 1. Pin the current `origin/dev` and diff against it. Scope changes to the applicable tutorial’s JSON or allowed visual types, authorized registry changes and affected documentation. Recheck the V1 tree and all prior stable identifiers; preserve the order of existing code examples.

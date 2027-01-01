@@ -2650,13 +2650,37 @@
                                     "basic": true,
                                     "title": "Writing a Component Function",
                                     "parentId": "1.3.1.1",
-                                    "explanation": "A **React component** is a JavaScript function that returns something React can display, usually **JSX**. It takes one argument, an object called **props**, which holds the values the parent passed in.\n\nDeclare components at the **top level** of a file. A component defined inside another one is a new function on every render, so React throws away its state and DOM each time.",
+                                    "explanation": "A **React component** is a JavaScript function that returns something React can display, usually **JSX**. It takes one argument, an object called **props**, which holds the values the parent passed in.\n\nDeclare components at the **top level** of a file. A component defined inside another one is a new function on every render, so React throws away its state and DOM each time.\n\n**Design the input around what the UI promises.** A component that prints a monetary amount can take a numeric value and a currency code, or a preformatted string if a parent already owns presentation policy. When the component owns formatting, include locale in its props or in a documented provider contract. An application that renders on a server and in a browser should choose a locale consistently so the text agrees during hydration. Keep conversion, rounding and rate selection upstream when they belong to business behavior.\n\nAs a first test, render the same typed input twice through the server markup renderer. Then vary one prop at a time. Verify a zero amount remains visible and the formatted text is in the expected element. This isolates the view contract. For a user interaction, use a browser test as well because markup only shows the static output. Give the component a narrow test fixture so changes in routing, data loading or account policy do not invalidate its rendering test.",
                                     "codeExamples": [
                                         {
                                             "title": "Your first component",
                                             "language": "tsx",
                                             "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\ntype GreetingProps = { name: string };\n\nfunction Greeting({ name }: GreetingProps) {\n    return <h1>Hello, {name}</h1>;\n}\n\nconsole.log(renderToStaticMarkup(<Greeting name=\"Ada\" />)); // Output 1: <h1>Hello, Ada</h1>",
                                             "expectedOutput": "<h1>Hello, Ada</h1>",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Format currency from a typed presentation contract",
+                                            "language": "tsx",
+                                            "code": "type Currency = \"EUR\" | \"USD\";\ntype MoneyProps = { amount: number; currency: Currency; locale: string };\n\nexport function Money({ amount, currency, locale }: MoneyProps) {\n    const display = new Intl.NumberFormat(locale, { style: \"currency\", currency });\n    return <span>{display.format(amount)}</span>;\n}"
+                                        },
+                                        {
+                                            "title": "Label an amount the caller already formatted",
+                                            "language": "tsx",
+                                            "code": "export function AmountCell({ value, title }: { value: string; title: string }) {\n    return <span><strong>{title}</strong>{`: ${value}`}</span>;\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Render an amount and currency",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nfunction Price({ amount, currency }: { amount: number; currency: string }) {\n    return <span>{`${amount} ${currency}`}</span>;\n}\n\nconsole.log(renderToStaticMarkup(<Price amount={20} currency=\"EUR\" />));",
+                                            "expectedOutput": "<span>20 EUR</span>",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Solution 2 — Keep zero visible",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nfunction Fee({ amount }: { amount: number }) {\n    const label = amount.toLocaleString(\"en-US\", { style: \"currency\", currency: \"USD\" });\n    return <span>{`Fee: ${label}`}</span>;\n}\n\nconsole.log(renderToStaticMarkup(<Fee amount={0} />));",
+                                            "expectedOutput": "<span>Fee: $0.00</span>",
                                             "runnable": true
                                         }
                                     ],
@@ -2665,7 +2689,7 @@
                                         "Writing return on one line and the JSX on the next without parentheses; JavaScript returns undefined."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write a component Price that takes amount and currency and shows them in a span.",
+                                        "prompt": "1. Write a component Price that takes amount and currency and shows them in a span.\n2. Render a fee with the value zero and a localized currency label. Verify the amount remains visible.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "// function Price(...)",
                                         "hints": ["Describe the props with a type first."]
                                     },
@@ -2681,6 +2705,19 @@
                                             "url": "https://react.dev/learn/typescript",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Where monetary presentation belongs",
+                                            "description": "Choose the component contract from where formatting decisions are owned.",
+                                            "columns": ["Input", "What the component owns", "Fixture"],
+                                            "rows": [
+                                                ["Amount and currency", "Locale formatting", "Zero USD"],
+                                                ["Formatted string", "Placement and label", "Fee: $0.00"],
+                                                ["Request result", "Loading and error states", "Failed fee request"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -2689,13 +2726,41 @@
                                     "basic": true,
                                     "title": "Capitalized Names",
                                     "parentId": "1.3.1.1",
-                                    "explanation": "JSX decides what a tag means from its **first letter**:\n\n- A lowercase name such as <button> is a built-in HTML element.\n- A capitalized name such as <SaveButton> refers to a variable in scope, your component.\n\nSo component names must start with a capital. If you keep a component in a variable or prop, give that a capital too before using it as a tag.",
+                                    "explanation": "JSX decides what a tag means from its **first letter**:\n\n- A lowercase name such as <button> is a built-in HTML element.\n- A capitalized name such as <SaveButton> refers to a variable in scope, your component.\n\nSo component names must start with a capital. If you keep a component in a variable or prop, give that a capital too before using it as a tag.\n\n**Follow tag resolution when the displayed node is surprising.** A lowercase JSX identifier is emitted as a string tag, even if a JavaScript function with the same spelling is in scope. An imported component can be renamed at import time, so check the local binding actually used in JSX. A member-expression tag such as a component exposed on a module namespace instead resolves the value held by that member. In a test, inspect the element type to see which path was selected before asking why its output looks different.\n\nA custom element has a lowercase, hyphenated tag and belongs to the browser's custom-element registry. It can coexist with a capitalized React component that wraps it, but the two have different contracts. The React wrapper receives React props and can translate them for the host element. Use a regular function component for a reusable React view, and reserve a custom-element tag for actual integration with a registered host element.",
                                     "codeExamples": [
                                         {
                                             "title": "The first letter decides",
                                             "language": "tsx",
                                             "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nfunction Star() {\n    return <b>*</b>;\n}\n\nfunction Title({ icon: Icon }: { icon: typeof Star }) {\n    return (\n        <h2>\n            <Icon /> News\n        </h2>\n    );\n}\n\nconsole.log(renderToStaticMarkup(<Title icon={Star} />)); // Output 1: <h2><b>*</b> News</h2>",
                                             "expectedOutput": "<h2><b>*</b> News</h2>",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Bind a component to a capitalized JSX name",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nconst indicator = ({ label }: { label: string }) => <strong>{label}</strong>;\nconst Indicator = indicator;\n\nconsole.log(renderToStaticMarkup(<Indicator label=\"Online\" />));",
+                                            "expectedOutput": "<strong>Online</strong>",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Resolve a component from a member expression",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nconst Inventory = { Heading: () => <h2>Current stock</h2> };\nconsole.log(renderToStaticMarkup(<Inventory.Heading />));",
+                                            "expectedOutput": "<h2>Current stock</h2>",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Solution 1 — Rename the function and the tag",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nfunction Logo() {\n    return <span>LOGO</span>;\n}\n\nexport const header = <Logo />;\nconsole.log(renderToStaticMarkup(header));",
+                                            "expectedOutput": "<span>LOGO</span>",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Solution 2 — Inspect the element types before rendering",
+                                            "language": "tsx",
+                                            "code": "function Section() {\n    return <section>Inventory</section>;\n}\n\nconst intrinsic = <section />;\nconst component = <Section />;\nconsole.log(intrinsic.type === \"section\");\nconsole.log(component.type === Section);",
+                                            "expectedOutput": "true\ntrue",
                                             "runnable": true
                                         }
                                     ],
@@ -2704,7 +2769,7 @@
                                         "Passing a component in a lowercase prop and writing <icon />."
                                     ],
                                     "exercise": {
-                                        "prompt": "Fix this so the component renders.",
+                                        "prompt": "1. Fix this so the component renders.\n2. Compare the element types produced by a section tag and a capitalized component that returns a section.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "function logo() {\n    return <span>LOGO</span>;\n}\n\nexport const header = <logo />;",
                                         "hints": ["Rename both the function and the tag."]
                                     },
@@ -2715,6 +2780,19 @@
                                             "url": "https://react.dev/learn/your-first-component",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "How JSX resolves a tag",
+                                            "description": "The element type reveals whether the renderer receives a string or a JavaScript value.",
+                                            "columns": ["JSX", "Element type", "Example use"],
+                                            "rows": [
+                                                ["section", "String", "Built-in host element"],
+                                                ["Section", "Component binding", "Reusable view"],
+                                                ["Inventory.Heading", "Member value", "Namespaced component"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -2723,12 +2801,32 @@
                                     "basic": true,
                                     "title": "Exporting and Importing Components",
                                     "parentId": "1.3.1.1",
-                                    "explanation": "Components live in **modules**, and you connect them with **export** and **import**. A file can have:\n\n- one **default export**, imported under any name\n- any number of **named exports**, imported by their exact names in braces\n\nNamed exports are easy to rename across a project and to find. Whichever you choose, be consistent.",
+                                    "explanation": "Components live in **modules**, and you connect them with **export** and **import**. A file can have:\n\n- one **default export**, imported under any name\n- any number of **named exports**, imported by their exact names in braces\n\nNamed exports are easy to rename across a project and to find. Whichever you choose, be consistent.\n\n**Choose a public module boundary.** Named exports make an import spell the supported binding and let an IDE rename that binding across callers. A feature can expose a short public entry module, but internal components should import siblings directly. If an internal component imports its own barrel file, it can create a cycle through the barrel's re-export. Cycles can appear to work until a runtime initialization reads a binding too early. Prefer a small file that holds the shared contract when two components need the same type.\n\nSeparate value and type imports. A model type used only in a component signature gives the compiler context and has no runtime binding. The component itself must be imported as a value. A failed build caused by importing a type as a value is diagnosed at the import statement. A runtime initialization error requires a dependency trace. Confirm the imported file path, named exports and import direction before changing the component's props.",
                                     "codeExamples": [
                                         {
                                             "title": "Named and default exports",
                                             "language": "tsx",
                                             "code": "// File: src/Avatar.tsx\nexport function Avatar() {\n    return <img src=\"/favicon.svg\" alt=\"\" />;\n}\n\n// File: src/Profile.tsx\nimport { Avatar } from \"./Avatar.tsx\";\n\nexport default function Profile() {\n    return (\n        <section>\n            <Avatar />\n        </section>\n    );\n}\n\n// File: src/App.tsx\nimport Profile from \"./Profile.tsx\";\n\nexport default function App() {\n    return <Profile />;\n}"
+                                        },
+                                        {
+                                            "title": "Export a component and its input contract",
+                                            "language": "tsx",
+                                            "code": "export type NoticeProps = { heading: string };\n\nexport function Notice({ heading }: NoticeProps) {\n    return <aside aria-label={heading}>{heading}</aside>;\n}"
+                                        },
+                                        {
+                                            "title": "Import a value and a type from different modules",
+                                            "language": "tsx",
+                                            "code": "// Notice.tsx exports Notice and NoticeProps.\nimport { Notice, type NoticeProps } from \"./Notice\";\n\nconst notice: NoticeProps = { heading: \"Maintenance\" };\n\nexport function StatusPage() {\n    return <Notice {...notice} />;\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Export and import Footer",
+                                            "language": "tsx",
+                                            "code": "// Footer.tsx\nexport function Footer() {\n    return <footer>Inventory support</footer>;\n}\n\n// App.tsx\nimport { Footer } from \"./Footer\";\n\nexport function App() {\n    return <><main>Inventory</main><Footer /></>;\n}"
+                                        },
+                                        {
+                                            "title": "Solution 2 — Keep the feature import direction acyclic",
+                                            "language": "tsx",
+                                            "code": "// features/status/Status.tsx\nexport function Status() {\n    return <output>Ready</output>;\n}\n\n// features/status/index.ts\nexport { Status } from \"./Status\";\n\n// App.tsx\nimport { Status } from \"./features/status\";\n\nexport function App() {\n    return <main><Status /></main>;\n}"
                                         }
                                     ],
                                     "pitfalls": [
@@ -2736,7 +2834,7 @@
                                         "Creating import cycles between component files."
                                     ],
                                     "exercise": {
-                                        "prompt": "Move a Footer component into its own file with a named export and use it in App.",
+                                        "prompt": "1. Move a Footer component into its own file with a named export and use it in App.\n2. Expose a status component through a named feature entry. Keep the feature implementation independent of that entry.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "",
                                         "hints": ["Import it with braces."]
                                     },
@@ -2746,6 +2844,19 @@
                                             "name": "Importing and Exporting Components (React docs)",
                                             "url": "https://react.dev/learn/importing-and-exporting-components",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "A feature import boundary",
+                                            "description": "The entry is intended for callers outside the feature.",
+                                            "columns": ["File", "Imports", "Exports"],
+                                            "rows": [
+                                                ["Status.tsx", "Internal dependencies", "Status implementation"],
+                                                ["index.ts", "Status implementation", "Public Status binding"],
+                                                ["App.tsx", "Feature entry", "App view"]
+                                            ]
                                         }
                                     ]
                                 }
@@ -2763,7 +2874,7 @@
                                     "basic": true,
                                     "title": "Creating the Root",
                                     "parentId": "1.3.1.2",
-                                    "explanation": "**createRoot** takes a DOM element and gives you a **React root** that manages everything inside it. Calling root.render shows your top component there.\n\nYou normally do this once, in main.tsx. Updates after that come from state inside the app, not from calling createRoot again. The older ReactDOM.render no longer exists in React 19.",
+                                    "explanation": "**createRoot** takes a DOM element and gives you a **React root** that manages everything inside it. Calling root.render shows your top component there.\n\nYou normally do this once, in main.tsx. Updates after that come from state inside the app, not from calling createRoot again. The older ReactDOM.render no longer exists in React 19.\n\n**Give the root a lifecycle owner.** A single-page application typically creates one root at startup and hangs routes, providers and the application shell beneath it. Separate roots make sense when integrating independently mounted widgets into a host that owns the rest of the page. Providers and local component state belong to the tree below each root. Share state through an application-level integration channel when roots need to coordinate. If state and context should naturally flow through one tree while a visual element appears elsewhere in the DOM, consider a portal from that tree.\n\nWhen the host removes a widget, first unmount its React root. This gives React an opportunity to run cleanup for subscriptions, timers and other external resources. Attaching the component again needs a newly created root after unmount. In a mounting test, verify independently that each host element exists, that each root owns only its contents, and that tearing down one leaves the other functional.",
                                     "declarations": [
                                         {
                                             "type": "createRoot",
@@ -2777,6 +2888,26 @@
                                             "title": "Root with a safe lookup",
                                             "language": "tsx",
                                             "code": "import { createRoot } from \"react-dom/client\";\n\nfunction App() {\n    return <h1>Ready</h1>;\n}\n\nconst container = document.getElementById(\"root\");\nif (!container) {\n    throw new Error(\"No #root element in index.html\");\n}\n\ncreateRoot(container).render(<App />);"
+                                        },
+                                        {
+                                            "title": "Create the main root once",
+                                            "language": "tsx",
+                                            "code": "import { createRoot } from \"react-dom/client\";\n\nconst app = document.querySelector(\"#main\");\nif (!app) throw new Error(\"Missing #main\");\nconst root = createRoot(app);\n\nexport function renderTitle(title: string) {\n    root.render(<main><h1>{title}</h1></main>);\n}"
+                                        },
+                                        {
+                                            "title": "Use a portal when the content belongs to the same tree",
+                                            "language": "tsx",
+                                            "code": "import { createPortal } from \"react-dom\";\n\nexport function Overlay({ host, message }: { host: HTMLElement; message: string }) {\n    return createPortal(<aside aria-label=\"Notice\">{message}</aside>, host);\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Mount two separate roots",
+                                            "language": "tsx",
+                                            "code": "import { createRoot } from \"react-dom/client\";\n\nconst main = document.getElementById(\"root\");\nconst sidebar = document.getElementById(\"sidebar\");\nif (!main || !sidebar) throw new Error(\"Expected #root and #sidebar\");\n\ncreateRoot(main).render(<main>Inventory</main>);\ncreateRoot(sidebar).render(<aside>Support</aside>);"
+                                        },
+                                        {
+                                            "title": "Solution 2 — Give the host a teardown function",
+                                            "language": "tsx",
+                                            "code": "import { createRoot } from \"react-dom/client\";\n\nexport function mountSidebar(container: HTMLElement) {\n    const root = createRoot(container);\n    root.render(<aside>Support available</aside>);\n    return () => root.unmount();\n}\n// Call the returned function before the host removes the sidebar container."
                                         }
                                     ],
                                     "pitfalls": [
@@ -2784,7 +2915,7 @@
                                         "Importing createRoot from react-dom instead of react-dom/client."
                                     ],
                                     "exercise": {
-                                        "prompt": "Render a second small app into an element with the id sidebar.",
+                                        "prompt": "1. Render a second small app into an element with the id sidebar.\n2. Mount a widget independently in a host element and return a function that removes its React tree. Verify that the main app still displays after teardown.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "",
                                         "hints": ["Each root needs its own element."]
                                     },
@@ -2795,6 +2926,19 @@
                                             "url": "https://react.dev/reference/react-dom/client/createRoot",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Two ways to render outside a container",
+                                            "description": "State and context ownership determine which tool fits.",
+                                            "columns": ["Goal", "Use", "Tree ownership"],
+                                            "rows": [
+                                                ["Independent embed", "Separate root", "Independent"],
+                                                ["Overlay with app context", "Portal", "Same React tree"],
+                                                ["Unmount embedded widget", "root.unmount", "Host owns timing"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -2803,7 +2947,7 @@
                                     "basic": true,
                                     "title": "Nesting Components in a Tree",
                                     "parentId": "1.3.1.2",
-                                    "explanation": "Components render other components, which forms a **tree** with your top component at its root. **Data flows down** the tree through props.\n\nA component can also accept whatever you put between its tags, as the **children** prop. **ReactNode** is the type for anything renderable. This lets a layout component stay unaware of its content.",
+                                    "explanation": "Components render other components, which forms a **tree** with your top component at its root. **Data flows down** the tree through props.\n\nA component can also accept whatever you put between its tags, as the **children** prop. **ReactNode** is the type for anything renderable. This lets a layout component stay unaware of its content.\n\n**Read the component tree independently of the DOM tree.** An App can compose a layout component which passes a content slot to a main section. That section can contain a fragment, so the React component relationships are visible in React DevTools even when no additional DOM wrapper exists. Choose DOM wrappers for semantics, styling or accessibility. Choose components for testable responsibilities and interfaces. Components that only rename a DOM element without providing a convention or isolating behavior may not need their own file.\n\nKeep layout and feature content independent when the layout has several callers. A layout can accept a typed ReactNode slot for content and a text prop for the application name. The route or feature decides what data to fetch and what view to supply. Sketch the main landmark and heading order, then inspect the DOM to confirm that the final composition presents one primary main region. A component split should preserve that semantic outline.",
                                     "declarations": [
                                         {
                                             "type": "ReactNode",
@@ -2819,6 +2963,30 @@
                                             "code": "import { renderToStaticMarkup } from \"react-dom/server\";\nimport type { ReactNode } from \"react\";\n\nfunction Card({ title, children }: { title: string; children: ReactNode }) {\n    return (\n        <article>\n            <h3>{title}</h3>\n            {children}\n        </article>\n    );\n}\n\nconst page = (\n    <Card title=\"Tip\">\n        <p>Save often.</p>\n    </Card>\n);\n\nconsole.log(renderToStaticMarkup(page)); // Output 1: <article><h3>Tip</h3><p>Save often.</p></article>",
                                             "expectedOutput": "<article><h3>Tip</h3><p>Save often.</p></article>",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Compose a repeatable page shell",
+                                            "language": "tsx",
+                                            "code": "import type { ReactNode } from \"react\";\n\nfunction Shell({ label, children }: { label: string; children: ReactNode }) {\n    return (\n        <>\n            <header><h1>{label}</h1></header>\n            <main>{children}</main>\n        </>\n    );\n}\n\nexport function InventoryPage() {\n    return <Shell label=\"Inventory\"><p>Stock report</p></Shell>;\n}"
+                                        },
+                                        {
+                                            "title": "Group sibling content without a wrapper",
+                                            "language": "tsx",
+                                            "code": "export function StatusFields() {\n    return <><dt>Availability</dt><dd>Ready</dd></>;\n}\n\nexport function StockSummary() {\n    return <dl><StatusFields /></dl>;\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Compose header, main and footer",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\nimport type { ReactNode } from \"react\";\n\nfunction Header() { return <header>Inventory</header>; }\nfunction Main({ children }: { children: ReactNode }) { return <main>{children}</main>; }\nfunction Footer() { return <footer>Support</footer>; }\n\nfunction App() {\n    return <><Header /><Main><p>Stock</p></Main><Footer /></>;\n}\n\nconsole.log(renderToStaticMarkup(<App />));",
+                                            "expectedOutput": "<header>Inventory</header><main><p>Stock</p></main><footer>Support</footer>",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Solution 2 — Reuse the shell across views",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\nimport type { ReactNode } from \"react\";\n\nfunction Shell({ title, body }: { title: string; body: ReactNode }) {\n    return <><header><h1>{title}</h1></header><main>{body}</main></>;\n}\n\nconsole.log(renderToStaticMarkup(<Shell title=\"Orders\" body={<p>Order history</p>} />));\nconsole.log(renderToStaticMarkup(<Shell title=\"Stock\" body={<p>Stock report</p>} />));",
+                                            "expectedOutput": "<header><h1>Orders</h1></header><main><p>Order history</p></main>\n<header><h1>Stock</h1></header><main><p>Stock report</p></main>",
+                                            "runnable": true
                                         }
                                     ],
                                     "pitfalls": [
@@ -2826,7 +2994,7 @@
                                         "Forgetting to render children, so the content silently disappears."
                                     ],
                                     "exercise": {
-                                        "prompt": "Split a page into Header, Main and Footer components composed by App.",
+                                        "prompt": "1. Split a page into Header, Main and Footer components composed by App.\n2. Build a shell with a reusable header and main slot. Render it with two independent content views and verify that both keep one main landmark.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "",
                                         "hints": ["Main can receive children."]
                                     },
@@ -2842,6 +3010,19 @@
                                             "url": "https://react.dev/learn/typescript",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Components and their rendered elements",
+                                            "description": "The component tree can group content without adding DOM wrappers.",
+                                            "columns": ["Component", "Role in React", "Typical DOM output"],
+                                            "rows": [
+                                                ["App", "Compose features", "No required wrapper"],
+                                                ["Shell", "Supply page landmarks", "Header and main"],
+                                                ["Feature view", "Describe feature content", "Content inside main"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -2850,7 +3031,7 @@
                                     "basic": true,
                                     "title": "What StrictMode Does",
                                     "parentId": "1.3.1.2",
-                                    "explanation": "**StrictMode** is a wrapper that helps find bugs during development. It:\n\n- calls component functions twice\n- runs each effect's setup, cleanup and setup again\n- warns about deprecated APIs\n\nIf something breaks only because it ran twice, the code had a hidden problem: rendering that changes outside values, or an effect without proper cleanup. None of these extra runs happen in a production build.",
+                                    "explanation": "**StrictMode** is a wrapper that helps find bugs during development. It:\n\n- calls component functions twice\n- runs each effect's setup, cleanup and setup again\n- warns about deprecated APIs\n\nIf something breaks only because it ran twice, the code had a hidden problem: rendering that changes outside values, or an effect without proper cleanup. None of these extra runs happen in a production build.\n\n**Separate render logs from resource lifecycle logs.** In a development build, a root wrapped in StrictMode lets React repeat supported checks, including calling a component body again and exercising effect cleanup. A body trace can occur even when the DOM result is only committed once. An effect trace reveals whether external setup was cleaned up before setup was repeated. Compare the same application with and without the boundary during a fresh page load. An edit through Fast Refresh can add extra activity unrelated to the starting check.\n\nFor a subscription, measure the number of active subscriptions after mount, after a relevant prop change and after unmount. A healthy result is one active subscription while mounted and none afterward, regardless of how many setup calls appeared in development. Add a unit of observation to each log, such as the subscription's room ID, so stale and current subscriptions can be distinguished during a transition. Removing StrictMode can hide a multiplier while leaving incorrect cleanup in the production code path.",
                                     "declarations": [
                                         {
                                             "type": "StrictMode",
@@ -2864,6 +3045,26 @@
                                             "title": "Wrap the app",
                                             "language": "tsx",
                                             "code": "import { StrictMode, useEffect } from \"react\";\n\nfunction Clock() {\n    useEffect(() => {\n        const id = setInterval(() => console.log(\"tick\"), 1000);\n        // Without this, two timers keep running\n        return () => clearInterval(id);\n    }, []);\n    return <p>Clock is running</p>;\n}\n\nexport function Root() {\n    return (\n        <StrictMode>\n            <Clock />\n        </StrictMode>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Observe setup and cleanup as separate events",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\n\nexport function Signal({ room }: { room: string }) {\n    useEffect(() => {\n        console.log(\"subscribe\", room);\n        return () => { console.log(\"unsubscribe\", room); };\n    }, [room]);\n    return <p>{room}</p>;\n}"
+                                        },
+                                        {
+                                            "title": "Enable the development boundary at the root",
+                                            "language": "tsx",
+                                            "code": "import { StrictMode } from \"react\";\nimport { createRoot } from \"react-dom/client\";\n\nfunction App() {\n    return <h1>Inventory</h1>;\n}\n\nconst host = document.getElementById(\"root\");\nif (!host) throw new Error(\"Mount element missing\");\ncreateRoot(host).render(<StrictMode><App /></StrictMode>);"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Compare body logs on fresh loads",
+                                            "language": "tsx",
+                                            "code": "import { StrictMode } from \"react\";\nimport { createRoot } from \"react-dom/client\";\n\nfunction Probe() {\n    console.log(\"Probe render\");\n    return <output>Ready</output>;\n}\n\nconst host = document.getElementById(\"root\");\nif (!host) throw new Error(\"Mount element missing\");\ncreateRoot(host).render(<StrictMode><Probe /></StrictMode>);\n\n// Compare a fresh development page load with and without StrictMode.\n// Count Probe render logs separately from DOM changes."
+                                        },
+                                        {
+                                            "title": "Solution 2 — Remove the exact listener you registered",
+                                            "language": "tsx",
+                                            "code": "import { useEffect, useState } from \"react\";\n\nfunction Probe() {\n    useEffect(() => {\n        function report() { console.count(\"Click reported\"); }\n        window.addEventListener(\"click\", report);\n        return () => window.removeEventListener(\"click\", report);\n    }, []);\n    return <p>Listening</p>;\n}\n\nexport function Playground() {\n    const [show, setShow] = useState(true);\n    return <><button onClick={() => setShow(value => !value)}>Toggle probe</button>{show && <Probe />}</>;\n}\n// Wrap Playground in StrictMode. Click the page away from Toggle probe.\n// Observe one increment per click while mounted, then none after removal."
                                         }
                                     ],
                                     "pitfalls": [
@@ -2871,7 +3072,7 @@
                                         "Thinking the double calls happen for users."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add console.log to a component body and count the messages with and without StrictMode.",
+                                        "prompt": "1. Add console.log to a component body and count the messages with and without StrictMode.\n2. Track a click listener through a StrictMode mount and an unmount. Verify one handler per click while the component is present and no handler afterward.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "",
                                         "hints": ["Use the development server."]
                                     },
@@ -2881,6 +3082,19 @@
                                             "name": "StrictMode (React docs)",
                                             "url": "https://react.dev/reference/react/StrictMode",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Read the StrictMode traces",
+                                            "description": "Active subscriptions offer more useful evidence than setup call totals.",
+                                            "columns": ["Observation", "What it measures", "Healthy result"],
+                                            "rows": [
+                                                ["Component body logs", "Render work", "May repeat in development"],
+                                                ["Response to one click", "Active listeners", "One callback while mounted"],
+                                                ["After unmount", "Cleanup", "Zero active listeners"]
+                                            ]
                                         }
                                     ]
                                 }
@@ -2907,7 +3121,7 @@
                                     "basic": true,
                                     "title": "Returning One Root Element",
                                     "parentId": "1.3.2.1",
-                                    "explanation": "A component returns a **single value**, so sibling elements need a common parent. A div works but adds a node to the page. A **fragment**, written <>…</>, groups elements and adds nothing.\n\nThis follows from JSX being function calls: one call returns one object. Use the long form <Fragment key={…}> when the group is an item in a list.",
+                                    "explanation": "A component returns a **single value**, so sibling elements need a common parent. A div works but adds a node to the page. A **fragment**, written <>…</>, groups elements and adds nothing.\n\nThis follows from JSX being function calls: one call returns one object. Use the long form <Fragment key={…}> when the group is an item in a list.\n\n**Choose the wrapper from the required browser structure.** A fragment groups expressions without creating an element, which is useful when a component supplies children to a table row, list or definition list. A semantic section can be preferable when the reader needs a landmark or when the group has its own accessible name. Use an element when the group needs a DOM feature such as a class, event boundary or layout box. Inspect the rendered element tree when replacing a wrapper, since selectors and grid or flex items can change.\n\nA fragment returned as one of several list items can have a key when written with the named Fragment value. Put the key on the group at the level the parent actually maps. Keys on individual children inside an unkeyed mapped fragment do not identify the fragment as a sibling. Test a reorder with more than one group and use distinct descriptions so a mismatch is visible.",
                                     "declarations": [
                                         {
                                             "type": "Fragment",
@@ -2923,6 +3137,30 @@
                                             "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nfunction Cells() {\n    return (\n        <>\n            <td>Ada</td>\n            <td>36</td>\n        </>\n    );\n}\n\nconst row = (\n    <tr>\n        <Cells />\n    </tr>\n);\n\nconsole.log(renderToStaticMarkup(row)); // Output 1: <tr><td>Ada</td><td>36</td></tr>",
                                             "expectedOutput": "<tr><td>Ada</td><td>36</td></tr>",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Return two cells without a wrapper",
+                                            "language": "tsx",
+                                            "code": "function MetricCells({ name, value }: { name: string; value: number }) {\n    return <><th scope=\"row\">{name}</th><td>{value}</td></>;\n}\n\nexport function MetricTable() {\n    return <table><tbody><tr><MetricCells name=\"Open orders\" value={3} /></tr></tbody></table>;\n}"
+                                        },
+                                        {
+                                            "title": "Key a pair of nodes together",
+                                            "language": "tsx",
+                                            "code": "import { Fragment } from \"react\";\n\ntype Term = { id: string; name: string; meaning: string };\n\nexport function Glossary({ terms }: { terms: readonly Term[] }) {\n    return (\n        <dl>\n            {terms.map(term => (\n                <Fragment key={term.id}><dt>{term.name}</dt><dd>{term.meaning}</dd></Fragment>\n            ))}\n        </dl>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Group the adjacent heading and paragraph",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nfunction Intro() {\n    return <><h1>Title</h1><p>Text</p></>;\n}\n\nconsole.log(renderToStaticMarkup(<Intro />));",
+                                            "expectedOutput": "<h1>Title</h1><p>Text</p>",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Solution 2 — Preserve the definition list shape",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nfunction Entry({ term, definition }: { term: string; definition: string }) {\n    return <><dt>{term}</dt><dd>{definition}</dd></>;\n}\n\nconsole.log(renderToStaticMarkup(<dl><Entry term=\"Open\" definition=\"Ready for orders\" /></dl>));",
+                                            "expectedOutput": "<dl><dt>Open</dt><dd>Ready for orders</dd></dl>",
+                                            "runnable": true
                                         }
                                     ],
                                     "pitfalls": [
@@ -2930,7 +3168,7 @@
                                         "Trying to put a key on <>; use <Fragment>."
                                     ],
                                     "exercise": {
-                                        "prompt": "Make this return valid without adding any element to the page.",
+                                        "prompt": "1. Make this return valid without adding any element to the page.\n2. Return a term and definition from one component. Render it inside a definition list and verify the DOM contains the correct direct children.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "function Intro() {\n    return (\n        <h1>Title</h1>\n        <p>Text</p>\n    );\n}",
                                         "hints": ["Wrap both in <> and </>."]
                                     },
@@ -2941,6 +3179,19 @@
                                             "url": "https://react.dev/learn/writing-markup-with-jsx",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Choose a grouping element",
+                                            "description": "DOM structure and sibling identity are separate concerns.",
+                                            "columns": ["Group", "Adds DOM wrapper", "When to use"],
+                                            "rows": [
+                                                ["Fragment", "No", "Keep direct children"],
+                                                ["Keyed Fragment", "No", "Identify a related list group"],
+                                                ["Section", "Yes", "A meaningful document region"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -2949,12 +3200,32 @@
                                     "basic": true,
                                     "title": "Closing Every Tag",
                                     "parentId": "1.3.2.1",
-                                    "explanation": "In JSX **every tag must be closed**. Elements that HTML lets you leave open, such as img, input and br, are written with a slash: <img />.\n\nA component with nothing inside can be written the same way, <Avatar />. JSX is strict because it is parsed as part of JavaScript, not by the browser's forgiving HTML parser.",
+                                    "explanation": "In JSX **every tag must be closed**. Elements that HTML lets you leave open, such as img, input and br, are written with a slash: <img />.\n\nA component with nothing inside can be written the same way, <Avatar />. JSX is strict because it is parsed as part of JavaScript, not by the browser's forgiving HTML parser.\n\n**Convert the structure before tuning its styling.** Find the original document's semantic container, and close every element explicitly in TSX. HTML parsers can infer where certain tags end. JSX expressions need the source boundaries so the compiler can build the intended tree. Use self-closing syntax for void elements and React components without children. Give images explicit alternate text, including an empty string for a decorative image used alongside sufficient text.\n\nThe JSX compiler checks shape and types but does not establish that every nesting pattern is meaningful in the browser. For a table, verify the table body and row levels. For forms and controls, inspect the browser accessibility tree and check that labels name the intended inputs. In server-rendered applications the browser parses the emitted HTML before hydration. Invalid nesting can yield a browser tree different from what React expects, even though the TSX compiled.",
                                     "codeExamples": [
                                         {
                                             "title": "Self-closing elements",
                                             "language": "tsx",
                                             "code": "export function Signup() {\n    return (\n        <form>\n            <label htmlFor=\"email\">Email</label>\n            <input id=\"email\" type=\"email\" />\n            <br />\n            <img src=\"/favicon.svg\" alt=\"\" />\n        </form>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Close a label and its paired input",
+                                            "language": "tsx",
+                                            "code": "export function SearchField() {\n    return <label htmlFor=\"query\">Query<input id=\"query\" name=\"query\" type=\"search\" /></label>;\n}"
+                                        },
+                                        {
+                                            "title": "Keep an explicit table body in the JSX",
+                                            "language": "tsx",
+                                            "code": "export function QueueTable() {\n    return (\n        <table>\n            <caption>Queue</caption>\n            <tbody><tr><th scope=\"row\">Ready</th><td>3</td></tr></tbody>\n        </table>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Close the list item and both void elements",
+                                            "language": "tsx",
+                                            "code": "export function Gallery() {\n    return <ul><li><img src=\"a.png\" alt=\"\" /><br /></li></ul>;\n}"
+                                        },
+                                        {
+                                            "title": "Solution 2 — Pair the label and input explicitly",
+                                            "language": "tsx",
+                                            "code": "export function NameField() {\n    return (\n        <div>\n            <label htmlFor=\"display-name\">Display name</label>\n            <br />\n            <input id=\"display-name\" type=\"text\" />\n        </div>\n    );\n}"
                                         }
                                     ],
                                     "pitfalls": [
@@ -2962,7 +3233,7 @@
                                         "Leaving li or p tags open as HTML allows."
                                     ],
                                     "exercise": {
-                                        "prompt": "Convert this HTML to valid JSX.",
+                                        "prompt": "1. Convert this HTML to valid JSX.\n2. Convert a label followed by a line break and a text input to TSX. Confirm that clicking the label focuses the input.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "<ul>\n  <li><img src=\"a.png\" alt=\"\"><br>\n</ul>",
                                         "hints": ["Close li, img and br."]
                                     },
@@ -2973,6 +3244,19 @@
                                             "url": "https://react.dev/learn/writing-markup-with-jsx",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Closures and structure in TSX",
+                                            "description": "Check the parsed DOM after an HTML-to-TSX conversion.",
+                                            "columns": ["Source construct", "TSX form", "Check"],
+                                            "rows": [
+                                                ["Image", "Self-closing img", "Alt describes its role"],
+                                                ["List item", "Explicit closing li", "List relationship"],
+                                                ["Table row", "tr inside tbody", "Expected DOM nesting"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -2981,7 +3265,7 @@
                                     "basic": true,
                                     "title": "Attribute Names That Differ from HTML",
                                     "parentId": "1.3.2.1",
-                                    "explanation": "JSX attributes become properties of a JavaScript object, so React uses the **DOM property style** of names:\n\n- class is **className**\n- for is **htmlFor**\n- multiword names are camelCase, such as tabIndex, maxLength and onClick\n\nThe exceptions are aria-* and data-* attributes, which keep their hyphens. TypeScript flags most wrong names.",
+                                    "explanation": "JSX attributes become properties of a JavaScript object, so React uses the **DOM property style** of names:\n\n- class is **className**\n- for is **htmlFor**\n- multiword names are camelCase, such as tabIndex, maxLength and onClick\n\nThe exceptions are aria-* and data-* attributes, which keep their hyphens. TypeScript flags most wrong names.\n\n**Start from the element's typed props.** When translating markup, use className, htmlFor and tabIndex at JSX call sites. The DOM still exposes the corresponding HTML attributes. React event props take callable values such as onClick and onChange. ARIA and data attributes retain their hyphenated form. Editor completion on a typed native element can identify a misspelled prop, while browser inspection tells you whether the element exposes the intended behavior.\n\nChoose an interactive element for the job before wiring the handler. A native button provides keyboard activation and focus behavior. Adding tabIndex to a div makes it focusable without giving it all button behavior. An element that exists inside a form can trigger form submission unless a button's type is chosen deliberately. Verify keyboard activation and focus with the browser as part of the conversion.",
                                     "codeExamples": [
                                         {
                                             "title": "Names that differ",
@@ -2989,6 +3273,26 @@
                                             "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nconst field = (\n    <label className=\"field\" htmlFor=\"name\" data-kind=\"text\">\n        <input id=\"name\" maxLength={20} tabIndex={0} aria-required=\"true\" />\n    </label>\n);\n\nconst html = renderToStaticMarkup(field);\n\nconsole.log(html.startsWith('<label class=\"field\" for=\"name\"')); // Output 1: true",
                                             "expectedOutput": "true",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Translate a label and its data attribute",
+                                            "language": "tsx",
+                                            "code": "export function Search() {\n    return <>\n        <label className=\"field-label\" htmlFor=\"item\">Item</label>\n        <input id=\"item\" data-purpose=\"search\" />\n    </>;\n}"
+                                        },
+                                        {
+                                            "title": "Bind a typed event to a native button",
+                                            "language": "tsx",
+                                            "code": "import type { MouseEventHandler } from \"react\";\n\nexport function Apply({ onApply }: { onApply: MouseEventHandler<HTMLButtonElement> }) {\n    return <button className=\"apply\" type=\"button\" onClick={onApply}>Apply</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Spell the DOM props as JSX expects",
+                                            "language": "tsx",
+                                            "code": "export const box = <div className=\"box\" tabIndex={0} onClick={() => {}} />;"
+                                        },
+                                        {
+                                            "title": "Solution 2 — Use deliberate button behavior",
+                                            "language": "tsx",
+                                            "code": "import { useId } from \"react\";\n\nexport function FormActions() {\n    const detailsId = useId();\n    return (\n        <form>\n            <button type=\"button\" aria-describedby={detailsId} onClick={e => {\n                console.log(e.currentTarget.textContent);\n            }}>Preview</button>\n            <p id={detailsId}>Previews the form without submitting it.</p>\n        </form>\n    );\n}"
                                         }
                                     ],
                                     "pitfalls": [
@@ -2996,7 +3300,7 @@
                                         "Writing onclick in lowercase, which React does not treat as an event handler."
                                     ],
                                     "exercise": {
-                                        "prompt": "Fix the attribute names.",
+                                        "prompt": "1. Fix the attribute names.\n2. Build a button in a form that announces its label when clicked and never submits the form. Set an accessible descriptive reference.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "export const box = <div class=\"box\" tabindex=\"0\" onclick={() => {}} />;",
                                         "hints": ["Three names need changing."]
                                     },
@@ -3011,6 +3315,21 @@
                                             "name": "Common components: style and attributes (React docs)",
                                             "url": "https://react.dev/reference/react-dom/components/common",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "JSX prop spellings and their purpose",
+                                            "description": "The JSX name is used at the source call site.",
+                                            "columns": ["HTML concept", "JSX spelling", "Value"],
+                                            "rows": [
+                                                ["CSS class", "className", "String"],
+                                                ["Label target", "htmlFor", "Input id"],
+                                                ["Tab order", "tabIndex", "Number"],
+                                                ["Click handling", "onClick", "Function"],
+                                                ["Description", "aria-describedby", "Element id"]
+                                            ]
                                         }
                                     ]
                                 }
@@ -3028,13 +3347,39 @@
                                     "basic": true,
                                     "title": "Embedding Values with Braces",
                                     "parentId": "1.3.2.2",
-                                    "explanation": "**Braces** let you write any JavaScript **expression** inside JSX: a variable, a calculation, a function call or a ternary. They work between tags and as an attribute value, without quotes around them.\n\nStatements such as if and for are not expressions. Do that work before the return, or use a ternary, && or an array method inside the braces.",
+                                    "explanation": "**Braces** let you write any JavaScript **expression** inside JSX: a variable, a calculation, a function call or a ternary. They work between tags and as an attribute value, without quotes around them.\n\nStatements such as if and for are not expressions. Do that work before the return, or use a ternary, && or an array method inside the braces.\n\n**Use braces for a value the component can reproduce.** An expression can compose strings, calculate a number, select among values, call a pure formatter or return another element. Pull a complex decision above the return statement when naming the result makes the rendering easier to test. This is particularly helpful when two decisions would otherwise be nested inside a ternary expression. A named local variable is still recomputed from the snapshot on every render.\n\nReact renders a string supplied as a JSX child as text, including characters that resemble markup. This gives the browser a text value to display. A raw object needs conversion to a string or a child component that describes how to display its fields. Test the branches at their boundaries, where off-by-one errors are easiest to spot. For a one-based item count use zero and one. For a time threshold use the hour before the boundary and the boundary itself.",
                                     "codeExamples": [
                                         {
                                             "title": "Expressions in braces",
                                             "language": "tsx",
                                             "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nconst items = [\"tea\", \"milk\"];\nconst id = \"list\";\n\nconst view = (\n    <p id={id}>\n        {items.length} items: {items.join(\", \").toUpperCase()}\n    </p>\n);\n\nconsole.log(renderToStaticMarkup(view)); // Output 1: <p id=\"list\">2 items: TEA, MILK</p>",
                                             "expectedOutput": "<p id=\"list\">2 items: TEA, MILK</p>",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Name a label before constructing JSX",
+                                            "language": "tsx",
+                                            "code": "export function StockStatus({ count }: { count: number }) {\n    const label = count === 0 ? \"Empty\" : `${count} on hand`;\n    return <output>{label}</output>;\n}"
+                                        },
+                                        {
+                                            "title": "Keep markup-like values as text",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nfunction CodeLabel({ text }: { text: string }) {\n    return <code>{text}</code>;\n}\n\nconsole.log(renderToStaticMarkup(<CodeLabel text=\"<strong>\" />));",
+                                            "expectedOutput": "<code>&lt;strong&gt;</code>",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Solution 1 — Select the greeting expression",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nconst hour = 9;\nconst hello = <h1>{hour < 12 ? \"Good morning\" : \"Good day\"}</h1>;\nconsole.log(renderToStaticMarkup(hello));",
+                                            "expectedOutput": "<h1>Good morning</h1>",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify both sides of the threshold",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nfunction Target({ amount }: { amount: number }) {\n    const label = amount < 10 ? \"Below target\" : amount === 10 ? \"At target\" : \"Above target\";\n    return <output>{label}</output>;\n}\n\nconsole.log(renderToStaticMarkup(<Target amount={9} />));\nconsole.log(renderToStaticMarkup(<Target amount={10} />));",
+                                            "expectedOutput": "<output>Below target</output>\n<output>At target</output>",
                                             "runnable": true
                                         }
                                     ],
@@ -3043,7 +3388,7 @@
                                         "Trying to write if inside braces."
                                     ],
                                     "exercise": {
-                                        "prompt": "Show \"Good morning\" before 12 and \"Good day\" otherwise, from a variable hour.",
+                                        "prompt": "1. Show \"Good morning\" before 12 and \"Good day\" otherwise, from a variable hour.\n2. Render a status immediately before and at a threshold of 10. The visible labels should be Below target and At target.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "const hour = 9;\nexport const hello = <h1>Hello</h1>;",
                                         "hints": ["A ternary fits inside braces."]
                                     },
@@ -3054,6 +3399,20 @@
                                             "url": "https://react.dev/learn/javascript-in-jsx-with-curly-braces",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "What a JSX child expression produces",
+                                            "description": "Use an expression that yields an intended renderable value.",
+                                            "columns": ["Expression yields", "Display", "Example"],
+                                            "rows": [
+                                                ["String", "Text", "Label"],
+                                                ["Number", "Digits", "Count"],
+                                                ["Element", "Nested UI", "StatusBadge"],
+                                                ["Plain record", "Requires presentation logic", "Format fields first"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -3062,7 +3421,7 @@
                                     "basic": true,
                                     "title": "Passing Objects and Styles",
                                     "parentId": "1.3.2.2",
-                                    "explanation": "To pass an object you write **braces inside braces**: the outer pair enters JavaScript, the inner pair is the object itself.\n\nYou see this most with **style**, which takes an object with camelCase property names.\n\n- Numbers become pixels for most properties.\n- Unitless ones such as opacity or lineHeight stay plain numbers.\n- Use classes for most styling, and style for values computed at run time.",
+                                    "explanation": "To pass an object you write **braces inside braces**: the outer pair enters JavaScript, the inner pair is the object itself.\n\nYou see this most with **style**, which takes an object with camelCase property names.\n\n- Numbers become pixels for most properties.\n- Unitless ones such as opacity or lineHeight stay plain numbers.\n- Use classes for most styling, and style for values computed at run time.\n\n**Choose a style interface for the caller's decision.** A numeric prop that controls a visual measurement can be converted to an inline style. Verify each property's unit conventions. Line height can use a unitless ratio. Font size supplied as a number is converted to a pixel length. Use a string when another unit is part of the design, such as a width in percent. A typed CSSProperties object catches misspelled ordinary property names.\n\nA fixed variant generally belongs in a stylesheet. A class allows selectors, media or container rules, while the inline declaration can carry a calculated value that belongs to this particular instance. When rendering a percent derived from a request, decide how to handle missing, nonfinite or out-of-range numbers before constructing the style. Keep semantic attributes such as a progress value consistent with its visible width. Check narrow layouts and zoom because valid style values can still be wrong for the surrounding page.",
                                     "declarations": [
                                         {
                                             "type": "CSSProperties",
@@ -3078,6 +3437,30 @@
                                             "code": "import { renderToStaticMarkup } from \"react-dom/server\";\nimport type { CSSProperties } from \"react\";\n\nfunction Bar({ percent }: { percent: number }) {\n    const style: CSSProperties = { width: `${percent}%`, height: 8 };\n    return <div style={style} />;\n}\n\nconsole.log(renderToStaticMarkup(<Bar percent={40} />)); // Output 1: <div style=\"width:40%;height:8px\"></div>",
                                             "expectedOutput": "<div style=\"width:40%;height:8px\"></div>",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Pass a calculated length with its intended unit",
+                                            "language": "tsx",
+                                            "code": "import type { CSSProperties } from \"react\";\n\nexport function MeterBar({ percent }: { percent: number }) {\n    const value = Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : 0;\n    const style: CSSProperties = { width: `${value}%`, minHeight: 4 };\n    return <div className=\"meter-bar\" style={style} />;\n}"
+                                        },
+                                        {
+                                            "title": "Reserve inline styles for the instance value",
+                                            "language": "tsx",
+                                            "code": "export function Reputation({ stars }: { stars: number }) {\n    return <span className=\"rating\" style={{ opacity: stars > 0 ? 1 : 0.6 }}>{stars} stars</span>;\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Use numeric font size and line height",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nconst text = <p style={{ fontSize: 18, lineHeight: 1.5 }}>Readable</p>;\nconsole.log(renderToStaticMarkup(text));",
+                                            "expectedOutput": "<p style=\"font-size:18px;line-height:1.5\">Readable</p>",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Solution 2 — Preserve the chosen CSS units",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nfunction Note() {\n    return <p style={{ maxWidth: \"65ch\", lineHeight: 1.6 }}>Review the changes.</p>;\n}\nconsole.log(renderToStaticMarkup(<Note />));",
+                                            "expectedOutput": "<p style=\"max-width:65ch;line-height:1.6\">Review the changes.</p>",
+                                            "runnable": true
                                         }
                                     ],
                                     "pitfalls": [
@@ -3085,7 +3468,7 @@
                                         "Writing background-color instead of backgroundColor."
                                     ],
                                     "exercise": {
-                                        "prompt": "Give a paragraph a font size of 18 pixels and a line height of 1.5 with style.",
+                                        "prompt": "1. Give a paragraph a font size of 18 pixels and a line height of 1.5 with style.\n2. Render a paragraph with a character-based line measure and a unitless line height. Check both declarations in the markup.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "export const text = <p>Readable</p>;",
                                         "hints": ["style={{ fontSize: 18, lineHeight: 1.5 }}"]
                                     },
@@ -3101,6 +3484,20 @@
                                             "url": "https://react.dev/reference/react-dom/components/common",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Style values with predictable units",
+                                            "description": "React converts numeric values according to the CSS property.",
+                                            "columns": ["Prop", "Value", "Result"],
+                                            "rows": [
+                                                ["fontSize", "18", "18px"],
+                                                ["lineHeight", "1.5", "Unitless ratio"],
+                                                ["maxWidth", "65ch", "65ch"],
+                                                ["width", "40%", "40 percent of containing width"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -3109,7 +3506,7 @@
                                     "basic": true,
                                     "title": "What JSX Can Render",
                                     "parentId": "1.3.2.2",
-                                    "explanation": "What React renders:\n\n- **Shown:** strings, numbers, elements and arrays of these.\n- **Nothing:** true, false, null and undefined, which makes conditions easy.\n- **An error:** a plain object. Pick the property you want to show.\n\nOne trap: **0 is a number**, so it is shown. count && <p/> prints 0 when count is zero. Compare explicitly, as in count > 0 && …. Each element of an array needs a **key**.",
+                                    "explanation": "What React renders:\n\n- **Shown:** strings, numbers, elements and arrays of these.\n- **Nothing:** true, false, null and undefined, which makes conditions easy.\n- **An error:** a plain object. Pick the property you want to show.\n\nOne trap: **0 is a number**, so it is shown. count && <p/> prints 0 when count is zero. Compare explicitly, as in count > 0 && …. Each element of an array needs a **key**.\n\n**Distinguish a missing child from visible zero.** A short-circuit expression yields one of its operands. With a numeric left operand, an unread count of zero becomes the child value zero. Use a comparison that yields a boolean or a ternary with an explicit null branch. Sometimes zero is meaningful and should be displayed, such as a known balance of zero. A missing count and a real zero need different fixtures in that case.\n\nA remote count can fail decoding. Keep that error separate from the decision to render a count. If unsupported values are mapped to zero, a data outage can look like success. Use a distinct unknown state when necessary and label it in the UI. For an array of records, convert every record into an element or string and provide sibling keys for mapped elements. Passing the array of plain records directly gives React no way to choose what to render.",
                                     "declarations": [
                                         {
                                             "type": "ReactNode",
@@ -3125,6 +3522,30 @@
                                             "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nconst count = 0;\n\nconsole.log(renderToStaticMarkup(<p>{false}{null}{undefined}</p>)); // Output 1: <p></p>\nconsole.log(renderToStaticMarkup(<p>{count && \"items\"}</p>)); // Output 2: <p>0</p>\nconsole.log(renderToStaticMarkup(<p>{count > 0 && \"items\"}</p>)); // Output 3: <p></p>\nconsole.log(renderToStaticMarkup(<p>{[\"a\", \"b\"]}</p>)); // Output 4: <p>ab</p>",
                                             "expectedOutput": "<p></p>\n<p>0</p>\n<p></p>\n<p>ab</p>",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Show absent and known-zero values distinctly",
+                                            "language": "tsx",
+                                            "code": "type Count = { kind: \"pending\" } | { kind: \"known\"; count: number };\n\nexport function CountLabel({ value }: { value: Count }) {\n    if (value.kind === \"pending\") return <output>Waiting for count</output>;\n    return <output>{value.count}</output>;\n}"
+                                        },
+                                        {
+                                            "title": "Render each record through a presentation choice",
+                                            "language": "tsx",
+                                            "code": "type Message = { id: string; subject: string };\n\nexport function SubjectList({ messages }: { messages: readonly Message[] }) {\n    return <ul>{messages.map(message => <li key={message.id}>{message.subject}</li>)}</ul>;\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Use a boolean condition for unread messages",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nfunction Inbox({ unread }: { unread: number }) {\n    return <div>{unread > 0 && <b>{`${unread} new`}</b>}</div>;\n}\n\nconsole.log(renderToStaticMarkup(<Inbox unread={0} />));\nconsole.log(renderToStaticMarkup(<Inbox unread={4} />));",
+                                            "expectedOutput": "<div></div>\n<div><b>4 new</b></div>",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Solution 2 — Provide a meaningful empty branch",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nfunction ItemCount({ items }: { items: readonly string[] }) {\n    return <output>{items.length === 0 ? \"No items\" : `${items.length} items`}</output>;\n}\n\nconsole.log(renderToStaticMarkup(<ItemCount items={[]} />));\nconsole.log(renderToStaticMarkup(<ItemCount items={[\"a\", \"b\"]} />));",
+                                            "expectedOutput": "<output>No items</output>\n<output>2 items</output>",
+                                            "runnable": true
                                         }
                                     ],
                                     "pitfalls": [
@@ -3132,7 +3553,7 @@
                                         "Rendering an object or a Date directly; format it to a string."
                                     ],
                                     "exercise": {
-                                        "prompt": "Show the message only when there are unread items, without ever printing 0.",
+                                        "prompt": "1. Show the message only when there are unread items, without ever printing 0.\n2. Show an empty label for zero items and a count for two items. Verify both branches of the conditional in markup.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "function Inbox({ unread }: { unread: number }) {\n    return <div>{unread && <b>{unread} new</b>}</div>;\n}",
                                         "hints": ["Use unread > 0."]
                                     },
@@ -3147,6 +3568,19 @@
                                             "name": "JavaScript in JSX with Curly Braces (React docs)",
                                             "url": "https://react.dev/learn/javascript-in-jsx-with-curly-braces",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "When zero becomes text",
+                                            "description": "Use an explicit boolean or null branch when the empty child should be omitted.",
+                                            "columns": ["Input", "Child expression", "Result at zero"],
+                                            "rows": [
+                                                ["unread = 0", "unread && badge", "Visible 0"],
+                                                ["unread = 0", "unread > 0 && badge", "Empty child"],
+                                                ["unread = 0", "unread > 0 ? badge : empty", "Empty-state label"]
+                                            ]
                                         }
                                     ]
                                 }
