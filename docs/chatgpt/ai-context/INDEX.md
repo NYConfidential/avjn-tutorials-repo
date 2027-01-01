@@ -37,8 +37,8 @@ Manual review baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e`.
 - `.github/workflows/deploy.yml` — `63983b8dae5f08d8d4539e2cee11a72db9015c2d`
 - `avjn-tutorials/docs/CONTENT-GUIDE.md` — `84a8d3ad1a53c8a2f9e13a1c32aa1560126efd8f`
 - `avjn-tutorials/docs/tutorial-rules.json` — `ca54f8fe4dba497d0f903c1187ca307f4e89517e`
-- `avjn-tutorials/package-lock.json` — `2efd3d1cd9946bf7324c24f7fbfd753861bbf410`
-- `avjn-tutorials/package.json` — `0ba6d8eebefb76bb44aca66f9cbb103a1fd9c6ea`
+- `avjn-tutorials/package-lock.json` — `7670d708934c0dc0e17e3ba793dc8eaff732b6be`
+- `avjn-tutorials/package.json` — `48ae2342e87b448469961bfabb47a4bf89dec758`
 - `avjn-tutorials/src/App.tsx` — `63c31d993f649d6bf4d4286cb2366485aa3b4a46`
 - `avjn-tutorials/src/app/tutorials.json` — `3f01508b655ce03dc5711d053062b0e4a5a3c655`
 - `avjn-tutorials/src/app/tutorials.ts` — `44682b7ea90d0517f8458dd6028164505d8e6d4b`

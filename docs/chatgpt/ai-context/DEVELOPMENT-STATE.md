@@ -61,6 +61,7 @@ Keep knowledge separate from runtime files; do not duplicate existing guides. Us
 - `dev:run`: `vite --port 5173 --strictPort`
 - `dev:start`: `run-s -s dev:stop dev:browser dev:run`
 - `dev:stop`: `kill-port 5173 \|\| cd .`
+- `dev:wait`: `wait-on http-get://localhost:5173`
 - `format:csharp`: `node scripts/format-csharp.mjs`
 - `format:csharp:check`: `node scripts/format-csharp.mjs --check`
 - `git:add`: `run-s -s git:branch git:add:run`
@@ -134,4 +135,5 @@ Keep knowledge separate from runtime files; do not duplicate existing guides. Us
 - `typescript-eslint`: `^8.75.0`
 - `vite`: `^8.4.3`
 - `vitest`: `^5.1.2`
+- `wait-on`: `^9.5.1`
 <!-- END GENERATED AI CONTEXT -->
