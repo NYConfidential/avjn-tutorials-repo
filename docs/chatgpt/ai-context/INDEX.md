@@ -29,16 +29,18 @@ For the full project instructions, see [PROJECT-INSTRUCTIONS.md](PROJECT-INSTRUC
 
 Manual review baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e`.
 
-**Semantic review required** — 19 changed input(s) since the manual baseline. Generated facts are current, but architectural/contract prose is not certified.
+**Semantic review required** — 21 changed input(s) since the manual baseline. Generated facts are current, but architectural/contract prose is not certified.
 
 - `.github/workflows/ai-context.yml` — `29ce66bfb3025f9b24b0fff0e25f097645e37fbe`
 - `.github/workflows/deploy.yml` — `63983b8dae5f08d8d4539e2cee11a72db9015c2d`
-- `avjn-tutorials/docs/CONTENT-GUIDE.md` — `8e8f837f81c6e920f619df510b9d521496a9328a`
-- `avjn-tutorials/src/app/tutorials.json` — `d6270b11df10878df19ebf9a99df8d3be10cba98`
+- `avjn-tutorials/docs/CONTENT-GUIDE.md` — `84a8d3ad1a53c8a2f9e13a1c32aa1560126efd8f`
+- `avjn-tutorials/docs/tutorial-rules.json` — `ca54f8fe4dba497d0f903c1187ca307f4e89517e`
+- `avjn-tutorials/src/app/tutorials.json` — `28aa8dea899a0077ec485b8f6190e5261e34e34a`
+- `avjn-tutorials/src/app/tutorials.ts` — `44682b7ea90d0517f8458dd6028164505d8e6d4b`
 - `avjn-tutorials/src/components/BackBadge.tsx` — `50594018fbc30917851132da2574cec73c92ae20`
 - `avjn-tutorials/src/features/code/CodePanel.tsx` — `da9462c9135416581babcb9ced1c345c159e7c69`
 - `avjn-tutorials/src/features/code/useShowBox.ts` — `d2f8ee1abfda1800e37141cc21e41eaee044bc3f`
-- `avjn-tutorials/src/features/lessons/SubsectionView.tsx` — `1b9399a1db0b22d61e695d7e0dd3a77ec8318acb`
+- `avjn-tutorials/src/features/lessons/SubsectionView.tsx` — `5aaa06aca07b8a5a982cb7cf2694f5f9c8576193`
 - `avjn-tutorials/src/features/lessons/compact.css` — `e1c7b973320ae54232541cc90cbc7f6701dee274`
 - `avjn-tutorials/src/features/navigation/history.ts` — `6883ab548d806de007a382a766dab636de01ae29`
 - `avjn-tutorials/src/features/visuals/TutorialChart.tsx` — `be05b997d2a590865ccd3d4679a7105314c3a421`
