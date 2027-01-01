@@ -1,0 +1,712 @@
+{
+    "id": "25",
+    "level": "module",
+    "title": "TypeScript Modules and Runtime Resolution",
+    "parentId": null,
+    "introduction": "Trace TypeScript imports through checking, emit and runtime loading. Repair a package built for the wrong resolver, then verify the emitted interface from its intended consumer.",
+    "children": [
+        {
+            "id": "25.1",
+            "level": "lesson",
+            "title": "Read the format and resolve the target",
+            "parentId": "25",
+            "introduction": "Distinguish source classification from execution and select an import contract that matches each host.",
+            "goal": "Distinguish source classification from execution and select an import contract that matches each host.",
+            "children": [
+                {
+                    "id": "25.1.1",
+                    "level": "topic",
+                    "title": "Module formats, resolution modes and package exports",
+                    "parentId": "25.1",
+                    "introduction": "Distinguish source classification from execution and select an import contract that matches each host.",
+                    "children": [
+                        {
+                            "id": "25.1.1.1",
+                            "level": "section",
+                            "title": "Module formats, resolution modes and package exports",
+                            "parentId": "25.1.1",
+                            "children": [
+                                {
+                                    "id": "25.1.1.1.1",
+                                    "level": "subsection",
+                                    "title": "Identify ESM and CommonJS in emitted files",
+                                    "parentId": "25.1.1.1",
+                                    "explanation": "When a TypeScript program imports another file, three decisions have to agree. The checker selects a source or declaration to learn the shape of the dependency. The emitter decides which JavaScript syntax to write. The runtime interprets the resulting file and loads a dependency from the specifier that survives emission. In a build that runs a bundler there is a fourth participant, because the bundler can consume the dependency graph and rewrite much of the wiring. Debugging becomes tractable when you name the participant responsible for each decision and establish what input it actually received.\n\nStart with Node executing JavaScript emitted by the TypeScript compiler. In a package with an explicit module type of module, a regular TypeScript source file compiled with NodeNext becomes an ordinary JavaScript file that Node interprets as ESM. In the corresponding CommonJS package, the same extensions can represent CommonJS. An explicit module marker on a file is more local. A source with the mts extension emits mjs, and a source with the cts extension emits cjs. Mark the package type even when an installed Node version can infer some ambiguous files from syntax. A maintainer should be able to determine the format from the package boundary and extension, and older consumers may have different defaults.\n\nThe first example compiles both explicit formats together and runs the files independently. Note that the printed strings come from the emitted files, so the command verifies both the file names and the loaders. The source is input to the compiler. The emitted files are the inputs to Node. Running the source with a TypeScript-aware development launcher would check a different execution path and could conceal an error introduced by the production build.\n\nESM imports and exports describe bindings between modules. A consumer that reads an exported mutable binding can observe the updated value after the exporting module changes it. A CommonJS module can export an object, and consumers may observe later mutations of that same object. Destructuring a property of that object into a local variable captures the current property value. The second example isolates that distinction by performing the same update after both styles of import. When a package exposes mutable state, callers should understand whether they hold a binding, an object reference, a copied primitive, or a value produced on demand by a function.\n\nCommonJS prepares an exports object for each module. Assigning properties to it exposes those properties. The local variable named exports begins as a reference to that object, so replacing the variable alone does not replace the value returned to callers. To hand the caller a different value, assign to module.exports. The third example makes that difference visible with a single export. In mixed-format packages, prefer a deliberate interop adapter over relying on equivalent-looking default import syntax. TypeScript's interop helpers, Node's interop conventions, and a bundler's synthetic defaults can produce different behavior for the same dependency shape.\n\nESM linking also places obligations on top-level initialization. The loader discovers static dependencies before completing evaluation of the importing body. A static dependency can do work even when a particular exported value is never called. Dynamic import returns a promise and can defer loading until the program reaches the call, subject to the behavior of the host and bundler. CommonJS require generally loads synchronously. Newer Node versions can require some synchronous ESM graphs, with prerequisites that include absence of top-level await. Using a stable import path and a clearly supported Node range makes a better contract than treating successful interop on one workstation as a compatibility statement.\n\nFor a migration, list each executable entry point, its nearest package file, its source and emitted extensions, and the exact launch command. Check test runners, workers, and command-line scripts as well as the main application. Add a minimal smoke test for each entry point that starts it from the built directory. If a CommonJS configuration file lives in an otherwise ESM package, give that file an explicit cjs extension or a documented separate package scope. A nested package can otherwise silently change interpretation of an output file. Copy the required package metadata into whatever layout is actually shipped.\n\nWhen a loader error appears, record whether it occurs before or after the importing module begins to execute. A syntax or module-format error points toward the classification and emitted syntax of the file. An error about an export may mean a file was found but its namespace does not offer the requested name. Avoid treating those diagnoses as interchangeable. A build that genuinely targets two formats needs two assertions about the deployed artifact. An architecture that keeps a single format at the public boundary can often reduce that verification burden and avoid doubling module state across consumers.\n\nFor the exercises, focus on the concrete loader and then compare its behavior with what the source seems to suggest. Both fixtures can be run in separate empty directories with Node 24 and TypeScript 6. Each shell example creates its own input files. Use the local compiler on the path and work outside the package under development so that its enclosing package type does not silently affect the experiment.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Compile explicit module formats",
+                                            "language": "bash",
+                                            "code": "cat > entry.mts <<'FILE_0'\nconsole.log(\"esm entry\");\nFILE_0\ncat > other.cts <<'FILE_1'\nconsole.log(\"cjs entry\");\nFILE_1\ntsc --strict --target ES2022 --module NodeNext --outDir dist entry.mts other.cts\nnode dist/entry.mjs\nnode dist/other.cjs",
+                                            "expectedOutput": "esm entry\ncjs entry",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Compare an ESM live binding with a copied CommonJS property",
+                                            "language": "bash",
+                                            "code": "cat > state.mjs <<'FILE_0'\nexport let count = 0;\nexport function increment() { count++; }\nFILE_0\ncat > state.cjs <<'FILE_1'\nexports.count = 0;\nexports.increment = () => { exports.count++; };\nFILE_1\ncat > main.mjs <<'FILE_2'\nimport { count, increment } from \"./state.mjs\";\nimport state from \"./state.cjs\";\nconst { count: copied } = state;\nincrement();\nstate.increment();\nconsole.log(count, copied, state.count);\nFILE_2\nnode main.mjs",
+                                            "expectedOutput": "1 0 1",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Replace module.exports explicitly",
+                                            "language": "bash",
+                                            "code": "cat > value.cjs <<'FILE_0'\nexports = { name: \"ignored\" };\nmodule.exports = { name: \"visible\" };\nFILE_0\ncat > main.cjs <<'FILE_1'\nconsole.log(require(\"./value.cjs\").name);\nFILE_1\nnode main.cjs",
+                                            "expectedOutput": "visible",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Observe a local copy before and after mutation",
+                                            "language": "typescript",
+                                            "code": "const shared = { count: 0 };\nconst copied = shared.count;\nshared.count++;\nconsole.log(copied, shared.count);",
+                                            "expectedOutput": "0 1",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Solution 1 — Run both emitted entry points",
+                                            "language": "bash",
+                                            "code": "# Both files compile in one project while their extensions preserve independent loader choices.\ncat > client.mts <<'FILE_0'\nexport {};\nconsole.log(\"mjs ok\");\nFILE_0\ncat > config.cts <<'FILE_1'\nconsole.log(\"cjs ok\");\nFILE_1\ntsc --strict --target ES2022 --module NodeNext --outDir dist client.mts config.cts\nnode dist/client.mjs\nnode dist/config.cjs",
+                                            "expectedOutput": "mjs ok\ncjs ok",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Export a function directly",
+                                            "language": "bash",
+                                            "code": "# Replacing module.exports sets the value returned by require.\ncat > format.cjs <<'FILE_0'\nmodule.exports = (value) => value.trim();\nFILE_0\ncat > main.cjs <<'FILE_1'\nconst format = require(\"./format.cjs\");\nconsole.log(format(\" ready \"));\nFILE_1\nnode main.cjs",
+                                            "expectedOutput": "ready",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Compiling successfully does not prove that Node will classify each output file as intended.",
+                                        "Replacing the local exports variable does not replace the exported value."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Compile one mts and one cts file and show that both produce usable files of the expected format.\n2. Make a CommonJS module return a callable and prove it is callable.\n\nReference solutions: Examples 5 and 6, in exercise order.",
+                                        "starterCode": "# Exercise 1: Run both emitted entry points\n# TODO: Implement and check the requested behavior.\n\n# Exercise 2: Export a function directly\n# TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Use the explicit emitted file extensions.",
+                                            "2. Assign the function to module.exports."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — Modules Reference",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/reference.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Theory of Modules",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/theory.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Choosing Compiler Options",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/guides/choosing-compiler-options.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Packages",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/packages.html",
+                                            "license": "MIT"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — ECMAScript Modules",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/esm.html",
+                                            "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Source and emitted format",
+                                            "description": "Format markers used under the illustrated NodeNext configuration.",
+                                            "columns": ["Source", "Package type", "Output"],
+                                            "rows": [
+                                                ["entry.mts", "Either", "entry.mjs"],
+                                                ["entry.cts", "Either", "entry.cjs"],
+                                                ["entry.ts", "module", "entry.js interpreted as ESM"],
+                                                ["entry.ts", "commonjs", "entry.js interpreted as CommonJS"]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "25.1.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Match the resolver to the execution host",
+                                    "parentId": "25.1.1.1",
+                                    "explanation": "A resolver turns a specifier such as a relative path or a package name into a target. The string travels through the pipeline unless an explicit transformation rewrites it. A TypeScript resolver can use one physical file for checking and leave the specifier pointing at a different file for execution. A correct model must therefore explain both any TypeScript source substitution and the file that will exist after emission. This is easiest to see with a relative ESM import whose specifier ends in js even though the editor navigates directly to a TypeScript file.\n\nIn the first fixture, the importer is in an explicit ESM package. It names a sibling using the js extension, TypeScript resolves against the sibling source, and the emitter produces both JavaScript files. The ESM loader then resolves the js file exactly as written. This is a way to write Node-oriented source against the emitted layout without waiting for output before obtaining type information. Inspect the emitted import string as part of the exercise. The observation that the source builds is only half of the proof. The observed behavior after running the emitted entry point establishes that the relative target exists in the deployed form.\n\nChoose a resolution strategy based on the tool that ultimately consumes the specifiers. NodeNext models Node's differing ESM and CommonJS lookup rules. ESM relative imports in ordinary Node use explicit extensions and do not treat a directory path as a request for an index module. CommonJS lookup has legacy conveniences such as extension searching and certain directory entry points. A bundler-oriented checker configuration generally permits extensionless relative imports because bundlers perform that resolution before building an output graph. An application that gives its source to a bundler can legitimately use that model. An application that emits files and hands them directly to Node needs to test the native loader's contract.\n\nThe second example begins with a configuration that checks successfully in bundler mode. It also emits JavaScript so you can intentionally run that intermediate output through Node. The failure demonstrates the consequence of redistributing compiler output with unresolved bundler assumptions. Recompile the same source under a Node-oriented configuration after correcting its relative path. The positive case makes the diagnosis observable without depending on the exact wording of a Node exception. Keep real bundler projects configured for their bundler and smoke-test final products in their designated host.\n\nThe third example compares the diagnostic evidence from a resolver trace. A trace includes candidate paths and the successful source selected by the compiler. Run it with the same project file and source from which the failing import originates. You can use the compiler's effective configuration to look for inherited settings or for disagreement between an editor's selected project and the command line. If the trace chooses a declaration, inspect its source and target package to see whether it describes the file that the runtime can actually reach. The runtime equivalent depends on the import style. Resolve from an ESM caller using its own import meta resolver, or use require.resolve from the corresponding CommonJS caller.\n\nResolution involves the importer location. Two source files at different locations can discover different installed copies of a dependency. This matters in workspaces that use links and package managers that lay out peer dependency variants separately. Reproduce from the actual consuming package and working directory. A command pasted into a REPL in the repository root can accidentally resolve a top-level copy while the application is using a nested copy. Similarly, a relative import is resolved relative to the importing module, even though other code that opens a file using a relative filesystem path may interpret it relative to the process working directory.\n\nA team can make dependency lookup easier to understand by choosing one convention for relative emitted paths and applying it across packages that target the same host. Make the module mode explicit where build tools allow it, and keep checked output structurally aligned with the published directory. If the build flattens the tree or moves selected files independently, previous relative paths may lose their meaning. Either preserve their relative positions or use a tool that rewrites the graph correctly. The package's distribution test should start from an isolated directory using the same invocation that consumers will use.\n\nWork through each failing lookup in a fixed order. Record which executable and version runs the code. Identify the emitted importer and whether it is ESM or CommonJS. Capture the exact specifier from the emitted line. Resolve it relative to that importer under the host's rules. Finally, compare what the checker resolved and adjust source, configuration, or packaging at the layer that created the disagreement. If a different resolver unexpectedly fixes the file, repeat the trace and document why. Changing flags blindly can shift the error from development into deployment.\n\nTreat an error that says a module or its declarations could not be found as an invitation to identify the resolver. A checker error about declarations may coexist with a perfectly runnable JavaScript package. A JavaScript runtime error may coexist with a precise, well-documented declaration file. Those states imply different fixes and different regression tests.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Resolve the source through an emitted JavaScript extension",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > main.ts <<'FILE_1'\nimport { result } from \"./util.js\";\nconsole.log(result);\nFILE_1\ncat > util.ts <<'FILE_2'\nexport const result = 42;\nFILE_2\ntsc --strict --target ES2022 --module NodeNext --outDir dist main.ts util.ts\nnode dist/main.js",
+                                            "expectedOutput": "42",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "See bundler typechecking accept a path Node rejects",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > main.ts <<'FILE_1'\nimport { result } from \"./util\";\nconsole.log(result);\nFILE_1\ncat > util.ts <<'FILE_2'\nexport const result = 42;\nFILE_2\ntsc --strict --target ES2022 --module ESNext --moduleResolution bundler --outDir dist main.ts util.ts\nnode --input-type=module -e \"try { await import('./dist/main.js'); } catch (e) { console.log(e.code); }\"",
+                                            "expectedOutput": "ERR_MODULE_NOT_FOUND",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Read the successful source substitution from a trace",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > main.ts <<'FILE_1'\nimport { result } from \"./util.js\";\nconsole.log(result);\nFILE_1\ncat > util.ts <<'FILE_2'\nexport const result = 42;\nFILE_2\ntsc --strict --target ES2022 --module NodeNext --outDir dist --noEmit --traceResolution main.ts util.ts > trace.log\ngrep \"Module name .*util.js.* was successfully resolved to .*util.ts\" trace.log >/dev/null\necho \"checker selected util.ts\"",
+                                            "expectedOutput": "checker selected util.ts",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Use a CommonJS directory entry",
+                                            "language": "bash",
+                                            "code": "mkdir -p task\ncat > task/index.cjs <<'FILE_0'\nexports.value = \"CJS entry\";\nFILE_0\nmkdir -p task\ncat > task/package.json <<'FILE_1'\n{\"main\":\"index.cjs\"}\nFILE_1\ncat > main.cjs <<'FILE_2'\nconsole.log(require(\"./task\").value);\nFILE_2\nnode main.cjs",
+                                            "expectedOutput": "CJS entry",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Solution 1 — Repair the direct Node import",
+                                            "language": "bash",
+                                            "code": "# The js spelling supports source substitution and exact runtime lookup.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > main.ts <<'FILE_1'\nimport { result } from \"./util.js\";\nconsole.log(result);\nFILE_1\ncat > util.ts <<'FILE_2'\nexport const result = 42;\nFILE_2\ntsc --strict --target ES2022 --module NodeNext --outDir dist main.ts util.ts\nnode dist/main.js",
+                                            "expectedOutput": "42",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Compare the two selected paths",
+                                            "language": "bash",
+                                            "code": "# The two tools resolve related files using different inputs and responsibilities.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > main.ts <<'FILE_1'\nimport { result } from \"./util.js\";\nconsole.log(result);\nFILE_1\ncat > util.ts <<'FILE_2'\nexport const result = 42;\nFILE_2\ntsc --strict --target ES2022 --module NodeNext --outDir dist --traceResolution main.ts util.ts > trace.log\ngrep \"Module name .*util.js.* was successfully resolved to .*util.ts\" trace.log >/dev/null\necho \"checker util.ts\"\nprintf 'console.log(import.meta.resolve(\"./util.js\").endsWith(\"/dist/util.js\"));\\n' > dist/probe.mjs\nnode dist/probe.mjs",
+                                            "expectedOutput": "checker util.ts\ntrue",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Using the repo root as the importer can hide dependency selection differences.",
+                                        "Node ESM requires extensions for ordinary relative file specifiers."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Repair an ESM relative import without renaming its actual TypeScript source.\n2. Show whether a resolved file differs between the checker and the runtime.\n\nReference solutions: Examples 5 and 6, in exercise order.",
+                                        "starterCode": "# Exercise 1: Repair the direct Node import\n# TODO: Implement and check the requested behavior.\n\n# Exercise 2: Compare the two selected paths\n# TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Name the emitted JavaScript target in the source import.",
+                                            "2. Collect a trace, emit and resolve from the output directory."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — Modules Reference",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/reference.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Theory of Modules",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/theory.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Choosing Compiler Options",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/guides/choosing-compiler-options.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Packages",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/packages.html",
+                                            "license": "MIT"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — ECMAScript Modules",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/esm.html",
+                                            "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Trace one specifier",
+                                            "description": "Separate the compiler selection from the file the host loads.",
+                                            "definition": "flowchart TD\n A[\"Source import ./util.js\"] --> B[\"TypeScript checks util.ts\"]\n B --> C[\"Emit keeps ./util.js\"]\n C --> D{\"Does Node find emitted util.js?\"}\n D -->|Yes| E[\"Evaluate module\"]\n D -->|No| F[\"Resolution error\"]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "25.1.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Define legal entry points and select conditions",
+                                    "parentId": "25.1.1.1",
+                                    "explanation": "When a package defines exports, it publishes an explicit set of entry points. Consumers address the root entry using the package name and additional entries using defined subpaths. If a file exists inside the installed package yet is not exported, reaching it by an undeclared package subpath can fail with the package path not exported error. This boundary allows the maintainer to change internals without promising that every shipped path is stable. It also makes the public surface easier to review. The first example installs a minimal package in a local fixture and exercises both a public entry and a withheld implementation file.\n\nExport maps can also choose different files for a single entry. An ESM import can reach a branch under the import condition, while a CommonJS require can select a require branch. Nested conditions make it possible to attach a declaration to each format-specific implementation. For consumers of a dual package, ESM declarations and CommonJS declarations should describe their corresponding files. A top-level types condition that causes both branches to resolve the same declaration can mask shape or format mismatches. The package fixture in the second example gives the two branches distinguishable return values so the consumer can check that the intended implementation actually loaded.\n\nCondition object order matters. The loader considers matching keys in the order written. A general default branch placed first can shadow a later environment-specific match. Place more specific conditions ahead of default and use default as the general fallback where appropriate. The types condition should be first in a nested branch intended for TypeScript and followed by a runtime target. TypeScript recognizes types during checking. Normal Node execution does not select it as a runtime condition. Adding a custom condition to the compiler may affect type resolution, but a checker setting does not activate it in Node. Both sides of a custom condition need a matching invocation.\n\nReview the third example by changing only the order of the branches through the provided setup. Observe which branch the same program loads. This is an example of a failure that has nothing to do with a missing file. The files and package are all physically present, the package specifier resolves, and the wrong implementation is selected. To detect the problem before release, choose a behavior or marker that distinguishes the branch. Merely checking that an import completes can produce a false pass.\n\nPackage authors must also decide what ordinary path names mean over time. Exporting both an extensioned and an extensionless spelling can make it harder for consumers to converge on one convention and can expand the compatibility surface. Prefer one documented spelling per entry. Export a subpath when it represents a consumer use case, such as importing a small parser without the command-line feature set. Avoid broad patterns that expose test data, generated implementation files, or private helper APIs unless you can maintain those paths over the declared release range.\n\nDual builds have a state hazard. If the ESM entry and CommonJS entry evaluate distinct implementation files, they can produce separate registries, caches, or constructor identities inside the same process. A plugin registered through one entry may never appear in the other. An instance created by one entry may fail an instanceof check against the exported constructor from the other. The hazard is especially visible when a plugin host and a dependency use different import formats. Check shared state or instance identity together in a single consumer process when they are part of your contract. Serving both entry styles through a shared implementation can help preserve identity, subject to the declared runtime constraints.\n\nWhen modifying an established package that historically allowed deep imports, inspect which paths downstream consumers use before adding an export map. Treat compatibility subpaths as explicit migration decisions. You can retain an old path for a release, point it at a supported target, and communicate the path that should replace it. For a new package, publishing one root and a deliberately small subpath set makes it easier to measure the surface and remove leaks during review.\n\nDo not confuse the exports field with a build manifest. It lists public entry points and conditions. It does not ensure those files are generated or included in the tarball. Creating every declared file is the build's responsibility, and package packing has its own inclusion rules. A build can pass while a conditional target points to a path absent from the install. Module 26 verifies packed scenarios directly. Here, practice resolving isolated fixture packages, inspect which branch executed, and confirm that unexported paths produce the expected failure before performing a real release.\n\nThe sample visual maps the first decision a consumer makes and shows how an ESM or CommonJS request reaches different targets. For a package with a custom condition, draw its decision in the same order as it appears in package metadata. Annotate the host and command that activate that condition. The exercise solution demonstrates both a narrow public surface and a fallback that changes only under an explicit custom condition.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Expose a subpath while keeping implementation private",
+                                            "language": "bash",
+                                            "code": "mkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/package.json <<'FILE_0'\n{\"name\":\"fixture-kit\",\"type\":\"module\",\"exports\":{\".\":\"./index.js\",\"./format\":\"./format.js\"}}\nFILE_0\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/index.js <<'FILE_1'\nexport const label = \"root\";\nFILE_1\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/format.js <<'FILE_2'\nexport const label = \"format\";\nFILE_2\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/private.js <<'FILE_3'\nexport const label = \"hidden\";\nFILE_3\nnode --input-type=module -e 'import { label } from \"fixture-kit/format\"; console.log(label)'\nnode --input-type=module -e \"try { await import('fixture-kit/private.js'); } catch (e) { console.log(e.code); }\"",
+                                            "expectedOutput": "format\nERR_PACKAGE_PATH_NOT_EXPORTED",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Resolve format-specific declarations and values",
+                                            "language": "bash",
+                                            "code": "mkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/package.json <<'FILE_0'\n{\"name\":\"fixture-kit\",\"type\":\"module\",\"exports\":{\".\":{\"import\":{\"types\":\"./entry.d.mts\",\"default\":\"./entry.mjs\"},\"require\":{\"types\":\"./entry.d.cts\",\"default\":\"./entry.cjs\"}}}}\nFILE_0\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/entry.mjs <<'FILE_1'\nexport const label = \"esm\";\nFILE_1\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/entry.cjs <<'FILE_2'\nexports.label = \"cjs\";\nFILE_2\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/entry.d.mts <<'FILE_3'\nexport declare const label: \"esm\";\nFILE_3\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/entry.d.cts <<'FILE_4'\nexport declare const label: \"cjs\";\nFILE_4\ncat > main.mts <<'FILE_5'\nimport { label } from \"fixture-kit\";\nconst expected: \"esm\" = label;\nconsole.log(expected);\nFILE_5\ncat > main.cts <<'FILE_6'\nimport kit = require(\"fixture-kit\");\nconst expected: \"cjs\" = kit.label;\nconsole.log(expected);\nFILE_6\ntsc --strict --target ES2022 --module NodeNext --outDir dist main.mts main.cts\nnode dist/main.mjs\nnode dist/main.cjs",
+                                            "expectedOutput": "esm\ncjs",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Observe a default condition shadow a custom condition",
+                                            "language": "bash",
+                                            "code": "mkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/package.json <<'FILE_0'\n{\"name\":\"fixture-kit\",\"type\":\"module\",\"exports\":{\"default\":\"./fallback.js\",\"debug\":\"./debug.js\"}}\nFILE_0\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/fallback.js <<'FILE_1'\nconsole.log(\"fallback\");\nFILE_1\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/debug.js <<'FILE_2'\nconsole.log(\"debug\");\nFILE_2\nnode --conditions=debug --input-type=module -e 'import \"fixture-kit\"'",
+                                            "expectedOutput": "fallback",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Reveal two copies of mutable state",
+                                            "language": "typescript",
+                                            "code": "function createRegistry() { return new Set<string>(); }\nconst esm = createRegistry();\nconst cjs = createRegistry();\nesm.add(\"audit\");\nconsole.log(esm.has(\"audit\"), cjs.has(\"audit\"));",
+                                            "expectedOutput": "true false",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Share a registry across both public formats",
+                                            "language": "bash",
+                                            "code": "mkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/package.json <<'FILE_0'\n{\"name\":\"fixture-kit\",\"type\":\"module\",\"exports\":{\".\":{\"import\":{\"types\":\"./entry.d.mts\",\"default\":\"./entry.mjs\"},\"require\":{\"types\":\"./entry.d.cts\",\"default\":\"./entry.cjs\"}}}}\nFILE_0\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/entry.mjs <<'FILE_1'\nimport state from \"./state.cjs\";\nexport const registry = state;\nFILE_1\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/entry.cjs <<'FILE_2'\nexports.registry = require(\"./state.cjs\");\nFILE_2\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/entry.d.mts <<'FILE_3'\nexport declare const label: \"esm\";\nFILE_3\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/entry.d.cts <<'FILE_4'\nexport declare const label: \"cjs\";\nFILE_4\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/state.cjs <<'FILE_5'\nmodule.exports = new Set();\nFILE_5\ncat > main.mjs <<'FILE_6'\nimport { registry } from \"fixture-kit\";\nimport { createRequire } from \"node:module\";\nconst require = createRequire(import.meta.url);\nregistry.add(\"audit\");\nconsole.log(require(\"fixture-kit\").registry.has(\"audit\"));\nFILE_6\nnode main.mjs",
+                                            "expectedOutput": "true",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 1 — Check a constrained export map",
+                                            "language": "bash",
+                                            "code": "# A present file outside exports remains inaccessible through the package subpath.\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/package.json <<'FILE_0'\n{\"name\":\"fixture-kit\",\"type\":\"module\",\"exports\":{\".\":\"./index.js\",\"./format\":\"./format.js\"}}\nFILE_0\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/index.js <<'FILE_1'\nexport const label = \"root\";\nFILE_1\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/format.js <<'FILE_2'\nexport const label = \"format\";\nFILE_2\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/private.js <<'FILE_3'\nexport const label = \"hidden\";\nFILE_3\nnode --input-type=module -e 'import { label } from \"fixture-kit\"; console.log(label)'\nnode --input-type=module -e \"try { await import('fixture-kit/private.js'); } catch (e) { console.log(e.code); }\"",
+                                            "expectedOutput": "root\nERR_PACKAGE_PATH_NOT_EXPORTED",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Activate the debug condition deliberately",
+                                            "language": "bash",
+                                            "code": "# The order lets the explicit condition win while preserving the general fallback.\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/package.json <<'FILE_0'\n{\"name\":\"fixture-kit\",\"type\":\"module\",\"exports\":{\"debug\":\"./debug.js\",\"default\":\"./fallback.js\"}}\nFILE_0\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/fallback.js <<'FILE_1'\nconsole.log(\"fallback\");\nFILE_1\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/debug.js <<'FILE_2'\nconsole.log(\"debug\");\nFILE_2\nnode --input-type=module -e 'import \"fixture-kit\"'\nnode --conditions=debug --input-type=module -e 'import \"fixture-kit\"'",
+                                            "expectedOutput": "fallback\ndebug",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A matching default condition can hide a more specific branch after it.",
+                                        "A declaration and an implementation must agree independently for each supported import style."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Expose only the root and format entry. Prove the private path is rejected while the root works.\n2. Support an opt-in debug branch alongside a default implementation. Verify both launches.\n\nReference solutions: Examples 6 and 7, in exercise order.",
+                                        "starterCode": "# Exercise 1: Check a constrained export map\n# TODO: Implement and check the requested behavior.\n\n# Exercise 2: Activate the debug condition deliberately\n# TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Check the package subpath error code.",
+                                            "2. Place debug before default and pass a custom condition."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — Modules Reference",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/reference.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Theory of Modules",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/theory.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Choosing Compiler Options",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/guides/choosing-compiler-options.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Packages",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/packages.html",
+                                            "license": "MIT"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — ECMAScript Modules",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/esm.html",
+                                            "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Export path and condition checks",
+                                            "description": "First check public subpath access, then evaluate applicable conditions in key order.",
+                                            "definition": "flowchart TD\n A[\"Package specifier\"] --> B{\"Exported entry?\"}\n B -->|No| C[\"Reject private subpath\"]\n B -->|Yes| D{\"Request mode\"}\n D -->|Import| E[\"ESM target\"]\n D -->|Require| F[\"CommonJS target\"]"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "25.2",
+            "level": "lesson",
+            "title": "Make runtime dependencies explicit",
+            "parentId": "25",
+            "introduction": "Verify private import maps, preserve intentional initialization and repair an artifact that Node cannot load.",
+            "goal": "Verify private import maps, preserve intentional initialization and repair an artifact that Node cannot load.",
+            "children": [
+                {
+                    "id": "25.2.1",
+                    "level": "topic",
+                    "title": "Aliases, type imports and resolution incident lab",
+                    "parentId": "25.2",
+                    "introduction": "Verify private import maps, preserve intentional initialization and repair an artifact that Node cannot load.",
+                    "children": [
+                        {
+                            "id": "25.2.1.1",
+                            "level": "section",
+                            "title": "Aliases, type imports and resolution incident lab",
+                            "parentId": "25.2.1",
+                            "children": [
+                                {
+                                    "id": "25.2.1.1.1",
+                                    "level": "subsection",
+                                    "title": "Choose where an alias belongs",
+                                    "parentId": "25.2.1.1",
+                                    "explanation": "An alias assigns meaning to an import specifier that is not a relative filesystem path. Before choosing one, establish which program owns its interpretation. TypeScript paths configures lookup inside the checker. A bundler alias configures that bundler. A package imports map defines private specifiers for the package itself under hosts that support the map. An alias may be supported at all three layers, but the presence of a mapping in one of them does not imply that the other two know anything about it. The emitted import is an effective source of evidence when diagnosing that mismatch.\n\nThe first example defines a checker-only alias. Compilation resolves the local source and leaves the alias string in the output. Node interprets that surviving string according to its own ESM rules. It cannot use the project's paths configuration, so execution reports a missing module. This experiment is deliberately kept small enough that the location of the break is unambiguous. Confirm the compiled file exists, then confirm the alias text survives, then compare that text with the host's lookup rules. A stack trace mentioning a library package may reflect the alias's spelling instead of a real package dependency.\n\nThe second example uses a hash-prefixed package import and a map that points at an emitted target. The package metadata is present at runtime because the fixture runs inside the corresponding package directory. Node resolves the alias using that map. It is private to the scope of the package that defines it. This is especially useful for a package that needs a stable internal logical path without publishing that path as an external entry. For an emitted application, design the target against the directory structure that the deployment actually includes. In a local TypeScript project the compiler can remap output targets to matching inputs using the project's input and output directory information.\n\nA workspace alias can look like a package even when it bypasses that package's public interface. If a consumer imports a sibling through a paths alias pointing directly at source, the compiler may skip ordinary package resolution and thus may never exercise the sibling's export conditions. A workspace install under the intended package name, together with an actual package manifest, more accurately models what consumers install. In a package release, run consumer tests against the built or packed artifact so aliases tied to a monorepo root cannot leak into the published API unnoticed.\n\nThe third example demonstrates package self-reference. Code inside a named package can use the public package name for entries allowed by its export map. This can be useful for tests or for checking the semantics of a public subpath inside its own package scope. Be alert to the dependency direction when a low-level internal module imports the public root barrel. That can invert the graph and introduce a cycle if the root barrel also re-exports the importing internal module. Use direct internal references or a scoped internal subpath for dependencies at the same or lower layer.\n\nEach relative or aliased path has maintenance costs. Relative imports make the physical dependency and execution requirements clear, but moving a file changes its relationship to neighbors. A private import map moves these relationships into a central package manifest, where changes can be reviewed together. Bundler aliases can be convenient for an application where the bundle is the only deliverable, provided the test and tooling match the alias semantics. In libraries, favor relative or package-mapped references that downstream tools can understand from the published package itself. Document all required resolver participation for any exception.\n\nWhen you need to migrate a legacy alias, create a small import from the affected execution path and verify how it is resolved in that path. Include scripts that execute without the primary bundler. Replace aliases in emitted modules with an agreed package map or an explicit relative path. Check both compilation and execution after replacing the alias. If the artifact includes declaration files, inspect their imports as well. Declarations can preserve a specifier that works in the author's workspace but fails in another consumer. Add a consumer with a clean configuration where no alias from the source tree is available.\n\nKeep runtime mapping portable across operating systems. Use canonical filename case even if a developer's local filesystem is case-insensitive. For packages with multiple install locations, avoid computing a private source path from an assumed workspace root. Run the sample from a freshly created directory as an ordinary package and inspect its results. That check makes the ownership of the alias visible even when editor navigation gives both approaches a similar experience.\n\nWhen selecting an approach, write down the mode for checker, runtime, build tool, tests, and downstream consumer if applicable. Verifying a single alias once per environment is more informative than adding compensating settings under several tools without a shared acceptance criterion. After the initial choice, a small smoke fixture can prevent further resolver drift while developers reorganize source files.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Show that paths leaves JavaScript specifiers unchanged",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"compilerOptions\":{\"strict\":true,\"module\":\"NodeNext\",\"outDir\":\"dist\",\"paths\":{\"@demo/util\":[\"./util.ts\"]}}}\nFILE_1\ncat > main.ts <<'FILE_2'\nimport { result } from \"@demo/util\";\nconsole.log(result);\nFILE_2\ncat > util.ts <<'FILE_3'\nexport const result = 42;\nFILE_3\ntsc -p tsconfig.json\ngrep -q \"@demo/util\" dist/main.js\necho \"alias survived emit\"\nnode --input-type=module -e \"try { await import('./dist/main.js'); } catch (e) { console.log(e.code); }\"",
+                                            "expectedOutput": "alias survived emit\nERR_MODULE_NOT_FOUND",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Resolve a private import against emitted output",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\",\"imports\":{\"#util\":\"./dist/util.js\"}}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"compilerOptions\":{\"strict\":true,\"module\":\"NodeNext\",\"rootDir\":\".\",\"outDir\":\"dist\"}}\nFILE_1\ncat > main.ts <<'FILE_2'\nimport { result } from \"#util\";\nconsole.log(result);\nFILE_2\ncat > util.ts <<'FILE_3'\nexport const result = 42;\nFILE_3\ntsc -p tsconfig.json\nnode dist/main.js",
+                                            "expectedOutput": "42",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Use package self-reference for a public subpath",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"name\":\"fixture-kit\",\"type\":\"module\",\"exports\":{\"./format\":\"./format.js\"}}\nFILE_0\ncat > format.js <<'FILE_1'\nexport const label = \"self reference\";\nFILE_1\ncat > main.js <<'FILE_2'\nimport { label } from \"fixture-kit/format\";\nconsole.log(label);\nFILE_2\nnode main.js",
+                                            "expectedOutput": "self reference",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Reject an undefined private alias",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\nnode --input-type=module -e \"try { await import('#unknown'); } catch (e) { console.log(e.code); }\"",
+                                            "expectedOutput": "ERR_PACKAGE_IMPORT_NOT_DEFINED",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Solution 1 — Route and run a private alias",
+                                            "language": "bash",
+                                            "code": "# The package map is visible at runtime and output-to-input remapping supports checking.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\",\"imports\":{\"#format\":\"./dist/format.js\"}}\nFILE_0\ncat > tsconfig.json <<'FILE_1'\n{\"compilerOptions\":{\"strict\":true,\"module\":\"NodeNext\",\"rootDir\":\".\",\"outDir\":\"dist\"}}\nFILE_1\ncat > main.ts <<'FILE_2'\nimport { format } from \"#format\";\nconsole.log(format(\" hi \"));\nFILE_2\ncat > format.ts <<'FILE_3'\nexport const format = (x: string): string => x.trim();\nFILE_3\ntsc -p tsconfig.json\nnode dist/main.js",
+                                            "expectedOutput": "hi",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Remove the resolver dependency",
+                                            "language": "bash",
+                                            "code": "# The emitted file needs only standard Node relative resolution.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > main.ts <<'FILE_1'\nimport { result } from \"./util.js\";\nconsole.log(result);\nFILE_1\ncat > util.ts <<'FILE_2'\nexport const result = 42;\nFILE_2\ntsc --strict --target ES2022 --module NodeNext --outDir dist main.ts util.ts\nnode dist/main.js",
+                                            "expectedOutput": "42",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Checker-only aliases can survive in JavaScript and declarations.",
+                                        "An alias pointing directly into a sibling source tree can bypass the sibling export map."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Replace a checker-only alias with a private package import that resolves in both builds and Node.\n2. Rewrite one workspace alias as an ordinary relative import in emitted code.\n\nReference solutions: Examples 5 and 6, in exercise order.",
+                                        "starterCode": "# Exercise 1: Route and run a private alias\n# TODO: Implement and check the requested behavior.\n\n# Exercise 2: Remove the resolver dependency\n# TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Map a hash specifier to the emitted target and specify rootDir.",
+                                            "2. Keep the two output files at the expected relative positions."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — Modules Reference",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/reference.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Theory of Modules",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/theory.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Choosing Compiler Options",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/guides/choosing-compiler-options.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Packages",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/packages.html",
+                                            "license": "MIT"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — ECMAScript Modules",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/esm.html",
+                                            "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Alias ownership",
+                                            "description": "Each mapping must be owned by the tool that actually consumes the surviving specifier.",
+                                            "columns": ["Mechanism", "Ownership", "Typical boundary"],
+                                            "rows": [
+                                                ["paths", "TypeScript lookup", "Match a mapping supplied by an existing host"],
+                                                [
+                                                    "Package imports",
+                                                    "Package metadata and compatible hosts",
+                                                    "Private package specifiers"
+                                                ],
+                                                [
+                                                    "Bundler alias",
+                                                    "Bundler configuration",
+                                                    "Application source consumed by the bundler"
+                                                ],
+                                                ["Self-reference", "Package exports", "Public subpaths from within the package"]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "25.2.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Separate type edges from runtime dependencies",
+                                    "parentId": "25.2.1.1",
+                                    "explanation": "A TypeScript symbol can be used in places that are evaluated at runtime, places that describe a type, or both. An interface is only a type. A class usually has an instance type and a constructor value. The spelling may be identical while the role is determined by context. Module boundaries magnify this distinction because a runtime import affects which dependency modules are evaluated. A type import gives the checker the symbol and can be removed entirely from JavaScript. Use deliberate syntax so someone reading a dependency list can see whether a runtime edge exists.\n\nThe first example imports a type from a module with a top-level print. The entry point can describe the shape of a value precisely without evaluating that dependency, and its output makes the missing side effect visible. The compile result still verifies that the declared type exists at the named path. This distinction is critical when a library exposes both a public schema type and runtime parsing functions. A service that imports the type alone has not performed parsing. That comes from calling the function value after the data has entered the service.\n\nWith verbatimModuleSyntax enabled, TypeScript preserves standard imports and exports that lack a type modifier, while erasing type-only imports and exports. It can also diagnose a mismatch between ESM syntax and a file it classifies as CommonJS. For a mixed format package that uses this option, write source with syntax appropriate to each intended emitted module. A straightforward declaration like import type creates no runtime dependency. Under verbatim syntax, an import containing only inline type specifiers can leave an empty import statement after the named bindings are erased. An empty import can still evaluate the referenced module. The second example checks the resulting observable difference.\n\nA bare import expresses a side-effect dependency. If an application has an initialization module for polyfills or registry wiring, a bare import makes that dependency reviewable. The third fixture keeps initialization explicit and checks that loading occurs before the entry body prints. For custom initialization with parameters, prefer a function invoked in a bootstrap module, where you can supply dependencies and surface errors. Bare imports are most useful when evaluation itself is the intended contract and there is no need to control input or synchronize startup with other effects.\n\nWatch out for re-export barrels. A barrel can aggregate values and types, but its value re-exports can bring runtime dependencies into the graph. Use export type for a type-only API where available. A bundler may be able to remove unused value branches if it can prove that removing them preserves behavior, but a native loader evaluates its dependency graph according to the module language. Build metadata about side effects is a promise to toolchains. If you incorrectly mark a necessary initialization module as safe to remove, a bundled build can behave differently from development execution. Test a representative production build when the side effect is part of the contract.\n\nA class example distinguishes using the instance type in an annotation from using the constructor in new or instanceof. A type-only import may satisfy an annotation while the value use is rejected during checking. Import the runtime constructor for construction and identity checks. In plugin ecosystems, consider whether constructor identity is stable across consumer copies of the package. If the application's logic really depends on fields verified at a boundary, a runtime shape check may represent the compatibility contract more directly than a class identity check.\n\nType-only imports also help prevent cycles by removing edges that never needed evaluation. They cannot remove a cycle among actual values. For a value cycle, first identify which module reads a binding during initialization and whether the binding has been initialized yet. Move shared declarations downward into a dependency-free module, use dependency injection for registration, or defer the read to a call that happens after bootstrap. Avoid relying on timing changes from a bundler or development launcher. Confirm the final executable entry point with the actual loader.\n\nInspect sources and emitted files as separate artifacts when debugging. First identify each import used only for annotations. Then note any intentional side-effect imports and document what depends on them. Compile with the intended emit settings and compare the surviving statements. Check the specified behavior by running the entry point and asserting the output or registry contents. The main goal is a visible, predictable startup sequence that survives refactoring. A review of TypeScript's diagnostic output alone cannot establish what ran.\n\nFor the exercises, read the solution outputs as evidence about module evaluation. When a dependency runs, identify the precise surviving statement that caused the loader to visit it. When a type-only import disappears, ask whether any part of the program had been relying on that evaluation. If it had, make the reliance explicit and own it at bootstrap.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Erase a type-only import and avoid evaluation",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > config.ts <<'FILE_1'\nconsole.log(\"config evaluated\");\nexport interface Config { port: number }\nFILE_1\ncat > main.ts <<'FILE_2'\nimport type { Config } from \"./config.js\";\nconst config: Config = { port: 8080 };\nconsole.log(config.port);\nFILE_2\ntsc --strict --target ES2022 --module NodeNext --outDir dist --verbatimModuleSyntax main.ts config.ts\nnode dist/main.js",
+                                            "expectedOutput": "8080",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Show that an inline type specifier can leave a side-effect edge",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > config.ts <<'FILE_1'\nconsole.log(\"config evaluated\");\nexport interface Config { port: number }\nFILE_1\ncat > whole.ts <<'FILE_2'\nimport type { Config } from \"./config.js\";\nconst config: Config = { port: 80 };\nconsole.log(config.port);\nFILE_2\ncat > inline.ts <<'FILE_3'\nimport { type Config } from \"./config.js\";\nconst config: Config = { port: 81 };\nconsole.log(config.port);\nFILE_3\ntsc --strict --target ES2022 --module NodeNext --outDir dist --verbatimModuleSyntax whole.ts inline.ts config.ts\nnode dist/whole.js\nnode dist/inline.js",
+                                            "expectedOutput": "80\nconfig evaluated\n81",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Run explicit bootstrap code before the entry body",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > config.ts <<'FILE_1'\nconsole.log(\"config evaluated\");\nexport interface Config { port: number }\nFILE_1\ncat > main.ts <<'FILE_2'\nimport \"./config.js\";\nconsole.log(\"main body\");\nFILE_2\ntsc --strict --target ES2022 --module NodeNext --outDir dist --verbatimModuleSyntax main.ts config.ts\nnode dist/main.js",
+                                            "expectedOutput": "config evaluated\nmain body",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Use one class in both type and value positions",
+                                            "language": "typescript",
+                                            "code": "class Handler { readonly name = \"report\"; }\nconst handler: Handler = new Handler();\nconsole.log(handler.name, handler instanceof Handler);",
+                                            "expectedOutput": "report true",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Erase a type-only re-export",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > config.ts <<'FILE_1'\nconsole.log(\"config evaluated\");\nexport interface Config { port: number }\nFILE_1\ncat > barrel.ts <<'FILE_2'\nexport type { Config } from \"./config.js\";\nFILE_2\ncat > main.ts <<'FILE_3'\nimport type { Config } from \"./barrel.js\";\nconst ready: Config = { port: 443 };\nconsole.log(ready.port);\nFILE_3\ntsc --strict --target ES2022 --module NodeNext --outDir dist --verbatimModuleSyntax barrel.ts main.ts config.ts\nnode dist/main.js",
+                                            "expectedOutput": "443",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 1 — Remove an accidental initialization dependency",
+                                            "language": "bash",
+                                            "code": "# The type import is erased as a whole and the dependency is never evaluated from this entry.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > config.ts <<'FILE_1'\nconsole.log(\"config evaluated\");\nexport interface Config { port: number }\nFILE_1\ncat > main.ts <<'FILE_2'\nimport type { Config } from \"./config.js\";\nconst config: Config = { port: 3000 };\nconsole.log(config.port);\nFILE_2\ntsc --strict --target ES2022 --module NodeNext --outDir dist --verbatimModuleSyntax main.ts config.ts\nnode dist/main.js",
+                                            "expectedOutput": "3000",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Show an intentional effect separately",
+                                            "language": "bash",
+                                            "code": "# Separate imports document runtime evaluation and static type usage independently.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > config.ts <<'FILE_1'\nconsole.log(\"config evaluated\");\nexport interface Config { port: number }\nFILE_1\ncat > main.ts <<'FILE_2'\nimport \"./config.js\";\nimport type { Config } from \"./config.js\";\nconst config: Config = { port: 3000 };\nconsole.log(config.port);\nFILE_2\ntsc --strict --target ES2022 --module NodeNext --outDir dist --verbatimModuleSyntax main.ts config.ts\nnode dist/main.js",
+                                            "expectedOutput": "config evaluated\n3000",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Erasing a type-only edge does not validate external input.",
+                                        "Incorrect side-effect metadata can remove required evaluation from bundled output."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Consume only a type from a module with a top-level effect and prove that the effect is absent.\n2. Keep both the type and an intentional initialization effect visible in source.\n\nReference solutions: Examples 6 and 7, in exercise order.",
+                                        "starterCode": "# Exercise 1: Remove an accidental initialization dependency\n# TODO: Implement and check the requested behavior.\n\n# Exercise 2: Show an intentional effect separately\n# TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Use import type for the entire statement.",
+                                            "2. Separate a bare import from the type-only import."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — Modules Reference",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/reference.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Theory of Modules",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/theory.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Choosing Compiler Options",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/guides/choosing-compiler-options.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Packages",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/packages.html",
+                                            "license": "MIT"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — ECMAScript Modules",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/esm.html",
+                                            "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Imports and evaluation",
+                                            "description": "Observable behavior under verbatim syntax and direct Node execution.",
+                                            "columns": ["Statement", "JavaScript effect", "Use"],
+                                            "rows": [
+                                                ["import type", "Erased declaration", "Type annotations"],
+                                                [
+                                                    "import { type T }",
+                                                    "May retain empty import",
+                                                    "Use whole-statement type import to avoid evaluation"
+                                                ],
+                                                ["import \"./init.js\"", "Visit dependency", "Intentional initialization"],
+                                                [
+                                                    "import { Parser }",
+                                                    "Preserve value binding",
+                                                    "Call or construct a runtime value"
+                                                ]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "25.2.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Lab — repair a package rejected by Node",
+                                    "parentId": "25.2.1.1",
+                                    "explanation": "A resolution incident becomes easier to diagnose when you can reduce it to two files, one package boundary, and one command. In this lab, the editor and checker are configured for a bundler. A package fixture builds a utility and a command as separate JavaScript modules. Its command imports the utility with an extensionless relative path. The package then feeds the raw JavaScript files directly to Node. Both tools are exercising their configured policies. Their successful and failing outcomes are consistent because their contracts differ.\n\nRun every shell example in its own empty directory. Use Node 24 and TypeScript 6 on the path. The initial fixture uses strict checking and emits ESM. The compiler sees the source utility and emits a matching JavaScript file. Capture the runtime error code using a small dynamic import probe so your observation is independent of stack trace formatting. Keep the original code and package metadata visible until the diagnosis is pinned. A plausible repair can accidentally alter both the source and host at once, making the actual cause difficult to identify.\n\nNext substitute a Node-oriented compiler invocation for the bundler-oriented one. With the same extensionless relative specifier, the earlier runtime issue becomes a compile-time diagnostic. That is a useful improvement because the compiler project now models the program's real destination. Repair the source to name the emitted js path. TypeScript's extension substitution still finds the source utility during checking. Node finds the emitted JavaScript file at runtime. Keep both observations in a smoke script so that a future change in the compiler setting or in directory layout cannot quietly reintroduce the discrepancy.\n\nThe third example restores a successful build using a documented export map for a package consumer. A package name import now selects an explicit target through the manifest. The target is the emitted file included in the fixture. This complements the relative-path repair because it distinguishes two different contracts. Internal files use a host-valid relative path. External consumers address documented package entries. If the package exports deeply into a build directory, check that the build output and the published file set include every referenced entry. An export map cannot compensate for a file that was never emitted.\n\nA useful diagnostic transcript includes the TypeScript version and command, Node version and command, the package type, the source import, the emitted import, and any error code from the host. Add the selected declaration when the issue involves a library. Seeing these facts together is more informative than a large general trace with no question attached. A resolver trace is particularly useful when there are multiple candidates or path aliases. Capture only the trace lines around the affected specifier and importer when handing the incident to another engineer.\n\nIf an alias appears in the incident, prove its effect separately from relative extension handling. Replace the alias with a compatible relative JavaScript specifier and see whether the package works. Then decide whether the alias should return as a real package import or a bundler alias. If the missing dependency is version-specific, record which version the runtime loaded and the package installation topology. Preserve the original failure in a minimal fixture even after production is repaired so future maintainers can reproduce the checker and host disagreement.\n\nRun the final acceptance check in a clean directory or with a clean temporary output directory. Previous emitted files can mask an incorrect build because stale paths remain on disk. A test should exercise the same import command a real consumer runs and verify an actual value from the loaded module. To test a failure such as an unexported private path, catch and assert the expected failure category. An attempt that can pass for any exception weakens the signal. If the package can be consumed by more than one loader, give each supported loader its own smoke check.\n\nDraw the final pipeline with the checker, emitter and loader as separate nodes. Include the path string at the boundary between emit and execution, since that is the value shared by the two steps. Use this pipeline to explain a successful case and a failure. If a colleague can use it to predict the output path without relying on editor behavior, the model is precise enough to guide the next incident.\n\nThe skills in this lab transfer to worker launch failures, database migration commands and server startup binaries. Those entry points may bypass a frontend bundler even in a project where most TypeScript goes through one. Give each such entry point a compiler and runtime contract. A browser production bundle and a Node migration script can appropriately use different configurations in one repository. If both share portable source, check that source in each consuming environment rather than assuming that a successful check of the dominant application covers every emitted program.\n\nFinish by automating the smallest reliable regression check. A continuous delivery gate can compile the fixture under the intended options and run its emitted artifact directly. Keep the unsupported configuration only as a narrowly scoped teaching or regression fixture, and give its expected failure a stable code. A production launch script should always invoke the confirmed valid entry point.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Reproduce editor success and Node failure",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > main.ts <<'FILE_1'\nimport { result } from \"./util\";\nconsole.log(result);\nFILE_1\ncat > util.ts <<'FILE_2'\nexport const result = 42;\nFILE_2\ntsc --strict --target ES2022 --module ESNext --moduleResolution bundler --outDir dist main.ts util.ts\nnode --input-type=module -e \"try { await import('./dist/main.js'); } catch (e) { console.log(e.code); }\"",
+                                            "expectedOutput": "ERR_MODULE_NOT_FOUND",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Make the problem visible to the NodeNext checker",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > main.ts <<'FILE_1'\nimport { result } from \"./util\";\nconsole.log(result);\nFILE_1\ncat > util.ts <<'FILE_2'\nexport const result = 42;\nFILE_2\nif tsc --strict --target ES2022 --module NodeNext --outDir dist --noEmit main.ts util.ts > diagnostics.log; then exit 1; fi\ngrep -q TS2835 diagnostics.log\necho \"TS2835: explicit extension required\"",
+                                            "expectedOutput": "TS2835: explicit extension required",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Consume a built package root through exports",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"name\":\"fixture-kit\",\"type\":\"module\",\"exports\":\"./dist/util.js\"}\nFILE_0\ncat > util.ts <<'FILE_1'\nexport const result = 42;\nFILE_1\ntsc --strict --target ES2022 --module NodeNext --outDir dist util.ts\nnode --input-type=module -e 'import { result } from \"fixture-kit\"; console.log(result)'",
+                                            "expectedOutput": "42",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Repair and execute output in a fresh directory",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > main.ts <<'FILE_1'\nimport { result } from \"./util.js\";\nconsole.log(result);\nFILE_1\ncat > util.ts <<'FILE_2'\nexport const result = 42;\nFILE_2\ntsc --strict --target ES2022 --module NodeNext --outDir dist main.ts util.ts\nnode dist/main.js",
+                                            "expectedOutput": "42",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Distinguish a private subpath from a missing file",
+                                            "language": "bash",
+                                            "code": "mkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/package.json <<'FILE_0'\n{\"name\":\"fixture-kit\",\"type\":\"module\",\"exports\":{\".\":\"./index.js\",\"./format\":\"./format.js\"}}\nFILE_0\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/index.js <<'FILE_1'\nexport const label = \"root\";\nFILE_1\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/format.js <<'FILE_2'\nexport const label = \"format\";\nFILE_2\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/private.js <<'FILE_3'\nexport const label = \"hidden\";\nFILE_3\nnode --input-type=module -e \"try { await import('fixture-kit/private.js'); } catch (e) { console.log(e.code); }\"\nnode --input-type=module -e \"try { await import('./missing.mjs'); } catch (e) { console.log(e.code); }\"",
+                                            "expectedOutput": "ERR_PACKAGE_PATH_NOT_EXPORTED\nERR_MODULE_NOT_FOUND",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 1 — Lock in the repaired runtime behavior",
+                                            "language": "bash",
+                                            "code": "# The fixture checks the actual artifact rather than relying on checker success.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > main.ts <<'FILE_1'\nimport { result } from \"./util.js\";\nconsole.log(result);\nFILE_1\ncat > util.ts <<'FILE_2'\nexport const result = 42;\nFILE_2\ntsc --strict --target ES2022 --module NodeNext --outDir dist main.ts util.ts\nnode dist/main.js",
+                                            "expectedOutput": "42",
+                                            "linkAfter": 10
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify both package consumer outcomes",
+                                            "language": "bash",
+                                            "code": "# Separate assertions distinguish the real public value from the intended rejection.\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/package.json <<'FILE_0'\n{\"name\":\"fixture-kit\",\"type\":\"module\",\"exports\":{\".\":\"./index.js\",\"./format\":\"./format.js\"}}\nFILE_0\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/index.js <<'FILE_1'\nexport const label = \"root\";\nFILE_1\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/format.js <<'FILE_2'\nexport const label = \"format\";\nFILE_2\nmkdir -p node_modules/fixture-kit\ncat > node_modules/fixture-kit/private.js <<'FILE_3'\nexport const label = \"hidden\";\nFILE_3\nnode --input-type=module -e 'import { label } from \"fixture-kit\"; if (label !== \"root\") process.exit(1); console.log(label)'\nnode --input-type=module -e 'try { await import(\"fixture-kit/private.js\"); process.exitCode = 1; } catch (e) { if (e.code !== \"ERR_PACKAGE_PATH_NOT_EXPORTED\") throw e; console.log(e.code); }'",
+                                            "expectedOutput": "root\nERR_PACKAGE_PATH_NOT_EXPORTED",
+                                            "linkAfter": 10
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Existing output from a previous build can conceal missing emitted files.",
+                                        "A fixture that treats any exception as success may accept an unrelated regression."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Repair the emitted package and assert the runtime value from the built entry.\n2. Add a consumer loop that confirms the root resolves and that an undeclared subpath fails with the right category.\n\nReference solutions: Examples 6 and 7, in exercise order.",
+                                        "starterCode": "# Exercise 1: Lock in the repaired runtime behavior\n# TODO: Implement and check the requested behavior.\n\n# Exercise 2: Verify both package consumer outcomes\n# TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Use NodeNext and a .js suffix, then run emitted output.",
+                                            "2. Use a package import and inspect the specific error code."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — Modules Reference",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/reference.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Theory of Modules",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/theory.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Choosing Compiler Options",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/guides/choosing-compiler-options.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Packages",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/packages.html",
+                                            "license": "MIT"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — ECMAScript Modules",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/esm.html",
+                                            "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Resolution incident workflow",
+                                            "description": "Use observed specifiers to compare checker and host, then confirm recovery in the intended runtime.",
+                                            "definition": "flowchart TD\n A[\"Reproduce with emitted entry\"] --> B[\"Record emitted specifier\"]\n B --> C[\"Compare checker and Node resolution\"]\n C --> D{\"Specifier meets host rules?\"}\n D -->|No| E[\"Repair source and compiler mode\"]\n D -->|Yes| F[\"Inspect package map and file set\"]\n E --> G[\"Rebuild and run clean consumer\"]\n F --> G"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
