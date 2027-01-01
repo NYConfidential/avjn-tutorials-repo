@@ -2,17 +2,18 @@
 
 Source baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e` (dev); commit message: Add reusable tutorial visuals and pilot C# threading lessons. This snapshot is not a live branch inventory or release certificate.
 
-## Verified catalog at baseline
+## Verified catalog (registry reviewed at `41a0dd78555a61fdbdcb3ca95a083f7128fbc6b1`)
 
 | ID | Title | Source flag |
 | --- | --- | --- |
 | csharp | C# Tutorial | API/static choice |
-| csharp-v2 | C# Tutorial V2 | staticOnly |
+| csharp-v2 | C# Tutorial V2 | staticOnly, exampleJumps |
 | claude | Claude Tutorial | API/static choice |
 | react | React TypeScript Tutorial | topicPractice |
+| react-v2 | React TypeScript V2 | staticOnly, topicPractice, exampleJumps |
 | chatgpt-v3 | ChatGPT Tutorial | staticOnly, topicPractice |
 
-Registry: `avjn-tutorials/src/app/tutorials.json`. Previous tutorial versions and feature-branch work must be checked separately; absence from this catalog is not proof of deletion across all refs. Recent baseline adds reusable visuals and C# threading pilot. No independent runtime/build verification performed for this knowledge snapshot.
+Registry: `avjn-tutorials/src/app/tutorials.json`. Previous tutorial versions and feature-branch work must be checked separately; absence from this catalog is not proof of deletion across all refs. The registry review is limited to catalog entries and flags; no independent runtime/build verification was performed.
 
 ## Local workflow
 
@@ -21,6 +22,12 @@ Run frontend npm commands inside `avjn-tutorials/`. Current scripts: `npm ci`, `
 ## Deployment
 
 Root CLAUDE.md documents the user's explicit "Implement and deploy" approval for dev pushes; master is restricted. Follow active project instructions and explicit authorization. Never force push. `.github/workflows/deploy.yml` builds/deploys the Static Web App on applicable dev pushes and runs tests against the deployed site afterwards. ChatGPT documentation-only changes and the independent refresh workflow file are excluded by the Static Web App path filters. Mixed application/documentation changes still deploy. The independent AI context workflow refreshes generated knowledge after dev pushes without waiting for or blocking Azure. API/database workflows are separate; inspect their filters. Content synchronization is manually initiated using the site's Sync now function or the sync workflow, not automatically implied by a JSON push. See `api/README.md`, `database/README.md`.
+
+## Work checkpoints and validation
+
+For long assignments, use authorized remote feature branches and push completed modules or meaningful increments immediately, including partial checkpoints when necessary. Confirm remote persistence before proceeding. Integrate into dev only when authorized. For content-only work, skip optional local unit/integration/browser suites; retain mandatory content/reference checks, focused example verification and required repository checks. Do not bypass CI. Report unrelated existing warnings without expanding scope.
+
+For an authorized deployment, the assignment ends at successful dev push and workflow initiation; do not wait for Azure or knowledge refresh or perform post-deployment checks. The existing Azure workflow itself still runs its configured live-site tests. Documentation-only changes confined to `docs/chatgpt/ai-context/` trigger neither push workflow under their reviewed filters. Workflow filters reviewed at `41a0dd78555a61fdbdcb3ca95a083f7128fbc6b1`.
 
 ## Maintenance decisions
 
