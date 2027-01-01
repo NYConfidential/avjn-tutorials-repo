@@ -28,6 +28,10 @@ Visual contract reviewed on dev at `ff812ef9148fdd16c8ac25620c0cdb0bb39853ac` an
 
 Frontend `src/app/data/types.ts` defines ListedTutorial with optional contentHash/contentFiles. API fallback can mark module/assessment files fromFiles. Database schemas and sync/export scripts define relational contracts. For changes to database-backed tutorials verify compatibility with sync; static-only tutorials do not imply database support for every new JSON field. Never assume round-trip support for new visuals without checking the sync/export implementation.
 
+## Authoring boundaries
+
+Educational content changes may include JSON and relative SVG/PNG/WebP assets within the authorized tutorial directory. For React V2, keep instructional examples and separately titled exercise solutions distinct in counts; use numbered tasks within the existing exercise field, without introducing schema fields. Preserve stable IDs and validate references before integration. The T02B authoring review above remains the scope of the last module-specific review; the registry flag and activation condition were rechecked at `41a0dd78555a61fdbdcb3ca95a083f7128fbc6b1`. This is not a new full schema review.
+
 ## Validation
 
 Use `npm run validate:content` from avjn-tutorials for content and cross-reference checks; consult existing tests and content guide for examples. For database contract changes, consider `dotnet run database/sync/Sync.cs -- --check` from root. Preserve application code for JSON-only assignments unless separately authorized.
