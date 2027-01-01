@@ -2670,7 +2670,7 @@
                                     "level": "subsection",
                                     "title": "State, Action, Next State",
                                     "parentId": "4.3.1.1",
-                                    "explanation": "A **reducer** is a pure function (state, action) => nextState.\n\n- The **state** is a snapshot of what the screen needs.\n- An **action** describes something that happened.\n- The reducer decides what the new state is.\n\nThe component no longer says how to update; it reports events.\n\n**useReducer**(reducer, initialArg, init) returns the current state and a dispatch function.\n\nThe name comes from Array.prototype.reduce: applying a list of actions to the initial state, one by one, gives the current state.\n\nThat is why a reducer can be tested with plain function calls, and why a recorded list of actions can reproduce a bug.\n\nReact **does not call the reducer at once** when you dispatch. It queues the action, and computes the state while rendering the component. Two things follow:\n\n1. The reducer sees the props of that render, so a reducer declared inside the component can use current props. Declaring it outside keeps it testable and clearly pure.\n2. An error thrown by a reducer surfaces during render and is caught by an error boundary, not by a try block around dispatch.\n\nIf the reducer returns the **same value** it received, compared with Object.is, React skips re-rendering the children, although it may still call the component once before bailing out.\n\nReturning a mutated object therefore looks like no change, and the screen does not update.\n\n**Every branch must return a state.** A missing return yields undefined, which TypeScript catches when the return type is annotated.\n\nDecide what an unknown action means: in typed code, throwing is better than silently returning the old state.\n\nA reducer is **not a store**. Its state belongs to one component instance and disappears with it. To share it, pass state and dispatch down, or through context.",
+                                    "explanation": "A **reducer** is a pure function (state, action) => nextState.\n\n- The **state** is a snapshot of what the screen needs.\n- An **action** describes something that happened.\n- The reducer decides what the new state is.\n\nThe component no longer says how to update; it reports events.\n\n**useReducer**(reducer, initialArg, init) returns the current state and a dispatch function.\n\nThe name comes from Array.prototype.reduce: applying a list of actions to the initial state, one by one, gives the current state.\n\nThat is why a reducer can be tested with plain function calls, and why a recorded list of actions can reproduce a bug.\n\nReact **does not call the reducer at once** when you dispatch. It queues the action, and computes the state while rendering the component. Two things follow:\n\n1. The reducer sees the props of that render, so a reducer declared inside the component can use current props. Declaring it outside keeps it testable and clearly pure.\n2. An error thrown by a reducer surfaces during render and is caught by an error boundary, not by a try block around dispatch.\n\nIf the reducer returns the **same value** it received, compared with Object.is, React skips re-rendering the children, although it may still call the component once before bailing out.\n\nReturning a mutated object therefore looks like no change, and the screen does not update.\n\n**Every branch must return a state.** A missing return yields undefined, which TypeScript catches when the return type is annotated.\n\nDecide what an unknown action means: in typed code, throwing is better than silently returning the old state.\n\nA reducer is **not a store**. Its state belongs to one component instance and disappears with it. To share it, pass state and dispatch down, or through context.\n\n**Write the transition as a contract**\n\nA reducer receives the pending state and an action that describes what happened. State representation determines which inputs the reducer needs to make its decision. Give transitions that preserve state a deliberate identity policy, especially when state contains objects. Test the transition with the smallest state that exhibits the behavior.",
                                     "declarations": [
                                         {
                                             "type": "useReducer",
@@ -2690,6 +2690,26 @@
                                             "language": "tsx",
                                             "code": "import { useReducer } from \"react\";\n\ntype Action = \"up\" | \"down\" | \"reset\";\n\nfunction reducer(count: number, action: Action): number {\n    switch (action) {\n        case \"up\":\n            return count + 1;\n        case \"down\":\n            return count - 1;\n        case \"reset\":\n            return 0;\n    }\n}\n\nexport default function Counter() {\n    const [count, dispatch] = useReducer(reducer, 0);\n\n    return (\n        <>\n            <button onClick={() => dispatch(\"down\")}>-</button>\n            <output>{count}</output>\n            <button onClick={() => dispatch(\"up\")}>+</button>\n            <button onClick={() => dispatch(\"reset\")}>Reset</button>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Define a typed transition",
+                                            "language": "tsx",
+                                            "code": "import { useReducer } from \"react\";\ntype Action = \"up\" | \"double\";\nexport function StepButtons() {\n    const [count, dispatch] = useReducer((n: number, action: Action) => action === \"up\" ? n + 1 : n * 2, 0);\n    return <><output>{count}</output><button onClick={() => dispatch(\"up\")}>Up</button>\n        <button onClick={() => dispatch(\"double\")}>Double</button></>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise it without mounting",
+                                            "language": "tsx",
+                                            "code": "type Action = \"up\" | \"double\";\nconst reducer = (n: number, action: Action) => action === \"up\" ? n + 1 : n * 2;\nexport const finalCount = ([\"up\", \"up\", \"double\"] satisfies Action[]).reduce(reducer, 0);"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Define function reducer(n: number, action: Action) { return action === \"double\" ? n * 2 : n + 1; }. Use const [n, dispatch] = useReducer(reducer, 0), render n, and add buttons that dispatch \"up\" and \"double\". Two up actions followed by double yield 4."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Up then double gives 0 → 1 → 2. Double then up gives 0 → 0 → 1. The reducer consumes actions in order, even when one click queues several."
                                         }
                                     ],
                                     "pitfalls": [
@@ -2697,7 +2717,7 @@
                                         "Returning nothing for a case, which makes the state undefined."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a \"double\" action.",
+                                        "prompt": "1. Add a \"double\" action.\n\n2. Compare doubling after one increment with incrementing after a double, starting from zero.",
                                         "starterCode": "type Action = \"up\" | \"double\";\n\nexport default function Counter() {\n    // TODO: write a reducer and use it\n    const action: Action = \"up\";\n    return <p>{action}</p>;\n}",
                                         "hints": [
                                             "Extend the union first and let TypeScript point to the switch.",
@@ -2723,7 +2743,7 @@
                                     "level": "subsection",
                                     "title": "Dispatching Actions",
                                     "parentId": "4.3.1.1",
-                                    "explanation": "**dispatch(action)** asks React to apply the action and render with the result.\n\nLike a state setter, it does not change the variable you already hold: state stays the same until the next render.\n\nTo use the next value immediately, compute it yourself, for instance by calling the pure reducer with the current state and the action.\n\nSeveral dispatches in one event are **queued** and applied in order, then rendered once. Since React 18 this batching also applies in timeouts, promises and native listeners.\n\nEach action sees the result of the previous one, so two increments add two, unlike two calls to setCount(count + 1).\n\ndispatch keeps the **same identity** for the life of the component. You can pass it deep into the tree or list it in an Effect without causing re-runs or breaking memo.\n\nIt pairs well with context: put dispatch in one context and state in another, so components that only send actions do not re-render when state changes.\n\nThe **trade-off is coupling**. A child that dispatches must know the action shapes of its parent.\n\nFor a reusable component, keep a callback prop such as onRemove and let the parent translate it into an action. Inside one feature, passing dispatch is fine.\n\ndispatch returns nothing and **cannot be awaited**. Asynchronous work belongs outside the reducer:\n\n1. A handler dispatches \"started\".\n2. It awaits the request.\n3. It dispatches \"succeeded\" or \"failed\".\n\nMake those later actions robust against arriving late, for example by carrying a request id that the reducer compares with the one in state.\n\nActions dispatched after an await are not part of an enclosing transition unless wrapped in startTransition again. That matters if you rely on keeping the old screen visible while updating.",
+                                    "explanation": "**dispatch(action)** asks React to apply the action and render with the result.\n\nLike a state setter, it does not change the variable you already hold: state stays the same until the next render.\n\nTo use the next value immediately, compute it yourself, for instance by calling the pure reducer with the current state and the action.\n\nSeveral dispatches in one event are **queued** and applied in order, then rendered once. Since React 18 this batching also applies in timeouts, promises and native listeners.\n\nEach action sees the result of the previous one, so two increments add two, unlike two calls to setCount(count + 1).\n\ndispatch keeps the **same identity** for the life of the component. You can pass it deep into the tree or list it in an Effect without causing re-runs or breaking memo.\n\nIt pairs well with context: put dispatch in one context and state in another, so components that only send actions do not re-render when state changes.\n\nThe **trade-off is coupling**. A child that dispatches must know the action shapes of its parent.\n\nFor a reusable component, keep a callback prop such as onRemove and let the parent translate it into an action. Inside one feature, passing dispatch is fine.\n\ndispatch returns nothing and **cannot be awaited**. Asynchronous work belongs outside the reducer:\n\n1. A handler dispatches \"started\".\n2. It awaits the request.\n3. It dispatches \"succeeded\" or \"failed\".\n\nMake those later actions robust against arriving late, for example by carrying a request id that the reducer compares with the one in state.\n\nActions dispatched after an await are not part of an enclosing transition unless wrapped in startTransition again. That matters if you rely on keeping the old screen visible while updating.\n\n**Read the snapshot and queue separately**\n\nA handler keeps the snapshot from the render that assigned it. Dispatch enqueues a transition and returns with the old snapshot still in scope. When debugging, distinguish a log inside the dispatching handler from a read in the next committed UI. Reducer invocations in a development trace may include purity probes.",
                                     "declarations": [
                                         {
                                             "type": "useReducer",
@@ -2738,6 +2758,26 @@
                                             "language": "tsx",
                                             "code": "import { useReducer } from \"react\";\n\ntype Action = { type: \"add\"; value: number };\n\nfunction reducer(total: number, action: Action) {\n    return total + action.value;\n}\n\nexport default function Total() {\n    const [total, dispatch] = useReducer(reducer, 0);\n\n    function addBoth() {\n        dispatch({ type: \"add\", value: 2 });\n        dispatch({ type: \"add\", value: 3 });\n        // Still the value from this render\n        console.log(total);\n    }\n\n    return <button onClick={addBoth}>Total: {total}</button>;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Queue two actions",
+                                            "language": "tsx",
+                                            "code": "import { useReducer } from \"react\";\nexport function Twice() {\n    const [value, tick] = useReducer((n: number) => n + 1, 0);\n    return <button onClick={() => { tick(); tick(); console.log(\"clicked at\", value); }}>{value}</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Inspect the next render",
+                                            "language": "tsx",
+                                            "code": "import { useReducer } from \"react\";\nexport function AddThenReset() {\n    const [value, dispatch] = useReducer((n: number, a: \"add\" | \"reset\") => a === \"add\" ? n + 1 : 0, 4);\n    return <button onClick={() => { dispatch(\"add\"); dispatch(\"reset\"); }}>{value}</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Starting with zero, the first click logs 0 and the button becomes 2. The next click logs 2 and the button becomes 4. Both actions apply to the pending state in their dispatch order."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The handler reads 4. The queue applies add to get 5 and reset to get 0. The following committed output is 0."
                                         }
                                     ],
                                     "pitfalls": [
@@ -2745,7 +2785,7 @@
                                         "Passing many separate callbacks down when passing dispatch would do."
                                     ],
                                     "exercise": {
-                                        "prompt": "Predict what the button shows and what is logged after two clicks, then check.",
+                                        "prompt": "1. Predict what the button shows and what is logged after two clicks, then check.\n\n2. From 4, queue add 1 then reset in one click. Compare the handler log with the committed output.",
                                         "starterCode": "import { useReducer } from \"react\";\n\nexport default function Twice() {\n    const [n, inc] = useReducer((x: number) => x + 1, 0);\n    return (\n        <button\n            onClick={() => {\n                inc();\n                inc();\n                console.log(n);\n            }}\n        >\n            {n}\n        </button>\n    );\n}",
                                         "hints": [
                                             "The log shows the value of the render that created the handler.",
@@ -2771,7 +2811,7 @@
                                     "level": "subsection",
                                     "title": "Keeping Reducers Pure",
                                     "parentId": "4.3.1.1",
-                                    "explanation": "A reducer must be **pure**: the same state and action give the same result, with none of these:\n\n- requests, timers or storage writes\n- random numbers or clock reads\n- mutation\n\nReact is free to call it more than once and to throw results away, for instance when a render is interrupted and restarted. In StrictMode it calls reducers twice in development and uses one result, to expose impurity.\n\n**Never modify the state argument.** Return new objects and arrays with spread, map, filter, toSorted and toSpliced.\n\nWatch for methods that mutate in place, such as push, splice, sort and reverse. Map and Set need to be copied before changing.\n\nA **shallow spread** is not enough for nested data: state.user.name = \"x\" after copying the top level still mutates the old user object, which may be held by undo history or a memoized child.\n\nIf nothing changes, return the **same state object** and React can skip the work.\n\nIf something changes, create new objects only along the path that changed, so memoized components and selectors can tell what stayed the same.\n\nPut **non-deterministic values into the action** when you dispatch: ids, timestamps and random choices. The reducer then stays replayable, and tests need no mocks.\n\nThe same applies to information from outside, such as feature flags or the current user.\n\n**Side effects** belong in the event handler that dispatches. If an effect must follow from a state change, such as saving a draft, synchronize the state in an Effect rather than triggering it inside the reducer.\n\nTo check an existing reducer, freeze the input in tests with Object.freeze, applied deeply; any mutation then throws in strict mode code. The immutability lint rule catches many cases statically.",
+                                    "explanation": "A reducer must be **pure**: the same state and action give the same result, with none of these:\n\n- requests, timers or storage writes\n- random numbers or clock reads\n- mutation\n\nReact is free to call it more than once and to throw results away, for instance when a render is interrupted and restarted. In StrictMode it calls reducers twice in development and uses one result, to expose impurity.\n\n**Never modify the state argument.** Return new objects and arrays with spread, map, filter, toSorted and toSpliced.\n\nWatch for methods that mutate in place, such as push, splice, sort and reverse. Map and Set need to be copied before changing.\n\nA **shallow spread** is not enough for nested data: state.user.name = \"x\" after copying the top level still mutates the old user object, which may be held by undo history or a memoized child.\n\nIf nothing changes, return the **same state object** and React can skip the work.\n\nIf something changes, create new objects only along the path that changed, so memoized components and selectors can tell what stayed the same.\n\nPut **non-deterministic values into the action** when you dispatch: ids, timestamps and random choices. The reducer then stays replayable, and tests need no mocks.\n\nThe same applies to information from outside, such as feature flags or the current user.\n\n**Side effects** belong in the event handler that dispatches. If an effect must follow from a state change, such as saving a draft, synchronize the state in an Effect rather than triggering it inside the reducer.\n\nTo check an existing reducer, freeze the input in tests with Object.freeze, applied deeply; any mutation then throws in strict mode code. The immutability lint rule catches many cases statically.\n\n**Protect both input and identity**\n\nA reducer can be called twice with the same inputs during a development purity check. Mutation can make those calls return different results or hide a change behind an unchanged reference. Make the input readonly where useful and create new references along changed paths. Leave unchanged branches available for safe identity comparison.",
                                     "declarations": [
                                         {
                                             "type": "StrictMode",
@@ -2786,6 +2826,26 @@
                                             "language": "tsx",
                                             "code": "import { useReducer } from \"react\";\n\ninterface Todo {\n    id: string;\n    done: boolean;\n}\n\ntype Action =\n    { type: \"added\"; id: string } | { type: \"toggled\"; id: string };\n\nfunction reducer(todos: Todo[], action: Action): Todo[] {\n    switch (action.type) {\n        case \"added\":\n            return [...todos, { id: action.id, done: false }];\n        case \"toggled\":\n            return todos.map((t) =>\n                t.id === action.id ? { ...t, done: !t.done } : t,\n            );\n    }\n}\n\nexport default function Todos() {\n    const [todos, dispatch] = useReducer(reducer, []);\n\n    return (\n        <>\n            <button\n                onClick={() =>\n                    // The random id is created outside the reducer\n                    dispatch({\n                        type: \"added\",\n                        id: crypto.randomUUID(),\n                    })\n                }\n            >\n                Add\n            </button>\n            {todos.map((todo) => (\n                <label key={todo.id}>\n                    <input\n                        type=\"checkbox\"\n                        checked={todo.done}\n                        onChange={() =>\n                            dispatch({\n                                type: \"toggled\",\n                                id: todo.id,\n                            })\n                        }\n                    />\n                    {todo.id.slice(0, 4)}\n                </label>\n            ))}\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Append to a readonly list",
+                                            "language": "tsx",
+                                            "code": "export function append(list: readonly number[], value: number): number[] {\n    return [...list, value];\n}"
+                                        },
+                                        {
+                                            "title": "Patch one nested line",
+                                            "language": "tsx",
+                                            "code": "type Line = { id: string; quantity: number };\nexport function setQuantity(lines: readonly Line[], id: string, quantity: number) {\n    return lines.map(line => line.id === id ? { ...line, quantity } : line);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Replace push with return [...list, n] and accept list as readonly number[]. Calling reducer([], 1) yields [1] and leaves the input array unchanged. Repeating the same call keeps the same content."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Build a new array with map, returning a new object only for the matching ID. The input and result arrays differ, the changed line objects differ, and the unrelated line is shared."
                                         }
                                     ],
                                     "pitfalls": [
@@ -2793,7 +2853,7 @@
                                         "Sending requests from a reducer; StrictMode sends them twice."
                                     ],
                                     "exercise": {
-                                        "prompt": "Make this reducer pure.",
+                                        "prompt": "1. Make this reducer pure.\n\n2. Change one cart line and specify the expected identities of the array, changed line and unrelated line.",
                                         "starterCode": "function reducer(list: number[], n: number) {\n    list.push(n);\n    return list;\n}\n\nexport default function App() {\n    return <p>{reducer([], 1).length}</p>;\n}",
                                         "hints": ["Spread into a new array.", "Do not call methods that change the original."]
                                     },
@@ -2824,7 +2884,7 @@
                                     "level": "subsection",
                                     "title": "Signs useState Is Straining",
                                     "parentId": "4.3.1.2",
-                                    "explanation": "**useState is the right default.** It is short, and the update sits next to the event that causes it.\n\nA reducer starts to earn its ceremony when the symptoms of **scattered update logic** appear:\n\n- Several values change together: setLoading(false), setData(result) and setError(null) appear as a group in several places, and one place forgets a member.\n- Many handlers repeat similar immutable updates on the same structure.\n- The next state depends on the current one in complicated ways, so handlers fill up with nested updaters.\n- Bugs come from combinations that should be impossible, such as loading and error at once, or a selected id that no longer exists.\n- Async responses arrive in states where they should be ignored.\n\nA reducer gathers **every transition in one pure function**. You can read all the ways the state changes in one screen, log each action, and test the rules without rendering.\n\nCode review becomes easier, since a new behaviour is a new action plus a case.\n\nConsider **what a reducer does not solve**:\n\n- **Server data** with caching, refetching and invalidation is better served by a query library.\n- State that belongs in the **URL**, such as filters and page number, should live there so it survives reload and can be shared.\n- **Form state** may fit form actions with useActionState or a form library.\n- State shared widely with frequent updates may need an **external store** with selectors.\n\nFor workflows where transitions are only legal in some states, switch on the current state as well as the action, so a \"resolve\" arriving after \"cancel\" is ignored.\n\nWhen that grows, a **state machine** library makes the chart explicit.",
+                                    "explanation": "**useState is the right default.** It is short, and the update sits next to the event that causes it.\n\nA reducer starts to earn its ceremony when the symptoms of **scattered update logic** appear:\n\n- Several values change together: setLoading(false), setData(result) and setError(null) appear as a group in several places, and one place forgets a member.\n- Many handlers repeat similar immutable updates on the same structure.\n- The next state depends on the current one in complicated ways, so handlers fill up with nested updaters.\n- Bugs come from combinations that should be impossible, such as loading and error at once, or a selected id that no longer exists.\n- Async responses arrive in states where they should be ignored.\n\nA reducer gathers **every transition in one pure function**. You can read all the ways the state changes in one screen, log each action, and test the rules without rendering.\n\nCode review becomes easier, since a new behaviour is a new action plus a case.\n\nConsider **what a reducer does not solve**:\n\n- **Server data** with caching, refetching and invalidation is better served by a query library.\n- State that belongs in the **URL**, such as filters and page number, should live there so it survives reload and can be shared.\n- **Form state** may fit form actions with useActionState or a form library.\n- State shared widely with frequent updates may need an **external store** with selectors.\n\nFor workflows where transitions are only legal in some states, switch on the current state as well as the action, so a \"resolve\" arriving after \"cancel\" is ignored.\n\nWhen that grows, a **state machine** library makes the chart explicit.\n\n**Model mutually exclusive form states**\n\nSeveral state setters work well when their values vary independently. Consider a reducer when most events update the same group or when transitions have guard conditions. Rewriting flags into a union makes invalid combinations such as saving and saved unrepresentable. A short transition table is a useful review before writing the reducer.",
                                     "declarations": [
                                         {
                                             "type": "useState",
@@ -2844,6 +2904,26 @@
                                             "language": "tsx",
                                             "code": "import { useReducer } from \"react\";\n\ntype State =\n    | { status: \"idle\" }\n    | { status: \"sending\" }\n    | { status: \"failed\"; message: string };\n\ntype Action =\n    { type: \"submit\" } | { type: \"reject\"; message: string };\n\nfunction reducer(_: State, action: Action): State {\n    switch (action.type) {\n        case \"submit\":\n            return { status: \"sending\" };\n        case \"reject\":\n            return { status: \"failed\", message: action.message };\n    }\n}\n\nexport default function Send() {\n    const [state, dispatch] = useReducer(reducer, {\n        status: \"idle\",\n    });\n\n    return (\n        <>\n            <button onClick={() => dispatch({ type: \"submit\" })}>\n                Send\n            </button>\n            <button\n                onClick={() =>\n                    dispatch({ type: \"reject\", message: \"Offline\" })\n                }\n            >\n                Simulate failure\n            </button>\n            <p>\n                {state.status === \"failed\"\n                    ? state.message\n                    : state.status}\n            </p>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Apply named form transitions",
+                                            "language": "tsx",
+                                            "code": "type State = { phase: \"idle\" | \"saving\" | \"saved\" } | { phase: \"failed\"; message: string };\ntype Action = { type: \"started\" } | { type: \"succeeded\" } | { type: \"failed\"; message: string };\nexport function reduceForm(state: State, action: Action): State {\n    if (action.type === \"started\") return { phase: \"saving\" };\n    if (state.phase !== \"saving\") return state;\n    return action.type === \"succeeded\" ? { phase: \"saved\" } : { phase: \"failed\", message: action.message };\n}"
+                                        },
+                                        {
+                                            "title": "Render the saving state",
+                                            "language": "tsx",
+                                            "code": "export function StatusButton({ saving, start }: { saving: boolean; start: () => void }) {\n    return <button disabled={saving} onClick={start}>{saving ? \"Saving…\" : \"Save\"}</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "The starter toggles busy, error and done together and can represent contradictory states. Use idle, saving, saved, and failed with an error message. Dispatch started, succeeded, and failed with message. started returns saving and clears the previous status; outcomes move saving to saved or failed."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The state is failed with its message, then saving after started, then saved after succeeded. The error is present only in failed, so it disappears at the start of the new attempt."
                                         }
                                     ],
                                     "pitfalls": [
@@ -2851,7 +2931,7 @@
                                         "Keeping related values in separate useState calls and updating some but not others."
                                     ],
                                     "exercise": {
-                                        "prompt": "List the signs that this component would benefit from a reducer, then sketch its actions.",
+                                        "prompt": "1. List the signs that this component would benefit from a reducer, then sketch its actions.\n\n2. A request starts from a failed screen and succeeds. Trace the states and identify when the old error should disappear.",
                                         "starterCode": "import { useState } from \"react\";\n\nexport default function Form() {\n    const [busy, setBusy] = useState(false);\n    const [error, setError] = useState(\"\");\n    const [done, setDone] = useState(false);\n    return (\n        <button\n            onClick={() => {\n                setBusy(true);\n                setError(\"\");\n                setDone(false);\n            }}\n        >\n            {busy ? \"Saving\" : done ? \"Saved\" : error || \"Save\"}\n        </button>\n    );\n}",
                                         "hints": [
                                             "Which combinations should be impossible?",
@@ -2877,7 +2957,7 @@
                                     "level": "subsection",
                                     "title": "Comparing Both Approaches",
                                     "parentId": "4.3.1.2",
-                                    "explanation": "Both hooks hold state in the component and re-render when it changes, and either can express what the other does.\n\nuseState is essentially a reducer whose action is the new value or an updater. The choice is about **where the update logic lives**, not capability or speed.\n\n- **useState** is shorter, keeps the change next to the event and needs no action types.\n- **useReducer** separates \"what happened\" from \"how state changes\". That costs some boilerplate and an extra jump when reading, and pays off as transitions grow.\n\nA few **real differences** exist:\n\n- dispatch is stable and can replace a set of callbacks.\n- A reducer declared outside the component is testable on its own.\n- An updater passed to a setter is just as safe as a reducer for sequential updates.\n- When a setter is called with the current value, React can often skip the render without calling your component. A reducer is evaluated during render, so the component may run once before React bails out.\n\n**You can mix them**: a reducer for a form's workflow and useState for whether a help panel is open.\n\nChoose per piece of state, not per application or team rule. Values that must stay consistent with each other belong together, and unrelated values stay apart.\n\n**Migration** is mechanical and can be gradual:\n\n1. Turn each cluster of setter calls into an action named after the user's intent.\n2. Move the logic into cases.\n3. Replace the setters with dispatch.\n\nKeep tests at the component level, on behaviour, so they pass before and after.\n\nA reducer whose only action is \"set everything\" is useState with extra steps. A useState holding a large object, updated by spread in ten handlers, is a reducer that has not been written yet.",
+                                    "explanation": "Both hooks hold state in the component and re-render when it changes, and either can express what the other does.\n\nuseState is essentially a reducer whose action is the new value or an updater. The choice is about **where the update logic lives**, not capability or speed.\n\n- **useState** is shorter, keeps the change next to the event and needs no action types.\n- **useReducer** separates \"what happened\" from \"how state changes\". That costs some boilerplate and an extra jump when reading, and pays off as transitions grow.\n\nA few **real differences** exist:\n\n- dispatch is stable and can replace a set of callbacks.\n- A reducer declared outside the component is testable on its own.\n- An updater passed to a setter is just as safe as a reducer for sequential updates.\n- When a setter is called with the current value, React can often skip the render without calling your component. A reducer is evaluated during render, so the component may run once before React bails out.\n\n**You can mix them**: a reducer for a form's workflow and useState for whether a help panel is open.\n\nChoose per piece of state, not per application or team rule. Values that must stay consistent with each other belong together, and unrelated values stay apart.\n\n**Migration** is mechanical and can be gradual:\n\n1. Turn each cluster of setter calls into an action named after the user's intent.\n2. Move the logic into cases.\n3. Replace the setters with dispatch.\n\nKeep tests at the component level, on behaviour, so they pass before and after.\n\nA reducer whose only action is \"set everything\" is useState with extra steps. A useState holding a large object, updated by spread in ten handlers, is a reducer that has not been written yet.\n\n**Choose based on transition scope**\n\nA single bounded counter is easy to read with a functional updater. A reducer becomes more attractive when navigation must validate a step, preserve related inputs or answer history. Compare the call sites and the transition rules together. Moving a one-line update into a reducer does not by itself improve the model.",
                                     "declarations": [
                                         {
                                             "type": "useReducer",
@@ -2892,6 +2972,26 @@
                                             "language": "tsx",
                                             "code": "import { useReducer, useState } from \"react\";\n\nfunction WithState() {\n    const [open, setOpen] = useState(false);\n    return (\n        <button onClick={() => setOpen(!open)}>\n            State: {String(open)}\n        </button>\n    );\n}\n\nfunction WithReducer() {\n    const [open, toggle] = useReducer(\n        (value: boolean) => !value,\n        false,\n    );\n    return (\n        <button onClick={toggle}>Reducer: {String(open)}</button>\n    );\n}\n\nexport default function App() {\n    return (\n        <>\n            <WithState />\n            <WithReducer />\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Use a bounded updater",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\nexport function OneWay() {\n    const [step, setStep] = useState(1);\n    return <button onClick={() => setStep(n => Math.min(n + 1, 3))}>Step {step}</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Name forward and backward transitions",
+                                            "language": "tsx",
+                                            "code": "type Nav = \"next\" | \"back\" | \"reset\";\nexport function stepReducer(step: number, action: Nav) {\n    if (action === \"reset\") return 1;\n    return action === \"next\" ? Math.min(step + 1, 3) : Math.max(step - 1, 1);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Use const [step, next] = useReducer((s: number) => Math.min(s + 1, 3), 1) and <button onClick={() => next()}>Step {step} of 3</button>. For this one-rule component, useState with a functional updater keeps the behavior closest to the only control that changes it."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "With state limited to 1 through 3, next returns Math.min(3, step + 1), back returns Math.max(1, step - 1), and reset returns 1. Back at 1 and Next at 3 preserve state."
                                         }
                                     ],
                                     "pitfalls": [
@@ -2899,7 +2999,7 @@
                                         "Writing a reducer whose only action is \"set everything\"."
                                     ],
                                     "exercise": {
-                                        "prompt": "Rewrite this useState component with a reducer and say which you prefer here.",
+                                        "prompt": "1. Rewrite this useState component with a reducer and say which you prefer here.\n\n2. Add Back, Next, and Reset. Which reducer cases should preserve state at the boundaries?",
                                         "starterCode": "import { useState } from \"react\";\n\nexport default function Stepper() {\n    const [step, setStep] = useState(1);\n    return (\n        <button onClick={() => setStep(Math.min(step + 1, 3))}>\n            Step {step} of 3\n        </button>\n    );\n}",
                                         "hints": ["One action, \"next\", is enough.", "The limit moves into the reducer."]
                                     },
@@ -2934,7 +3034,7 @@
                                     "level": "subsection",
                                     "title": "Actions as a Discriminated Union",
                                     "parentId": "4.3.2.1",
-                                    "explanation": "Type actions as a **discriminated union** of object types, each with a literal type field and only the data that action needs.\n\nTypeScript narrows the union inside switch (action.type), so in each case you can use exactly that action's properties. Using a property from another action is an error.\n\nThe same union types **dispatch**: a misspelled type, a missing field or a wrong payload is a compile error at the call site.\n\nAnnotate the reducer's parameters and return type, and useReducer infers the rest.\n\nIn React 19 types you normally pass no type arguments. The older useReducer<Reducer<State, Action>> form no longer compiles; if you must be explicit, the arguments are the state type and a tuple of the reducer's extra arguments.\n\n**Literal types** need care when an action is built away from dispatch. const action = { type: \"added\" } widens type to string and no longer matches the union. Instead:\n\n- annotate it with Action,\n- use as const or satisfies Action, or\n- dispatch the object directly.\n\nNarrowing is lost if you destructure the payload before the switch, because properties that do not exist on every member cannot be destructured.\n\nSwitch on action.type and read inside the case. Wrap a case body in braces when it declares variables.\n\n**Action creators are optional.** TypeScript already checks object literals, so a helper is worthwhile only when building an action takes work, such as generating an id.\n\nKeep type names as events, \"item_added\" rather than \"set_items\", so the reducer keeps ownership of the rules.\n\nActions that **arrive from outside**, such as from a WebSocket, localStorage or postMessage, are not checked by these types at all. Validate them at the boundary with a schema before dispatching; only then are they of type Action.",
+                                    "explanation": "Type actions as a **discriminated union** of object types, each with a literal type field and only the data that action needs.\n\nTypeScript narrows the union inside switch (action.type), so in each case you can use exactly that action's properties. Using a property from another action is an error.\n\nThe same union types **dispatch**: a misspelled type, a missing field or a wrong payload is a compile error at the call site.\n\nAnnotate the reducer's parameters and return type, and useReducer infers the rest.\n\nIn React 19 types you normally pass no type arguments. The older useReducer<Reducer<State, Action>> form no longer compiles; if you must be explicit, the arguments are the state type and a tuple of the reducer's extra arguments.\n\n**Literal types** need care when an action is built away from dispatch. const action = { type: \"added\" } widens type to string and no longer matches the union. Instead:\n\n- annotate it with Action,\n- use as const or satisfies Action, or\n- dispatch the object directly.\n\nNarrowing is lost if you destructure the payload before the switch, because properties that do not exist on every member cannot be destructured.\n\nSwitch on action.type and read inside the case. Wrap a case body in braces when it declares variables.\n\n**Action creators are optional.** TypeScript already checks object literals, so a helper is worthwhile only when building an action takes work, such as generating an id.\n\nKeep type names as events, \"item_added\" rather than \"set_items\", so the reducer keeps ownership of the rules.\n\nActions that **arrive from outside**, such as from a WebSocket, localStorage or postMessage, are not checked by these types at all. Validate them at the boundary with a schema before dispatching; only then are they of type Action.\n\n**Keep payload requirements local to the action**\n\nModel each action as a distinct object shape so the discriminant tells the checker what data exists. This keeps construction honest at call sites and allows the reducer to access payload fields safely. An optional payload on a shared object would force unnecessary checks in valid cases while admitting incomplete actions.",
                                     "declarations": [
                                         {
                                             "type": "useReducer",
@@ -2949,6 +3049,26 @@
                                             "language": "tsx",
                                             "code": "import { useReducer } from \"react\";\n\ntype Action =\n    | { type: \"renamed\"; name: string }\n    | { type: \"aged\"; years: number };\n\ninterface Person {\n    name: string;\n    age: number;\n}\n\nfunction reducer(person: Person, action: Action): Person {\n    switch (action.type) {\n        case \"renamed\":\n            // action.name exists only here\n            return { ...person, name: action.name };\n        case \"aged\":\n            return { ...person, age: person.age + action.years };\n    }\n}\n\nexport default function Profile() {\n    const [person, dispatch] = useReducer(reducer, {\n        name: \"Sam\",\n        age: 30,\n    });\n\n    return (\n        <button\n            onClick={() => dispatch({ type: \"aged\", years: 1 })}\n        >\n            {person.name}, {person.age}\n        </button>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Narrow by the discriminant",
+                                            "language": "tsx",
+                                            "code": "type Action = { type: \"renamed\"; name: string } | { type: \"cleared\" };\nexport function formName(_name: string, action: Action) {\n    return action.type === \"renamed\" ? action.name : \"\";\n}"
+                                        },
+                                        {
+                                            "title": "Dispatch from two controls",
+                                            "language": "tsx",
+                                            "code": "type Action = { type: \"renamed\"; name: string } | { type: \"cleared\" };\nexport function NameControls({ dispatch }: { dispatch: (action: Action) => void }) {\n    return <><button onClick={() => dispatch({ type: \"renamed\", name: \"Ada\" })}>Use Ada</button>\n        <button onClick={() => dispatch({ type: \"cleared\" })}>Clear</button></>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Use type Action = { type: \"renamed\"; name: string } | { type: \"cleared\" }. In a switch or conditional return action.name for renamed and \"\" for cleared. Dispatch { type: \"cleared\" } without a name."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Add { type: \"restored\"; name: string } to the union. Handle cleared first and return \"\". For the remaining variants return action.name, which is available in both renamed and restored. Dispatch restored with its actual saved name."
                                         }
                                     ],
                                     "pitfalls": [
@@ -2956,7 +3076,7 @@
                                         "One action type with many optional fields."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a \"cleared\" action that needs no payload.",
+                                        "prompt": "1. Add a \"cleared\" action that needs no payload.\n\n2. Add a restored action that must supply a previous name while cleared still takes no name.",
                                         "starterCode": "type Action = { type: \"renamed\"; name: string };\n\nexport default function App() {\n    const a: Action = { type: \"renamed\", name: \"x\" };\n    return <p>{a.name}</p>;\n}",
                                         "hints": ["Add another member to the union.", "Then a.name needs a check on a.type."]
                                     },
@@ -2979,7 +3099,7 @@
                                     "level": "subsection",
                                     "title": "Typing Payloads",
                                     "parentId": "4.3.2.1",
-                                    "explanation": "A **payload** is the data an action carries.\n\n- Name fields for what they mean, such as id, amount or user, rather than a generic payload of type unknown.\n- Include only what the reducer cannot work out from state.\n\nFlat fields next to type are easy to narrow and read. A payload property is a convention some libraries expect, so follow the codebase.\n\n**Send intent, not results.** \"quantity_increased\" with an id lets the reducer compute from the current state, and several queued actions compose correctly.\n\nAn action that carries the whole new array was computed from an older snapshot and can overwrite changes made in between.\n\n**Indexed access types** keep payloads tied to the model: name: Product[\"name\"] changes with the model.\n\nUtility types help for partial edits, but Partial<Product> allows an empty update and, without exactOptionalPropertyTypes, explicit undefined values that erase data when spread.\n\nA **generic field action** is a subtle case. { type: \"changed\"; name: keyof Form; value: Form[keyof Form] } allows any value for any field.\n\nA generic type parameter on one member does not survive inside a union used by a reducer. Build the union by mapping over the keys instead:\n\n{ [K in keyof Form]: { type: \"changed\"; name: K; value: Form[K] } }[keyof Form]\n\nThis produces one member per field, so a string cannot be assigned to a number field.\n\n**Prefer required fields.** If an action sometimes has a field and sometimes not, it is usually two actions, or a discriminated field inside one.\n\nOptional fields force checks in the reducer for combinations that should not exist. Use readonly properties and arrays if you want the compiler to reject a reducer that mutates what it was given.",
+                                    "explanation": "A **payload** is the data an action carries.\n\n- Name fields for what they mean, such as id, amount or user, rather than a generic payload of type unknown.\n- Include only what the reducer cannot work out from state.\n\nFlat fields next to type are easy to narrow and read. A payload property is a convention some libraries expect, so follow the codebase.\n\n**Send intent, not results.** \"quantity_increased\" with an id lets the reducer compute from the current state, and several queued actions compose correctly.\n\nAn action that carries the whole new array was computed from an older snapshot and can overwrite changes made in between.\n\n**Indexed access types** keep payloads tied to the model: name: Product[\"name\"] changes with the model.\n\nUtility types help for partial edits, but Partial<Product> allows an empty update and, without exactOptionalPropertyTypes, explicit undefined values that erase data when spread.\n\nA **generic field action** is a subtle case. { type: \"changed\"; name: keyof Form; value: Form[keyof Form] } allows any value for any field.\n\nA generic type parameter on one member does not survive inside a union used by a reducer. Build the union by mapping over the keys instead:\n\n{ [K in keyof Form]: { type: \"changed\"; name: K; value: Form[K] } }[keyof Form]\n\nThis produces one member per field, so a string cannot be assigned to a number field.\n\n**Prefer required fields.** If an action sometimes has a field and sometimes not, it is usually two actions, or a discriminated field inside one.\n\nOptional fields force checks in the reducer for combinations that should not exist. Use readonly properties and arrays if you want the compiler to reject a reducer that mutates what it was given.\n\n**Keep each field paired with its value type**\n\nThe key and value types belong together. A union of keys combined with a separate union of values would allow assigning a number to a name. A mapped discriminated union preserves that relationship through dispatch. Keep raw DOM strings at the input boundary until they are converted and checked.",
                                     "declarations": [
                                         {
                                             "type": "Partial<T>",
@@ -2994,6 +3114,26 @@
                                             "language": "tsx",
                                             "code": "import { useReducer } from \"react\";\n\ninterface Form {\n    name: string;\n    seats: number;\n}\n\n// One member per key, so field and value stay paired\ntype Action = {\n    [K in keyof Form]: {\n        type: \"changed\";\n        field: K;\n        value: Form[K];\n    };\n}[keyof Form];\n\nfunction reducer(form: Form, action: Action): Form {\n    return { ...form, [action.field]: action.value };\n}\n\nexport default function Booking() {\n    const [form, dispatch] = useReducer(reducer, {\n        name: \"\",\n        seats: 1,\n    });\n\n    return (\n        <>\n            <input\n                aria-label=\"Name\"\n                value={form.name}\n                onChange={(e) =>\n                    dispatch({\n                        type: \"changed\",\n                        field: \"name\",\n                        value: e.target.value,\n                    })\n                }\n            />\n            <button\n                onClick={() =>\n                    dispatch({\n                        type: \"changed\",\n                        field: \"seats\",\n                        value: form.seats + 1,\n                    })\n                }\n            >\n                {form.seats} seats\n            </button>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Build typed field actions",
+                                            "language": "tsx",
+                                            "code": "type Form = { name: string; seats: number; vip: boolean };\nexport type SetField = { [K in keyof Form]: { key: K; value: Form[K] } }[keyof Form];\nexport function updateField(form: Form, action: SetField): Form {\n    return { ...form, [action.key]: action.value };\n}"
+                                        },
+                                        {
+                                            "title": "Read a checkbox as a boolean",
+                                            "language": "tsx",
+                                            "code": "export function VipField({ checked, set }: { checked: boolean; set: (vip: boolean) => void }) {\n    return <label><input type=\"checkbox\" checked={checked} onChange={e => set(e.currentTarget.checked)} /> VIP</label>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Extend Form with vip: boolean and initialize vip: false. Use a checkbox with checked={form.vip} and dispatch { key: \"vip\", value: event.currentTarget.checked }. An existing mapped field-action union over keyof Form gains the new branch automatically. The generic reducer merge remains unchanged."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The vip action requires a boolean. Read event.currentTarget.checked and send { key: \"vip\", value: checked }. The input's value string describes form serialization, while checked describes its current selection."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3001,7 +3141,7 @@
                                         "Sending derived data such as a new total that the reducer should compute."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a boolean field \"vip\" and a checkbox. Notice what you do not have to change.",
+                                        "prompt": "1. Add a boolean field \"vip\" and a checkbox. Notice what you do not have to change.\n\n2. Explain why a checkbox payload carrying value=\"on\" should fail and how to construct a correct action.",
                                         "starterCode": "interface Form {\n    name: string;\n    seats: number;\n}\n\nexport default function App() {\n    const form: Form = { name: \"\", seats: 1 };\n    return <p>{form.seats}</p>;\n}",
                                         "hints": [
                                             "The mapped type picks up the new key.",
@@ -3027,13 +3167,33 @@
                                     "level": "subsection",
                                     "title": "Exhaustive Reducer Cases",
                                     "parentId": "4.3.2.1",
-                                    "explanation": "When a new action is added to the union, **every reducer** that handles the union should deal with it.\n\nYou want the compiler to list those places, rather than finding them from a bug report about a button that does nothing.\n\nIn the default branch, assign the action to a variable of type **never**. It type-checks only if every member of the union was handled earlier, because after all cases nothing is left.\n\nAdd a member, and the assignment fails with a message naming the unhandled type. action satisfies never expresses the same check without a variable.\n\n**The check has two halves:**\n\n- At compile time it proves coverage.\n- At run time, throwing in that branch catches values the types could not prevent: from untyped code, stored data or a server on a newer version.\n\nA small **assertNever**(value: never): never helper gives both, and can be reused in render code that switches over the same union.\n\nWith an explicit return type and strict mode, a missing case already produces an error: \"function lacks ending return statement\", or with noImplicitReturns \"not all code paths return a value\".\n\nThat works but says nothing about which case is missing.\n\nWithout the return annotation, a missing case silently widens the state type to include undefined, and the error appears somewhere far away. Some teams also enable the typescript-eslint rule switch-exhaustiveness-check.\n\nA **default that returns state unchanged** defeats all of this. It is needed only when a reducer intentionally handles a subset, as in combined reducers that all receive every action.\n\nIn that case type its action parameter as the subset it owns where you can, and keep one place, the top reducer, exhaustive over the full union.\n\nThe same technique applies to the **state union**: render each status in a switch with a never check, so a new status cannot render as an empty screen.",
+                                    "explanation": "When a new action is added to the union, **every reducer** that handles the union should deal with it.\n\nYou want the compiler to list those places, rather than finding them from a bug report about a button that does nothing.\n\nIn the default branch, assign the action to a variable of type **never**. It type-checks only if every member of the union was handled earlier, because after all cases nothing is left.\n\nAdd a member, and the assignment fails with a message naming the unhandled type. action satisfies never expresses the same check without a variable.\n\n**The check has two halves:**\n\n- At compile time it proves coverage.\n- At run time, throwing in that branch catches values the types could not prevent: from untyped code, stored data or a server on a newer version.\n\nA small **assertNever**(value: never): never helper gives both, and can be reused in render code that switches over the same union.\n\nWith an explicit return type and strict mode, a missing case already produces an error: \"function lacks ending return statement\", or with noImplicitReturns \"not all code paths return a value\".\n\nThat works but says nothing about which case is missing.\n\nWithout the return annotation, a missing case silently widens the state type to include undefined, and the error appears somewhere far away. Some teams also enable the typescript-eslint rule switch-exhaustiveness-check.\n\nA **default that returns state unchanged** defeats all of this. It is needed only when a reducer intentionally handles a subset, as in combined reducers that all receive every action.\n\nIn that case type its action parameter as the subset it owns where you can, and keep one place, the top reducer, exhaustive over the full union.\n\nThe same technique applies to the **state union**: render each status in a switch with a never check, so a new status cannot render as an empty screen.\n\n**Make missing cases fail close to their cause**\n\nAn exhaustive switch turns changes to the action contract into compiler feedback at the reducer. A default that quietly returns state can hide a forgotten action. Validate untyped inputs before dispatching them; exhaustiveness applies to the declared union and has no effect on malformed external values at runtime.",
                                     "codeExamples": [
                                         {
                                             "title": "A compile-time completeness check",
                                             "language": "tsx",
                                             "code": "import { useReducer } from \"react\";\n\ntype Action = { type: \"play\" } | { type: \"pause\" };\n\nfunction assertNever(value: never): never {\n    throw new Error(`Unhandled: ${JSON.stringify(value)}`);\n}\n\nfunction reducer(playing: boolean, action: Action): boolean {\n    switch (action.type) {\n        case \"play\":\n            return true;\n        case \"pause\":\n            return false;\n        default:\n            // Fails to compile if a case is missing\n            return assertNever(action);\n    }\n}\n\nexport default function Player() {\n    const [playing, dispatch] = useReducer(reducer, false);\n\n    return (\n        <button\n            onClick={() =>\n                dispatch({ type: playing ? \"pause\" : \"play\" })\n            }\n        >\n            {playing ? \"Pause\" : \"Play\"}\n        </button>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Check a three-action switch",
+                                            "language": "tsx",
+                                            "code": "type Action = { type: \"play\" } | { type: \"pause\" } | { type: \"stop\" };\ntype Status = \"playing\" | \"paused\" | \"stopped\";\nexport function statusFor(action: Action): Status {\n    switch (action.type) {\n        case \"play\": return \"playing\";\n        case \"pause\": return \"paused\";\n        case \"stop\": return \"stopped\";\n        default: {\n            const missing: never = action;\n            return missing;\n        }\n    }\n}"
+                                        },
+                                        {
+                                            "title": "Use a data lookup for simple transitions",
+                                            "language": "tsx",
+                                            "code": "type Action = \"play\" | \"pause\" | \"stop\";\ntype Status = \"playing\" | \"paused\" | \"stopped\";\nconst targets = { play: \"playing\", pause: \"paused\", stop: \"stopped\" } satisfies Record<Action, Status>;\nexport const afterStop = targets.stop;"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Add { type: \"stop\" } to Action. A default with const missing: never = action now fails because stop reaches it. Add case \"stop\": return \"stopped\" and include \"stopped\" in the state type. The default should again receive never."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Extend Action with { type: \"reset\" }. The assignment to never in default reports that reset is unhandled. Add case \"reset\": return \"stopped\" if resetting means returning to the stopped state."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3041,7 +3201,7 @@
                                         "Casting the action to never to make the error disappear."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a \"stop\" action and follow the compiler error to the fix.",
+                                        "prompt": "1. Add a \"stop\" action and follow the compiler error to the fix.\n\n2. Add reset and demonstrate where TypeScript should point if you forget its case.",
                                         "starterCode": "type Action = { type: \"play\" } | { type: \"pause\" };\n\nexport default function App() {\n    const a: Action = { type: \"play\" };\n    return <p>{a.type}</p>;\n}",
                                         "hints": [
                                             "assertNever reports the unhandled member's type.",
@@ -3075,13 +3235,33 @@
                                     "level": "subsection",
                                     "title": "Modeling Valid States Only",
                                     "parentId": "4.3.2.2",
-                                    "explanation": "Separate fields such as isLoading, error and data allow **combinations that make no sense**: loading and failed at once, or success with no data.\n\nWith two booleans and two optional values there are sixteen combinations, of which perhaps four are meant.\n\nEvery reader has to work out which are possible, and every handler must remember to reset the others.\n\nModel the state as a **discriminated union** with one member per real situation, each carrying only the data that exists then:\n\n- idle\n- loading\n- success, with data\n- failure, with error\n\nThe reducer can only produce states you listed, and the component must check the status before reading data, so the impossible cases never need handling.\n\nReal requirements are richer, and the model should say so. **Refreshing** while showing old results is not the same as first loading.\n\nAdd the previous data to the loading member, or separate the two concerns into a data part and a request part, each a small union.\n\nDo not force **independent things** into one union, or the members multiply. A form's submission status and its field values change independently and belong in separate properties.\n\n**Apply the same idea elsewhere:**\n\n- Store selectedId and derive the selected item, so selection cannot point to a stale copy.\n- Use a non-empty array type when a state requires at least one entry.\n- Represent \"editing item 3\" as a mode carrying the id and draft, not as a boolean plus two nullable fields.\n\n**Transitions** deserve the same care. In each case, check the current status before accepting an action, so a late \"succeeded\" after \"cancelled\" returns the state unchanged.\n\nSpreading state into a new member, such as { ...state, status: \"idle\" }, can carry old properties along without a type error. Build each member explicitly.",
+                                    "explanation": "Separate fields such as isLoading, error and data allow **combinations that make no sense**: loading and failed at once, or success with no data.\n\nWith two booleans and two optional values there are sixteen combinations, of which perhaps four are meant.\n\nEvery reader has to work out which are possible, and every handler must remember to reset the others.\n\nModel the state as a **discriminated union** with one member per real situation, each carrying only the data that exists then:\n\n- idle\n- loading\n- success, with data\n- failure, with error\n\nThe reducer can only produce states you listed, and the component must check the status before reading data, so the impossible cases never need handling.\n\nReal requirements are richer, and the model should say so. **Refreshing** while showing old results is not the same as first loading.\n\nAdd the previous data to the loading member, or separate the two concerns into a data part and a request part, each a small union.\n\nDo not force **independent things** into one union, or the members multiply. A form's submission status and its field values change independently and belong in separate properties.\n\n**Apply the same idea elsewhere:**\n\n- Store selectedId and derive the selected item, so selection cannot point to a stale copy.\n- Use a non-empty array type when a state requires at least one entry.\n- Represent \"editing item 3\" as a mode carrying the id and draft, not as a boolean plus two nullable fields.\n\n**Transitions** deserve the same care. In each case, check the current status before accepting an action, so a late \"succeeded\" after \"cancelled\" returns the state unchanged.\n\nSpreading state into a new member, such as { ...state, status: \"idle\" }, can carry old properties along without a type error. Build each member explicitly.\n\n**Use one variant for each valid situation**\n\nA tagged state describes which information is available at each moment. Pair it with transition guards when events can arrive late or out of order. An upload reducer can ignore progress for a completed request. With overlapping uploads it should also match event identifiers to the active request before allowing a transition.",
                                     "codeExamples": [
                                         {
                                             "title": "One status at a time",
                                             "language": "tsx",
                                             "code": "import { useReducer } from \"react\";\n\ntype State =\n    | { status: \"loading\" }\n    | { status: \"success\"; users: string[] }\n    | { status: \"error\"; error: string };\n\ntype Action =\n    | { type: \"loaded\"; users: string[] }\n    | { type: \"failed\"; error: string };\n\nfunction reducer(_: State, action: Action): State {\n    return action.type === \"loaded\"\n        ? { status: \"success\", users: action.users }\n        : { status: \"error\", error: action.error };\n}\n\nexport default function Users() {\n    const [state, dispatch] = useReducer(reducer, {\n        status: \"loading\",\n    });\n\n    switch (state.status) {\n        case \"loading\":\n            return (\n                <button\n                    onClick={() =>\n                        dispatch({ type: \"loaded\", users: [\"Ada\"] })\n                    }\n                >\n                    Load\n                </button>\n            );\n        case \"success\":\n            return <p>{state.users.join(\", \")}</p>;\n        case \"error\":\n            return <p role=\"alert\">{state.error}</p>;\n    }\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Display an upload variant",
+                                            "language": "tsx",
+                                            "code": "type Upload = { status: \"idle\" } | { status: \"uploading\"; percent: number }\n    | { status: \"done\"; url: string } | { status: \"failed\"; error: string };\nexport function UploadStatus({ state }: { state: Upload }) {\n    if (state.status === \"done\") return <a href={state.url}>Open file</a>;\n    if (state.status === \"failed\") return <output>{state.error}</output>;\n    return <output>{state.status === \"idle\" ? \"Ready\" : `${state.percent}%`}</output>;\n}"
+                                        },
+                                        {
+                                            "title": "Guard progress transitions",
+                                            "language": "tsx",
+                                            "code": "type State = { status: \"uploading\"; percent: number } | { status: \"done\"; url: string };\nexport function applyProgress(state: State, percent: number): State {\n    return state.status === \"uploading\" ? { status: \"uploading\", percent: Math.max(0, Math.min(percent, 100)) } : state;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Replace the interface with type State = { status: \"idle\" } | { status: \"uploading\"; percent: number } | { status: \"done\"; url: string } | { status: \"failed\"; error: string }. Initialize { status: \"idle\" }. Read percent, url or error after checking the appropriate discriminant."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Ignore progress unless current state is uploading. Return the existing done object, retaining its URL. A separate started event can establish a new upload."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3089,7 +3269,7 @@
                                         "Adding booleans next to status that repeat what it already says."
                                     ],
                                     "exercise": {
-                                        "prompt": "Model a file upload that can be idle, uploading with a percentage, done with a URL, or failed.",
+                                        "prompt": "1. Model a file upload that can be idle, uploading with a percentage, done with a URL, or failed.\n\n2. The completed view receives a progress event for the same file at 80 percent. Decide whether the progress event can restore uploading.",
                                         "starterCode": "interface State {\n    uploading: boolean;\n    percent?: number;\n    url?: string;\n    error?: string;\n}\n\nexport default function App() {\n    const s: State = { uploading: false };\n    return <p>{String(s.uploading)}</p>;\n}",
                                         "hints": ["Four members of a union.", "percent exists only while uploading."]
                                     },
@@ -3105,6 +3285,14 @@
                                             "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Upload state transitions",
+                                            "description": "Each transition changes which data the UI can safely read.",
+                                            "definition": "stateDiagram-v2\n    [*] --> Idle\n    Idle --> Uploading: Start\n    Uploading --> Uploading: Progress\n    Uploading --> Done: Success\n    Uploading --> Failed: Failure\n    Failed --> Uploading: Retry"
+                                        }
                                     ]
                                 },
                                 {
@@ -3112,7 +3300,7 @@
                                     "level": "subsection",
                                     "title": "Typing Lazy Initialization",
                                     "parentId": "4.3.2.2",
-                                    "explanation": "useReducer takes an optional third argument, an **initializer**. When it is given, React calls init(initialArg) to build the first state, during the first render only.\n\nWork such as parsing storage or building a large structure then does not repeat on every render.\n\nCompare:\n\n- useReducer(reducer, buildState(rows)) calls buildState on every render and discards all results but the first.\n- useReducer(reducer, rows, buildState) passes the function itself.\n\nThe same applies to useState(() => build()).\n\n**The types follow from the call:** initialArg must match the initializer's parameter, and the initializer's return type must be the reducer's state type.\n\nSo the argument can be something smaller than the state, such as a user id, or a list of products that becomes a cart.\n\nA named initializer can also be reused by a \"reset\" action, so reset and first load cannot drift apart. Pass the needed input in the action, since the reducer should not read props from outside.\n\nThe initializer **must be pure**, and StrictMode calls it twice in development.\n\nIt runs once per component instance, so later changes to the prop used as initialArg are ignored. If a new record should start fresh state, give the component a key.\n\nReading **localStorage** here is common and has two traps:\n\n1. During server rendering there is no window, so it throws unless guarded.\n2. If the client's initializer returns something other than the server rendered, hydration mismatches.\n\nIn server-rendered apps, start with the neutral state and load stored data in an Effect, or use useSyncExternalStore with a server snapshot.\n\nAlways **validate what you read**: stored data may come from an older version of your app, so keep a version number and migrate or discard.",
+                                    "explanation": "useReducer takes an optional third argument, an **initializer**. When it is given, React calls init(initialArg) to build the first state, during the first render only.\n\nWork such as parsing storage or building a large structure then does not repeat on every render.\n\nCompare:\n\n- useReducer(reducer, buildState(rows)) calls buildState on every render and discards all results but the first.\n- useReducer(reducer, rows, buildState) passes the function itself.\n\nThe same applies to useState(() => build()).\n\n**The types follow from the call:** initialArg must match the initializer's parameter, and the initializer's return type must be the reducer's state type.\n\nSo the argument can be something smaller than the state, such as a user id, or a list of products that becomes a cart.\n\nA named initializer can also be reused by a \"reset\" action, so reset and first load cannot drift apart. Pass the needed input in the action, since the reducer should not read props from outside.\n\nThe initializer **must be pure**, and StrictMode calls it twice in development.\n\nIt runs once per component instance, so later changes to the prop used as initialArg are ignored. If a new record should start fresh state, give the component a key.\n\nReading **localStorage** here is common and has two traps:\n\n1. During server rendering there is no window, so it throws unless guarded.\n2. If the client's initializer returns something other than the server rendered, hydration mismatches.\n\nIn server-rendered apps, start with the neutral state and load stored data in an Effect, or use useSyncExternalStore with a server snapshot.\n\nAlways **validate what you read**: stored data may come from an older version of your app, so keep a version number and migrate or discard.\n\n**Describe when initialization repeats**\n\nReact runs the initializer for a new reducer instance. Passing a new seed prop to the existing instance leaves edits intact. This can be surprising when a route changes and the component stays in the same position. Choose between an explicit reset action and a keyed remount based on how much local state should survive.",
                                     "declarations": [
                                         {
                                             "type": "useReducer",
@@ -3128,6 +3316,26 @@
                                             "code": "import { useReducer } from \"react\";\n\ninterface State {\n    items: string[];\n}\n\nfunction init(csv: string): State {\n    console.log(\"init\"); // Output 1: init\n    return { items: csv.split(\",\") };\n}\n\nfunction reducer(state: State, item: string): State {\n    return { items: [...state.items, item] };\n}\n\nexport default function List() {\n    const [state, add] = useReducer(reducer, \"tea,milk\", init);\n\n    return (\n        <button onClick={() => add(\"eggs\")}>\n            {state.items.join(\" \")}\n        </button>\n    );\n}",
                                             "runnable": true,
                                             "expectedOutput": "init"
+                                        },
+                                        {
+                                            "title": "Initialize rows at mount",
+                                            "language": "tsx",
+                                            "code": "import { useReducer } from \"react\";\nconst init = (n: number) => Array.from({ length: n }, (_, index) => `Row ${index + 1}`);\nexport function Rows({ initialRows }: { initialRows: number }) {\n    const [rows, add] = useReducer((state: string[], row: string) => [...state, row], initialRows, init);\n    return <button onClick={() => add(\"New row\")}>{rows.length} rows</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Reset explicitly using a new key",
+                                            "language": "tsx",
+                                            "code": "export function DocumentBoundary({ id, children }: { id: string; children: React.ReactNode }) {\n    return <section key={id}>{children}</section>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Keep init(rows) and call const [labels, dispatch] = useReducer((s: string[], label: string) => [...s, label], 3, init). Render labels.length and optionally append using dispatch. The initializer produces three labels for each mount and should be pure because React may call it twice in development."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The same reducer instance retains its three rows and any edits. To reset that instance, dispatch an action that calls its pure initializer with 5. To reset the entire editor subtree, key the editor by the new dataset identity."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3135,7 +3343,7 @@
                                         "Reading localStorage in an initializer that also runs during server rendering."
                                     ],
                                     "exercise": {
-                                        "prompt": "Initialize a reducer from a number of rows, creating an array of that length once.",
+                                        "prompt": "1. Initialize a reducer from a number of rows, creating an array of that length once.\n\n2. A mounted grid initialized with three rows receives initialRows=5. Describe the current result and how to intentionally reset it.",
                                         "starterCode": "function init(rows: number): string[] {\n    return Array.from({ length: rows }, (_, i) => `row ${i}`);\n}\n\nexport default function App() {\n    return <p>{init(3).length}</p>;\n}",
                                         "hints": [
                                             "Pass 3 as the second argument and init as the third.",
@@ -3173,7 +3381,7 @@
                                     "level": "subsection",
                                     "title": "Immer for Nested State",
                                     "parentId": "4.3.3.1",
-                                    "explanation": "Updating a deeply nested value immutably means copying every level on the way down. One forgotten spread mutates the old state, and the code hides its intent behind punctuation.\n\n**Immer** lets you write ordinary mutations against a **draft** and produces a new object in which only the changed parts are new. Everything untouched keeps its identity, so memoization still works.\n\n**useImmerReducer** from the use-immer package applies this to a reducer. In each case, either:\n\n- change the draft and return nothing, or\n- return a completely new value,\n\nbut not both. The reducer must still be pure in every other way. Install with npm install immer use-immer.\n\nThings to know about the draft:\n\n- It is a proxy that records changes. Reading it in a console shows the proxy, so use Immer's **current** function to inspect the data.\n- Class instances are not drafted unless marked, and Map and Set need the plugin that enables them.\n- Drafting has a cost, usually unnoticeable, but visible when looping over many thousands of items in a hot path.\n- Immer also freezes its results, so code elsewhere that mutates state now throws. That is helpful but can surface during a migration.\n\nOne detail catches people: array methods such as **filter** return a new array, so assign it to the draft property or return it. draft.items.filter(...) on its own does nothing.\n\nBefore adding the dependency, **consider the shape of the state**. Deep nesting is often the real problem.\n\n**Normalizing**, with items stored by id and references between them, makes most updates one level deep and removes duplicated copies that can disagree.\n\nIf updates remain awkward after that, Immer is a reasonable choice. Redux Toolkit uses it by default, so many teams already know the style.\n\nBe consistent within a codebase, because mixing the two styles makes it hard to see whether a line mutates real state.",
+                                    "explanation": "Updating a deeply nested value immutably means copying every level on the way down. One forgotten spread mutates the old state, and the code hides its intent behind punctuation.\n\n**Immer** lets you write ordinary mutations against a **draft** and produces a new object in which only the changed parts are new. Everything untouched keeps its identity, so memoization still works.\n\n**useImmerReducer** from the use-immer package applies this to a reducer. In each case, either:\n\n- change the draft and return nothing, or\n- return a completely new value,\n\nbut not both. The reducer must still be pure in every other way. Install with npm install immer use-immer.\n\nThings to know about the draft:\n\n- It is a proxy that records changes. Reading it in a console shows the proxy, so use Immer's **current** function to inspect the data.\n- Class instances are not drafted unless marked, and Map and Set need the plugin that enables them.\n- Drafting has a cost, usually unnoticeable, but visible when looping over many thousands of items in a hot path.\n- Immer also freezes its results, so code elsewhere that mutates state now throws. That is helpful but can surface during a migration.\n\nOne detail catches people: array methods such as **filter** return a new array, so assign it to the draft property or return it. draft.items.filter(...) on its own does nothing.\n\nBefore adding the dependency, **consider the shape of the state**. Deep nesting is often the real problem.\n\n**Normalizing**, with items stored by id and references between them, makes most updates one level deep and removes duplicated copies that can disagree.\n\nIf updates remain awkward after that, Immer is a reasonable choice. Redux Toolkit uses it by default, so many teams already know the style.\n\nBe consistent within a codebase, because mixing the two styles makes it hard to see whether a line mutates real state.\n\n**Limit mutation to the Immer draft**\n\nImmer gives a reducer a draft, and only writes to that draft are tracked. Look up the item by ID on the draft collection so the input objects remain untouched. A missing ID can produce the previous reference unchanged. For plain TypeScript comparison, an immutable update can preserve the same sharing deliberately.",
                                     "declarations": [
                                         {
                                             "type": "produce",
@@ -3193,6 +3401,26 @@
                                             "language": "tsx",
                                             "code": "import { useImmerReducer } from \"use-immer\";\n\ninterface State {\n    user: { address: { city: string } };\n    visits: string[];\n}\n\ntype Action = { type: \"moved\"; city: string };\n\nfunction reducer(draft: State, action: Action) {\n    // Looks like mutation, produces new objects\n    draft.user.address.city = action.city;\n    draft.visits.push(action.city);\n}\n\nexport default function Address() {\n    const [state, dispatch] = useImmerReducer(reducer, {\n        user: { address: { city: \"Oslo\" } },\n        visits: [],\n    });\n\n    return (\n        <button\n            onClick={() =>\n                dispatch({ type: \"moved\", city: \"Rome\" })\n            }\n        >\n            {state.user.address.city} ({state.visits.length})\n        </button>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Toggle through a draft producer",
+                                            "language": "tsx",
+                                            "code": "type Item = { id: number; done: boolean };\nexport function toggleDraft(draft: Item[], id: number) {\n    const item = draft.find(row => row.id === id);\n    if (item) item.done = !item.done;\n}"
+                                        },
+                                        {
+                                            "title": "Return a structurally shared update",
+                                            "language": "tsx",
+                                            "code": "type Item = { id: number; done: boolean };\nexport function toggleImmutable(items: readonly Item[], id: number) {\n    if (!items.some(item => item.id === id)) return items;\n    return items.map(item => item.id === id ? { ...item, done: !item.done } : item);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Inside useImmerReducer((draft: Item[], id: number) => { const item = draft.find(row => row.id === id); if (item) item.done = !item.done; }, items), dispatch the chosen ID. With [{ id: 1, done: false }], dispatching 1 produces done: true. An unknown ID leaves state unchanged."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Reassigning the local parameter only changes that binding. Return a new array from the recipe for explicit replacement and avoid editing the draft in that same branch. Otherwise make the change through the draft methods and allow Immer to finalize it."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3200,7 +3428,7 @@
                                         "Mutating state from an ordinary useState or useReducer because Immer made it look normal."
                                     ],
                                     "exercise": {
-                                        "prompt": "Toggle done on the item with a given id using useImmerReducer.",
+                                        "prompt": "1. Toggle done on the item with a given id using useImmerReducer.\n\n2. Why does assigning draft to a new array fail to replace state, and how can you implement an explicit reset?",
                                         "starterCode": "interface Item {\n    id: number;\n    done: boolean;\n}\n\nexport default function App() {\n    const items: Item[] = [{ id: 1, done: false }];\n    return <p>{items.length}</p>;\n}",
                                         "hints": ["find returns a draft you can change directly.", "Return nothing."]
                                     },
@@ -3223,13 +3451,33 @@
                                     "level": "subsection",
                                     "title": "Splitting Large Reducers",
                                     "parentId": "4.3.3.1",
-                                    "explanation": "A large reducer is usually **several concerns sharing one switch**. The signs:\n\n- cases that touch unrelated properties\n- long case bodies\n- merge conflicts in one file\n\n**Split by the data that changes**, not by the kind of action.\n\nWrite a small reducer for each **slice** of state, such as items, filters and selection, and have the top one call them and assemble the result.\n\nEach sees only its own part and returns it unchanged for actions it does not care about. If every slice returns the same object, the top reducer should return the previous state too, or every action causes a re-render.\n\n**Some actions affect several slices**: removing an item must also clear it from the selection.\n\nBoth slices can handle the same action, which keeps each rule next to its data.\n\nWhen a rule needs to read one slice to update another, handle it in the top reducer. Better, derive the dependent value during render so there is nothing to keep in step.\n\nIf two parts **never change together**, they do not need to be in one reducer at all. Give them separate useReducer calls, or separate custom hooks that each expose meaningful functions.\n\nThat also narrows what re-renders when they are provided through context.\n\nWithin a single domain, extracting **named helper functions** for long case bodies is often enough, and keeps one exhaustive switch over one union.\n\nMove reducers, action types and selectors into their **own module**, free of React imports. They can be tested with plain values, and the component file is about layout and events.\n\nWhen the number of slices, or the need for middleware, devtools or selective subscriptions keeps growing, evaluate a store such as **Redux Toolkit** or **Zustand** instead of building one out of context and reducers.",
+                                    "explanation": "A large reducer is usually **several concerns sharing one switch**. The signs:\n\n- cases that touch unrelated properties\n- long case bodies\n- merge conflicts in one file\n\n**Split by the data that changes**, not by the kind of action.\n\nWrite a small reducer for each **slice** of state, such as items, filters and selection, and have the top one call them and assemble the result.\n\nEach sees only its own part and returns it unchanged for actions it does not care about. If every slice returns the same object, the top reducer should return the previous state too, or every action causes a re-render.\n\n**Some actions affect several slices**: removing an item must also clear it from the selection.\n\nBoth slices can handle the same action, which keeps each rule next to its data.\n\nWhen a rule needs to read one slice to update another, handle it in the top reducer. Better, derive the dependent value during render so there is nothing to keep in step.\n\nIf two parts **never change together**, they do not need to be in one reducer at all. Give them separate useReducer calls, or separate custom hooks that each expose meaningful functions.\n\nThat also narrows what re-renders when they are provided through context.\n\nWithin a single domain, extracting **named helper functions** for long case bodies is often enough, and keeps one exhaustive switch over one union.\n\nMove reducers, action types and selectors into their **own module**, free of React imports. They can be tested with plain values, and the component file is about layout and events.\n\nWhen the number of slices, or the need for middleware, devtools or selective subscriptions keeps growing, evaluate a store such as **Redux Toolkit** or **Zustand** instead of building one out of context and reducers.\n\n**Split by ownership of an invariant**\n\nSmall reducers are appropriate when each owns a meaningful slice and evaluates actions independently. A parent reducer can route commands that affect several slices atomically. Avoid deriving one slice from outdated siblings inside that slice; move an invariant between slices to the common owner so every transition sees the same state.",
                                     "codeExamples": [
                                         {
                                             "title": "Two small reducers, one root",
                                             "language": "tsx",
                                             "code": "import { useReducer } from \"react\";\n\ntype Action =\n    { type: \"liked\" } | { type: \"commented\"; text: string };\n\nfunction likes(count: number, action: Action) {\n    return action.type === \"liked\" ? count + 1 : count;\n}\n\nfunction comments(list: string[], action: Action) {\n    return action.type === \"commented\"\n        ? [...list, action.text]\n        : list;\n}\n\ninterface State {\n    likes: number;\n    comments: string[];\n}\n\nfunction root(state: State, action: Action): State {\n    return {\n        likes: likes(state.likes, action),\n        comments: comments(state.comments, action),\n    };\n}\n\nexport default function Post() {\n    const [state, dispatch] = useReducer(root, {\n        likes: 0,\n        comments: [],\n    });\n\n    return (\n        <>\n            <button onClick={() => dispatch({ type: \"liked\" })}>\n                Like {state.likes}\n            </button>\n            <button\n                onClick={() =>\n                    dispatch({ type: \"commented\", text: \"Nice\" })\n                }\n            >\n                Comment {state.comments.length}\n            </button>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Handle a focused flag",
+                                            "language": "tsx",
+                                            "code": "type Action = { type: \"shared\" } | { type: \"renamed\"; title: string };\nexport function sharedReducer(shared: boolean, action: Action) {\n    return action.type === \"shared\" ? !shared : shared;\n}"
+                                        },
+                                        {
+                                            "title": "Compose independent results",
+                                            "language": "tsx",
+                                            "code": "type State = { title: string; shared: boolean };\ntype Action = { type: \"reset\" } | { type: \"shared\" };\nexport function settingsReducer(state: State, action: Action): State {\n    return action.type === \"reset\" ? { title: \"\", shared: false } : { ...state, shared: !state.shared };\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Write function sharedReducer(shared: boolean, action: Action) { return action.type === \"shared\" ? !shared : shared; }. Add shared to State and call sharedReducer(state.shared, action) from the root reducer. Retain existing slices and return their current values for unrelated actions."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The root can handle { type: \"reset\" } by returning initialForm and shared: false together, or delegate the same action to both slice reducers within one root call. A caller dispatches one reset, so no committed intermediate state exposes the empty form as shared."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3237,7 +3485,7 @@
                                         "One global reducer for unrelated widgets."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a \"shared\" flag with its own small reducer.",
+                                        "prompt": "1. Add a \"shared\" flag with its own small reducer.\n\n2. Model clearing a form and its sharing flag as one action. Which reducer should enforce both resets?",
                                         "starterCode": "type Action = { type: \"shared\" };\n\nexport default function App() {\n    const action: Action = { type: \"shared\" };\n    return <p>{action.type}</p>;\n}",
                                         "hints": ["It takes a boolean and an action.", "Add one line to the root reducer."]
                                     },
@@ -3268,7 +3516,7 @@
                                     "level": "subsection",
                                     "title": "Building a Cart Reducer",
                                     "parentId": "4.3.3.2",
-                                    "explanation": "A **cart** is a good exercise in reducer design: several actions, rules that interact, and totals that must never disagree with the lines.\n\n**Keep only the facts in state**: the lines with a product id and a quantity.\n\nCompute the count, subtotal and discounts during render or in selector functions. A stored total has to be updated in every case, and the one case that forgets produces a wrong invoice.\n\n**Design actions from the user's point of view**: added, removed, quantity_changed, cleared.\n\nPut the rules in the reducer, so every button, keyboard shortcut and restored session behaves the same:\n\n- Adding an item already present raises its quantity.\n- A quantity of zero removes the line.\n- Quantities are clamped to stock limits.\n\nDecide what happens for an unknown id and test it.\n\n**Think about prices:**\n\n- Copying the price into the line freezes it at the time of adding.\n- Storing only the id shows current prices, but needs the catalogue at render time.\n\nEither can be right, and the server must compute the charge anyway, because a client's cart can be edited by anyone.\n\nUse **integer minor units** such as cents, since floating point sums drift: 0.1 + 0.2 is not 0.3.\n\n**For persistence**, save the lines in an Effect and read them in the initializer, with a version field and validation, since a stored cart can outlive the products in it.\n\nSeveral tabs can overwrite each other; listen for the storage event if that matters.\n\nIn a real shop the cart often **belongs to the server**, so that it follows the user across devices.\n\nThe reducer then models optimistic changes on top of the server's copy. **useOptimistic** or a query library's mutation support is designed for this, including rolling back when the request fails.",
+                                    "explanation": "A **cart** is a good exercise in reducer design: several actions, rules that interact, and totals that must never disagree with the lines.\n\n**Keep only the facts in state**: the lines with a product id and a quantity.\n\nCompute the count, subtotal and discounts during render or in selector functions. A stored total has to be updated in every case, and the one case that forgets produces a wrong invoice.\n\n**Design actions from the user's point of view**: added, removed, quantity_changed, cleared.\n\nPut the rules in the reducer, so every button, keyboard shortcut and restored session behaves the same:\n\n- Adding an item already present raises its quantity.\n- A quantity of zero removes the line.\n- Quantities are clamped to stock limits.\n\nDecide what happens for an unknown id and test it.\n\n**Think about prices:**\n\n- Copying the price into the line freezes it at the time of adding.\n- Storing only the id shows current prices, but needs the catalogue at render time.\n\nEither can be right, and the server must compute the charge anyway, because a client's cart can be edited by anyone.\n\nUse **integer minor units** such as cents, since floating point sums drift: 0.1 + 0.2 is not 0.3.\n\n**For persistence**, save the lines in an Effect and read them in the initializer, with a version field and validation, since a stored cart can outlive the products in it.\n\nSeveral tabs can overwrite each other; listen for the storage event if that matters.\n\nIn a real shop the cart often **belongs to the server**, so that it follows the user across devices.\n\nThe reducer then models optimistic changes on top of the server's copy. **useOptimistic** or a query library's mutation support is designed for this, including rolling back when the request fails.\n\n**Specify valid cart quantities at the boundary**\n\nA cart action should carry the intended product and numeric quantity. The transition needs a clear policy for invalid numbers and missing products. Derive totals from the line snapshot to avoid storing several quantities for the same operation. Returning the previous reference for a no-op lets subscribers distinguish real changes cheaply.",
                                     "declarations": [
                                         {
                                             "type": "useOptimistic",
@@ -3283,6 +3531,26 @@
                                             "language": "tsx",
                                             "code": "import { useReducer } from \"react\";\n\ninterface Line {\n    id: string;\n    price: number;\n    qty: number;\n}\n\ntype Action =\n    | { type: \"added\"; id: string; price: number }\n    | { type: \"removed\"; id: string };\n\nfunction cart(lines: Line[], action: Action): Line[] {\n    switch (action.type) {\n        case \"added\": {\n            const { id, price } = action;\n            if (!lines.some((l) => l.id === id)) {\n                return [...lines, { id, price, qty: 1 }];\n            }\n            return lines.map((l) =>\n                l.id === id ? { ...l, qty: l.qty + 1 } : l,\n            );\n        }\n        case \"removed\":\n            return lines.filter((l) => l.id !== action.id);\n    }\n}\n\nexport default function Cart() {\n    const [lines, dispatch] = useReducer(cart, []);\n    const total = lines.reduce(\n        (sum, l) => sum + l.qty * l.price,\n        0,\n    );\n\n    return (\n        <>\n            <button\n                onClick={() =>\n                    dispatch({ type: \"added\", id: \"tea\", price: 4 })\n                }\n            >\n                Add tea\n            </button>\n            <button\n                onClick={() =>\n                    dispatch({ type: \"removed\", id: \"tea\" })\n                }\n            >\n                Remove tea\n            </button>\n            <p>Total: {total}</p>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Remove zero-quantity rows",
+                                            "language": "tsx",
+                                            "code": "type Line = { id: string; qty: number };\nexport function setQuantity(lines: readonly Line[], id: string, qty: number): readonly Line[] {\n    const line = lines.find(row => row.id === id);\n    if (!line || line.qty === qty || !Number.isInteger(qty) || qty < 0) return lines;\n    return qty === 0 ? lines.filter(row => row.id !== id)\n        : lines.map(row => row.id === id ? { ...row, qty } : row);\n}"
+                                        },
+                                        {
+                                            "title": "Preserve existing identity on no-op",
+                                            "language": "tsx",
+                                            "code": "export function itemCount(lines: readonly { qty: number }[]) {\n    return lines.reduce((sum, line) => sum + line.qty, 0);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Add { type: \"quantityChanged\"; id: string; qty: number }. Reject negative or non-integer quantities. If qty is zero, filter out the matching ID. Otherwise use map to replace that line with { ...line, qty }. A matching line decremented to zero disappears from both rows and derived totals."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Both changes should be no-ops under an update-only policy. Find the line before changing it. Return the original array when the line is missing or already has the requested quantity; use a new array for actual updates."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3290,7 +3558,7 @@
                                         "Using the array index to identify lines."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a \"quantityChanged\" action that removes the line when the quantity reaches zero.",
+                                        "prompt": "1. Add a \"quantityChanged\" action that removes the line when the quantity reaches zero.\n\n2. Apply a change for a missing line, then set an existing line to its current quantity. Specify the result and identity policy.",
                                         "starterCode": "interface Line {\n    id: string;\n    qty: number;\n}\n\nexport default function App() {\n    const lines: Line[] = [{ id: \"tea\", qty: 1 }];\n    return <p>{lines.length}</p>;\n}",
                                         "hints": ["Filter when qty is 0, otherwise map.", "Extend the action union first."]
                                     },
@@ -3313,13 +3581,33 @@
                                     "level": "subsection",
                                     "title": "Adding Undo and Redo",
                                     "parentId": "4.3.3.2",
-                                    "explanation": "Undo needs **history**. Keep three things:\n\n- **past**: earlier states, oldest first\n- **present**: the current state\n- **future**: states that were undone\n\nA new change pushes present to past and clears future. **Undo** moves the last entry of past into present and pushes the old present to future; **redo** does the reverse.\n\nThis can be a **higher-order reducer**: withHistory(reducer) returns a reducer that handles undo and redo itself and passes every other action to the wrapped one. The domain reducer does not need to know about history.\n\nOne rule is essential: if the inner reducer **returns the same state, record nothing**, or no-op actions fill the history with steps that appear to do nothing.\n\n**Immutability makes this cheap.** Entries share every unchanged object, so a hundred snapshots of a large document cost far less than a hundred copies.\n\nIt also means a single mutation anywhere corrupts history, which is often how a mutation bug is first noticed.\n\n- **Cap the length** of past, since removed data is otherwise never freed.\n- **Group small edits**: typing should undo by word or pause, not by character. Merge actions of the same kind that arrive close together, using a timestamp carried in the action.\n- **Decide which state is undoable.** Document content should be. Selection, open panels and hover should not, or undo seems to do nothing.\n\nSnapshots are **not always enough**. Once a change has been sent to a server, or other users edit the same data, restoring an old snapshot would erase their work.\n\nThere you store operations and their inverses, or use a **CRDT** or a library built for collaboration.\n\nAlso leave text inputs their **native undo** where possible: intercepting Ctrl+Z or Cmd+Z globally breaks what people expect inside a field.",
+                                    "explanation": "Undo needs **history**. Keep three things:\n\n- **past**: earlier states, oldest first\n- **present**: the current state\n- **future**: states that were undone\n\nA new change pushes present to past and clears future. **Undo** moves the last entry of past into present and pushes the old present to future; **redo** does the reverse.\n\nThis can be a **higher-order reducer**: withHistory(reducer) returns a reducer that handles undo and redo itself and passes every other action to the wrapped one. The domain reducer does not need to know about history.\n\nOne rule is essential: if the inner reducer **returns the same state, record nothing**, or no-op actions fill the history with steps that appear to do nothing.\n\n**Immutability makes this cheap.** Entries share every unchanged object, so a hundred snapshots of a large document cost far less than a hundred copies.\n\nIt also means a single mutation anywhere corrupts history, which is often how a mutation bug is first noticed.\n\n- **Cap the length** of past, since removed data is otherwise never freed.\n- **Group small edits**: typing should undo by word or pause, not by character. Merge actions of the same kind that arrive close together, using a timestamp carried in the action.\n- **Decide which state is undoable.** Document content should be. Selection, open panels and hover should not, or undo seems to do nothing.\n\nSnapshots are **not always enough**. Once a change has been sent to a server, or other users edit the same data, restoring an old snapshot would erase their work.\n\nThere you store operations and their inverses, or use a **CRDT** or a library built for collaboration.\n\nAlso leave text inputs their **native undo** where possible: intercepting Ctrl+Z or Cmd+Z globally breaks what people expect inside a field.\n\n**Bound history and define branch behavior**\n\nA bounded history establishes a memory budget, but the actual cost depends on snapshot size and structural sharing. Store undoable changes deliberately and skip transitions that leave the document identical. After undo, a new edit creates a different history branch. Clear the forward stack to keep redo from resurrecting an incompatible document.",
                                     "codeExamples": [
                                         {
                                             "title": "History around a value",
                                             "language": "tsx",
                                             "code": "import { useReducer } from \"react\";\n\ninterface History {\n    past: string[];\n    present: string;\n    future: string[];\n}\n\ntype Action =\n    | { type: \"set\"; value: string }\n    | { type: \"undo\" }\n    | { type: \"redo\" };\n\nfunction reducer(h: History, action: Action): History {\n    switch (action.type) {\n        case \"set\":\n            return {\n                past: [...h.past, h.present],\n                present: action.value,\n                future: [],\n            };\n        case \"undo\": {\n            const previous = h.past.at(-1);\n            if (previous === undefined) return h;\n            return {\n                past: h.past.slice(0, -1),\n                present: previous,\n                future: [h.present, ...h.future],\n            };\n        }\n        case \"redo\": {\n            const [next, ...rest] = h.future;\n            if (next === undefined) return h;\n            return {\n                past: [...h.past, h.present],\n                present: next,\n                future: rest,\n            };\n        }\n    }\n}\n\nexport default function Painter() {\n    const [h, dispatch] = useReducer(reducer, {\n        past: [],\n        present: \"white\",\n        future: [],\n    });\n\n    return (\n        <>\n            <button\n                onClick={() =>\n                    dispatch({ type: \"set\", value: \"red\" })\n                }\n            >\n                Paint red\n            </button>\n            <button onClick={() => dispatch({ type: \"undo\" })}>\n                Undo\n            </button>\n            <button onClick={() => dispatch({ type: \"redo\" })}>\n                Redo\n            </button>\n            <p>{h.present}</p>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Keep the latest twenty snapshots",
+                                            "language": "tsx",
+                                            "code": "export function remember<T>(past: readonly T[], value: T): T[] {\n    return [...past, value].slice(-20);\n}"
+                                        },
+                                        {
+                                            "title": "Undo and edit on a new branch",
+                                            "language": "tsx",
+                                            "code": "interface History<T> { past: readonly T[]; present: T; future: readonly T[] }\nexport function edit<T>(history: History<T>, next: T): History<T> {\n    if (Object.is(history.present, next)) return history;\n    return { past: [...history.past, history.present].slice(-20), present: next, future: [] };\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Change push to return [...past, value].slice(-20). It keeps insertion order and trims from the oldest end when needed. After appending entries 1 through 21, the first retained entry is 2 and the last is 21."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "After the undo, B is in future and A is present. Editing to C saves A into past, assigns C to present and clears future. The resulting history contains past=[A], present=C, future=[]."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3327,7 +3615,7 @@
                                         "Recording an entry on every keystroke; group small edits."
                                     ],
                                     "exercise": {
-                                        "prompt": "Limit past to the last 20 states.",
+                                        "prompt": "1. Limit past to the last 20 states.\n\n2. Start at A, edit to B, undo to A and then edit to C. List the resulting past, present and future.",
                                         "starterCode": "function push(past: string[], value: string) {\n    return [...past, value];\n}\n\nexport default function App() {\n    return <p>{push([], \"a\").length}</p>;\n}",
                                         "hints": ["slice(-20) keeps the newest entries.", "Apply it wherever past grows."]
                                     },
@@ -3342,6 +3630,19 @@
                                             "name": "Updating Objects in State",
                                             "url": "https://react.dev/learn/updating-objects-in-state",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Undo, redo and edit",
+                                            "description": "A new edit records the current snapshot and clears the redo branch.",
+                                            "columns": ["Action", "Past", "Present", "Future"],
+                                            "rows": [
+                                                ["Edit A to B", "A", "B", "Empty"],
+                                                ["Undo", "Empty", "A", "B"],
+                                                ["Edit A to C", "A", "C", "Empty"]
+                                            ]
                                         }
                                     ]
                                 }
