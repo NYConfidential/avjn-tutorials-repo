@@ -65,7 +65,7 @@ Keep knowledge separate from runtime files; do not duplicate existing guides. Us
 - `format:csharp:check`: `node scripts/format-csharp.mjs --check`
 - `git:add`: `run-s -s git:branch git:add:run`
 - `git:add:run`: `git add -A`
-- `git:all:in`: `run-s -s dev:stop git:guard git:fetch git:pull git:install git:check git:status`
+- `git:all:in`: `run-s -s dev:stop git:guard git:fetch git:pull npm:install git:check git:status`
 - `git:all:in:status`: `run-s --print-label --print-name dev:stop git:guard git:fetch git:pull git:install git:check git:status`
 - `git:all:out`: `run-s -s git:check git:add git:commit git:push git:status`
 - `git:branch`: `node scripts/check-branch.mjs`
@@ -76,7 +76,6 @@ Keep knowledge separate from runtime files; do not duplicate existing guides. Us
 - `git:fetch:run`: `git fetch origin`
 - `git:guard`: `run-s -s git:branch git:guard:clean`
 - `git:guard:clean`: `node scripts/guard-clean.mjs`
-- `git:install`: `npm ci`
 - `git:pull`: `run-s -s git:branch git:pull:run`
 - `git:pull:run`: `git pull --rebase origin dev`
 - `git:push`: `run-s -s git:branch git:push:run`
@@ -86,6 +85,8 @@ Keep knowledge separate from runtime files; do not duplicate existing guides. Us
 - `git:switchToDev`: `git switch dev`
 - `lint`: `eslint .`
 - `lint:fix`: `eslint . --fix`
+- `node_modules:delete`: `npx rimraf node_modules`
+- `npm:install`: `npm ci`
 - `prettier:check`: `prettier --check .`
 - `prettier:fix`: `prettier --write .`
 - `preview`: `vite preview`
