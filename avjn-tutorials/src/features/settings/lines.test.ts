@@ -1,5 +1,5 @@
 import type { FontChoices } from "./fontSettingsSlice";
-import { declare, drawSizes, rewriteDeclarations, rewriteSpaces } from "./lines";
+import { applyDeclaration, drawSizes, rewriteDeclarations, rewriteSpaces } from "./lines";
 import { describe, expect, it } from "vitest";
 
 describe("rewriteDeclarations", () => {
@@ -49,7 +49,11 @@ describe("declare", () => {
     it("sets only what changed, leaving the rest of the rule alone", () => {
         const set: string[][] = [];
         const style = { setProperty: (name: string, value: string) => set.push([name, value]) };
-        declare(style as unknown as CSSStyleDeclaration, "font: inherit; gap: 8px;", "font: inherit; gap: var(--gap-y, 8px);");
+        applyDeclaration(
+            style as unknown as CSSStyleDeclaration,
+            "font: inherit; gap: 8px;",
+            "font: inherit; gap: var(--gap-y, 8px);",
+        );
         expect(set).toEqual([["gap", "var(--gap-y, 8px)"]]);
     });
 });
