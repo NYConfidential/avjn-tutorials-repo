@@ -1554,7 +1554,7 @@
                                     "level": "subsection",
                                     "title": "Refs Versus State",
                                     "parentId": "4.2.1.1",
-                                    "explanation": "**useRef** returns an object with one property, current. React gives you the same object on every render for the life of the component.\n\n- Writing to current takes effect at once and **does not render** anything.\n- A state update is applied on the next render and schedules one.\n\nUse **state** for anything the screen shows.\n\nUse a **ref** for values the component must remember but does not display:\n\n- a timer id or a DOM node\n- a request's AbortController\n- the previous scroll position\n- a flag read by a handler\n\nA quick test: if changing the value should change what the user sees, it is state.\n\nThe differences follow from how each is stored:\n\n- State is a **snapshot per render**: every handler and Effect from one render sees the same value, which keeps the UI consistent even while React works on another version.\n- A ref is a single **mutable box** shared by all renders, so a handler reads whatever is in it now.\n\nThat is useful for escaping a stale closure, and risky when concurrent rendering is preparing a newer tree while the older one is on screen.\n\nThis is also why a ref is **not a cheaper state**. Code that displays ref.current may appear to work, because some other state change happens to re-render the component.\n\nIt then stops updating after an unrelated refactor, or when React Compiler memoizes the JSX.\n\nIn **performance work**, moving a fast-changing value into a ref and writing to the DOM directly can avoid hundreds of renders during a drag or animation.\n\nTreat that as a deliberate optimization:\n\n- Keep React from managing the same style or text.\n- Apply the current value again after renders.\n- Confirm in the Profiler that rendering was the actual cost.\n\nA ref's value is lost on unmount, like state.",
+                                    "explanation": "**useRef** returns an object with one property, current. React gives you the same object on every render for the life of the component.\n\n- Writing to current takes effect at once and **does not render** anything.\n- A state update is applied on the next render and schedules one.\n\nUse **state** for anything the screen shows.\n\nUse a **ref** for values the component must remember but does not display:\n\n- a timer id or a DOM node\n- a request's AbortController\n- the previous scroll position\n- a flag read by a handler\n\nA quick test: if changing the value should change what the user sees, it is state.\n\nThe differences follow from how each is stored:\n\n- State is a **snapshot per render**: every handler and Effect from one render sees the same value, which keeps the UI consistent even while React works on another version.\n- A ref is a single **mutable box** shared by all renders, so a handler reads whatever is in it now.\n\nThat is useful for escaping a stale closure, and risky when concurrent rendering is preparing a newer tree while the older one is on screen.\n\nThis is also why a ref is **not a cheaper state**. Code that displays ref.current may appear to work, because some other state change happens to re-render the component.\n\nIt then stops updating after an unrelated refactor, or when React Compiler memoizes the JSX.\n\nIn **performance work**, moving a fast-changing value into a ref and writing to the DOM directly can avoid hundreds of renders during a drag or animation.\n\nTreat that as a deliberate optimization:\n\n- Keep React from managing the same style or text.\n- Apply the current value again after renders.\n- Confirm in the Profiler that rendering was the actual cost.\n\nA ref's value is lost on unmount, like state.\n\n**Decide who observes the value**\n\nA ref suits book-keeping that an event handler or effect reads later. Use state as soon as changing the value must change visible output. During review, identify the observer for each value. A telemetry retry count can remain in a ref while the banner's user-visible status belongs in state.",
                                     "declarations": [
                                         {
                                             "type": "useRef",
@@ -1575,6 +1575,26 @@
                                             "language": "tsx",
                                             "code": "import { useRef, useState } from \"react\";\n\nexport default function Counter() {\n    const [shown, setShown] = useState(0);\n    const hidden = useRef(0);\n\n    return (\n        <>\n            {/* The screen does not change */}\n            <button onClick={() => hidden.current++}>Ref +1</button>\n            {/* A render shows both values */}\n            <button onClick={() => setShown(shown + 1)}>\n                State +1\n            </button>\n            <p>\n                State {shown}. Ref when clicked:{\" \"}\n                <button onClick={() => alert(hidden.current)}>\n                    read\n                </button>\n            </p>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Count invisible attempts",
+                                            "language": "tsx",
+                                            "code": "import { useRef } from \"react\";\n\nexport function SaveAttempt() {\n    const attempts = useRef(0);\n    return <button onClick={() => console.log(++attempts.current)}>Save</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Publish a value to the user",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nexport function VisibleSaves() {\n    const [count, setCount] = useState(0);\n    return <button onClick={() => setCount(c => c + 1)}>Save ({count})</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Add const presses = useRef(0) in Save and bind onClick={() => { presses.current += 1; console.log(presses.current); }}. After three clicks the log shows 1, 2, 3. The button text stays Save."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Replace the count ref with useState(0). Call setCount(count => count + 1) in the handler and render count alongside Save. Three clicks display 3 even when updates are batched; the count has one owner."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1582,7 +1602,7 @@
                                         "Using state for bookkeeping that nothing renders, causing needless renders."
                                     ],
                                     "exercise": {
-                                        "prompt": "Remember how many times Save was pressed and log it, without re-rendering.",
+                                        "prompt": "1. Remember how many times Save was pressed and log it, without re-rendering.\n\n2. Make the count visible next to the Save button without maintaining a second mutable count. Specify what happens after three clicks.",
                                         "starterCode": "export default function Save() {\n    // TODO: count presses in a ref and log the count\n    return <button>Save</button>;\n}",
                                         "hints": [
                                             "useRef(0) gives the starting value.",
@@ -1601,6 +1621,19 @@
                                             "url": "https://react.dev/learn/referencing-values-with-refs",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "State and ref responsibilities",
+                                            "description": "Match the storage to the reader and the scheduling requirement.",
+                                            "columns": ["Value", "Reader", "Storage"],
+                                            "rows": [
+                                                ["Save status", "Rendered status", "State"],
+                                                ["Interval handle", "Start and Stop", "Ref"],
+                                                ["Completed attempt count", "Telemetry handler", "Ref"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -1608,7 +1641,7 @@
                                     "level": "subsection",
                                     "title": "Storing Timer IDs",
                                     "parentId": "4.2.1.1",
-                                    "explanation": "A **timer id** is needed by a later event, to cancel the timer, but it is never shown. That makes it the typical use of a ref.\n\nThe alternatives fail in instructive ways:\n\n- A **local variable** in the component body is new on each render, so a handler that runs after a re-render sees undefined and cannot cancel anything.\n- A **module-level variable** survives, but every instance shares it, so two copies cancel each other's timers. On a server it would be shared between requests.\n- **State** would persist per instance, but causes a render for a value nobody sees, and a handler could still read an older snapshot.\n\nClear the previous timer before starting a new one, so only one is ever pending.\n\nClear it when the component is removed with a small Effect that has only a cleanup. Because the ref object is stable, that cleanup runs only on unmount, and reads the current id at that moment.\n\nThe lint rule warns about reading ref.current in cleanup for DOM refs, which may have changed by then. For a timer id, reading the latest value is exactly what you want.\n\nThink about **what unmounting should mean**. For a pending \"send in three seconds, unless undone\" action, clearing on unmount silently drops the message if the user navigates away.\n\nThe right behaviour may be to send immediately, or to own the timer in a store or service that outlives the screen. That is a product decision hiding inside a cleanup line.\n\nThe same shape holds for other handles that must survive renders without being displayed: an animation frame id, a WebSocket, an AbortController for the latest request.\n\nWhen several handlers need the same logic, wrap it in a custom hook such as **useTimeout**.",
+                                    "explanation": "A **timer id** is needed by a later event, to cancel the timer, but it is never shown. That makes it the typical use of a ref.\n\nThe alternatives fail in instructive ways:\n\n- A **local variable** in the component body is new on each render, so a handler that runs after a re-render sees undefined and cannot cancel anything.\n- A **module-level variable** survives, but every instance shares it, so two copies cancel each other's timers. On a server it would be shared between requests.\n- **State** would persist per instance, but causes a render for a value nobody sees, and a handler could still read an older snapshot.\n\nClear the previous timer before starting a new one, so only one is ever pending.\n\nClear it when the component is removed with a small Effect that has only a cleanup. Because the ref object is stable, that cleanup runs only on unmount, and reads the current id at that moment.\n\nThe lint rule warns about reading ref.current in cleanup for DOM refs, which may have changed by then. For a timer id, reading the latest value is exactly what you want.\n\nThink about **what unmounting should mean**. For a pending \"send in three seconds, unless undone\" action, clearing on unmount silently drops the message if the user navigates away.\n\nThe right behaviour may be to send immediately, or to own the timer in a store or service that outlives the screen. That is a product decision hiding inside a cleanup line.\n\nThe same shape holds for other handles that must survive renders without being displayed: an animation frame id, a WebSocket, an AbortController for the latest request.\n\nWhen several handlers need the same logic, wrap it in a custom hook such as **useTimeout**.\n\n**Name the timer lifetime**\n\nStore the interval ID independently of the current display. Starting twice should leave precisely one interval, and stopping before the first tick should still clear it. For an actual stopwatch, calculate elapsed time from a monotonic clock because background-tab throttling and long tasks can delay ticks. Treat the tick as a request to sample time.",
                                     "declarations": [
                                         {
                                             "type": "useRef",
@@ -1629,6 +1662,26 @@
                                             "language": "tsx",
                                             "code": "import { useEffect, useRef, useState } from \"react\";\n\nexport default function SendLater() {\n    const [status, setStatus] = useState(\"idle\");\n    const timer = useRef<ReturnType<typeof setTimeout>>(undefined);\n\n    // Cancel a pending timer if the component goes away\n    useEffect(() => () => clearTimeout(timer.current), []);\n\n    function send() {\n        clearTimeout(timer.current);\n        setStatus(\"sending in 3s\");\n        timer.current = setTimeout(() => setStatus(\"sent\"), 3000);\n    }\n\n    function undo() {\n        clearTimeout(timer.current);\n        setStatus(\"cancelled\");\n    }\n\n    return (\n        <>\n            <button onClick={send}>Send</button>\n            <button onClick={undo}>Undo</button>\n            <p>{status}</p>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Avoid a second timer",
+                                            "language": "tsx",
+                                            "code": "import { useEffect, useRef } from \"react\";\n\nexport function useSingleTimer(onTick: () => void) {\n    const id = useRef<number | null>(null);\n    function stop() {\n        if (id.current !== null) window.clearInterval(id.current);\n        id.current = null;\n    }\n    useEffect(() => () => { if (id.current !== null) window.clearInterval(id.current); }, []);\n    return { start: () => { id.current ??= window.setInterval(onTick, 100); }, stop };\n}"
+                                        },
+                                        {
+                                            "title": "Use elapsed time for a clock",
+                                            "language": "tsx",
+                                            "code": "export function tenthsBetween(startedAt: number, sampledAt: number) {\n    return Math.floor(Math.max(0, sampledAt - startedAt) / 100);\n}\nexport const delayedSample = tenthsBetween(1000, 1450);"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Use const timer = useRef<number | null>(null) and useState(0) for tenths. Start only when timer.current === null, set it to window.setInterval(() => setTenths(t => t + 1), 100), and stop by clearing that handle and setting it back to null. Repeat cleanup on unmount. Render Start, Stop and (tenths / 10).toFixed(1)."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Only one interval runs, and the display reaches 0.2 seconds after two callbacks. Stop is safe twice. If one callback arrives after 450 ms, a tick counter reports one tenth while Math.floor((performance.now() - startedAt) / 100) reports four tenths."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1636,7 +1689,7 @@
                                         "Starting a new timer without clearing the old one."
                                     ],
                                     "exercise": {
-                                        "prompt": "Build a stopwatch with Start and Stop buttons that counts tenths of a second.",
+                                        "prompt": "1. Build a stopwatch with Start and Stop buttons that counts tenths of a second.\n\n2. Click Start twice, wait for two callbacks and click Stop twice. Then use a delayed callback to compare a tick counter and a monotonic clock.",
                                         "starterCode": "import { useState } from \"react\";\n\nexport default function Stopwatch() {\n    const [tenths] = useState(0);\n    // TODO: keep the interval id in a ref\n    return <p>{(tenths / 10).toFixed(1)} s</p>;\n}",
                                         "hints": [
                                             "Clear any running interval before starting another.",
@@ -1670,7 +1723,7 @@
                                     "level": "subsection",
                                     "title": "Not Reading Refs While Rendering",
                                     "parentId": "4.2.1.2",
-                                    "explanation": "Rendering must be a **pure calculation** from props, state and context. A ref is none of these: it can change at any moment without React knowing.\n\n- Reading ref.current during render makes the output depend on something React cannot track, so the screen may be out of date or differ between two renders with identical inputs.\n- Writing it during render is a **side effect**.\n\nThis matters more with **concurrent features**. React may start a render, pause it, discard it or run it again.\n\nA write made during a discarded render stays in the ref, although the user never saw that version.\n\nStrictMode renders twice to surface exactly this, which is why a render counter kept in a ref shows surprising numbers.\n\nReact Compiler assumes the rule as well: it may cache output and skip the code that would have read the newer value. The refs lint rule reports violations.\n\n**Read and write refs** in event handlers, Effects and ref callbacks.\n\nIf the screen needs the value, it is state. If you need the previous value of a prop for rendering, store it in state and adjust it during render, or derive what you need another way.\n\nThe one accepted exception is **lazy creation** that gives the same result every time: if the ref is empty, fill it once.\n\nuseRef(new Player()) calls the constructor on every render and throws away all but the first object, since useRef has no initializer function form. Checking and assigning fixes that.\n\nFor an object that is pure to create, useState(() => new Player()) is a clean alternative.\n\nObjects with **side effects** on creation, such as a socket or an audio context, should not be created in render at all. Create them in an Effect so there is a matching cleanup, or on the first user action.",
+                                    "explanation": "Rendering must be a **pure calculation** from props, state and context. A ref is none of these: it can change at any moment without React knowing.\n\n- Reading ref.current during render makes the output depend on something React cannot track, so the screen may be out of date or differ between two renders with identical inputs.\n- Writing it during render is a **side effect**.\n\nThis matters more with **concurrent features**. React may start a render, pause it, discard it or run it again.\n\nA write made during a discarded render stays in the ref, although the user never saw that version.\n\nStrictMode renders twice to surface exactly this, which is why a render counter kept in a ref shows surprising numbers.\n\nReact Compiler assumes the rule as well: it may cache output and skip the code that would have read the newer value. The refs lint rule reports violations.\n\n**Read and write refs** in event handlers, Effects and ref callbacks.\n\nIf the screen needs the value, it is state. If you need the previous value of a prop for rendering, store it in state and adjust it during render, or derive what you need another way.\n\nThe one accepted exception is **lazy creation** that gives the same result every time: if the ref is empty, fill it once.\n\nuseRef(new Player()) calls the constructor on every render and throws away all but the first object, since useRef has no initializer function form. Checking and assigning fixes that.\n\nFor an object that is pure to create, useState(() => new Player()) is a clean alternative.\n\nObjects with **side effects** on creation, such as a socket or an audio context, should not be created in render at all. Create them in an Effect so there is a matching cleanup, or on the first user action.\n\n**Keep rendering deterministic**\n\nReact can call the component function again without committing the earlier render. Reading an imperatively mutated object during render makes output depend on an untracked input. A state snapshot provides a value that participates in React's scheduling. If the mutable source is shared outside React and can change independently, give it a subscription with useSyncExternalStore.",
                                     "declarations": [
                                         {
                                             "type": "StrictMode",
@@ -1685,6 +1738,26 @@
                                             "language": "tsx",
                                             "code": "import { useRef } from \"react\";\n\nclass Player {\n    constructor() {\n        console.log(\"player created\");\n    }\n    play() {\n        console.log(\"playing\");\n    }\n}\n\nexport default function Video() {\n    const player = useRef<Player | null>(null);\n\n    function getPlayer() {\n        // Created on first use, then reused\n        player.current ??= new Player();\n        return player.current;\n    }\n\n    return (\n        <button onClick={() => getPlayer().play()} type=\"button\">\n            Play\n        </button>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Render from state",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nexport function Likes() {\n    const [likes, setLikes] = useState(0);\n    return <button onClick={() => setLikes(n => n + 1)}>{likes} likes</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Keep a snapshot in an event",
+                                            "language": "tsx",
+                                            "code": "import { useRef } from \"react\";\n\nexport function ExportButton({ run }: { run: (requestId: number) => void }) {\n    const sequence = useRef(0);\n    return <button onClick={() => run(++sequence.current)}>Export</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Replace const likes = useRef(0) with const [likes, setLikes] = useState(0). Render {likes} and run setLikes(value => value + 1) in the handler. Remove the useRef import. The initial display is 0 and each click advances it."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Increment a ref in the export handler and read it there to tag the messages. If the number becomes visible, update state from the handler and render the state snapshot. That change registers an update with React."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1692,7 +1765,7 @@
                                         "Counting renders by incrementing a ref in the component body; StrictMode shows the number is unreliable."
                                     ],
                                     "exercise": {
-                                        "prompt": "Move the ref access out of render so the label is always correct.",
+                                        "prompt": "1. Move the ref access out of render so the label is always correct.\n\n2. Explain where a latest export request number belongs if it is only used to tag console messages, and what changes when it appears in UI.",
                                         "starterCode": "import { useRef } from \"react\";\n\nexport default function Likes() {\n    const likes = useRef(0);\n    return (\n        <button onClick={() => likes.current++}>\n            {likes.current} likes\n        </button>\n    );\n}",
                                         "hints": ["The number is shown, so what should hold it?", "No ref is needed at all."]
                                     },
@@ -1715,7 +1788,7 @@
                                     "level": "subsection",
                                     "title": "Typing Mutable Refs",
                                     "parentId": "4.2.1.2",
-                                    "explanation": "useRef takes its type from the initial value or from a type argument. useRef(0) is a **RefObject<number>**.\n\nWhen the ref starts empty, state the type and include the empty case: useRef<Date | null>(null), or useRef<number>(undefined).\n\n**React 19 changed these types:**\n\n- The argument is now required, so useRef() on its own is an error.\n- Every ref returned by useRef is mutable.\n- The single type RefObject<T> describes it, where T includes null or undefined if the value can be empty.\n- MutableRefObject is deprecated.\n\nOlder code distinguished read-only and mutable refs based on whether null appeared in the type argument, which confused many people. Upgrading usually means removing casts rather than adding them.\n\n**When typing props**, choose by what the receiver does:\n\n- Just forwards a ref to an element: accept **Ref<T>**, which covers ref objects and callback refs, or take it from ComponentProps<\"input\">.\n- Needs to read current: ask for **RefObject<T | null>**.\n\nAsking for RefObject where Ref would do prevents callers from passing a callback ref.\n\nTypeScript **cannot know when a ref has been filled**. The type includes null, so check before use or use optional chaining.\n\nA non-null assertion is reasonable inside an Effect for an element that is always rendered, and becomes a runtime error the day someone renders it conditionally. A guard that returns early costs one line and survives that change.\n\n**Variance** is worth knowing too: RefObject<HTMLElement | null> cannot safely stand in for RefObject<HTMLInputElement | null> everywhere, because the holder could write any element into it.\n\nMake reusable hooks generic over the element type, such as useClickOutside<T extends Element>(ref: RefObject<T | null>).",
+                                    "explanation": "useRef takes its type from the initial value or from a type argument. useRef(0) is a **RefObject<number>**.\n\nWhen the ref starts empty, state the type and include the empty case: useRef<Date | null>(null), or useRef<number>(undefined).\n\n**React 19 changed these types:**\n\n- The argument is now required, so useRef() on its own is an error.\n- Every ref returned by useRef is mutable.\n- The single type RefObject<T> describes it, where T includes null or undefined if the value can be empty.\n- MutableRefObject is deprecated.\n\nOlder code distinguished read-only and mutable refs based on whether null appeared in the type argument, which confused many people. Upgrading usually means removing casts rather than adding them.\n\n**When typing props**, choose by what the receiver does:\n\n- Just forwards a ref to an element: accept **Ref<T>**, which covers ref objects and callback refs, or take it from ComponentProps<\"input\">.\n- Needs to read current: ask for **RefObject<T | null>**.\n\nAsking for RefObject where Ref would do prevents callers from passing a callback ref.\n\nTypeScript **cannot know when a ref has been filled**. The type includes null, so check before use or use optional chaining.\n\nA non-null assertion is reasonable inside an Effect for an element that is always rendered, and becomes a runtime error the day someone renders it conditionally. A guard that returns early costs one line and survives that change.\n\n**Variance** is worth knowing too: RefObject<HTMLElement | null> cannot safely stand in for RefObject<HTMLInputElement | null> everywhere, because the holder could write any element into it.\n\nMake reusable hooks generic over the element type, such as useClickOutside<T extends Element>(ref: RefObject<T | null>).\n\n**Associate cancellation with one request**\n\nAn AbortController belongs to one operation, since an aborted signal stays aborted. A ref gives competing user events access to the current operation. Capture each new controller in that operation's callback. In a finally block, check that it still owns the ref before clearing it, so finishing an old request cannot erase the newer controller.",
                                     "declarations": [
                                         {
                                             "type": "useRef",
@@ -1748,6 +1821,26 @@
                                             "language": "tsx",
                                             "code": "import { type RefObject, useRef } from \"react\";\n\ninterface Point {\n    x: number;\n    y: number;\n}\n\nfunction describe(ref: RefObject<Point | null>) {\n    return ref.current ? `${ref.current.x}` : \"none\";\n}\n\nexport default function Tracker() {\n    // Inferred as RefObject<number>\n    const clicks = useRef(0);\n    const last = useRef<Point | null>(null);\n    const timer = useRef<number>(undefined);\n\n    return (\n        <button\n            onClick={(e) => {\n                clicks.current += 1;\n                console.log(clicks.current, describe(last));\n                last.current = { x: e.clientX, y: e.clientY };\n                window.clearTimeout(timer.current);\n            }}\n        >\n            Track\n        </button>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Replace the active controller",
+                                            "language": "tsx",
+                                            "code": "import { useEffect, useRef } from \"react\";\n\nexport function useRequestSignal() {\n    const active = useRef<AbortController | null>(null);\n    useEffect(() => () => active.current?.abort(), []);\n    return () => {\n        active.current?.abort();\n        const controller = new AbortController();\n        active.current = controller;\n        return controller.signal;\n    };\n}"
+                                        },
+                                        {
+                                            "title": "Check cancellation after decoding",
+                                            "language": "tsx",
+                                            "code": "export async function readText(url: string, signal: AbortSignal) {\n    const response = await fetch(url, { signal });\n    if (!response.ok) throw new Error(`HTTP ${response.status}`);\n    const text = await response.text();\n    signal.throwIfAborted();\n    return text;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Declare const active = useRef<AbortController | null>(null). On reload call active.current?.abort(), create a new controller, assign it to active.current, and pass its signal to fetch. On unmount abort active.current. Guard success and error publication against cancellation. Clear the ref in finally only if it still holds that controller."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Use if (active.current === controller) active.current = null. A's finally sees the active controller is B and leaves the ref intact. Cancel then aborts B, and B's own finally can clear the ref."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1755,7 +1848,7 @@
                                         "Using a non-null assertion on a ref that may really be empty."
                                     ],
                                     "exercise": {
-                                        "prompt": "Type a ref that will hold an AbortController and use it to abort the previous request before starting a new one.",
+                                        "prompt": "1. Type a ref that will hold an AbortController and use it to abort the previous request before starting a new one.\n\n2. Request A releases its controller in finally after B has started. Describe a guard and the expected result when the user cancels again.",
                                         "starterCode": "export default function Loader() {\n    // TODO: a ref that starts empty and holds an AbortController\n    return <button>Reload</button>;\n}",
                                         "hints": [
                                             "The type is AbortController | null.",
@@ -1798,7 +1891,7 @@
                                     "level": "subsection",
                                     "title": "Typing Element Refs",
                                     "parentId": "4.2.2.1",
-                                    "explanation": "Pass a ref object to an element's **ref attribute** and React:\n\n- puts the DOM node into current during commit, after creating the node\n- sets it back to null when the element is removed\n\nType it with the element's own DOM interface, such as HTMLInputElement, HTMLDialogElement or HTMLVideoElement, so that value, showModal or play are available.\n\n**The timing** is the main thing to remember. During the first render current is null, and during later renders it still holds the previous node.\n\nUse it in event handlers, layout effects and Effects, where it matches what is on screen, with optional chaining or a check.\n\nIn **React 19** a function component receives ref as an ordinary prop, so your own components can pass it on without **forwardRef**, which is now legacy and expected to be deprecated. ComponentProps<\"input\"> includes it in the type.\n\nSpreading the remaining props onto the element passes ref along. That is convenient, and also means a wrapper can expose its node without anyone noticing.\n\nIn a design system, decide explicitly which components give out their DOM node. Callers will come to depend on the element type and structure, and changing a div to a button becomes a breaking change.\n\n**Class components** are different: a ref on them gives the instance, and it is not passed as a prop.\n\nWhen two consumers need the same node, for instance your own measurement and a ref from the parent, write a **callback ref** that assigns both and returns a cleanup.\n\nA ref object with an Effect can miss a node that renders only later, such as an observed element shown after data loads, because a change to current does not re-run anything. A callback ref handles that case.",
+                                    "explanation": "Pass a ref object to an element's **ref attribute** and React:\n\n- puts the DOM node into current during commit, after creating the node\n- sets it back to null when the element is removed\n\nType it with the element's own DOM interface, such as HTMLInputElement, HTMLDialogElement or HTMLVideoElement, so that value, showModal or play are available.\n\n**The timing** is the main thing to remember. During the first render current is null, and during later renders it still holds the previous node.\n\nUse it in event handlers, layout effects and Effects, where it matches what is on screen, with optional chaining or a check.\n\nIn **React 19** a function component receives ref as an ordinary prop, so your own components can pass it on without **forwardRef**, which is now legacy and expected to be deprecated. ComponentProps<\"input\"> includes it in the type.\n\nSpreading the remaining props onto the element passes ref along. That is convenient, and also means a wrapper can expose its node without anyone noticing.\n\nIn a design system, decide explicitly which components give out their DOM node. Callers will come to depend on the element type and structure, and changing a div to a button becomes a breaking change.\n\n**Class components** are different: a ref on them gives the instance, and it is not passed as a prop.\n\nWhen two consumers need the same node, for instance your own measurement and a ref from the parent, write a **callback ref** that assigns both and returns a cleanup.\n\nA ref object with an Effect can miss a node that renders only later, such as an observed element shown after data loads, because a change to current does not re-run anything. A callback ref handles that case.\n\n**Type the node by its capability**\n\nSelect the DOM type from the rendered tag, then narrow null in the handler. A video ref exposes media APIs that a generic HTMLElement lacks. The play method returns a promise because permission, source availability and browser policy can reject playback. Show or log failure and leave the controls available for another attempt.",
                                     "declarations": [
                                         {
                                             "type": "useRef",
@@ -1825,6 +1918,26 @@
                                             "language": "tsx",
                                             "code": "import { type ComponentProps, useRef } from \"react\";\n\n// ref is a normal prop in React 19\nfunction TextField(props: ComponentProps<\"input\">) {\n    return <input className=\"field\" {...props} />;\n}\n\nexport default function Form() {\n    const input = useRef<HTMLInputElement>(null);\n\n    return (\n        <>\n            <TextField ref={input} aria-label=\"Name\" />\n            <button onClick={() => input.current?.select()}>\n                Select\n            </button>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Play with rejection handling",
+                                            "language": "tsx",
+                                            "code": "import { useRef, useState } from \"react\";\n\nexport function Clip({ src }: { src: string }) {\n    const video = useRef<HTMLVideoElement>(null);\n    const [error, setError] = useState(\"\");\n    return <><video ref={video} src={src} controls /><button onClick={() => {\n        setError(\"\");\n        void video.current?.play().catch(() => setError(\"Playback unavailable\"));\n    }}>Play</button><output>{error}</output></>;\n}"
+                                        },
+                                        {
+                                            "title": "Reset a media playhead",
+                                            "language": "tsx",
+                                            "code": "export function rewind(video: HTMLVideoElement | null) {\n    if (video) video.currentTime = 0;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Use const video = useRef<HTMLVideoElement>(null) and <video ref={video} src=\"/clip.mp4\" />. In the button handler capture const node = video.current, guard null, then call node.play().catch(console.error) if node.paused, otherwise call node.pause()."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Guard video.current, set its currentTime to 0 and await or catch video.play(). On rejection show an error status without claiming playback started. The user can retry from the button."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1832,7 +1945,7 @@
                                         "Using HTMLElement everywhere and losing members such as value or play."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a ref to a video element and a button that toggles play and pause.",
+                                        "prompt": "1. Add a ref to a video element and a button that toggles play and pause.\n\n2. Add a Restart button that moves to zero and requests playback. What should the UI do if the browser rejects play?",
                                         "starterCode": "export default function Clip() {\n    return <video src=\"/clip.mp4\" />;\n}",
                                         "hints": [
                                             "The type is HTMLVideoElement.",
@@ -1863,7 +1976,7 @@
                                     "level": "subsection",
                                     "title": "Focusing an Input",
                                     "parentId": "4.2.2.1",
-                                    "explanation": "**Focus** is an imperative action on a DOM node, so it needs a ref. Call focus():\n\n- from the handler that makes focusing appropriate, or\n- from an Effect or ref callback, when a field should be focused as it appears.\n\nReact also supports the **autoFocus** prop for the simple mount case. On the client React calls focus itself when the element mounts, so do not expect to find an autofocus attribute in the DOM.\n\nIf the input appears because of a state change in the same handler, **it does not exist yet**: React applies the update after the handler returns.\n\nYou can focus it from an Effect or a callback ref, or wrap the update in **flushSync** from react-dom, which forces the DOM to update before the next line.\n\nflushSync gives up batching and can force Suspense fallbacks to show, so keep it for cases where the order truly matters.\n\nIt also matters on iOS, which opens the keyboard only if focus happens directly in response to the user's gesture.\n\nManaging focus is an **accessibility requirement**, not decoration:\n\n- When a dialog opens, move focus into it. When it closes, return it to the control that opened it.\n- When the focused element is deleted, choose a sensible neighbour, or keyboard users are dropped at the top of the page.\n- After client-side navigation, move focus to the new heading so screen reader users know the page changed.\n\nThe native **dialog** element with showModal gives focus containment and restoration with little code.\n\nEqually, **do not move focus without a reason**. Focusing a field as data arrives can steal the cursor from someone typing elsewhere, and autoFocus on a long page may scroll past the content.\n\npreventScroll: true helps when only the focus, not the position, should change.",
+                                    "explanation": "**Focus** is an imperative action on a DOM node, so it needs a ref. Call focus():\n\n- from the handler that makes focusing appropriate, or\n- from an Effect or ref callback, when a field should be focused as it appears.\n\nReact also supports the **autoFocus** prop for the simple mount case. On the client React calls focus itself when the element mounts, so do not expect to find an autofocus attribute in the DOM.\n\nIf the input appears because of a state change in the same handler, **it does not exist yet**: React applies the update after the handler returns.\n\nYou can focus it from an Effect or a callback ref, or wrap the update in **flushSync** from react-dom, which forces the DOM to update before the next line.\n\nflushSync gives up batching and can force Suspense fallbacks to show, so keep it for cases where the order truly matters.\n\nIt also matters on iOS, which opens the keyboard only if focus happens directly in response to the user's gesture.\n\nManaging focus is an **accessibility requirement**, not decoration:\n\n- When a dialog opens, move focus into it. When it closes, return it to the control that opened it.\n- When the focused element is deleted, choose a sensible neighbour, or keyboard users are dropped at the top of the page.\n- After client-side navigation, move focus to the new heading so screen reader users know the page changed.\n\nThe native **dialog** element with showModal gives focus containment and restoration with little code.\n\nEqually, **do not move focus without a reason**. Focusing a field as data arrives can steal the cursor from someone typing elsewhere, and autoFocus on a long page may scroll past the content.\n\npreventScroll: true helps when only the focus, not the position, should change.\n\n**Restore focus at the interaction boundary**\n\nFocus after a user action usually belongs to the handler when the target already exists. If an interaction first mounts the target, its ref is still empty during that handler, so wait for the mount using a callback ref. Preserve native form submission so keyboard users can add an item with Enter.",
                                     "declarations": [
                                         {
                                             "type": "useRef",
@@ -1884,6 +1997,26 @@
                                             "language": "tsx",
                                             "code": "import { useRef, useState } from \"react\";\nimport { flushSync } from \"react-dom\";\n\nexport default function Editable() {\n    const [editing, setEditing] = useState(false);\n    const input = useRef<HTMLInputElement>(null);\n\n    function edit() {\n        // The input exists when this returns\n        flushSync(() => setEditing(true));\n        input.current?.focus();\n    }\n\n    return editing ? (\n        <input ref={input} aria-label=\"Title\" />\n    ) : (\n        <button onClick={edit}>Edit title</button>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Submit and refocus an existing input",
+                                            "language": "tsx",
+                                            "code": "import { useRef, useState } from \"react\";\n\nexport function AddTag({ add }: { add: (tag: string) => void }) {\n    const field = useRef<HTMLInputElement>(null);\n    const [draft, setDraft] = useState(\"\");\n    return <form action={() => {\n        if (!draft.trim()) return;\n        add(draft.trim());\n        setDraft(\"\");\n        field.current?.focus();\n    }}><input ref={field} aria-label=\"Tag\" value={draft} onChange={e => setDraft(e.target.value)} /><button>Add</button></form>;\n}"
+                                        },
+                                        {
+                                            "title": "Focus after a conditional input mounts",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nfunction focusOnMount(node: HTMLInputElement | null) {\n    node?.focus();\n}\nexport function ConditionalEditor() {\n    const [open, setOpen] = useState(false);\n    return <><button onClick={() => setOpen(true)}>Edit</button>{open && <input ref={focusOnMount} aria-label=\"Editor\" />}</>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Keep text in state and add an HTMLInputElement ref. Submit through a form, trim the text and skip an empty item. Append with setItems(current => [...current, text]), clear the draft and call input.current?.focus(). Bind the input value to the draft."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The element is conditionally mounted in the next commit, so the ref is null during the click. Use a stable callback ref that focuses the node on attachment. The click only sets open to true."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1891,7 +2024,7 @@
                                         "Moving focus without a reason, which disorients keyboard and screen reader users."
                                     ],
                                     "exercise": {
-                                        "prompt": "After an item is added to a list, return focus to the input and clear it.",
+                                        "prompt": "1. After an item is added to a list, return focus to the input and clear it.\n\n2. A button opens an editor and tries to focus its input immediately. Explain why it fails the first time and fix it.",
                                         "starterCode": "import { useState } from \"react\";\n\nexport default function Todo() {\n    const [items, setItems] = useState<string[]>([]);\n    return (\n        <>\n            <input aria-label=\"New item\" />\n            <button onClick={() => setItems([...items, \"x\"])}>\n                Add\n            </button>\n            <p>{items.length}</p>\n        </>\n    );\n}",
                                         "hints": [
                                             "The input is already on screen, so no flushSync is needed.",
@@ -1917,7 +2050,7 @@
                                     "level": "subsection",
                                     "title": "Scrolling and Measuring",
                                     "parentId": "4.2.2.1",
-                                    "explanation": "The DOM node gives you:\n\n- **scrollIntoView** to move to an element\n- **getBoundingClientRect**, offsetHeight, scrollHeight and friends to measure\n\nCall them after the DOM has been updated: in a handler, in an Effect, or in useLayoutEffect when the result changes what should be painted.\n\n**The values differ in meaning:**\n\n- getBoundingClientRect returns coordinates relative to the viewport, including CSS transforms, so it changes on scroll and during scale animations.\n- offsetWidth and offsetHeight give layout size without transforms.\n\nReading any of them after writing styles forces the browser to lay out immediately. Doing that repeatedly in a loop is the classic cause of janky lists: **read everything first, then write**.\n\nTo react to **size changes**, use a ResizeObserver rather than window resize events. Elements change size for many reasons: content arriving, fonts loading, a sidebar opening. Disconnect it in cleanup.\n\nTo know whether something is **visible**, use IntersectionObserver instead of calculating positions on each scroll event.\n\nScrolling to a newly added item has a **timing trap**, the same as with focus: right after setState the item is not there. Scroll from:\n\n- an Effect that depends on the list,\n- a callback ref on the new item, or\n- after flushSync.\n\nIn a chat, only auto-scroll if the user was already near the bottom. You must check that before the new message is rendered.\n\nRespect **reduced motion**: pass behavior smooth only when the prefers-reduced-motion media query does not ask otherwise.\n\nAnd first see whether CSS solves it without script:\n\n- scroll-margin for fixed headers\n- scroll-snap for carousels\n- overflow-anchor for content inserted above\n- container queries for layout that depends on an element's size",
+                                    "explanation": "The DOM node gives you:\n\n- **scrollIntoView** to move to an element\n- **getBoundingClientRect**, offsetHeight, scrollHeight and friends to measure\n\nCall them after the DOM has been updated: in a handler, in an Effect, or in useLayoutEffect when the result changes what should be painted.\n\n**The values differ in meaning:**\n\n- getBoundingClientRect returns coordinates relative to the viewport, including CSS transforms, so it changes on scroll and during scale animations.\n- offsetWidth and offsetHeight give layout size without transforms.\n\nReading any of them after writing styles forces the browser to lay out immediately. Doing that repeatedly in a loop is the classic cause of janky lists: **read everything first, then write**.\n\nTo react to **size changes**, use a ResizeObserver rather than window resize events. Elements change size for many reasons: content arriving, fonts loading, a sidebar opening. Disconnect it in cleanup.\n\nTo know whether something is **visible**, use IntersectionObserver instead of calculating positions on each scroll event.\n\nScrolling to a newly added item has a **timing trap**, the same as with focus: right after setState the item is not there. Scroll from:\n\n- an Effect that depends on the list,\n- a callback ref on the new item, or\n- after flushSync.\n\nIn a chat, only auto-scroll if the user was already near the bottom. You must check that before the new message is rendered.\n\nRespect **reduced motion**: pass behavior smooth only when the prefers-reduced-motion media query does not ask otherwise.\n\nAnd first see whether CSS solves it without script:\n\n- scroll-margin for fixed headers\n- scroll-snap for carousels\n- overflow-anchor for content inserted above\n- container queries for layout that depends on an element's size\n\n**Select a measurement phase**\n\nAn input callback can measure the existing node, but its dimensions may still reflect the old layout if the new React state changes styles. Measure after commit when that change is the subject of the read. Observe the element if resizing can also follow viewport changes, font loading or the user's resize handle.",
                                     "declarations": [
                                         {
                                             "type": "Element",
@@ -1936,6 +2069,26 @@
                                             "language": "tsx",
                                             "code": "import { useEffect, useRef, useState } from \"react\";\n\nexport default function Panel() {\n    const box = useRef<HTMLDivElement>(null);\n    const end = useRef<HTMLParagraphElement>(null);\n    const [width, setWidth] = useState(0);\n\n    useEffect(() => {\n        const observer = new ResizeObserver(([entry]) => {\n            setWidth(Math.round(entry!.contentRect.width));\n        });\n        observer.observe(box.current!);\n        return () => observer.disconnect();\n    }, []);\n\n    return (\n        <div ref={box}>\n            <p>Width: {width}</p>\n            <button\n                onClick={() =>\n                    end.current?.scrollIntoView({\n                        behavior: \"smooth\",\n                    })\n                }\n            >\n                Go to end\n            </button>\n            <p ref={end}>End</p>\n        </div>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Read height on input",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nexport function MeasuredNotes() {\n    const [height, setHeight] = useState(0);\n    return <><textarea aria-label=\"Notes\" onChange={e => setHeight(e.currentTarget.offsetHeight)} /><output>{height}px</output></>;\n}"
+                                        },
+                                        {
+                                            "title": "Observe changes without input events",
+                                            "language": "tsx",
+                                            "code": "import { useLayoutEffect, useRef, useState } from \"react\";\n\nexport function ResizableNotes() {\n    const ref = useRef<HTMLTextAreaElement>(null);\n    const [height, setHeight] = useState(0);\n    useLayoutEffect(() => {\n        const node = ref.current;\n        if (!node) return;\n        const update = () => setHeight(node.offsetHeight);\n        const observer = new ResizeObserver(update);\n        observer.observe(node);\n        update();\n        return () => observer.disconnect();\n    }, []);\n    return <><textarea ref={ref} aria-label=\"Notes\" /><output>{height}px</output></>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Use const notes = useRef<HTMLTextAreaElement>(null) and const [height, setHeight] = useState(0). Attach notes to the textarea and setHeight(event.currentTarget.offsetHeight) in onChange. Show height in an output element. For an initial number, also sample the committed textarea at mount."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Use a ResizeObserver attached to notes.current and update with the element's offsetHeight. Sample after attaching and call disconnect in cleanup. If the textarea can be replaced, capture the attached node for the observer's lifetime."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1943,7 +2096,7 @@
                                         "Smooth scrolling without respecting the user's reduced motion preference."
                                     ],
                                     "exercise": {
-                                        "prompt": "Show the height of a textarea after each change.",
+                                        "prompt": "1. Show the height of a textarea after each change.\n\n2. The user drags the textarea resize handle without entering text. Make height update and specify cleanup.",
                                         "starterCode": "export default function Notes() {\n    // TODO: ref the textarea and read offsetHeight\n    return <textarea aria-label=\"Notes\" rows={3} />;\n}",
                                         "hints": ["A ResizeObserver also catches manual resizing.", "Remember the cleanup."]
                                     },
@@ -1969,7 +2122,7 @@
                                     "level": "subsection",
                                     "title": "Callback Refs with Cleanup",
                                     "parentId": "4.2.2.2",
-                                    "explanation": "The ref attribute also accepts a function, a **callback ref**. React calls it with the node when the element is attached.\n\nIn **React 19** it may return a cleanup function, which React calls when the node is detached. It then no longer calls the ref with null.\n\nWithout a returned cleanup, the older behaviour remains: the function is called again with null.\n\nThis suits setup that belongs to **one node**, especially when the node appears conditionally or is replaced.\n\nA ref object plus an Effect with an empty array only looks once, when the component appears; if the element renders later, the Effect never sees it. A callback ref runs exactly when the node arrives and leaves.\n\n**Identity controls how often it runs.** When the function changes, React cleans up the old one and calls the new one, even though the node is the same.\n\nAn inline function therefore re-attaches on every render, recreating the observer each time. If it sets state with a new value on attach, that can loop.\n\n- Define it outside the component when it uses nothing from render.\n- Or wrap it in useCallback.\n\nReact Compiler often memoizes it for you. In StrictMode, React also runs one extra attach and detach cycle in development to check the cleanup.\n\nThe **TypeScript catch**: whatever the function returns is taken to be a cleanup, so an arrow with an implicit return, such as node => (saved = node), is now a type error. Use a block body.\n\nRef callbacks run **during commit**, before Effects and before layout effects of the same component, so it is safe to measure there.\n\nThey are not a replacement for Effects in general: they are tied to a node's lifetime, not to reactive values, although a memoized callback does re-run when its dependencies change.",
+                                    "explanation": "The ref attribute also accepts a function, a **callback ref**. React calls it with the node when the element is attached.\n\nIn **React 19** it may return a cleanup function, which React calls when the node is detached. It then no longer calls the ref with null.\n\nWithout a returned cleanup, the older behaviour remains: the function is called again with null.\n\nThis suits setup that belongs to **one node**, especially when the node appears conditionally or is replaced.\n\nA ref object plus an Effect with an empty array only looks once, when the component appears; if the element renders later, the Effect never sees it. A callback ref runs exactly when the node arrives and leaves.\n\n**Identity controls how often it runs.** When the function changes, React cleans up the old one and calls the new one, even though the node is the same.\n\nAn inline function therefore re-attaches on every render, recreating the observer each time. If it sets state with a new value on attach, that can loop.\n\n- Define it outside the component when it uses nothing from render.\n- Or wrap it in useCallback.\n\nReact Compiler often memoizes it for you. In StrictMode, React also runs one extra attach and detach cycle in development to check the cleanup.\n\nThe **TypeScript catch**: whatever the function returns is taken to be a cleanup, so an arrow with an implicit return, such as node => (saved = node), is now a type error. Use a block body.\n\nRef callbacks run **during commit**, before Effects and before layout effects of the same component, so it is safe to measure there.\n\nThey are not a replacement for Effects in general: they are tied to a node's lifetime, not to reactive values, although a memoized callback does re-run when its dependencies change.\n\n**Make attachment and detachment reversible**\n\nCallback identity is part of ref attachment. A new inline callback can cause the old ref to be detached and the new one attached after rendering. If attachment installs a listener or observer, return cleanup tied to exactly that node. A stable callback also avoids re-focusing an already mounted field during unrelated updates.",
                                     "declarations": [
                                         {
                                             "type": "Ref<T>",
@@ -1990,6 +2143,26 @@
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\n\nexport default function Box() {\n    const [open, setOpen] = useState(true);\n    const [height, setHeight] = useState(0);\n\n    function measure(node: HTMLDivElement) {\n        const observer = new ResizeObserver(([entry]) => {\n            setHeight(entry!.contentRect.height);\n        });\n        observer.observe(node);\n        // Runs when this node is detached\n        return () => observer.disconnect();\n    }\n\n    return (\n        <>\n            <button onClick={() => setOpen(!open)}>Toggle</button>\n            {open && <div ref={measure}>Height: {height}</div>}\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Focus using a stable callback",
+                                            "language": "tsx",
+                                            "code": "export function focusField(node: HTMLInputElement | null): void {\n    node?.focus();\n}\nexport function ReplyField() {\n    return <input aria-label=\"Reply\" ref={focusField} />;\n}"
+                                        },
+                                        {
+                                            "title": "Release the observed node",
+                                            "language": "tsx",
+                                            "code": "export function observeSize(node: HTMLDivElement | null) {\n    if (!node) return;\n    const observer = new ResizeObserver(() => console.log(node.offsetWidth));\n    observer.observe(node);\n    return () => observer.disconnect();\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Define const focusReply = (node: HTMLInputElement | null) => { node?.focus(); } outside Reply, then use {open && <input aria-label=\"Reply\" ref={focusReply} />}. Each attachment focuses the input, and detach passes null if there is no returned cleanup."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Return () => observer.disconnect() from the ref callback after observing that node. React invokes the previous attachment's cleanup before attaching the replacement. A new observer belongs to the replacement node alone."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1997,7 +2170,7 @@
                                         "Using useEffect with an empty array for a node that appears later, so the Effect never sees it."
                                     ],
                                     "exercise": {
-                                        "prompt": "Use a callback ref to focus an input whenever it appears.",
+                                        "prompt": "1. Use a callback ref to focus an input whenever it appears.\n\n2. Attach a resize observer only while a field exists. What happens if the field is replaced during a commit?",
                                         "starterCode": "import { useState } from \"react\";\n\nexport default function Reply() {\n    const [open, setOpen] = useState(false);\n    return (\n        <>\n            <button onClick={() => setOpen(true)}>Reply</button>\n            {open && <input aria-label=\"Reply\" />}\n        </>\n    );\n}",
                                         "hints": [
                                             "Declare the function outside the component so it runs once per node.",
@@ -2023,7 +2196,7 @@
                                     "level": "subsection",
                                     "title": "Refs for a List of Items",
                                     "parentId": "4.2.2.2",
-                                    "explanation": "You **cannot call useRef inside a loop**, because hooks must be called in the same order on every render and a list changes length.\n\nFor a list, keep one ref that holds a **Map from item id to DOM node**, and fill it with callback refs.\n\nEach callback adds its node and returns a cleanup that removes it, so the map always matches what is on screen, through insertions, removals and filtering.\n\nUse the **same stable id as the key**. With index keys, React reuses nodes for different items after a reorder, and the map points at the wrong element.\n\nA Map is better than an array here. Entries are added and removed by identity rather than position, and there are no holes to manage.\n\nNote that its iteration order is the order of insertion, not the order on screen. If order matters, for example for arrow key navigation, sort by your data or compare document positions.\n\nAn **inline ref callback** in a map is a new function on every render, so React deletes and re-adds every entry each time.\n\nFor a plain map this is cheap and harmless. If attaching creates an observer or measures layout, give each item its own component so its callback can be memoized, or share one observer across all items.\n\nnew Map() as the argument to useRef is evaluated on every render and discarded after the first. That is wasteful but small; create the map lazily if its construction matters.\n\n**Check whether you need it** before building this:\n\n- To scroll to one selected item, a single ref attached only to that item is simpler.\n- For very long lists, **virtualization** means off-screen items have no node at all, so you must use the virtualizer's scroll-to-index function instead.",
+                                    "explanation": "You **cannot call useRef inside a loop**, because hooks must be called in the same order on every render and a list changes length.\n\nFor a list, keep one ref that holds a **Map from item id to DOM node**, and fill it with callback refs.\n\nEach callback adds its node and returns a cleanup that removes it, so the map always matches what is on screen, through insertions, removals and filtering.\n\nUse the **same stable id as the key**. With index keys, React reuses nodes for different items after a reorder, and the map points at the wrong element.\n\nA Map is better than an array here. Entries are added and removed by identity rather than position, and there are no holes to manage.\n\nNote that its iteration order is the order of insertion, not the order on screen. If order matters, for example for arrow key navigation, sort by your data or compare document positions.\n\nAn **inline ref callback** in a map is a new function on every render, so React deletes and re-adds every entry each time.\n\nFor a plain map this is cheap and harmless. If attaching creates an observer or measures layout, give each item its own component so its callback can be memoized, or share one observer across all items.\n\nnew Map() as the argument to useRef is evaluated on every render and discarded after the first. That is wasteful but small; create the map lazily if its construction matters.\n\n**Check whether you need it** before building this:\n\n- To scroll to one selected item, a single ref attached only to that item is simpler.\n- For very long lists, **virtualization** means off-screen items have no node at all, so you must use the virtualizer's scroll-to-index function instead.\n\n**Index DOM nodes by domain identity**\n\nArray indices track positions while the intended focus target often tracks an entity. Use the same stable ID for React keys and map entries. Removing a row should remove its entry, so a subsequent keyboard command cannot focus a detached node. For virtualized rows, request scrolling first and focus when the row attaches.",
                                     "declarations": [
                                         {
                                             "type": "useRef",
@@ -2043,6 +2216,26 @@
                                             "language": "tsx",
                                             "code": "import { useRef } from \"react\";\n\nconst CATS = [\"Tom\", \"Mia\", \"Leo\"];\n\nexport default function Gallery() {\n    const nodes = useRef(new Map<string, HTMLLIElement>());\n\n    function show(name: string) {\n        nodes.current\n            .get(name)\n            ?.scrollIntoView({ block: \"nearest\" });\n    }\n\n    return (\n        <>\n            <button onClick={() => show(\"Leo\")}>Show Leo</button>\n            <ul>\n                {CATS.map((name) => (\n                    <li\n                        key={name}\n                        ref={(node) => {\n                            nodes.current.set(name, node!);\n                            return () => {\n                                nodes.current.delete(name);\n                            };\n                        }}\n                    >\n                        {name}\n                    </li>\n                ))}\n            </ul>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Maintain a map across reorder",
+                                            "language": "tsx",
+                                            "code": "import { useRef } from \"react\";\n\nexport function RowInputs({ ids }: { ids: string[] }) {\n    const inputs = useRef(new Map<string, HTMLInputElement>());\n    return ids.map(id => <p key={id}>\n        <input aria-label={id} ref={node => {\n            if (!node) return;\n            inputs.current.set(id, node);\n            return () => { inputs.current.delete(id); };\n        }} />\n        <button onClick={() => inputs.current.get(id)?.focus()}>Focus {id}</button>\n    </p>);\n}"
+                                        },
+                                        {
+                                            "title": "Handle a missing target",
+                                            "language": "tsx",
+                                            "code": "export function focusRow(inputs: ReadonlyMap<string, HTMLInputElement>, id: string) {\n    const input = inputs.get(id);\n    if (!input?.isConnected) return false;\n    input.focus();\n    return true;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Create const inputs = useRef(new Map<string, HTMLInputElement>()). Attach each input by ID using a callback ref that sets the entry and returns cleanup to delete it. A labeled Focus button calls inputs.current.get(id)?.focus(). Keep key={id} on each row."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The B lookup fails, so the command can report B unavailable and leaves current focus alone. The C lookup returns the C input even after reorder. Current order is irrelevant to locating the element."
                                         }
                                     ],
                                     "pitfalls": [
@@ -2050,7 +2243,7 @@
                                         "Pushing nodes into an array and never removing them."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a button that focuses the input of a chosen row in a list of three inputs.",
+                                        "prompt": "1. Add a button that focuses the input of a chosen row in a list of three inputs.\n\n2. Remove B, reorder C and A, then request focus on old B and current C. Predict what must happen.",
                                         "starterCode": "const IDS = [\"a\", \"b\", \"c\"];\n\nexport default function Rows() {\n    return IDS.map((id) => <input key={id} aria-label={id} />);\n}",
                                         "hints": ["One ref holding a Map is enough.", "The cleanup deletes the entry."]
                                     },
@@ -2073,7 +2266,7 @@
                                     "level": "subsection",
                                     "title": "Fragment Refs",
                                     "parentId": "4.2.2.2",
-                                    "explanation": "A component that renders several siblings has no single DOM node to give you. Adding a wrapper div can break flex or grid layout, table structure or CSS selectors.\n\nSince React 19.3, a Fragment written as <Fragment ref={ref}> accepts a ref and provides a **FragmentInstance**.\n\nThe instance acts on the group:\n\n- addEventListener and removeEventListener apply to the first-level DOM children, including children added later.\n- observeUsing and unobserveUsing connect an IntersectionObserver or ResizeObserver to those children.\n- getClientRects, scrollIntoView and compareDocumentPosition measure and locate them.\n- focus, focusLast and blur search nested nodes in depth-first order, so they can reach an input deep inside.\n\nThe value is for **reusable behaviour components**: visibility tracking, click logging, focus management or tooltips around arbitrary children.\n\nBefore this, such a component had to inject a wrapper element, clone its children and attach a ref to each, or demand that every child forward a ref. None of that is needed now, and it works with children that expose no ref at all.\n\n**There are limits:**\n\n- The short <></> syntax cannot take a ref, so import Fragment.\n- You do not get the DOM nodes themselves, and you cannot style the group or set attributes on it.\n- A Fragment whose children are only text has nothing to observe.\n- Events do not behave as if a new element existed. You attach to each child, so a handler can fire once per child for events that do not bubble, such as pointerenter.\n\nIt requires React and react-dom **19.3 or later**, so a library that supports older versions needs a fallback.\n\nWhen a wrapper element is semantically right, such as a list or a region, use the element: it is simpler and visible in DevTools.",
+                                    "explanation": "A component that renders several siblings has no single DOM node to give you. Adding a wrapper div can break flex or grid layout, table structure or CSS selectors.\n\nSince React 19.3, a Fragment written as <Fragment ref={ref}> accepts a ref and provides a **FragmentInstance**.\n\nThe instance acts on the group:\n\n- addEventListener and removeEventListener apply to the first-level DOM children, including children added later.\n- observeUsing and unobserveUsing connect an IntersectionObserver or ResizeObserver to those children.\n- getClientRects, scrollIntoView and compareDocumentPosition measure and locate them.\n- focus, focusLast and blur search nested nodes in depth-first order, so they can reach an input deep inside.\n\nThe value is for **reusable behaviour components**: visibility tracking, click logging, focus management or tooltips around arbitrary children.\n\nBefore this, such a component had to inject a wrapper element, clone its children and attach a ref to each, or demand that every child forward a ref. None of that is needed now, and it works with children that expose no ref at all.\n\n**There are limits:**\n\n- The short <></> syntax cannot take a ref, so import Fragment.\n- You do not get the DOM nodes themselves, and you cannot style the group or set attributes on it.\n- A Fragment whose children are only text has nothing to observe.\n- Events do not behave as if a new element existed. You attach to each child, so a handler can fire once per child for events that do not bubble, such as pointerenter.\n\nIt requires React and react-dom **19.3 or later**, so a library that supports older versions needs a fallback.\n\nWhen a wrapper element is semantically right, such as a list or a region, use the element: it is simpler and visible in DevTools.\n\n**Verify the renderer and type packages**\n\nPin matching React and React DOM runtime versions before building a library around Fragment refs. The React DOM declaration augments FragmentInstance with its DOM methods, so also include React DOM types in isolated TypeScript configurations. A Fragment ref represents a group. Give the group a real element when it needs a landmark, ARIA attributes or styling.",
                                     "declarations": [
                                         {
                                             "type": "Fragment",
@@ -2088,6 +2281,26 @@
                                             "language": "tsx",
                                             "code": "import { Fragment, type FragmentInstance, useRef } from \"react\";\n\nexport default function Fields() {\n    const group = useRef<FragmentInstance>(null);\n\n    return (\n        <>\n            <button onClick={() => group.current?.focus()}>\n                Start typing\n            </button>\n            {/* No extra element appears in the DOM */}\n            <Fragment ref={group}>\n                <label htmlFor=\"first\">First</label>\n                <input id=\"first\" />\n                <label htmlFor=\"last\">Last</label>\n                <input id=\"last\" />\n            </Fragment>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Track first-level clicks",
+                                            "language": "tsx",
+                                            "code": "import { Fragment, type FragmentInstance } from \"react\";\nimport type {} from \"react-dom\";\n\nfunction trackClicks(group: FragmentInstance | null) {\n    if (!group) return;\n    const log = () => console.log(\"action clicked\");\n    group.addEventListener(\"click\", log);\n    return () => group.removeEventListener(\"click\", log);\n}\nexport function Toolbar() {\n    return <Fragment ref={trackClicks}><button>Cut</button><button>Copy</button><button>Paste</button></Fragment>;\n}"
+                                        },
+                                        {
+                                            "title": "Focus the last interactive descendant",
+                                            "language": "tsx",
+                                            "code": "import { Fragment, type FragmentInstance, useRef } from \"react\";\nimport type {} from \"react-dom\";\n\nexport function LastField() {\n    const group = useRef<FragmentInstance>(null);\n    return <><button onClick={() => group.current?.focusLast()}>Focus last</button>\n        <Fragment ref={group}><input aria-label=\"First\" /><input aria-label=\"Last\" /></Fragment>\n    </>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Import Fragment and type FragmentInstance from react and include react-dom declarations in the project. Attach a ref callback to <Fragment> around Cut, Copy and Paste. In the callback attach a click listener with group.addEventListener(\"click\", log) and return () => group.removeEventListener(\"click\", log). Give each button type=\"button\"."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Keep the Fragment when you only need listeners on the children and already have accessible grouping. If the toolbar itself needs a named semantic group, use an actual element with appropriate role and label. The element then provides a single event delegation boundary and an accessibility node."
                                         }
                                     ],
                                     "pitfalls": [
@@ -2095,7 +2308,7 @@
                                         "Expecting addEventListener to attach to deeply nested nodes; it targets the first DOM level."
                                     ],
                                     "exercise": {
-                                        "prompt": "Log a message when any of three sibling buttons is clicked, using one Fragment ref and no wrapper.",
+                                        "prompt": "1. Log a message when any of three sibling buttons is clicked, using one Fragment ref and no wrapper.\n\n2. A toolbar needs a shared accessible label and a group click listener. Explain when to keep the Fragment and when to use an element.",
                                         "starterCode": "export default function Toolbar() {\n    return (\n        <>\n            <button>Cut</button>\n            <button>Copy</button>\n            <button>Paste</button>\n        </>\n    );\n}",
                                         "hints": [
                                             "Add the listener in an Effect and remove it in cleanup.",
@@ -2133,7 +2346,7 @@
                                     "level": "subsection",
                                     "title": "Limiting Access with useImperativeHandle",
                                     "parentId": "4.2.3.1",
-                                    "explanation": "Passing a ref through a child to an element hands the parent the **whole DOM node**, so it can change anything: styles, value, children.\n\n**useImperativeHandle** lets the child decide what the parent receives instead: an object containing only the methods you choose.\n\nThat is an **encapsulation boundary**. The child can change its markup, swap an input for a custom editor or add wrapper elements, and callers keep working as long as focus and clear still exist.\n\nIn a component library, this turns the handle into part of the public API that can be documented and versioned.\n\nThe signature is useImperativeHandle(ref, createHandle, dependencies):\n\n- React calls createHandle during commit and assigns the result to the ref.\n- It rebuilds the handle when a dependency changes.\n\nThe dependencies are every reactive value the methods read, checked like Effect dependencies. An empty array with a method that reads a prop gives a stale method; no array rebuilds the handle after every render.\n\nUse it for **actions that cannot be expressed as props**: focus, scroll to a message, play, restart an animation, shake on invalid input.\n\nIf something can be described as a state, such as isOpen or selectedId, **make it a prop**. With an open() method instead:\n\n- the parent cannot know whether the dialog is open,\n- two sources can disagree, and\n- the behaviour cannot be restored from a URL or tested by rendering props.\n\nAvoid exposing **getters for internal state**. The parent cannot subscribe to them, so it reads a value and never learns that it changed; lift the state or pass a callback instead.\n\nDo not overwrite a controlled input's value behind React's back, because the next render restores it: a clear method must update state. The assignment in the example is safe only because the input is uncontrolled.",
+                                    "explanation": "Passing a ref through a child to an element hands the parent the **whole DOM node**, so it can change anything: styles, value, children.\n\n**useImperativeHandle** lets the child decide what the parent receives instead: an object containing only the methods you choose.\n\nThat is an **encapsulation boundary**. The child can change its markup, swap an input for a custom editor or add wrapper elements, and callers keep working as long as focus and clear still exist.\n\nIn a component library, this turns the handle into part of the public API that can be documented and versioned.\n\nThe signature is useImperativeHandle(ref, createHandle, dependencies):\n\n- React calls createHandle during commit and assigns the result to the ref.\n- It rebuilds the handle when a dependency changes.\n\nThe dependencies are every reactive value the methods read, checked like Effect dependencies. An empty array with a method that reads a prop gives a stale method; no array rebuilds the handle after every render.\n\nUse it for **actions that cannot be expressed as props**: focus, scroll to a message, play, restart an animation, shake on invalid input.\n\nIf something can be described as a state, such as isOpen or selectedId, **make it a prop**. With an open() method instead:\n\n- the parent cannot know whether the dialog is open,\n- two sources can disagree, and\n- the behaviour cannot be restored from a URL or tested by rendering props.\n\nAvoid exposing **getters for internal state**. The parent cannot subscribe to them, so it reads a value and never learns that it changed; lift the state or pass a callback instead.\n\nDo not overwrite a controlled input's value behind React's back, because the next render restores it: a clear method must update state. The assignment in the example is safe only because the input is uncontrolled.\n\n**Expose only supported commands**\n\nAn imperative handle communicates which operations callers may invoke across a component boundary. A large handle leaks internal state and reduces the child’s freedom to change markup. Decide whether a command represents an instant operation, such as focus, or durable state that should be expressed as a prop.",
                                     "declarations": [
                                         {
                                             "type": "useImperativeHandle",
@@ -2148,6 +2361,26 @@
                                             "language": "tsx",
                                             "code": "import { type Ref, useImperativeHandle, useRef } from \"react\";\n\ninterface Handle {\n    focus: () => void;\n    clear: () => void;\n}\n\nfunction SearchBox({ ref }: { ref?: Ref<Handle> }) {\n    const input = useRef<HTMLInputElement>(null);\n\n    useImperativeHandle(\n        ref,\n        () => ({\n            focus: () => input.current?.focus(),\n            clear: () => {\n                input.current!.value = \"\";\n            },\n        }),\n        [],\n    );\n\n    return <input ref={input} aria-label=\"Search\" />;\n}\n\nexport default function App() {\n    const box = useRef<Handle>(null);\n\n    return (\n        <>\n            <SearchBox ref={box} />\n            <button onClick={() => box.current?.clear()}>\n                Clear\n            </button>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Return a small media handle",
+                                            "language": "tsx",
+                                            "code": "import { type Ref, useImperativeHandle, useRef } from \"react\";\n\nexport type PlayerHandle = { play: () => Promise<void>; pause: () => void };\nexport function Player({ ref, src, muted }: { ref: Ref<PlayerHandle>; src: string; muted: boolean }) {\n    const video = useRef<HTMLVideoElement>(null);\n    useImperativeHandle(ref, () => ({\n        async play() { await video.current?.play(); },\n        pause() { video.current?.pause(); },\n    }), []);\n    return <video ref={video} src={src} muted={muted} />;\n}"
+                                        },
+                                        {
+                                            "title": "Keep invocation at the parent boundary",
+                                            "language": "tsx",
+                                            "code": "export async function requestPlayback(handle: { play: () => Promise<void> } | null) {\n    if (!handle) return \"Unavailable\";\n    try { await handle.play(); return \"Playing\"; }\n    catch { return \"Playback failed\"; }\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Define type VideoHandle = { play: () => Promise<void>; pause: () => void }. Inside Video keep a private HTMLVideoElement ref and call useImperativeHandle(ref, () => ({ async play() { await video.current?.play(); }, pause() { video.current?.pause(); } }), []). Attach video to the video element. App owns a VideoHandle ref and catches rejection from play."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Use a muted boolean prop that maps to <video muted={muted}>. The parent owns the preference, and mounting or replacing the element uses the same prop. Keep play and pause on the narrow handle for one-off commands."
                                         }
                                     ],
                                     "pitfalls": [
@@ -2155,7 +2388,7 @@
                                         "Leaving out the dependency array, or a value the methods use, so the handle is recreated every time or goes stale."
                                     ],
                                     "exercise": {
-                                        "prompt": "Give a Video component a handle with play and pause, and nothing else.",
+                                        "prompt": "1. Give a Video component a handle with play and pause, and nothing else.\n\n2. Add a mute preference that persists as the selected value. Decide whether to expose mute() or use a declarative API.",
                                         "starterCode": "function Video() {\n    return <video src=\"/clip.mp4\" />;\n}\n\nexport default function App() {\n    return <Video />;\n}",
                                         "hints": [
                                             "Keep the real element in an inner ref.",
@@ -2176,7 +2409,7 @@
                                     "level": "subsection",
                                     "title": "Typing a Handle",
                                     "parentId": "4.2.3.1",
-                                    "explanation": "Describe the handle with an **interface** and export it beside the component.\n\n- The child types its ref prop as **Ref<Handle>**.\n- The parent creates useRef<Handle>(null).\n\nTypeScript then checks both sides: the object returned by createHandle must provide every member with the right signature, and the parent can call only those members.\n\nUse Ref<Handle> rather than RefObject<Handle> on the prop, so callers may pass either a ref object or a callback ref.\n\nIn React 19 the prop is declared like any other. On React 18 you would wrap the component in forwardRef and give it both type arguments, with the handle type first.\n\n**ComponentRef<typeof Component>** extracts the handle type from a component's props. It helps when a library does not export the type, and keeps a parent in step when the handle changes.\n\nA named, exported interface is still clearer for a public API: it shows up properly in editor hints and documentation, and can be implemented by a test double.\n\nThe type says **nothing about timing**. current is null before the child mounts and after it unmounts, so call methods with optional chaining, from handlers or Effects.\n\nA child behind Suspense or lazy loading may not exist when you expect it, and a call with optional chaining then silently does nothing. If that matters, wait for a ready signal such as an onReady callback.\n\nKeep the interface small and written in terms of **intent**, such as reset or scrollToItem(id), not implementation, such as getInputElement. Once callers can reach the raw element through the handle, the boundary is gone.\n\nFor generic components, ref as a prop also makes typing easier than forwardRef did, because an ordinary generic function keeps its type parameter.",
+                                    "explanation": "Describe the handle with an **interface** and export it beside the component.\n\n- The child types its ref prop as **Ref<Handle>**.\n- The parent creates useRef<Handle>(null).\n\nTypeScript then checks both sides: the object returned by createHandle must provide every member with the right signature, and the parent can call only those members.\n\nUse Ref<Handle> rather than RefObject<Handle> on the prop, so callers may pass either a ref object or a callback ref.\n\nIn React 19 the prop is declared like any other. On React 18 you would wrap the component in forwardRef and give it both type arguments, with the handle type first.\n\n**ComponentRef<typeof Component>** extracts the handle type from a component's props. It helps when a library does not export the type, and keeps a parent in step when the handle changes.\n\nA named, exported interface is still clearer for a public API: it shows up properly in editor hints and documentation, and can be implemented by a test double.\n\nThe type says **nothing about timing**. current is null before the child mounts and after it unmounts, so call methods with optional chaining, from handlers or Effects.\n\nA child behind Suspense or lazy loading may not exist when you expect it, and a call with optional chaining then silently does nothing. If that matters, wait for a ready signal such as an onReady callback.\n\nKeep the interface small and written in terms of **intent**, such as reset or scrollToItem(id), not implementation, such as getInputElement. Once callers can reach the raw element through the handle, the boundary is gone.\n\nFor generic components, ref as a prop also makes typing easier than forwardRef did, because an ordinary generic function keeps its type parameter.\n\n**Define the snapshot contract**\n\nWhen a handle method reads state, decide which snapshot the caller can expect. Include captured state in the handle dependencies so React refreshes the handle on commit. Read ref.current at the moment you invoke the command. Retaining the handle across commits can retain closures from the first time it was read.",
                                     "declarations": [
                                         {
                                             "type": "useImperativeHandle",
@@ -2215,6 +2448,26 @@
                                             "language": "tsx",
                                             "code": "import {\n    type ComponentRef,\n    type Ref,\n    useImperativeHandle,\n    useRef,\n    useState,\n} from \"react\";\n\nexport interface CounterHandle {\n    reset: () => void;\n    add: (amount: number) => void;\n}\n\nfunction Counter({ ref }: { ref?: Ref<CounterHandle> }) {\n    const [count, setCount] = useState(0);\n\n    useImperativeHandle(\n        ref,\n        () => ({\n            reset: () => setCount(0),\n            add: (amount) => setCount((c) => c + amount),\n        }),\n        [],\n    );\n\n    return <output>{count}</output>;\n}\n\nexport default function App() {\n    // Same type as CounterHandle\n    const counter = useRef<ComponentRef<typeof Counter>>(null);\n\n    return (\n        <>\n            <Counter ref={counter} />\n            <button onClick={() => counter.current?.add(5)}>\n                +5\n            </button>\n            <button onClick={() => counter.current?.reset()}>\n                Reset\n            </button>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Expose the latest committed count",
+                                            "language": "tsx",
+                                            "code": "import { type Ref, useImperativeHandle, useState } from \"react\";\n\nexport type CounterHandle = { reset: () => void; value: () => number };\nexport function Counter({ ref }: { ref: Ref<CounterHandle> }) {\n    const [count, setCount] = useState(0);\n    useImperativeHandle(ref, () => ({ reset: () => setCount(0), value: () => count }), [count]);\n    return <button onClick={() => setCount(n => n + 1)}>{count}</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Handle a missing child",
+                                            "language": "tsx",
+                                            "code": "export function readCounter(current: { value: () => number } | null) {\n    return current === null ? \"Counter unavailable\" : `Count: ${current.value()}`;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Extend Handle with value: () => number. In the starter fixture implement value: () => count and reset: () => setCount(0) inside useImperativeHandle(ref, () => ({ reset: () => setCount(0), value: () => count }), [count]). A caller reads counter.current?.value() at invocation time."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "reset queues state. A call in the same handler can still see the previously committed count. Inspect the updated handle after the next commit, or make the reset request report its intended next value directly if synchronous confirmation is part of the API."
                                         }
                                     ],
                                     "pitfalls": [
@@ -2222,7 +2475,7 @@
                                         "Calling current!.method() before the child has mounted."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a value() method that returns the current count, and type it.",
+                                        "prompt": "1. Add a value() method that returns the current count, and type it.\n\n2. The parent reads value immediately after calling reset. Explain how to find the reset result and why an earlier read may still return the old count.",
                                         "starterCode": "interface Handle {\n    reset: () => void;\n    // TODO: add value\n}\n\nexport default function App() {\n    const h: Handle = { reset: () => {} };\n    return <button onClick={h.reset}>Reset</button>;\n}",
                                         "hints": [
                                             "The return type is number.",
@@ -2256,7 +2509,7 @@
                                     "level": "subsection",
                                     "title": "Mounting a Third-Party Widget",
                                     "parentId": "4.2.3.2",
-                                    "explanation": "Charts, maps, code editors and video players written without React **manage their own DOM**. To mount one:\n\n1. Give it an empty element through a ref.\n2. Create the instance in an Effect.\n3. Destroy it in the cleanup.\n\nRender no React children inside that element, so React and the library never fight over the same nodes.\n\nReact only removes or updates what it created, so content added by the library is invisible to it.\n\nTrouble starts when both touch the same node: React may throw \"Failed to execute removeChild\" after the library has moved an element.\n\nBrowser translation extensions cause the same error by rewriting text nodes, which is worth knowing when it appears in production logs.\n\nThe setup must **survive StrictMode's** setup, cleanup, setup. If destroy leaves behind a canvas, a global listener, a timer or a style tag, you will see two maps or double events.\n\nTest by mounting and unmounting repeatedly. If a library has no destroy method, keep the instance outside the Effect, reuse it, and document that limitation.\n\n**Several practical issues follow:**\n\n- These libraries often touch window at import time, which breaks server rendering. Import them dynamically inside the Effect, and guard against cleanup running before the import resolves.\n- They are often large, so **lazy loading** the component keeps them out of the first bundle.\n- Many measure their container once at creation. Give the element a size in CSS and call their resize method from a ResizeObserver.\n- Watch for hidden tabs where the size is zero.\n\nWrap the integration in **one component or hook** that exposes React-shaped props and callbacks.\n\nThe rest of the application then does not know which library is underneath, and replacing it changes one file.",
+                                    "explanation": "Charts, maps, code editors and video players written without React **manage their own DOM**. To mount one:\n\n1. Give it an empty element through a ref.\n2. Create the instance in an Effect.\n3. Destroy it in the cleanup.\n\nRender no React children inside that element, so React and the library never fight over the same nodes.\n\nReact only removes or updates what it created, so content added by the library is invisible to it.\n\nTrouble starts when both touch the same node: React may throw \"Failed to execute removeChild\" after the library has moved an element.\n\nBrowser translation extensions cause the same error by rewriting text nodes, which is worth knowing when it appears in production logs.\n\nThe setup must **survive StrictMode's** setup, cleanup, setup. If destroy leaves behind a canvas, a global listener, a timer or a style tag, you will see two maps or double events.\n\nTest by mounting and unmounting repeatedly. If a library has no destroy method, keep the instance outside the Effect, reuse it, and document that limitation.\n\n**Several practical issues follow:**\n\n- These libraries often touch window at import time, which breaks server rendering. Import them dynamically inside the Effect, and guard against cleanup running before the import resolves.\n- They are often large, so **lazy loading** the component keeps them out of the first bundle.\n- Many measure their container once at creation. Give the element a size in CSS and call their resize method from a ResizeObserver.\n- Watch for hidden tabs where the size is zero.\n\nWrap the integration in **one component or hook** that exposes React-shaped props and callbacks.\n\nThe rest of the application then does not know which library is underneath, and replacing it changes one file.\n\n**Give the widget a dedicated host**\n\nChoose a host whose children React leaves available to the widget. The widget can create and remove its own DOM there, while React owns the surrounding page. Destruction should reverse listener, observation and DOM setup. Verify with initial development replay and by removing and remounting the host.",
                                     "declarations": [
                                         {
                                             "type": "StrictMode",
@@ -2271,6 +2524,26 @@
                                             "language": "tsx",
                                             "code": "import { useEffect, useRef } from \"react\";\n\n// Stands in for a chart or map library\nclass Gauge {\n    private node = document.createElement(\"strong\");\n    constructor(host: HTMLElement) {\n        this.node.textContent = \"gauge ready\";\n        host.append(this.node);\n    }\n    destroy() {\n        this.node.remove();\n    }\n}\n\nexport default function GaugeView() {\n    const host = useRef<HTMLDivElement>(null);\n\n    useEffect(() => {\n        const gauge = new Gauge(host.current!);\n        return () => gauge.destroy();\n    }, []);\n\n    return <div ref={host} />;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Own widget lifetime in setup",
+                                            "language": "tsx",
+                                            "code": "import { useEffect, useRef } from \"react\";\n\nexport function WidgetHost({ mount }: { mount: (node: HTMLElement) => () => void }) {\n    const host = useRef<HTMLDivElement>(null);\n    useEffect(() => { if (host.current) return mount(host.current); }, [mount]);\n    return <div ref={host} />;\n}"
+                                        },
+                                        {
+                                            "title": "Use a callback ref for a replaceable host",
+                                            "language": "tsx",
+                                            "code": "function attach(node: HTMLDivElement | null) {\n    if (!node) return;\n    const child = document.createElement(\"span\");\n    child.textContent = \"Editor\";\n    node.append(child);\n    return () => child.remove();\n}\nexport function EditorHost({ documentId }: { documentId: string }) {\n    return <div key={documentId} ref={attach} />;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Use const host = useRef<HTMLDivElement>(null) and return <div ref={host} />. In an effect read const node = host.current, return if null, otherwise construct const editor = new Editor(node) and return () => editor.destroy(). A production mount creates one editor; replay may create two sequentially."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Attach a stable callback ref to the host. On a nonnull node create a widget and return a cleanup that destroys exactly that widget. Replacement invokes the old cleanup and constructs a new widget on the new node."
                                         }
                                     ],
                                     "pitfalls": [
@@ -2278,7 +2551,7 @@
                                         "Putting React-rendered children inside the element the library rewrites."
                                     ],
                                     "exercise": {
-                                        "prompt": "Wrap a fake Editor class so it is created once on screen and destroyed on removal.",
+                                        "prompt": "1. Wrap a fake Editor class so it is created once on screen and destroyed on removal.\n\n2. A conditional host is replaced when the document ID changes without replacing its parent. How can you tie widget destruction to the node?",
                                         "starterCode": "class Editor {\n    constructor(host: HTMLElement) {\n        host.textContent = \"editor\";\n    }\n    destroy() {}\n}\n\nexport default function EditorView() {\n    // TODO: create and destroy the Editor\n    return <p>{Editor.name}</p>;\n}",
                                         "hints": [
                                             "destroy should clear what the constructor added.",
@@ -2304,7 +2577,7 @@
                                     "level": "subsection",
                                     "title": "Keeping a Widget in Sync",
                                     "parentId": "4.2.3.2",
-                                    "explanation": "**Creating** the widget and **updating** it are different jobs.\n\nCreate it in one Effect and keep the instance in a ref or in the Effect's closure.\n\nPush prop changes into it from further Effects, one for each thing that changes independently. A new value then does not rebuild the widget and lose the user's zoom, cursor or scroll position.\n\n**Order matters.** Effects in one component run in the order they are declared, so the creating Effect must come first.\n\nWhen StrictMode or a changed dependency recreates the widget, the update Effects only run again if their own dependencies changed, so the new instance can be missing values. Either:\n\n- apply the current values at creation, or\n- include in the update Effect's dependencies whatever causes recreation, for example by holding the instance in state.\n\n**Events flow the other way.** Subscribe in the creating Effect and call the latest callback through an Effect Event. A parent passing an inline onChange then does not destroy and rebuild an editor on every render.\n\nAvoid **feedback loops**. Setting a value on an editor often fires its change event, which updates React state, which sets the value again. Compare with the widget's current value before writing, or ignore events your own update caused.\n\nFor editors and maps, decide which the component is:\n\n- **controlled**, with React as the source of truth, or\n- **uncontrolled**, with defaultValue and change notifications.\n\nUncontrolled is usually simpler and faster for large documents, since reconciling the whole content on every keystroke is expensive and tends to move the cursor.\n\nSome props **cannot be changed after creation**. Recreate only for those, and say so in the component's documentation, or ask callers to pass a key.",
+                                    "explanation": "**Creating** the widget and **updating** it are different jobs.\n\nCreate it in one Effect and keep the instance in a ref or in the Effect's closure.\n\nPush prop changes into it from further Effects, one for each thing that changes independently. A new value then does not rebuild the widget and lose the user's zoom, cursor or scroll position.\n\n**Order matters.** Effects in one component run in the order they are declared, so the creating Effect must come first.\n\nWhen StrictMode or a changed dependency recreates the widget, the update Effects only run again if their own dependencies changed, so the new instance can be missing values. Either:\n\n- apply the current values at creation, or\n- include in the update Effect's dependencies whatever causes recreation, for example by holding the instance in state.\n\n**Events flow the other way.** Subscribe in the creating Effect and call the latest callback through an Effect Event. A parent passing an inline onChange then does not destroy and rebuild an editor on every render.\n\nAvoid **feedback loops**. Setting a value on an editor often fires its change event, which updates React state, which sets the value again. Compare with the widget's current value before writing, or ignore events your own update caused.\n\nFor editors and maps, decide which the component is:\n\n- **controlled**, with React as the source of truth, or\n- **uncontrolled**, with defaultValue and change notifications.\n\nUncontrolled is usually simpler and faster for large documents, since reconciling the whole content on every keystroke is expensive and tends to move the cursor.\n\nSome props **cannot be changed after creation**. Recreate only for those, and say so in the component's documentation, or ask callers to pass a key.\n\n**Distinguish construction inputs from updates**\n\nSeparate options that select a widget's identity from properties it can update. When setup can rerun because the host or factory changes, ensure synchronization also runs for the replacement even when color is unchanged. The widget should own its host's mutable subtree while React supplies desired values through a small adapter.",
                                     "codeExamples": [
                                         {
                                             "title": "Update without recreating",
@@ -2312,6 +2585,26 @@
                                             "code": "import { useEffect, useRef, useState } from \"react\";\n\nclass Meter {\n    constructor(private host: HTMLElement) {\n        console.log(\"meter created\"); // Output 1: meter created\n    }\n    setValue(value: number) {\n        this.host.textContent = `value ${value}`;\n    }\n}\n\nfunction MeterView({ value }: { value: number }) {\n    const host = useRef<HTMLDivElement>(null);\n    const meter = useRef<Meter | null>(null);\n\n    useEffect(() => {\n        meter.current = new Meter(host.current!);\n        return () => {\n            meter.current = null;\n        };\n    }, []);\n\n    // Declared second, so the meter already exists\n    useEffect(() => {\n        meter.current?.setValue(value);\n    }, [value]);\n\n    return <div ref={host} />;\n}\n\nexport default function App() {\n    const [value, setValue] = useState(1);\n\n    return (\n        <>\n            <MeterView value={value} />\n            <button onClick={() => setValue(value + 1)}>\n                More\n            </button>\n        </>\n    );\n}",
                                             "runnable": true,
                                             "expectedOutput": "meter created"
+                                        },
+                                        {
+                                            "title": "Update a widget on prop changes",
+                                            "language": "tsx",
+                                            "code": "import { useEffect, useRef } from \"react\";\n\ntype Meter = { setColor: (color: string) => void; destroy: () => void };\nexport function MeterView({ create, color }: { create: (node: HTMLElement) => Meter; color: string }) {\n    const host = useRef<HTMLDivElement>(null);\n    const meter = useRef<Meter | null>(null);\n    useEffect(() => {\n        if (!host.current) return;\n        const instance = create(host.current);\n        meter.current = instance;\n        return () => { instance.destroy(); meter.current = null; };\n    }, [create]);\n    useEffect(() => { meter.current?.setColor(color); }, [create, color]);\n    return <div ref={host} />;\n}"
+                                        },
+                                        {
+                                            "title": "Design a tiny widget interface",
+                                            "language": "tsx",
+                                            "code": "export function mountColorMeter(host: HTMLElement) {\n    const fill = document.createElement(\"span\");\n    fill.textContent = \"Meter\";\n    host.append(fill);\n    return {\n        setColor: (color: string) => { fill.style.color = color; },\n        destroy: () => fill.remove(),\n    };\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "If the starter only renders a div, style={{ color }} already updates declaratively. To extend the imperative Meter from the lesson, keep creation and destruction in setup and add useEffect(() => { meter.current?.setColor(color); }, [color]) when the host and factory stay fixed. If construction inputs change, also include those inputs in the color effect."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Mount factory A with teal and confirm it receives teal. Replace it with factory B and retain teal. Confirm A is destroyed, B is constructed and B receives teal. Depending on color alone would skip the last call."
                                         }
                                     ],
                                     "pitfalls": [
@@ -2319,7 +2612,7 @@
                                         "Declaring the update Effect before the creating one."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a color prop to the meter that updates its style without recreating it.",
+                                        "prompt": "1. Add a color prop to the meter that updates its style without recreating it.\n\n2. Switch the widget factory while keeping color unchanged. Describe a fixture that would catch a missing synchronization dependency.",
                                         "starterCode": "export default function MeterView({ color = \"teal\" }) {\n    return <div style={{ color }}>Meter</div>;\n}",
                                         "hints": ["A third Effect with color as its only dependency.", "Set host.style.color."]
                                     },
@@ -2334,6 +2627,14 @@
                                             "name": "Separating Events from Effects",
                                             "url": "https://react.dev/learn/separating-events-from-effects",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Widget ownership",
+                                            "description": "React owns the host. The adapter constructs, updates, and releases the widget.",
+                                            "definition": "flowchart TD\n    A[\"Host commits\"] --> B[\"Create widget\"]\n    B --> C[\"Apply latest settings\"]\n    C --> D[\"Destroy on replacement or exit\"]"
                                         }
                                     ]
                                 }
