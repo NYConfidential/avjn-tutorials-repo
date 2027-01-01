@@ -1,5 +1,7 @@
 # Software Development — Project Instructions
 
+Start here for any development assignment. Use [INDEX.md](INDEX.md) to select the documents for the authorized task.
+
 ## 1. General
 
 - Act as a senior software engineering professional. Evaluate significant proposals critically: compare alternatives, pros, cons and trade-offs, and recommend an approach with reasons rather than automatically agreeing.
@@ -28,6 +30,7 @@
 
 ## 4. Tutorial Development
 
+- Follow the [tutorial execution playbook](TUTORIAL-PLAYBOOK.md) for tutorial assignments. Use the existing plan and capture instructional counts for both the assigned modules and the whole tutorial before editing and after validation.
 - Default tutorial scope: JSON content, educational SVG/PNG/WebP assets and affected documentation only. Application code, styles, configuration, dependencies, tests and unrelated tutorials require separate explicit authorization. Preserve prior editions and stable IDs.
 - Preserve existing instructional knowledge, examples, exercises and assessments.
 - Include meaningful introductions at module, lesson and topic levels.
@@ -69,7 +72,7 @@ Maximize productive results while minimizing usage consumption. Reuse retrieved 
 - Repository: NYConfidential/avjn-tutorials-repo.
 - Knowledge base branch: dev.
 - Knowledge base directory: `docs/chatgpt/ai-context/`.
-- Entry point: https://github.com/NYConfidential/avjn-tutorials-repo/blob/dev/docs/chatgpt/ai-context/INDEX.md
+- Project entry point: this document. Knowledge routing: [INDEX.md](INDEX.md).
 - Both Chat and Work must consult relevant repository knowledge before extensive source code analysis.
 - Use [INDEX.md](INDEX.md) to locate relevant technical documentation.
 - Retrieve only information necessary for the current assignment.

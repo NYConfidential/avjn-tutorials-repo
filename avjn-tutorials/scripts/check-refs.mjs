@@ -7,7 +7,10 @@ import path from "node:path";
 
 import { badgePath, parseRefs } from "../src/features/refs/parseRefs.ts";
 
-const contentRoot = path.join(import.meta.dirname, "..", "public", "content");
+import scopeTools from "./tutorial-scope.cjs";
+
+const { contentRoot, getTutorial, selectModules, tutorials, validationOptions } = scopeTools;
+const scope = validationOptions(process.argv.slice(2));
 /** Fields that are not prose the app shows with links. */
 const NOT_PROSE = new Set(["id", "parentId", "topicId", "relatedIds", "code", "starterCode", "expectedOutput", "sources"]);
 /** The fields whose references the app turns into links. */
@@ -66,7 +69,8 @@ function checkWriting(text, where, ids) {
 }
 let linked = 0;
 
-for (const { id: tutorial } of json(path.join(import.meta.dirname, "..", "src", "app", "tutorials.json"))) {
+for (const { id: tutorial } of tutorials) {
+    if (scope.tutorial && scope.tutorial !== tutorial) continue;
     const dir = path.join(contentRoot, tutorial);
     const ids = new Set();
 
@@ -81,8 +85,6 @@ for (const { id: tutorial } of json(path.join(import.meta.dirname, "..", "src", 
         node.children?.forEach(collect);
     };
 
-    files.filter((file) => file.includes(`${path.sep}lessons${path.sep}`)).forEach((file) => collect(json(file)));
-
     const checkShown = (value, where) => {
         if (typeof value === "string") {
             checkWriting(value, where, ids);
@@ -93,8 +95,29 @@ for (const { id: tutorial } of json(path.join(import.meta.dirname, "..", "src", 
         }
     };
 
-    for (const file of [...files, path.join(dir, "curriculum.json")]) {
-        checkShown(json(file), path.relative(contentRoot, file));
+    const curriculumFile = path.join(dir, "curriculum.json");
+    const modules = scope.module.length ? selectModules(getTutorial(tutorial).modules, scope.module) : [];
+
+    const checkedFiles = scope.module.length
+        ? modules.flatMap((module) =>
+              [module.contentFile, module.quizFile, module.interviewFile].filter(Boolean).map((file) => path.join(dir, file)),
+          )
+        : files;
+
+    const input = new Map(checkedFiles.map((file) => [file, json(file)]));
+
+    for (const file of files) {
+        if (path.dirname(file) === path.join(dir, "lessons")) collect(input.get(file) ?? json(file));
+    }
+
+    for (const [file, data] of input) {
+        checkShown(data, path.relative(contentRoot, file));
+    }
+
+    if (scope.module.length) {
+        checkShown(modules, path.relative(contentRoot, curriculumFile));
+    } else {
+        checkShown(json(curriculumFile), path.relative(contentRoot, curriculumFile));
     }
 
     const check = (value, field, where) => {
@@ -113,32 +136,39 @@ for (const { id: tutorial } of json(path.join(import.meta.dirname, "..", "src", 
         }
     };
 
-    for (const file of files) check(json(file), "", path.relative(contentRoot, file));
+    for (const [file, data] of input) check(data, "", path.relative(contentRoot, file));
 }
 
 // The app's own strings: the Update history titles, and the source without its comments.
-const appRoot = path.join(import.meta.dirname, "..");
+if (!scope.tutorial) {
+    const appRoot = path.join(import.meta.dirname, "..");
 
-for (const [hash, entry] of Object.entries(json(path.join(appRoot, "scripts", "update-history.json")))) {
-    checkWriting(`${entry.title ?? ""}\n${entry.detail ?? ""}`, `update-history.json ${hash}`, new Set());
+    for (const [hash, entry] of Object.entries(json(path.join(appRoot, "scripts", "update-history.json")))) {
+        checkWriting(`${entry.title ?? ""}\n${entry.detail ?? ""}`, `update-history.json ${hash}`, new Set());
+    }
+
+    for (const name of fs.readdirSync(path.join(appRoot, "src"), { recursive: true })) {
+        // Test files hold made-up text that no reader sees.
+        if (!/\.tsx?$/.test(name) || /(^test[/\\]|\.test\.tsx?$)/.test(name)) continue;
+
+        const source = fs.readFileSync(path.join(appRoot, "src", name), "utf8");
+        checkWriting(source.replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, ""), `src/${name}`, new Set());
+    }
 }
 
-for (const name of fs.readdirSync(path.join(appRoot, "src"), { recursive: true })) {
-    // Test files hold made-up text that no reader sees.
-    if (!/\.tsx?$/.test(name) || /(^test[/\\]|\.test\.tsx?$)/.test(name)) continue;
+if (scope.json) {
+    console.log(JSON.stringify({ linked, unresolved: broken, formatting: wrong }));
+} else {
+    console.log(`cross-references: ${linked} name a place that exists, ${broken.length} don't`);
 
-    const source = fs.readFileSync(path.join(appRoot, "src", name), "utf8");
-    checkWriting(source.replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, ""), `src/${name}`, new Set());
+    // A warning, not an error: the app shows such a reference as plain text.
+    if (broken.length) {
+        console.warn(broken.join("\n"));
+    }
+
+    if (wrong.length) {
+        console.error(`${wrong.length} places aren't written as badge paths, such as M9.L3:\n${wrong.join("\n")}`);
+    }
 }
 
-console.log(`cross-references: ${linked} name a place that exists, ${broken.length} don't`);
-
-// A warning, not an error: the app shows such a reference as plain text.
-if (broken.length) {
-    console.warn(broken.join("\n"));
-}
-
-if (wrong.length) {
-    console.error(`${wrong.length} places aren't written as badge paths, such as M9.L3:\n${wrong.join("\n")}`);
-    process.exit(1);
-}
+process.exitCode = Number(wrong.length > 0);

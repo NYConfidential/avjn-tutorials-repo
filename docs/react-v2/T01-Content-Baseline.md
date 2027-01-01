@@ -42,67 +42,12 @@ L = lessons, T = topics, S = subsections, Ex = code examples, Run = examples fla
 
 1. Walk `lessons/module-*.json` and count at subsection level. Count the words in `explanation`, each `pitfalls` item, `exercise.prompt` and each `exercise.hints` item. Split the fields before tokenization.
 2. Exclude content titles, goals, introductions, code declarations and examples, starter code, expected output, source metadata, visuals and assessment text. Exclude standalone URLs and fenced code from counted fields. Count prose link labels and inline identifiers. Hyphenated words and contractions are single tokens. Example bodies and solution code remain excluded in later phases. Count the instructional explanation of a solution if it lives in the subsection prose.
-3. Assign each entire subsection by primary learning objective. An example in TSX does not make language-only instruction React-specific. React-applied instruction, such as typing React events or preserving reducer state across renders, stays in React. Apply the following explicit baseline prefixes in order. Match an exact ID or a dotted descendant of that ID. The classification is an editorial accounting rule and does not split sentences within a subsection.
+3. Assign each entire subsection by primary learning objective. An example in TSX does not make language-only instruction React-specific. React-applied instruction, such as typing React events or preserving reducer state across renders, stays in React. Apply the configured baseline prefixes in order. Match an exact ID or a dotted descendant of that ID. The classification is an editorial accounting rule and does not split sentences within a subsection.
 
-| Priority | Bucket | Existing ID prefixes |
-| --- | --- | --- |
-| 1 | Mixed | `1.1.1.2.1`, `1.1.3.1.1`, `1.1.3.1.2`, `9.3.2.2.3` |
-| 2 | TypeScript | `1.1.1.1.2`, `1.1.3.1.3`, `1.1.3.1.4`, `1.1.3.2`, `1.1.4.2.1`, `1.2`, `6.1.2`, `7.1.4.1`, `9`, `14.2.1`, `14.3.2.1`, `15.2.1` |
-| 3 | Shared | `1.1.1.1.3`, `1.1.2.1.1`, `1.1.2.2.2`, `1.1.4.1.2`, `1.1.4.2.3`, `8.2`, `10.2.2`, `10.3`, `12`, `13.2`, `13.4`, `14.2.2`, `14.2.3` |
-| 4 | React | Remaining IDs. |
+The ordered T01 prefixes and fallback bucket are stored in the `t01` word profile in [tutorial-development.json](../../avjn-tutorials/docs/tutorial-development.json). Exact-ID editorial exceptions, when needed, go in that profile’s `overrides` map.
 
 Maintain a per-ID classification ledger from T02 onward, with each new ID explicitly classified. Record reclassification of a carried-forward subsection separately. A reclassification alone earns no growth credit. New React-specific subsections under previously shared modules must be recorded as explicit new React IDs. Report final whole-track totals and net changes, plus a prose-only breakdown of explanation/pitfall words so exercise prompts cannot crowd out substantive teaching.
 
-### Reproduce the prose counts
+### Reproduce the counts
 
-Run from the repository root at the pinned revision with Python 3. The row order is React, TypeScript, Mixed, Shared.
-
-```python
-import json
-import re
-from collections import Counter
-from pathlib import Path
-
-groups = {
-    "Mixed": "1.1.1.2.1 1.1.3.1.1 1.1.3.1.2 9.3.2.2.3".split(),
-    "TypeScript": (
-        "1.1.1.1.2 1.1.3.1.3 1.1.3.1.4 1.1.3.2 1.1.4.2.1 1.2 "
-        "6.1.2 7.1.4.1 9 14.2.1 14.3.2.1 15.2.1"
-    ).split(),
-    "Shared": (
-        "1.1.1.1.3 1.1.2.1.1 1.1.2.2.2 1.1.4.1.2 1.1.4.2.3 8.2 "
-        "10.2.2 10.3 12 13.2 13.4 14.2.2 14.2.3"
-    ).split(),
-}
-
-def bucket(node_id):
-    for name, prefixes in groups.items():
-        if any(node_id == p or node_id.startswith(p + ".") for p in prefixes):
-            return name
-    return "React"
-
-def count_words(text):
-    text = re.sub(r"(?ms)^\s*(?P<f>`{3,}|~{3,})[^\n]*\n.*?^\s*(?P=f)\s*$", " ", text)
-    text = re.sub(r"!?\[([^\]]+)\]\([^)]+\)", r"\1", text)
-    text = re.sub(r"https?://\S+", " ", text)
-    return len(re.findall(r"\b[^\W_]+(?:[’'-][^\W_]+)*\b", text))
-
-def subsections(node):
-    if node["level"] == "subsection":
-        yield node
-    for child in node.get("children", []):
-        yield from subsections(child)
-
-order = ("React", "TypeScript", "Mixed", "Shared")
-total = Counter()
-root = Path("avjn-tutorials/public/content/react/lessons")
-for file in sorted(root.glob("module-*.json")):
-    counts = Counter()
-    for node in subsections(json.loads(file.read_bytes())):
-        exercise = node["exercise"]
-        fields = [node["explanation"], *node["pitfalls"], exercise["prompt"], *exercise["hints"]]
-        counts[bucket(node["id"])] += sum(map(count_words, fields))
-    print(file.stem, *(counts[key] for key in order))
-    total.update(counts)
-print("total", *(total[key] for key in order))
-```
+From `avjn-tutorials/`, run `npm run --silent tutorial -- metrics --tutorial react --json` at the baseline content or on a revision that retains it. Inspect `scopeTotals.buckets` for the four classifications and both word scopes. Use `--tutorial react-v2` to measure the current curriculum with the same classification and accounting. Add a repeated `--module` flag for exact stable IDs.

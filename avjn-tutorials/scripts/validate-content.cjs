@@ -26,9 +26,9 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const tutorials = require("../src/app/tutorials.json");
+const { contentRoot, tutorials, validationOptions } = require("./tutorial-scope.cjs");
 const { isTutorialVisual } = require("../src/features/visuals/visualModel.ts");
-const contentRoot = path.join(__dirname, "..", "public", "content");
+const scope = validationOptions(process.argv.slice(2));
 /** The folder of the tutorial being checked. */
 let contentDir = contentRoot;
 const LEVELS = ["module", "lesson", "topic", "section", "subsection"];
@@ -658,6 +658,8 @@ function main() {
             checkChildIds("curriculum.json", lesson.id, lesson.topics, curriculumIds);
         }
 
+        if (scope.module.length && !scope.module.includes(mod.id)) continue;
+
         if (mod.contentFile === null || mod.contentFile === undefined) {
             warnings.push(`module ${mod.id} "${mod.title}" has no content file yet`);
             checkAssessments(mod, null, referencedFiles);
@@ -724,6 +726,8 @@ function main() {
         }
     }
 
+    if (scope.module.length) return;
+
     for (const dirName of ["lessons", "quizzes", "interview"]) {
         const dir = path.join(contentDir, dirName);
 
@@ -738,6 +742,8 @@ function main() {
 }
 
 for (const { id, topicPractice: perTopic } of tutorials) {
+    if (scope.tutorial && scope.tutorial !== id) continue;
+
     tutorialId = id;
     tutorialPractice = perTopic === true;
     topicPractice = tutorialPractice;
@@ -753,7 +759,13 @@ for (const { id, topicPractice: perTopic } of tutorials) {
     practicePages = subjects.map((subject) => subject.page);
 
     main();
-    checkStore(practicesName, subjects);
+    if (subjects.length) {
+        const selected = scope.module.length
+            ? subjects.filter(({ page }) => scope.module.includes(String(page).split(".")[0]))
+            : subjects;
+
+        if (selected.length) checkStore(practicesName, selected);
+    }
 
     for (const [key, ids] of Object.entries(missingAssessments)) {
         if (ids.length > 0) warnings.push(`${ids.length} module(s) have no ${key} yet: ${ids.join(", ")}`);
@@ -763,11 +775,16 @@ for (const { id, topicPractice: perTopic } of tutorials) {
     for (let i = firstWarning; i < warnings.length; i++) warnings[i] = `${id}: ${warnings[i]}`;
 }
 
-for (const w of warnings) console.warn(`⚠ ${w}`);
-for (const e of errors) console.error(`✖ ${e}`);
+if (scope.json) {
+    console.log(JSON.stringify({ errors, warnings }));
+    process.exitCode = Number(errors.length > 0);
+} else {
+    for (const w of warnings) console.warn(`⚠ ${w}`);
+    for (const e of errors) console.error(`✖ ${e}`);
 
-if (errors.length > 0) {
-    console.error(`\n✖ Content validation failed: ${errors.length} error(s), ${warnings.length} warning(s).`);
-    process.exit(1);
+    if (errors.length > 0) {
+        console.error(`\n✖ Content validation failed: ${errors.length} error(s), ${warnings.length} warning(s).`);
+        process.exit(1);
+    }
+    console.log(`✔ Content is valid (${warnings.length} warning(s)).`);
 }
-console.log(`✔ Content is valid (${warnings.length} warning(s)).`);

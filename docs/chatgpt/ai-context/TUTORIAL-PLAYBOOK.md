@@ -1,0 +1,35 @@
+# Tutorial execution playbook
+
+Start with [PROJECT-INSTRUCTIONS.md](PROJECT-INSTRUCTIONS.md), then use [INDEX.md](INDEX.md) to retrieve the assigned tutorial’s plan, contracts and latest checkpoint. Reuse the registry and curriculum already in the repository. Use the live source and remote refs to confirm scope. Keep authorization, stable IDs and deployment rules from the master instructions.
+
+1. Pin the authorized branch baseline. Use `list` to confirm the tutorial and stable module IDs. Capture a before snapshot with the assigned IDs. Keep the snapshot outside tutorial content and preserve it across resumptions. For a substantial assignment, commit and push completed increments and retain the snapshot or its generated comparison with the authorized checkpoint.
+2. Inspect the selected module metrics and findings. Edit the assigned material and update only affected curriculum or checkpoint records. Derive written or outline status and current counts from the existing curriculum and source.
+3. Run scoped validation and focused checks on the actual changes. Use `compare` to check retained IDs. Run the repository checks required for integration. Check existing example order and semantic identity separately. Record unrelated warnings with baseline evidence and leave final formatting policy to the planned formatting assignment.
+4. Capture the after snapshot using the same IDs. Use `report` to generate the metrics and ID portion of the completion report. Record deployment initiation only when authorized and applicable. Stop once initiation is confirmed.
+
+## Commands
+
+Run from `avjn-tutorials/`. Examples below use stable IDs. TypeScript display position 1 uses stable ID 17. Repeat `--module` for multiple modules, or omit it for a tutorial-wide scope.
+
+| Task                                               | Command                                                                                                            |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Discover tutorials                                 | `npm run tutorial -- list`                                                                                         |
+| List module IDs and positions                      | `npm run tutorial -- list --tutorial typescript`                                                                   |
+| Measure a tutorial or specific modules             | `npm run tutorial -- metrics --tutorial react-v2 --module 2`                                                       |
+| Validate scoped content and outgoing references    | `npm run tutorial -- validate --tutorial csharp-v2 --module 1`                                                     |
+| Save a baseline and capture the final state        | `npm run tutorial -- snapshot --tutorial react-v2 --module 2 --out before.json` and repeat with `--out after.json` |
+| Compare counts and verify retained IDs             | `npm run tutorial -- compare --before before.json --after after.json`                                              |
+| Render the Markdown comparison and coverage report | `npm run tutorial -- report --before before.json --after after.json`                                               |
+| Run focused tooling tests                          | `npm run tutorial:test`                                                                                            |
+
+Every subcommand supports `--json`. Use `npm run --silent tutorial -- … --json` for JSON-only stdout. Only `snapshot` writes, to a new file in an existing directory. For an exported checkout pass `--revision SHA` to record the known source revision. Snapshots capture on-disk content, which can include uncommitted edits. Capture from a clean, pinned revision when attributing results to a commit. Scoped snapshots record both module-scope metrics and whole-tutorial totals. Comparisons fail on incompatible scope or measurement rules, or a removed stable ID in scope. JSON lists every added or removed ID. A whole-tutorial comparison can identify removed modules. Stable ID checks cover curriculum and content nodes, stored practices and assessments. Review ID reuse, example position, solution correctness and instructional quality separately.
+
+## Configuration and diagnostic rules
+
+The tutorial registry in `src/app/tutorials.json` discovers all tutorials. Each registered `curriculum.json` supplies module order, IDs, status and file references. [tutorial-development.json](../../../avjn-tutorials/docs/tutorial-development.json) defines shared advisory coverage thresholds, tutorial overrides, existing editorial word profiles, targets and checkpoint references. Use stable IDs for checkpoint and target scopes. Keep content inventories in the curriculum and measured progress in snapshots or generated reports.
+
+All metrics expose explanation-and-pitfall words and the T01 wider count that includes prompts and hints. Both exclude code, headings, introductions, visual data and assessments. React’s T01 target selects its classified bucket. The TypeScript target uses prose-only counts for its first 16 modules. Example counts exclude recognizable solution titles. Numbered consecutive tasks in a single prompt count separately. Solution detection uses the existing `Solution N` and `Exercise N solution` titles and checks for an authored code block and matching ordinal. Review nonstandard prose or titles manually. Coverage and potential unpaired fences are advisory. Scoped reference validation still indexes the tutorial’s target IDs so links into other modules can resolve. Full `npm run validate:content` also checks other tutorials, app strings and update history.
+
+## Completion report standard
+
+Return one concise, copyable Markdown code block. Include status and scope, added or changed files and reused inputs, before/after instructional counts for each assigned module and the whole tutorial, coverage or ID findings, validations and any limitations, final feature and dev SHAs, and workflow initiation when applicable. Use the generated report for measured data and record validation and deployment evidence from the actual run.

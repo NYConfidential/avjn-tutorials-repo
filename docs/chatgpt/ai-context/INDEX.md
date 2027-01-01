@@ -3,16 +3,19 @@
 Analyzed source baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e` (dev).
 Scope: selected architectural entry points, contracts, repository tree and existing guides; not an exhaustive source audit.
 
-Start here for Chat, Work or Codex. This is a retrieval aid, not a token cache or an authorization grant. Use the GitHub connection and explicitly specify the target branch.
+Use this routing table after reading [PROJECT-INSTRUCTIONS.md](PROJECT-INSTRUCTIONS.md), the authoritative entry point for Chat, Work and Codex. Read only the rows relevant to the assignment. Use the GitHub connection and explicitly specify the target branch.
 
 | Task | Read next |
 | --- | --- |
 | Architecture and integration | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Find implementation files | [SOURCE-CODE-MAP.md](SOURCE-CODE-MAP.md) |
-| Tutorial JSON, assessment or visual changes | [DATA-CONTRACTS.md](DATA-CONTRACTS.md) |
+| Tutorial planning, implementation or resuming a checkpoint | [TUTORIAL-PLAYBOOK.md](TUTORIAL-PLAYBOOK.md), then the assigned tutorial’s plan and checkpoint |
+| Tutorial metrics, coverage, snapshots or completion reports | [TUTORIAL-PLAYBOOK.md](TUTORIAL-PLAYBOOK.md) and [tooling configuration](../../../avjn-tutorials/docs/tutorial-development.json) |
+| Tutorial JSON, assessment or visual changes | [DATA-CONTRACTS.md](DATA-CONTRACTS.md) and the applicable parts of the [content guide](../../../avjn-tutorials/docs/CONTENT-GUIDE.md) |
+| React V2 or TypeScript curriculum targets or progress | [Implementation roadmap](../../react-v2/T01-Implementation-Roadmap.md), with the [T01 baseline](../../react-v2/T01-Content-Baseline.md) for accounting questions |
 | Git, validation, deployment or status | [DEVELOPMENT-STATE.md](DEVELOPMENT-STATE.md) |
 
-Existing authoritative guidance: [root CLAUDE.md](../../../CLAUDE.md), [app rules](../../../avjn-tutorials/CLAUDE.md), [content guide](../../../avjn-tutorials/docs/CONTENT-GUIDE.md), [tutorial rules](../../../avjn-tutorials/docs/tutorial-rules.json), [component tags](../../../avjn-tutorials/docs/component-tags.md).
+Supporting repository guidance: [root CLAUDE.md](../../../CLAUDE.md), [app rules](../../../avjn-tutorials/CLAUDE.md), [content guide](../../../avjn-tutorials/docs/CONTENT-GUIDE.md), [tutorial rules](../../../avjn-tutorials/docs/tutorial-rules.json), [component tags](../../../avjn-tutorials/docs/component-tags.md).
 
 ## Retrieval and maintenance
 
