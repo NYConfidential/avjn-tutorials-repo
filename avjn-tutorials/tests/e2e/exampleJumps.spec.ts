@@ -131,37 +131,45 @@ test("examples stay collapsed after scrolling away and reopen from either contro
     await expect(heading).toBeInViewport();
 });
 
-test("C# V2 lessons without authored positions get numbered jumps after the explanation", async ({ page }) => {
+test("C# V2 shows authored, default and empty example navigation", async ({ page }) => {
     const id = "30.1.2.1.1";
     const topic = id.split(".").slice(0, 3).join(".");
     await openPlace(page, topic, "csharp-v2");
     const section = page.locator(`[id="${id}"]`);
-    await expect(section.locator(".explanation > .example-jumps:last-child button")).toHaveText(["Example 1 ↓", "Example 2 ↓"]);
+    const authoredRows = section.locator(".explanation > .example-jumps");
+    await expect(authoredRows).toHaveCount(2);
+    await expect(authoredRows.nth(0)).toHaveText("Example 1 ↓");
+    await expect(authoredRows.nth(1)).toHaveText("Example 2 ↓");
     await expect(section.getByRole("button", { name: /Skip if you know this/ })).toHaveCount(0);
     await section.locator(`[id="${id}-example-2-link"]`).click();
     const example = section.locator(`[id="${id}-example-2"]`);
     await expect(example.getByRole("button", { name: "Example 2", exact: true })).toHaveAttribute("aria-expanded", "true");
     await expect(example.getByRole("button", { name: "Back to Lesson", exact: true })).toBeAttached();
 
+    const defaultId = "24.4.2.1.1";
     const emptyId = "24.4.2.2.1";
 
-    // Keep coverage of an empty subsection after the real lesson gains its examples.
+    // Simulate content with default positions and content with no examples.
     await page.route("**/csharp-v2/lessons/module-24.json", async (route) => {
         const response = await route.fetch();
         const content: ModuleContent = await response.json();
 
-        const removeExamples = (node: ContentNode) => {
+        const applyFixture = (node: ContentNode) => {
             if (node.level !== "subsection") {
-                node.children.forEach(removeExamples);
+                node.children.forEach(applyFixture);
             } else if (node.id === emptyId) {
                 node.codeExamples = [];
+            } else if (node.id === defaultId) {
+                node.codeExamples.forEach((example) => delete example.linkAfter);
             }
         };
 
-        removeExamples(content);
+        applyFixture(content);
         await route.fulfill({ response, json: content });
     });
     await openPlace(page, "24.4.2", "csharp-v2");
+    const defaultRows = page.locator(`[id="${defaultId}"] .explanation > .example-jumps:last-child button`);
+    await expect(defaultRows).toHaveText(["Example 1 ↓", "Example 2 ↓"]);
     const withoutExamples = page.locator(`[id="${emptyId}"]`);
     await expect(withoutExamples).toBeAttached();
     await expect(withoutExamples.locator(".skip-button, .example-jump")).toHaveCount(0);
