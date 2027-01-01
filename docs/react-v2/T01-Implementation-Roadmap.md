@@ -33,8 +33,9 @@ T02D has added modules 29–32 with 19,148 instructional words, completing the 1
 | --- | --- | ---: | --- |
 | T02SR | TypeScript reader module labels based on curriculum order | 0 | Integrated independently at `1f87859`. Azure workflow #364 initiated. |
 | T03A.1 | M01 Getting Started, including tooling, React-applied TypeScript and the first component | 5,236 | All 62 subsections complete. See the [completion report](T03A-Completion-Report.md). |
+| T03A | M02 Components and Props | 5,860 | Feature checkpoint covers 4 lessons and 64 subsections, with 192 examples, 128 solved exercises, 9 visuals, 141 quiz questions and 78 interview questions. |
 
-The next assignment covers M02 only. Track each subsequent module separately, push completed lessons as checkpoints, and integrate only the assigned module and affected documentation. Treat phase word allocations as estimates and use each module's remaining gaps to set its scope.
+M02–M04 are assigned together under T03A. Track each module separately and push completed lesson checkpoints before continuing. Integrate the three completed modules and affected documentation after assignment-level validation. Treat phase word allocations as estimates and use each module’s remaining gaps to set its scope.
 
 ## Validation for each assignment
 
