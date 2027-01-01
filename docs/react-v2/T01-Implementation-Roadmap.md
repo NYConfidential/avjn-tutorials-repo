@@ -21,8 +21,9 @@ The planned phase word allocations are estimates. The final ranges in the baseli
 | --- | --- | ---: | --- |
 | T02A | 17–20 | 18,580 | [Completion report](T02A-Completion-Report.md) |
 | T02B | 21–24 | 20,530 | [Completion report](T02B-Completion-Report.md) |
+| T02C | 25–28 | 20,356 | [Completion report](T02C-Completion-Report.md) |
 
-The two increments total 39,110 instructional words against the 78,000-word target. Modules 25–32 and the remaining T02 cross-track work are tracked in the original scope above.
+The three increments total 59,466 instructional words against the 78,000-word target. Modules 29–32 and the remaining T02 cross-track work are tracked in the original scope above.
 
 ## Validation for each assignment
 
