@@ -31,7 +31,7 @@ For the full project instructions, see [PROJECT-INSTRUCTIONS.md](PROJECT-INSTRUC
 
 Manual review baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e`.
 
-**Semantic review required** — 31 changed input(s) since the manual baseline. Generated facts are current, but architectural/contract prose is not certified.
+**Semantic review required** — 32 changed input(s) since the manual baseline. Generated facts are current, but architectural/contract prose is not certified.
 
 - `.github/workflows/ai-context.yml` — `29ce66bfb3025f9b24b0fff0e25f097645e37fbe`
 - `.github/workflows/deploy.yml` — `63983b8dae5f08d8d4539e2cee11a72db9015c2d`
@@ -55,6 +55,7 @@ Manual review baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e`.
 - `avjn-tutorials/src/features/outline/LevelLabel.tsx` — `cf9beeb54ffa6525632e21c6a0764ad23d38708e`
 - `avjn-tutorials/src/features/outline/useModuleNumbers.ts` — `aa8c5a51f092f7977d8a344d82b09ccedc8d0b7d`
 - `avjn-tutorials/src/features/refs/RefText.tsx` — `ab1e0fe5a666d20cb6982476e009b39a745f2c71`
+- `avjn-tutorials/src/features/settings/lines.ts` — `b9fb6e61c6c419d464b217bc6320fa5c170bad0e`
 - `avjn-tutorials/src/features/visuals/TutorialChart.tsx` — `be05b997d2a590865ccd3d4679a7105314c3a421`
 - `avjn-tutorials/src/features/visuals/TutorialDiagram.tsx` — `d40a27ce1998547463898af695a54600625e8e8d`
 - `avjn-tutorials/src/features/visuals/TutorialImage.tsx` — `59bd7c5131f1821f63c1378d586883754ac13dc4`
