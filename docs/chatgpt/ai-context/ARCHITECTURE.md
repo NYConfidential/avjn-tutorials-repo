@@ -19,6 +19,10 @@ Feature directories separate curriculum, lessons, assessments, search, navigatio
 
 Reusable visuals (reviewed baseline commit adds them) live in `src/features/visuals/`. The lazy visual renderer validates data, renders images and SVG charts, and loads supported Mermaid diagram plugins on demand. Mermaid uses strict rendering and displays the generated SVG as an image, not interactive markup.
 
+## Tutorial-specific presentation (targeted review)
+
+The registry in `src/app/tutorials.json` and `Tutorial` interface in `src/app/tutorials.ts` define the optional `exampleJumps` capability. C# V2 and React TypeScript V2 enable it; `SubsectionView.tsx` uses the flag to select numbered example links rather than the legacy skip control. React V2 is static-only and has topic practice enabled. Tutorial IDs form part of URLs, content directory names and saved progress; a future tutorial split requires explicit migration and cross-reference review, not just renaming files. Registry and activation condition reviewed at `41a0dd78555a61fdbdcb3ca95a083f7128fbc6b1`; this is not a full architecture or runtime review. See [DATA-CONTRACTS.md](DATA-CONTRACTS.md) for example placement and navigation contracts.
+
 ## Boundaries to preserve
 
 Do not bypass owner checks, rate limits, content validation or the existing database synchronization process. Do not infer secrets or operational configuration from documentation. Use the actual target revision for implementation details.
