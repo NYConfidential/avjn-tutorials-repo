@@ -3678,7 +3678,7 @@
                                     "level": "subsection",
                                     "title": "New Objects on Every Render",
                                     "parentId": "4.4.1.1",
-                                    "explanation": "Every render calls the component function again, so these are all **new values** each time:\n\n- object and array literals\n- arrow functions and class instances\n- JSX elements\n\nTwo objects with identical contents are still different to === and Object.is, which **compare references**.\n\n**Primitives** such as strings, numbers and booleans compare by value, so a dependency on user.id is stable while a dependency on { id: user.id } never is.\n\n**Values that React holds** for you are stable too: state, until you set it; setters and dispatch; ref objects. Constants declared outside the component are created once per module load.\n\nThis is normal and usually costs next to nothing. JavaScript engines allocate short-lived objects very cheaply.\n\nIt matters only where something **compares references**: dependency arrays, memo components, context values, and external libraries that reconfigure themselves when given a new object, such as table column definitions or chart options.\n\n**Some new references are easy to overlook:**\n\n- JSX is an object, so **children** are new on each render of the parent, which defeats memo on that component.\n- Default parameters such as items = [] create a new array each time the prop is absent.\n- map, filter, slice and toSorted always return new arrays.\n- A custom hook that returns an object literal returns a new one on each call, even if its members are stable.\n- bind creates a new function every time.\n\nReact itself does not compare your objects field by field when deciding whether to render. By default a component re-renders when its parent does, whether or not its props changed.\n\nIdentity only becomes relevant once something, memo or the compiler, is trying to skip that render.",
+                                    "explanation": "Every render calls the component function again, so these are all **new values** each time:\n\n- object and array literals\n- arrow functions and class instances\n- JSX elements\n\nTwo objects with identical contents are still different to === and Object.is, which **compare references**.\n\n**Primitives** such as strings, numbers and booleans compare by value, so a dependency on user.id is stable while a dependency on { id: user.id } never is.\n\n**Values that React holds** for you are stable too: state, until you set it; setters and dispatch; ref objects. Constants declared outside the component are created once per module load.\n\nThis is normal and usually costs next to nothing. JavaScript engines allocate short-lived objects very cheaply.\n\nIt matters only where something **compares references**: dependency arrays, memo components, context values, and external libraries that reconfigure themselves when given a new object, such as table column definitions or chart options.\n\n**Some new references are easy to overlook:**\n\n- JSX is an object, so **children** are new on each render of the parent, which defeats memo on that component.\n- Default parameters such as items = [] create a new array each time the prop is absent.\n- map, filter, slice and toSorted always return new arrays.\n- A custom hook that returns an object literal returns a new one on each call, even if its members are stable.\n- bind creates a new function every time.\n\nReact itself does not compare your objects field by field when deciding whether to render. By default a component re-renders when its parent does, whether or not its props changed.\n\nIdentity only becomes relevant once something, memo or the compiler, is trying to skip that render.\n\n**Compare identity across two renders**\n\nAn allocation becomes a performance problem only when identity affects a meaningful downstream operation. Compare the dependencies at the consumer, since a value recreated in an event is irrelevant if it never crosses that boundary. Stable module constants should be immutable, because sharing a mutable array can make changes invisible to React.",
                                     "declarations": [
                                         {
                                             "type": "memo",
@@ -3693,6 +3693,26 @@
                                             "code": "import { useEffect, useState } from \"react\";\n\nlet previous: object | null = null;\n\nexport default function Identity() {\n    const [n, setN] = useState(0);\n    const options = { size: 10 };\n    const label = \"size 10\";\n\n    useEffect(() => {\n        if (previous) console.log(previous === options); // Output 1: false\n        previous = options;\n    });\n\n    // Render a second time, to compare\n    useEffect(() => {\n        const id = setTimeout(() => setN(1), 5);\n        return () => clearTimeout(id);\n    }, []);\n\n    return (\n        <p>\n            {label}, render {n}\n        </p>\n    );\n}",
                                             "runnable": true,
                                             "expectedOutput": "false"
+                                        },
+                                        {
+                                            "title": "Compare repeated allocations",
+                                            "language": "tsx",
+                                            "code": "const first = [1];\nexport const identity = { equalItems: Object.is(first, [1]), alias: Object.is(first, first) };"
+                                        },
+                                        {
+                                            "title": "Keep an immutable module constant",
+                                            "language": "tsx",
+                                            "code": "const columns: readonly string[] = Object.freeze([\"Name\", \"Price\"]);\nexport function Header() {\n    return <p>{columns.join(\" / \")}</p>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "With page unchanged, number values and LIMIT compare equal. A fresh [page] array and the new next function compare unequal. When page changes, the page number also differs. LIMIT remains 10."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Object.is([1], [1]) is false. If alias points to the original array, Object.is(original, alias) is true. An in-place push does not change that comparison, which is why props and state should be treated as immutable."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3700,7 +3720,7 @@
                                         "Treating every new object as a performance problem."
                                     ],
                                     "exercise": {
-                                        "prompt": "Predict which of these dependencies change between two renders: a number, an array literal, a module constant, an inline function.",
+                                        "prompt": "1. Predict which of these dependencies change between two renders: a number, an array literal, a module constant, an inline function.\n\n2. Compare two arrays with identical items, then compare an alias of the first array. What would React see in a dependency list?",
                                         "starterCode": "const LIMIT = 10;\n\nexport default function App({ page = 1 }) {\n    const ids = [page];\n    const next = () => page + 1;\n    return <p>{[LIMIT, ids.length, next()].join(\" \")}</p>;\n}",
                                         "hints": [
                                             "Anything created in the body is new.",
@@ -3726,7 +3746,7 @@
                                     "level": "subsection",
                                     "title": "When Identity Matters",
                                     "parentId": "4.4.1.1",
-                                    "explanation": "Identity matters **where a reference is compared**:\n\n- A **dependency array** re-runs an Effect, or recalculates a memo or callback, when an entry is a new reference.\n- A component wrapped in **memo** re-renders when any prop differs by Object.is.\n- A **context provider** re-renders every component that reads that context when its value changes identity, and memo on those consumers cannot stop it.\n- A **state setter or reducer** skips rendering only when the new value is the identical one.\n- External stores and useSyncExternalStore compare snapshots the same way.\n\nOutside those cases a new object or function has **no visible consequence**.\n\nA plain DOM element does not care whether its onClick is new: React's event system reads the current handler when the event fires. An inline style object is compared property by property when React updates the DOM.\n\n**Stability is a chain.** memo on a child works only if every prop is stable, so one inline object, or JSX children, makes the whole effort useless, and nothing warns you.\n\nEach memoized value in turn needs stable dependencies. That is why partial manual memoization so often does nothing, and why the **compiler**, which applies it throughout a component, tends to do better.\n\nSometimes the better move is to **avoid the comparison**:\n\n- Pass primitives instead of objects.\n- Move an object inside the Effect that uses it.\n- Split a context, so rarely changing dispatch functions are separate from frequently changing state.\n- Move state down to the component that uses it, so the parent does not re-render at all.\n\nA second kind of identity problem is **correctness** rather than speed. getSnapshot returning a fresh object causes an endless loop, and an unstable value in a dependency array can reconnect a socket on every keystroke.",
+                                    "explanation": "Identity matters **where a reference is compared**:\n\n- A **dependency array** re-runs an Effect, or recalculates a memo or callback, when an entry is a new reference.\n- A component wrapped in **memo** re-renders when any prop differs by Object.is.\n- A **context provider** re-renders every component that reads that context when its value changes identity, and memo on those consumers cannot stop it.\n- A **state setter or reducer** skips rendering only when the new value is the identical one.\n- External stores and useSyncExternalStore compare snapshots the same way.\n\nOutside those cases a new object or function has **no visible consequence**.\n\nA plain DOM element does not care whether its onClick is new: React's event system reads the current handler when the event fires. An inline style object is compared property by property when React updates the DOM.\n\n**Stability is a chain.** memo on a child works only if every prop is stable, so one inline object, or JSX children, makes the whole effort useless, and nothing warns you.\n\nEach memoized value in turn needs stable dependencies. That is why partial manual memoization so often does nothing, and why the **compiler**, which applies it throughout a component, tends to do better.\n\nSometimes the better move is to **avoid the comparison**:\n\n- Pass primitives instead of objects.\n- Move an object inside the Effect that uses it.\n- Split a context, so rarely changing dispatch functions are separate from frequently changing state.\n- Move state down to the component that uses it, so the parent does not re-render at all.\n\nA second kind of identity problem is **correctness** rather than speed. getSnapshot returning a fresh object causes an endless loop, and an unstable value in a dependency array can reconnect a socket on every keystroke.\n\n**Check each prop at the memo boundary**\n\nA memoized child compares incoming props shallowly. Extracting a style constant removes one prop change, while state and context changes in the child can still cause renders. Use the Profiler to check parent-only updates and prefer passing a scalar when the child can construct its own style from that scalar.",
                                     "declarations": [
                                         {
                                             "type": "memo",
@@ -3741,6 +3761,26 @@
                                             "code": "import { memo, useEffect, useState } from \"react\";\n\nconst Badge = memo(function Badge({ style }: { style: object }) {\n    console.log(\"Badge rendered\");\n    // Output 1: Badge rendered\n    // Output 2: Badge rendered\n    return <span style={style}>New</span>;\n});\n\nexport default function Page() {\n    const [n, setN] = useState(0);\n\n    useEffect(() => {\n        const id = setTimeout(() => setN(1), 5);\n        return () => clearTimeout(id);\n    }, []);\n\n    // A new object each render defeats memo\n    return (\n        <>\n            <Badge style={{ color: \"teal\" }} />\n            {n}\n        </>\n    );\n}",
                                             "runnable": true,
                                             "expectedOutput": "Badge rendered\nBadge rendered"
+                                        },
+                                        {
+                                            "title": "Pass a stable style object",
+                                            "language": "tsx",
+                                            "code": "import { memo, type CSSProperties } from \"react\";\nconst style: CSSProperties = { color: \"teal\" };\nconst Badge = memo(({ badgeStyle }: { badgeStyle: CSSProperties }) => <span style={badgeStyle}>New</span>);\nexport function Header() {\n    return <Badge badgeStyle={style} />;\n}"
+                                        },
+                                        {
+                                            "title": "Pass a scalar instead",
+                                            "language": "tsx",
+                                            "code": "import { memo } from \"react\";\nexport const ColorBadge = memo(function ColorBadge({ color }: { color: string }) {\n    return <span style={{ color }}>New</span>;\n});"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Import type CSSProperties, move const badgeStyle: CSSProperties = { color: \"teal\" } outside Page, and render <Badge style={badgeStyle} />. Type the Badge prop with CSSProperties. Parent-only renders then have stable props and can skip the memoized child."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The parent-only update can reuse Badge output because props are unchanged. The color update needs child work. Passing color as a string preserves this behavior without asking the parent to cache an object."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3748,7 +3788,7 @@
                                         "Stabilizing a callback that is only passed to a plain button."
                                     ],
                                     "exercise": {
-                                        "prompt": "Change the example so Badge renders only once.",
+                                        "prompt": "1. Change the example so Badge renders only once.\n\n2. Change color from teal to navy after a parent-only update. Compare which commits need Badge work.",
                                         "starterCode": "import { memo } from \"react\";\n\nconst Badge = memo(({ style }: { style: object }) => (\n    <span style={style}>New</span>\n));\n\nexport default function Page() {\n    return <Badge style={{ color: \"teal\" }} />;\n}",
                                         "hints": [
                                             "The style never changes, so it can live outside the component.",
@@ -3767,6 +3807,19 @@
                                             "url": "https://react.dev/reference/react/useCallback",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Predicting work at a memo boundary",
+                                            "description": "Shallow prop comparison can reuse output only when React can skip the child for that update.",
+                                            "columns": ["Update", "Prop comparison", "Child"],
+                                            "rows": [
+                                                ["Parent tick, stable color", "Same string", "Can skip"],
+                                                ["New style literal", "Different object", "Render"],
+                                                ["Child state change", "Same props", "Render"]
+                                            ]
+                                        }
                                     ]
                                 }
                             ]
@@ -3782,7 +3835,7 @@
                                     "level": "subsection",
                                     "title": "Measuring Before Memoizing",
                                     "parentId": "4.4.1.2",
-                                    "explanation": "**Memoize in response to a measurement**, not a guess. Start from a symptom a user would notice, such as typing lag, a slow tab switch or dropped frames while dragging, and find its cause before changing code.\n\nThe **React DevTools Profiler** records which components rendered in each commit, how long each took and why. Turn on \"Record why each component rendered\". Look for:\n\n- large subtrees that render although nothing visible in them changed\n- one component with a large self time\n\nOther tools:\n\n- The browser's **Performance panel** shows the whole picture, including layout, style recalculation and third-party scripts, which memoization cannot help. React 19.2 adds React tracks to it.\n- For a single calculation, console.time or performance.now around it shows the cost.\n- The **Profiler component** can report render times in code.\n\n**Measure in conditions that resemble users:**\n\n- The development build is several times slower and StrictMode renders twice, so confirm in a production build. Profiling needs React's profiling build.\n- Use CPU throttling, since a developer laptop hides problems that appear on a mid-range phone.\n- Use realistic data: ten rows tell you nothing about ten thousand.\n- Repeat measurements, because single samples vary widely.\n\nA rough guide from the React docs: a calculation of a millisecond or more is worth considering. A 16 millisecond frame budget is shared by your code, React and the browser.\n\nAfter the change, **measure again** and keep it only if the numbers moved.\n\nOften the profile points elsewhere: state held too high, a context that changes on every keystroke, a list that needs virtualization, a waterfall of requests, or a bundle that takes seconds to parse.\n\nFor slow updates that must happen, **useTransition** and **useDeferredValue** keep input responsive without making the work faster.",
+                                    "explanation": "**Memoize in response to a measurement**, not a guess. Start from a symptom a user would notice, such as typing lag, a slow tab switch or dropped frames while dragging, and find its cause before changing code.\n\nThe **React DevTools Profiler** records which components rendered in each commit, how long each took and why. Turn on \"Record why each component rendered\". Look for:\n\n- large subtrees that render although nothing visible in them changed\n- one component with a large self time\n\nOther tools:\n\n- The browser's **Performance panel** shows the whole picture, including layout, style recalculation and third-party scripts, which memoization cannot help. React 19.2 adds React tracks to it.\n- For a single calculation, console.time or performance.now around it shows the cost.\n- The **Profiler component** can report render times in code.\n\n**Measure in conditions that resemble users:**\n\n- The development build is several times slower and StrictMode renders twice, so confirm in a production build. Profiling needs React's profiling build.\n- Use CPU throttling, since a developer laptop hides problems that appear on a mid-range phone.\n- Use realistic data: ten rows tell you nothing about ten thousand.\n- Repeat measurements, because single samples vary widely.\n\nA rough guide from the React docs: a calculation of a millisecond or more is worth considering. A 16 millisecond frame budget is shared by your code, React and the browser.\n\nAfter the change, **measure again** and keep it only if the numbers moved.\n\nOften the profile points elsewhere: state held too high, a context that changes on every keystroke, a list that needs virtualization, a waterfall of requests, or a bundle that takes seconds to parse.\n\nFor slow updates that must happen, **useTransition** and **useDeferredValue** keep input responsive without making the work faster.\n\n**Design a repeatable performance observation**\n\nProfile a representative interaction on a stable build and device. Keep the data distribution, browser, throttling and input sequence consistent. Compare unaffected updates with updates that change the data. A sort benchmark isolates calculation work, while a React Profiler trace reveals where that work fits into the component tree's render costs.",
                                     "declarations": [
                                         {
                                             "type": "useTransition",
@@ -3809,6 +3862,26 @@
                                             "language": "tsx",
                                             "code": "import { Profiler, type ProfilerOnRenderCallback } from \"react\";\n\nfunction slowSum(limit: number) {\n    console.time(\"sum\");\n    let total = 0;\n    for (let i = 0; i < limit; i++) total += i;\n    console.timeEnd(\"sum\");\n    return total;\n}\n\nconst report: ProfilerOnRenderCallback = (id, phase, actual) => {\n    console.log(id, phase, `${actual.toFixed(1)}ms`);\n};\n\nexport default function Stats() {\n    return (\n        <Profiler id=\"stats\" onRender={report}>\n            <p>{slowSum(1_000_000)}</p>\n        </Profiler>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Time equivalent sorting workloads",
+                                            "language": "tsx",
+                                            "code": "export function sampleSort(data: readonly number[]) {\n    const start = performance.now();\n    const result = [...data].sort((a, b) => a - b);\n    return { minimum: result[0], elapsedMs: performance.now() - start };\n}"
+                                        },
+                                        {
+                                            "title": "Read the React commit measurement",
+                                            "language": "tsx",
+                                            "code": "import { Profiler, type ReactNode } from \"react\";\nexport function ProfiledChart({ children }: { children: ReactNode }) {\n    return <Profiler id=\"Chart\" onRender={(id, phase, actualDuration) => {\n        console.log({ id, phase, actualDuration });\n    }}>{children}</Profiler>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Warm up the workload, sample performance.now() immediately before and after DATA.toSorted, and repeat with the same 50,000 entries. Log the duration outside render in an experiment harness, then confirm with the React Profiler if unrelated updates repeat the work. Memoize when avoiding those repetitions matters to the measured interaction."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Keep warm-up distinct, take several baseline and candidate samples, compare medians and slower commits on the target device, and include data changes as cache misses. Record workload and environment. These hypothetical values do not establish the effect of memoization by themselves."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3816,7 +3889,7 @@
                                         "Adding useMemo everywhere first and never checking whether anything got faster."
                                     ],
                                     "exercise": {
-                                        "prompt": "Measure how long sorting 50,000 numbers takes during render and decide whether to memoize it.",
+                                        "prompt": "1. Measure how long sorting 50,000 numbers takes during render and decide whether to memoize it.\n\n2. The first run takes 15 ms and later runs take 2 ms. Describe a reasonable comparison before deciding to add memoization.",
                                         "starterCode": "const DATA = Array.from(\n    { length: 50_000 },\n    (_, i) => (i * 7) % 1000,\n);\n\nexport default function Sorted() {\n    const sorted = DATA.toSorted((a, b) => a - b);\n    return <p>{sorted[0]}</p>;\n}",
                                         "hints": [
                                             "console.time and console.timeEnd with the same label.",
@@ -3835,6 +3908,75 @@
                                             "url": "https://react.dev/reference/react/Profiler",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "chart",
+                                            "chart": "line",
+                                            "dataKind": "illustrative",
+                                            "title": "Illustrative sort executions",
+                                            "description": "Each point shows cumulative sort operations after one render. The list changes at render 4. This chart illustrates work counts and reports no timings.",
+                                            "series": [
+                                                {
+                                                    "name": "Sort on each render",
+                                                    "points": [
+                                                        {
+                                                            "x": 1,
+                                                            "y": 1
+                                                        },
+                                                        {
+                                                            "x": 2,
+                                                            "y": 2
+                                                        },
+                                                        {
+                                                            "x": 3,
+                                                            "y": 3
+                                                        },
+                                                        {
+                                                            "x": 4,
+                                                            "y": 4
+                                                        },
+                                                        {
+                                                            "x": 5,
+                                                            "y": 5
+                                                        },
+                                                        {
+                                                            "x": 6,
+                                                            "y": 6
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "name": "Cache by list",
+                                                    "points": [
+                                                        {
+                                                            "x": 1,
+                                                            "y": 1
+                                                        },
+                                                        {
+                                                            "x": 2,
+                                                            "y": 1
+                                                        },
+                                                        {
+                                                            "x": 3,
+                                                            "y": 1
+                                                        },
+                                                        {
+                                                            "x": 4,
+                                                            "y": 2
+                                                        },
+                                                        {
+                                                            "x": 5,
+                                                            "y": 2
+                                                        },
+                                                        {
+                                                            "x": 6,
+                                                            "y": 2
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -3842,7 +3984,7 @@
                                     "level": "subsection",
                                     "title": "When Memoizing Is Wasted",
                                     "parentId": "4.4.1.2",
-                                    "explanation": "**Memoization is not free:**\n\n- React stores the value and the dependencies for the life of the component, and compares them on every render.\n- The first render does extra work for no benefit, and memory holds old values.\n- The code gains a dependency list that a reader must verify and a maintainer can get wrong.\n\nIt is **wasted** when:\n\n- the calculation is trivial, such as concatenating strings or adding a few numbers\n- a dependency is new on every render, so the cache never hits\n- the result goes to something that does not compare references, such as a DOM element or a child without memo\n- the component renders rarely, or almost always with changed inputs\n\n**Structural changes** often do more and cannot go stale:\n\n- Keep state close to where it is used, so a keystroke re-renders the input rather than the page.\n- Lift content up and pass it as **children**. Those elements were created by the parent and keep the same identity, so React skips them without any memo.\n- Keep components pure, so an extra render is harmless.\n- Remove Effects that set state and cause render cascades.\n- Split contexts.\n\nThese matter because they **remove work** instead of checking whether it can be skipped.\n\nA memo boundary also erodes over time: someone adds an inline prop later and it silently stops working, while the code still claims to be optimized.\n\nWith **React Compiler** most of this is handled automatically, and hand-written memoization becomes the exception.\n\nWithout it, a sensible team policy:\n\n1. Write plain code.\n2. Profile when something is slow.\n3. Add memoization at the specific boundary the profile identifies.\n4. Leave a comment or a test that records why, so a later change does not quietly undo it.",
+                                    "explanation": "**Memoization is not free:**\n\n- React stores the value and the dependencies for the life of the component, and compares them on every render.\n- The first render does extra work for no benefit, and memory holds old values.\n- The code gains a dependency list that a reader must verify and a maintainer can get wrong.\n\nIt is **wasted** when:\n\n- the calculation is trivial, such as concatenating strings or adding a few numbers\n- a dependency is new on every render, so the cache never hits\n- the result goes to something that does not compare references, such as a DOM element or a child without memo\n- the component renders rarely, or almost always with changed inputs\n\n**Structural changes** often do more and cannot go stale:\n\n- Keep state close to where it is used, so a keystroke re-renders the input rather than the page.\n- Lift content up and pass it as **children**. Those elements were created by the parent and keep the same identity, so React skips them without any memo.\n- Keep components pure, so an extra render is harmless.\n- Remove Effects that set state and cause render cascades.\n- Split contexts.\n\nThese matter because they **remove work** instead of checking whether it can be skipped.\n\nA memo boundary also erodes over time: someone adds an inline prop later and it silently stops working, while the code still claims to be optimized.\n\nWith **React Compiler** most of this is handled automatically, and hand-written memoization becomes the exception.\n\nWithout it, a sensible team policy:\n\n1. Write plain code.\n2. Profile when something is slow.\n3. Add memoization at the specific boundary the profile identifies.\n4. Leave a comment or a test that records why, so a later change does not quietly undo it.\n\n**Change ownership before adding a cache**\n\nMove frequently changing state to the smallest owner that needs it. Theme effects often belong to a parent attribute or context provider while a chart's expensive data work may only need its dataset. Passing JSX as children from outside the stateful component can let React reuse the same child element across local updates.",
                                     "declarations": [
                                         {
                                             "type": "memo",
@@ -3857,6 +3999,26 @@
                                             "code": "import { useState } from \"react\";\n\nfunction SlowList() {\n    console.log(\"SlowList rendered\"); // Output 1: SlowList rendered\n    return <p>many rows</p>;\n}\n\n// Typing re-renders only this component\nfunction Filter() {\n    const [text, setText] = useState(\"\");\n    return (\n        <input\n            aria-label=\"Filter\"\n            value={text}\n            onChange={(e) => setText(e.target.value)}\n        />\n    );\n}\n\nexport default function Page() {\n    return (\n        <>\n            <Filter />\n            <SlowList />\n        </>\n    );\n}",
                                             "runnable": true,
                                             "expectedOutput": "SlowList rendered"
+                                        },
+                                        {
+                                            "title": "Separate theme controls from chart",
+                                            "language": "tsx",
+                                            "code": "import { useState, type ReactNode } from \"react\";\nexport function ThemeFrame({ children }: { children: ReactNode }) {\n    const [dark, setDark] = useState(false);\n    return <section data-dark={dark}><button onClick={() => setDark(d => !d)}>Theme</button>{children}</section>;\n}"
+                                        },
+                                        {
+                                            "title": "Pass chart through a stateful frame",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\nfunction ThemeToggle() {\n    const [dark, setDark] = useState(false);\n    return <button aria-pressed={dark} onClick={() => setDark(d => !d)}>Theme preference</button>;\n}\nexport function Page({ values }: { values: readonly number[] }) {\n    return <><ThemeToggle /><output>{values.join(\", \")}</output></>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Move dark state and the theme button into ThemeFrame({ children }). ThemeFrame returns <div data-dark={dark}><button onClick={() => setDark(d => !d)}>Theme</button>{children}</div>. Page returns <ThemeFrame><Chart /></ThemeFrame>. CSS can inherit styles from the frame attribute; Chart is supplied as a preexisting child across the frame's local updates."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Each ThemeFrame render constructs a new Chart element. Passing Chart as children from its caller allows a frame-only state update to reuse the existing element. If Chart consumes changing theme context, it can still render to respond to that context."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3864,7 +4026,7 @@
                                         "A useCallback whose dependencies change on every render."
                                     ],
                                     "exercise": {
-                                        "prompt": "A theme toggle re-renders a slow chart. Fix it by moving state, not with memo.",
+                                        "prompt": "1. A theme toggle re-renders a slow chart. Fix it by moving state, not with memo.\n\n2. Explain why placing <Chart /> in ThemeFrame's body can recreate child work even if dark is only used by a wrapper.",
                                         "starterCode": "import { useState } from \"react\";\n\nconst Chart = () => <p>slow chart</p>;\n\nexport default function Page() {\n    const [dark, setDark] = useState(false);\n    return (\n        <div data-dark={dark}>\n            <button onClick={() => setDark(!dark)}>Theme</button>\n            <Chart />\n        </div>\n    );\n}",
                                         "hints": [
                                             "Put the state in a wrapper that receives children.",
@@ -3907,7 +4069,7 @@
                                     "level": "subsection",
                                     "title": "Caching Slow Calculations",
                                     "parentId": "4.4.2.1",
-                                    "explanation": "**useMemo**(calculate, dependencies) calls calculate during the first render and keeps the result. It calls it again during a later render only when a dependency differs by Object.is.\n\nTypeScript infers the type from what calculate returns, or you can pass it as a type argument when the value must satisfy an interface.\n\nIt is a **performance hint, not a guarantee**. React may discard the cache, for example when a file is edited in development, or when a component suspends during its first mount. Future features may discard it in more cases.\n\nThe code must be correct if the calculation runs on every render. If you need a value created exactly once, use useState with an initializer, or a ref.\n\nThe function **must be pure**, because it runs during render. In StrictMode it runs twice in development, so sorting an input array in place shows up as odd results.\n\nUse toSorted or copy first. Do not fetch, subscribe or set state inside it.\n\nIt **does not make the first render faster**; it only helps updates where the inputs are unchanged.\n\nIf the initial calculation is too slow:\n\n- move it to the server,\n- do it once outside React,\n- process the data in a web worker, or\n- render less with virtualization.\n\nIf inputs change on every keystroke, the cache misses every time. Combine useMemo with **useDeferredValue**, so the expensive list is computed from a lagging copy of the input while typing stays immediate.\n\nThe cache is **per component instance** and holds only the last result:\n\n- Alternating between two inputs recomputes each time.\n- Two components computing the same thing each do the work.\n\nFor shared or multi-entry caching, use a module-level memo keyed by input, with care for memory growth, or React's cache function in Server Components.",
+                                    "explanation": "**useMemo**(calculate, dependencies) calls calculate during the first render and keeps the result. It calls it again during a later render only when a dependency differs by Object.is.\n\nTypeScript infers the type from what calculate returns, or you can pass it as a type argument when the value must satisfy an interface.\n\nIt is a **performance hint, not a guarantee**. React may discard the cache, for example when a file is edited in development, or when a component suspends during its first mount. Future features may discard it in more cases.\n\nThe code must be correct if the calculation runs on every render. If you need a value created exactly once, use useState with an initializer, or a ref.\n\nThe function **must be pure**, because it runs during render. In StrictMode it runs twice in development, so sorting an input array in place shows up as odd results.\n\nUse toSorted or copy first. Do not fetch, subscribe or set state inside it.\n\nIt **does not make the first render faster**; it only helps updates where the inputs are unchanged.\n\nIf the initial calculation is too slow:\n\n- move it to the server,\n- do it once outside React,\n- process the data in a web worker, or\n- render less with virtualization.\n\nIf inputs change on every keystroke, the cache misses every time. Combine useMemo with **useDeferredValue**, so the expensive list is computed from a lagging copy of the input while typing stays immediate.\n\nThe cache is **per component instance** and holds only the last result:\n\n- Alternating between two inputs recomputes each time.\n- Two components computing the same thing each do the work.\n\nFor shared or multi-entry caching, use a module-level memo keyed by input, with care for memory growth, or React's cache function in Server Components.\n\n**Define the cache key by inputs**\n\nA memo caches one render calculation against its current dependencies. If upstream code creates a fresh data array for every render, the sort still runs. Use immutable source arrays and a stable default when a value is omitted. Always maintain a pure sort, since React can discard the cached value and recompute.",
                                     "declarations": [
                                         {
                                             "type": "useMemo",
@@ -3935,6 +4097,26 @@
                                             "code": "import { useMemo, useState } from \"react\";\n\nconst WORDS = [\"apple\", \"apricot\", \"banana\"];\n\nexport default function Finder() {\n    const [query] = useState(\"ap\");\n    const [dark, setDark] = useState(false);\n\n    const matches = useMemo(() => {\n        console.log(\"filtering\"); // Output 1: filtering\n        return WORDS.filter((w) => w.startsWith(query));\n    }, [query]);\n\n    // Toggling the theme reuses the cached list\n    return (\n        <button data-dark={dark} onClick={() => setDark(!dark)}>\n            {matches.join(\", \")}\n        </button>\n    );\n}",
                                             "runnable": true,
                                             "expectedOutput": "filtering"
+                                        },
+                                        {
+                                            "title": "Sort a copy with memoization",
+                                            "language": "tsx",
+                                            "code": "import { useMemo } from \"react\";\nconst fallback: readonly number[] = [3, 1, 2];\nexport function Sorted({ list = fallback, desc = false }: { list?: readonly number[]; desc?: boolean }) {\n    const ordered = useMemo(() => [...list].sort((a, b) => desc ? b - a : a - b), [list, desc]);\n    return <output>{ordered.join(\" \")}</output>;\n}"
+                                        },
+                                        {
+                                            "title": "Keep a stable default list",
+                                            "language": "tsx",
+                                            "code": "import { useMemo } from \"react\";\nexport function useSortedNames(names: readonly string[], locale: string) {\n    return useMemo(() => {\n        const compare = new Intl.Collator(locale).compare;\n        return [...names].sort(compare);\n    }, [names, locale]);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Move the fallback array to const DEFAULT: readonly number[] = [3, 1, 2] outside the component. Inside Sorted use useMemo(() => [...list].sort((a, b) => desc ? b - a : a - b), [list, desc]). Direction changes invalidate the cache, and the input stays unchanged."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Ascending displays 1 2 3, descending displays 3 2 1, then ascending displays 1 2 3. The input remains [3, 1, 2] throughout because each sort operates on a copy."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3942,7 +4124,7 @@
                                         "Side effects inside the calculation."
                                     ],
                                     "exercise": {
-                                        "prompt": "Cache a sorted copy of the list so it is recalculated only when the list or the direction changes.",
+                                        "prompt": "1. Cache a sorted copy of the list so it is recalculated only when the list or the direction changes.\n\n2. Toggle descending on and off with an unchanged list [3, 1, 2]. Trace the display and the original list after each toggle.",
                                         "starterCode": "export default function Sorted({ list = [3, 1, 2], desc = false }) {\n    const sorted = list.toSorted((a, b) => (desc ? b - a : a - b));\n    return <p>{sorted.join(\" \")}</p>;\n}",
                                         "hints": [
                                             "Both list and desc are dependencies.",
@@ -3963,7 +4145,7 @@
                                     "level": "subsection",
                                     "title": "Stabilizing Object References",
                                     "parentId": "4.4.2.1",
-                                    "explanation": "useMemo can keep a **reference stable** as well as save computation: an object or array is rebuilt only when one of its ingredients changes. Then:\n\n- a memo child skips rendering\n- an Effect does not restart\n- a context provider does not notify all its consumers\n- a third-party component does not reconfigure itself\n\nThe most common high-value case is a **context provider**. value={{ user, logout }} creates a new object on every render, so every consumer re-renders even if both members are the same.\n\nMemoize the object and make logout stable with useCallback, or split state and actions into two contexts.\n\nIt works only if the **dependencies are themselves stable**. An object memoized on options, where options is built inline by the parent, is rebuilt every time, with the added cost of the comparison.\n\nFollow the chain up to its source, and depend on primitives where possible.\n\nBefore memoizing for an Effect, check whether the object can be **created inside the Effect** instead. That is simpler and correct by construction: the Effect depends on roomId and serverUrl, and no cache is involved.\n\nSince React does not guarantee the cache is kept, an Effect must remain correct if it re-runs although nothing changed. Where re-running would be harmful, the cleanup and setup are not symmetrical enough.\n\n**Libraries often require stability**: TanStack Table asks for stable data and columns, and an unstable array there can cause endless re-renders.\n\nConstants that depend on nothing belong outside the component, with no hook at all.\n\nFor **custom hooks**, stabilizing returned objects and functions is a courtesy to callers, who cannot fix it from outside. It is worth doing in shared hooks, and React Compiler does it for hooks it compiles.",
+                                    "explanation": "useMemo can keep a **reference stable** as well as save computation: an object or array is rebuilt only when one of its ingredients changes. Then:\n\n- a memo child skips rendering\n- an Effect does not restart\n- a context provider does not notify all its consumers\n- a third-party component does not reconfigure itself\n\nThe most common high-value case is a **context provider**. value={{ user, logout }} creates a new object on every render, so every consumer re-renders even if both members are the same.\n\nMemoize the object and make logout stable with useCallback, or split state and actions into two contexts.\n\nIt works only if the **dependencies are themselves stable**. An object memoized on options, where options is built inline by the parent, is rebuilt every time, with the added cost of the comparison.\n\nFollow the chain up to its source, and depend on primitives where possible.\n\nBefore memoizing for an Effect, check whether the object can be **created inside the Effect** instead. That is simpler and correct by construction: the Effect depends on roomId and serverUrl, and no cache is involved.\n\nSince React does not guarantee the cache is kept, an Effect must remain correct if it re-runs although nothing changed. Where re-running would be harmful, the cleanup and setup are not symmetrical enough.\n\n**Libraries often require stability**: TanStack Table asks for stable data and columns, and an unstable array there can cause endless re-renders.\n\nConstants that depend on nothing belong outside the component, with no hook at all.\n\nFor **custom hooks**, stabilizing returned objects and functions is a courtesy to callers, who cannot fix it from outside. It is worth doing in shared hooks, and React Compiler does it for hooks it compiles.\n\n**Keep consumer props stable when meaning stays stable**\n\nA memoized table can skip parent-driven work when its rows and column definitions are referentially stable. Memoizing columns addresses one input; inspect the rest of the prop surface before measuring. If all variants are known and immutable, a module-level dictionary may express the available definitions more clearly than runtime caching.",
                                     "declarations": [
                                         {
                                             "type": "useMemo",
@@ -3978,6 +4160,26 @@
                                             "language": "tsx",
                                             "code": "import { createContext, use, useMemo, useState } from \"react\";\n\nconst Theme = createContext({ color: \"black\" });\n\nfunction Label() {\n    const { color } = use(Theme);\n    return <p style={{ color }}>Label</p>;\n}\n\nexport default function App() {\n    const [dark, setDark] = useState(false);\n\n    // Same object until dark changes\n    const value = useMemo(\n        () => ({ color: dark ? \"white\" : \"black\" }),\n        [dark],\n    );\n\n    return (\n        <Theme value={value}>\n            <button onClick={() => setDark(!dark)}>Theme</button>\n            <Label />\n        </Theme>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Derive columns by locale",
+                                            "language": "tsx",
+                                            "code": "import { memo, useMemo } from \"react\";\nconst Table = memo(({ columns }: { columns: readonly string[] }) => <p>{columns.join(\" / \")}</p>);\nexport function LocalTable({ lang }: { lang: string }) {\n    const columns = useMemo(() => [`name-${lang}`, `price-${lang}`], [lang]);\n    return <Table columns={columns} />;\n}"
+                                        },
+                                        {
+                                            "title": "Choose a static localized definition",
+                                            "language": "tsx",
+                                            "code": "const labels = { en: [\"Name\", \"Price\"], es: [\"Nombre\", \"Precio\"] } as const;\nexport function readColumns(locale: keyof typeof labels): readonly string[] {\n    return labels[locale];\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "In Page use const columns = useMemo(() => [`name-${lang}`, `price-${lang}`], [lang]) and keep passing columns to Table. A rerender with the same lang reuses columns while changing lang regenerates them."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Define const columns = { en: [\"Name\", \"Price\"], es: [\"Nombre\", \"Precio\"] } as const at module scope. Accept lang: keyof typeof columns and pass columns[lang]. The table receives a new columns reference only when lang selects a different entry."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3985,7 +4187,7 @@
                                         "Memoizing for an Effect when moving the object inside it is simpler."
                                     ],
                                     "exercise": {
-                                        "prompt": "Keep the columns array stable so a memo table does not re-render.",
+                                        "prompt": "1. Keep the columns array stable so a memo table does not re-render.\n\n2. Implement stable columns for exactly English and Spanish using prebuilt definitions, and identify when the table updates.",
                                         "starterCode": "import { memo } from \"react\";\n\nconst Table = memo(({ columns }: { columns: string[] }) => (\n    <p>{columns.join()}</p>\n));\n\nexport default function Page({ lang = \"en\" }) {\n    const columns = [`name-${lang}`, `price-${lang}`];\n    return <Table columns={columns} />;\n}",
                                         "hints": ["The array depends only on lang.", "useMemo with [lang]."]
                                     },
@@ -4016,7 +4218,7 @@
                                     "level": "subsection",
                                     "title": "Stabilizing Callbacks",
                                     "parentId": "4.4.2.2",
-                                    "explanation": "**useCallback**(fn, dependencies) returns the same function between renders until a dependency changes.\n\nIt is useMemo for a function: useCallback(fn, deps) behaves like useMemo(() => fn, deps). It caches the function itself and never calls it.\n\nA new function is still created on every render; React simply ignores it when the dependencies match.\n\nIt helps in **three places**:\n\n1. The function is a prop of a component wrapped in memo.\n2. It is a dependency of an Effect or another hook.\n3. It is part of what a custom hook returns or a context provides.\n\nWithout one of those, it changes nothing a user could notice, and it does not make the handler itself faster.\n\nThe returned function **closes over the values** from the render in which it was cached. A missing dependency therefore gives a stale closure, and the lint rule checks this as it does for Effects.\n\nA long dependency list means the identity changes often, which defeats the purpose. Updater functions remove reads of state, and dispatch from a reducer removes many callbacks altogether.\n\n**Some cases look stable and are not:**\n\n- a callback depending on a whole object prop\n- a callback depending on another function rebuilt each render\n\nInside a list you cannot call useCallback in a map. Give each row its own component, pass it a stable onSelect and its id, and let the row call onSelect(id).\n\nThere is **no built-in hook** for a stable function that always sees the latest values in event handlers. useEffectEvent is only for Effects.\n\nSome libraries offer such a helper using a ref updated after commit. It is reasonable if you understand that it must not be called during render.\n\nWith **React Compiler** enabled, most of these calls are unnecessary.",
+                                    "explanation": "**useCallback**(fn, dependencies) returns the same function between renders until a dependency changes.\n\nIt is useMemo for a function: useCallback(fn, deps) behaves like useMemo(() => fn, deps). It caches the function itself and never calls it.\n\nA new function is still created on every render; React simply ignores it when the dependencies match.\n\nIt helps in **three places**:\n\n1. The function is a prop of a component wrapped in memo.\n2. It is a dependency of an Effect or another hook.\n3. It is part of what a custom hook returns or a context provides.\n\nWithout one of those, it changes nothing a user could notice, and it does not make the handler itself faster.\n\nThe returned function **closes over the values** from the render in which it was cached. A missing dependency therefore gives a stale closure, and the lint rule checks this as it does for Effects.\n\nA long dependency list means the identity changes often, which defeats the purpose. Updater functions remove reads of state, and dispatch from a reducer removes many callbacks altogether.\n\n**Some cases look stable and are not:**\n\n- a callback depending on a whole object prop\n- a callback depending on another function rebuilt each render\n\nInside a list you cannot call useCallback in a map. Give each row its own component, pass it a stable onSelect and its id, and let the row call onSelect(id).\n\nThere is **no built-in hook** for a stable function that always sees the latest values in event handlers. useEffectEvent is only for Effects.\n\nSome libraries offer such a helper using a ref updated after commit. It is reasonable if you understand that it must not be called during render.\n\nWith **React Compiler** enabled, most of these calls are unnecessary.\n\n**Keep callback meaning and identity aligned**\n\nA function can have stable identity only for the renders where its captured inputs remain valid. Keep callback dependencies truthful even if that causes a child to render more often. When a handler can receive the row ID as an argument, one stable function can serve several rows without creating a closure for each item in the parent.",
                                     "declarations": [
                                         {
                                             "type": "useCallback",
@@ -4038,6 +4240,26 @@
                                             "code": "import { memo, useCallback, useState } from \"react\";\n\nconst SaveButton = memo(function SaveButton({\n    onSave,\n}: {\n    onSave: () => void;\n}) {\n    console.log(\"button rendered\"); // Output 1: button rendered\n    return <button onClick={onSave}>Save</button>;\n});\n\nexport default function Editor({ docId = 7 }) {\n    const [text, setText] = useState(\"\");\n\n    const save = useCallback(() => {\n        console.log(`save ${docId}`);\n    }, [docId]);\n\n    return (\n        <>\n            <input\n                aria-label=\"Text\"\n                value={text}\n                onChange={(e) => setText(e.target.value)}\n            />\n            <SaveButton onSave={save} />\n        </>\n    );\n}",
                                             "runnable": true,
                                             "expectedOutput": "button rendered"
+                                        },
+                                        {
+                                            "title": "Stabilize a selection handler",
+                                            "language": "tsx",
+                                            "code": "import { memo, useCallback, useState } from \"react\";\nconst Row = memo(({ select }: { select: () => void }) => <button onClick={select}>Select</button>);\nexport function List() {\n    const [query, setQuery] = useState(\"\");\n    const select = useCallback(() => console.log(\"selected\"), []);\n    return <><input aria-label=\"Search\" value={query} onChange={e => setQuery(e.target.value)} /><Row select={select} /></>;\n}"
+                                        },
+                                        {
+                                            "title": "Retain a genuine identifier dependency",
+                                            "language": "tsx",
+                                            "code": "import { useCallback } from \"react\";\nexport function useListSelection(listId: string) {\n    return useCallback((rowId: string) => console.log(listId, rowId), [listId]);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Add useCallback and declare const onSelect = useCallback(() => console.log(\"selected\"), []). Pass <Row onSelect={onSelect} />. Search state changes still render List, and Row can skip its render because its only prop remains stable."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Accept listId as a prop and use useCallback((rowId: string) => console.log(listId, rowId), [listId]). A search edit keeps the same function. A different listId replaces it so a click is attributed to the current list."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4045,7 +4267,7 @@
                                         "Leaving a value out of the dependencies, so the callback uses an old one."
                                     ],
                                     "exercise": {
-                                        "prompt": "Stabilize onSelect so a memo row does not re-render when the search box changes.",
+                                        "prompt": "1. Stabilize onSelect so a memo row does not re-render when the search box changes.\n\n2. Ensure selecting a row logs the active list ID. Explain when the stable callback must be replaced.",
                                         "starterCode": "import { memo, useState } from \"react\";\n\nconst Row = memo(({ onSelect }: { onSelect: () => void }) => (\n    <button onClick={onSelect}>Row</button>\n));\n\nexport default function List() {\n    const [q, setQ] = useState(\"\");\n    return (\n        <>\n            <input\n                value={q}\n                onChange={(e) => setQ(e.target.value)}\n            />\n            <Row onSelect={() => console.log(\"selected\")} />\n        </>\n    );\n}",
                                         "hints": [
                                             "The callback reads nothing from the component.",
@@ -4066,13 +4288,33 @@
                                     "level": "subsection",
                                     "title": "Updater Functions to Trim Dependencies",
                                     "parentId": "4.4.2.2",
-                                    "explanation": "A callback that reads state in order to update it must list that state, so it changes identity whenever the state does.\n\nAn **updater function** receives the current state from React as its argument. That removes the read and therefore the dependency: setTodos(todos => [...todos, todo]) needs no todos from the closure.\n\nThe callback can then stay the same for the life of the component.\n\n- A memo child that receives it, such as an \"add\" form above a long list, is not re-rendered by every change to the list.\n- A subscription that appends messages does not resubscribe after each message.\n\nIt also fixes a real **correctness problem**. Two quick calls using the closed-over value start from the same snapshot, and one update is lost.\n\nUpdaters are queued and applied in order, so both count. This matters after an await too, where the closure may be several renders old.\n\n**Updaters must be pure**, and StrictMode calls them twice in development. A side effect inside one, such as calling a parent callback or writing storage, runs twice and may run again if React recomputes the update.\n\nCompute state in the updater and do the effect in the handler.\n\nThe updater does not run at the moment of the call, so you cannot use it to read a value out synchronously.\n\n**The limit** comes when the next value depends on several pieces of state, or on state and props together. An updater only receives its own state, so the callback would still need the others.\n\nThat is the point to move to a **reducer**: the handler dispatches what happened with no dependencies, and the reducer sees every value it needs. It is also a reason to group related values in one state object.",
+                                    "explanation": "A callback that reads state in order to update it must list that state, so it changes identity whenever the state does.\n\nAn **updater function** receives the current state from React as its argument. That removes the read and therefore the dependency: setTodos(todos => [...todos, todo]) needs no todos from the closure.\n\nThe callback can then stay the same for the life of the component.\n\n- A memo child that receives it, such as an \"add\" form above a long list, is not re-rendered by every change to the list.\n- A subscription that appends messages does not resubscribe after each message.\n\nIt also fixes a real **correctness problem**. Two quick calls using the closed-over value start from the same snapshot, and one update is lost.\n\nUpdaters are queued and applied in order, so both count. This matters after an await too, where the closure may be several renders old.\n\n**Updaters must be pure**, and StrictMode calls them twice in development. A side effect inside one, such as calling a parent callback or writing storage, runs twice and may run again if React recomputes the update.\n\nCompute state in the updater and do the effect in the handler.\n\nThe updater does not run at the moment of the call, so you cannot use it to read a value out synchronously.\n\n**The limit** comes when the next value depends on several pieces of state, or on state and props together. An updater only receives its own state, so the callback would still need the others.\n\nThat is the point to move to a **reducer**: the handler dispatches what happened with no dependencies, and the reducer sees every value it needs. It is also a reason to group related values in one state object.\n\n**Read pending state at update time**\n\nAn updater is evaluated with the queued state, so the handler can be constant with respect to one value it updates. Other inputs that still affect the operation belong in the dependency list. For example, a cap supplied by the caller should be captured explicitly, while the current count can come from React.",
                                     "codeExamples": [
                                         {
                                             "title": "A callback with no dependencies",
                                             "language": "tsx",
                                             "code": "import { memo, useCallback, useState } from \"react\";\n\nconst AddButton = memo(function AddButton({\n    onAdd,\n}: {\n    onAdd: (item: string) => void;\n}) {\n    return <button onClick={() => onAdd(\"tea\")}>Add</button>;\n});\n\nexport default function List() {\n    const [items, setItems] = useState<string[]>([]);\n\n    const add = useCallback((item: string) => {\n        // items is not read from the closure\n        setItems((current) => [...current, item]);\n    }, []);\n\n    return (\n        <>\n            <AddButton onAdd={add} />\n            <p>{items.length}</p>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Queue increments",
+                                            "language": "tsx",
+                                            "code": "import { useCallback, useState } from \"react\";\nexport function IncrementPair() {\n    const [count, setCount] = useState(0);\n    const two = useCallback(() => { setCount(n => n + 1); setCount(n => n + 1); }, []);\n    return <button onClick={two}>{count}</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Retain a cap dependency",
+                                            "language": "tsx",
+                                            "code": "import { useCallback, useState } from \"react\";\nexport function CappedCount({ limit }: { limit: number }) {\n    const [count, setCount] = useState(0);\n    const increment = useCallback(() => setCount(n => Math.min(n + 1, limit)), [limit]);\n    return <button onClick={increment}>{count}</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Use const increment = useCallback(() => setCount(current => current + 1), []). React supplies current from the update queue, and the setter has stable identity. Two calls in one click enqueue two logical increments."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Use useCallback(() => setCount(current => Math.min(current + 1, limit)), [limit]). current arrives through the updater, and the state setter is stable. A limit change replaces the function so future increments use the new bound."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4080,7 +4322,7 @@
                                         "Performing side effects inside an updater; it can be called twice in development."
                                     ],
                                     "exercise": {
-                                        "prompt": "Remove the dependency on count from this callback.",
+                                        "prompt": "1. Remove the dependency on count from this callback.\n\n2. Change the callback so count is capped at limit, with limit passed as a prop. Identify all required dependencies.",
                                         "starterCode": "import { useCallback, useState } from \"react\";\n\nexport default function Counter() {\n    const [count, setCount] = useState(0);\n    const increment = useCallback(\n        () => setCount(count + 1),\n        [count],\n    );\n    return <button onClick={increment}>{count}</button>;\n}",
                                         "hints": ["Pass a function to setCount.", "Then the array can be empty."]
                                     },
@@ -4103,7 +4345,7 @@
                                     "level": "subsection",
                                     "title": "Typing Memoized Callbacks",
                                     "parentId": "4.4.2.2",
-                                    "explanation": "useCallback **infers the function type** from what you pass.\n\nThe parameters need annotations, because there is no surrounding context to infer them from: useCallback((id: number) => select(id), [select]). Under strict mode, leaving them out is an implicit any error.\n\nFor a **DOM event handler**, either:\n\n- use React's handler types: useCallback<React.MouseEventHandler<HTMLButtonElement>>(e => ..., []), or\n- annotate the parameter: (e: React.ChangeEvent<HTMLInputElement>).\n\nThe element type argument decides what e.currentTarget is. e.target is typed loosely for click events, since the click may come from a descendant, so prefer **currentTarget**.\n\nIn React 19 types, useCallback's type parameter is the function type itself, constrained to Function.\n\nDescribe callback props in the child's props interface, for example onSelect: (id: number) => void, and the memoized function is checked against it where it is passed.\n\nA function type returning **void** accepts an implementation that returns something; the value is ignored.\n\nThat is why an async function can be passed where (id) => void is expected, and its rejected promise then goes **unhandled**. Either:\n\n- catch errors inside, or\n- type the prop as returning void | Promise<void> and have the child await it, which also lets the child show a pending state.\n\nThe typescript-eslint rule no-misused-promises finds these.\n\nAvoid the **Function** type in your own props: it accepts any call with any arguments and returns any.\n\nFor generic components, make the component generic, such as <T,>(props: { items: T[]; onPick: (item: T) => void }), so the callback's parameter follows the data. A generic callback through useCallback works as well, since the whole generic function type is preserved.",
+                                    "explanation": "useCallback **infers the function type** from what you pass.\n\nThe parameters need annotations, because there is no surrounding context to infer them from: useCallback((id: number) => select(id), [select]). Under strict mode, leaving them out is an implicit any error.\n\nFor a **DOM event handler**, either:\n\n- use React's handler types: useCallback<React.MouseEventHandler<HTMLButtonElement>>(e => ..., []), or\n- annotate the parameter: (e: React.ChangeEvent<HTMLInputElement>).\n\nThe element type argument decides what e.currentTarget is. e.target is typed loosely for click events, since the click may come from a descendant, so prefer **currentTarget**.\n\nIn React 19 types, useCallback's type parameter is the function type itself, constrained to Function.\n\nDescribe callback props in the child's props interface, for example onSelect: (id: number) => void, and the memoized function is checked against it where it is passed.\n\nA function type returning **void** accepts an implementation that returns something; the value is ignored.\n\nThat is why an async function can be passed where (id) => void is expected, and its rejected promise then goes **unhandled**. Either:\n\n- catch errors inside, or\n- type the prop as returning void | Promise<void> and have the child await it, which also lets the child show a pending state.\n\nThe typescript-eslint rule no-misused-promises finds these.\n\nAvoid the **Function** type in your own props: it accepts any call with any arguments and returns any.\n\nFor generic components, make the component generic, such as <T,>(props: { items: T[]; onPick: (item: T) => void }), so the callback's parameter follows the data. A generic callback through useCallback works as well, since the whole generic function type is preserved.\n\n**Type the submit boundary as a form**\n\nUse the React event boundary to type the current form element. Event target can be a nested element, while currentTarget refers to the handler's form. Read form data before awaiting, because the event dispatch context is synchronous. Keep the callback's captured asynchronous service in the dependency list if the service can change.",
                                     "declarations": [
                                         {
                                             "type": "useCallback",
@@ -4123,6 +4365,26 @@
                                             "language": "tsx",
                                             "code": "import {\n    type ChangeEventHandler,\n    useCallback,\n    useState,\n} from \"react\";\n\ntype Select = (id: number) => void;\n\nexport default function Picker() {\n    const [value, setValue] = useState(\"\");\n\n    // The event type comes from the handler type\n    const change = useCallback<\n        ChangeEventHandler<HTMLInputElement>\n    >((e) => setValue(e.target.value), []);\n\n    // Here the parameter is annotated by hand\n    const select: Select = useCallback((id: number) => {\n        console.log(`selected ${id}`);\n    }, []);\n\n    return (\n        <>\n            <input\n                aria-label=\"Name\"\n                value={value}\n                onChange={change}\n            />\n            <button onClick={() => select(1)}>Pick</button>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Infer the submit handler type",
+                                            "language": "tsx",
+                                            "code": "import { useCallback, type SubmitEventHandler } from \"react\";\nexport function PreventedForm() {\n    const submit = useCallback<SubmitEventHandler<HTMLFormElement>>(event => event.preventDefault(), []);\n    return <form onSubmit={submit}><button>Send</button></form>;\n}"
+                                        },
+                                        {
+                                            "title": "Capture FormData from currentTarget",
+                                            "language": "tsx",
+                                            "code": "import { useCallback, type SubmitEventHandler } from \"react\";\nexport function useEmailSubmit(send: (email: string) => void) {\n    return useCallback<SubmitEventHandler<HTMLFormElement>>(event => {\n        event.preventDefault();\n        const address = new FormData(event.currentTarget).get(\"email\");\n        if (typeof address === \"string\" && address.trim()) send(address.trim());\n    }, [send]);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Use const onSubmit = useCallback<SubmitEventHandler<HTMLFormElement>>(event => { event.preventDefault(); }, []) and attach <form onSubmit={onSubmit}>. Import the type from React. If the app posts form data, build new FormData(event.currentTarget) in the handler before awaiting the request."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Pass event.currentTarget. Read data.get(\"email\") and narrow with typeof value === \"string\" before trimming or submitting it. A missing value or a File fails that branch."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4130,7 +4392,7 @@
                                         "Using the Function type, which accepts any call with any arguments."
                                     ],
                                     "exercise": {
-                                        "prompt": "Type a memoized onSubmit handler for a form.",
+                                        "prompt": "1. Type a memoized onSubmit handler for a form.\n\n2. A form has an email field and a submit button with nested text. Show which element to pass to FormData and how to accept only text.",
                                         "starterCode": "export default function Form() {\n    // TODO: useCallback that prevents the default submit\n    return (\n        <form>\n            <button>Send</button>\n        </form>\n    );\n}",
                                         "hints": [
                                             "React.SubmitEventHandler<HTMLFormElement> types the event.",
@@ -4173,7 +4435,7 @@
                                     "level": "subsection",
                                     "title": "Automatic Memoization",
                                     "parentId": "4.4.3.1",
-                                    "explanation": "**React Compiler** is a build-time tool, stable since version 1.0 in October 2025. It analyses components and hooks and inserts memoization for values, functions and JSX.\n\nIt works at a **finer grain** than is practical by hand: individual expressions and elements, including code after an early return, where a hook cannot be called.\n\nThe effect: a re-render no longer forces the whole subtree to re-render when the inputs to a part of it are unchanged.\n\nMuch of the reason for writing memo, useMemo and useCallback goes away, along with the dependency lists and the bugs in them.\n\n**What it does not do:**\n\n- It memoizes inside React components and hooks only. A slow utility function is not cached across components or instances.\n- It does not make the first render faster.\n- It does not fix slow algorithms or virtualize lists.\n- It does not reduce your bundle size; the generated code adds a little.\n\nThe compiler relies on the **Rules of React**:\n\n- pure rendering\n- props and state treated as immutable\n- hooks at the top level\n- no reading of refs during render\n\nCode that bends these rules may have worked by accident because everything recomputed each time. Caching then exposes it, for example as a value that no longer updates because it was mutated in place or read from a mutable global.\n\nThat is why tests and a gradual rollout matter in an existing codebase.\n\nIt works with **React 19** out of the box, and with 17 or 18 through the react-compiler-runtime package and a target setting.\n\nBy default it infers what to compile from names: functions that look like components or hooks. You can restrict it to chosen folders, or to files marked with \"use memo\", while adopting it.",
+                                    "explanation": "**React Compiler** is a build-time tool, stable since version 1.0 in October 2025. It analyses components and hooks and inserts memoization for values, functions and JSX.\n\nIt works at a **finer grain** than is practical by hand: individual expressions and elements, including code after an early return, where a hook cannot be called.\n\nThe effect: a re-render no longer forces the whole subtree to re-render when the inputs to a part of it are unchanged.\n\nMuch of the reason for writing memo, useMemo and useCallback goes away, along with the dependency lists and the bugs in them.\n\n**What it does not do:**\n\n- It memoizes inside React components and hooks only. A slow utility function is not cached across components or instances.\n- It does not make the first render faster.\n- It does not fix slow algorithms or virtualize lists.\n- It does not reduce your bundle size; the generated code adds a little.\n\nThe compiler relies on the **Rules of React**:\n\n- pure rendering\n- props and state treated as immutable\n- hooks at the top level\n- no reading of refs during render\n\nCode that bends these rules may have worked by accident because everything recomputed each time. Caching then exposes it, for example as a value that no longer updates because it was mutated in place or read from a mutable global.\n\nThat is why tests and a gradual rollout matter in an existing codebase.\n\nIt works with **React 19** out of the box, and with 17 or 18 through the react-compiler-runtime package and a target setting.\n\nBy default it infers what to compile from names: functions that look like components or hooks. You can restrict it to chosen folders, or to files marked with \"use memo\", while adopting it.\n\n**Verify what the build actually optimizes**\n\nThe compiler analyzes components and hooks as part of the build. Prefer source that expresses the inputs to each computation clearly. Reuse is an optimization choice that depends on the compiler and the emitted program. Verify with a compiled build or the DevTools memo badge before making performance claims about a particular component.",
                                     "declarations": [
                                         {
                                             "type": "memo",
@@ -4199,6 +4461,26 @@
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\n\nfunction Row({\n    name,\n    onPick,\n}: {\n    name: string;\n    onPick: () => void;\n}) {\n    return <button onClick={onPick}>{name}</button>;\n}\n\nexport default function Team() {\n    const [picked, setPicked] = useState(\"\");\n    const [dark, setDark] = useState(false);\n\n    // No useMemo, useCallback or memo: the build adds caching\n    const names = [\"Ada\", \"Lin\"].map((n) => n.toUpperCase());\n\n    return (\n        <div data-dark={dark}>\n            <button onClick={() => setDark(!dark)}>Theme</button>\n            {names.map((name) => (\n                <Row\n                    key={name}\n                    name={name}\n                    onPick={() => setPicked(name)}\n                />\n            ))}\n            <p>{picked}</p>\n        </div>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Keep expensive work pure",
+                                            "language": "tsx",
+                                            "code": "export function Labels({ names, dark }: { names: readonly string[]; dark: boolean }) {\n    const labels = names.map(name => name.toUpperCase());\n    return <section data-dark={dark}>{labels.join(\", \")}</section>;\n}"
+                                        },
+                                        {
+                                            "title": "Give the compiler clear inputs",
+                                            "language": "tsx",
+                                            "code": "export function Summary({ rows, compact }: { rows: readonly number[]; compact: boolean }) {\n    const total = rows.reduce((sum, value) => sum + value, 0);\n    return <output className={compact ? \"compact\" : \"full\"}>{total}</output>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "In the Team example the uppercase names, row callbacks keyed by those names and row elements are candidates for reuse when only dark changes. The wrapper attribute must reflect dark. The picked label depends on picked, so it can also remain the same for a theme-only update."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The transformation of names and row elements derived from it must reflect the new names. Stable dark-only UI can keep its current value. Use stable row keys to preserve identity for entries that survive the update."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4206,7 +4488,7 @@
                                         "Assuming it works without being added to the build."
                                     ],
                                     "exercise": {
-                                        "prompt": "List which values in the example the compiler could reuse when only dark changes.",
+                                        "prompt": "1. List which values in the example the compiler could reuse when only dark changes.\n\n2. Which parts must change when the names prop changes but dark does not?",
                                         "starterCode": "export default function Team() {\n    const names = [\"Ada\", \"Lin\"];\n    return (\n        <ul>\n            {names.map((n) => (\n                <li key={n}>{n}</li>\n            ))}\n        </ul>\n    );\n}",
                                         "hints": [
                                             "Which values do not depend on dark?",
@@ -4227,13 +4509,33 @@
                                     "level": "subsection",
                                     "title": "Code the Compiler Skips",
                                     "parentId": "4.4.3.1",
-                                    "explanation": "When the compiler finds that optimizing a component or hook may not be safe, it **leaves that function exactly as written** and continues with the rest. The build succeeds.\n\nThis is a safe default. It also means a green build says nothing about how much of your code was compiled.\n\n**Common reasons** are breaking a Rule of React:\n\n- mutating props, state or values returned from hooks\n- reading or writing ref.current during render\n- calling hooks conditionally\n- reassigning outer variables during render\n\nAnother is a library whose API returns functions that read mutable internal state, so caching would show stale data. TanStack Table and the watch function of React Hook Form are examples the lint rule knows about. Some syntax is not yet supported either.\n\nThe **React Hooks ESLint plugin** reports these, with rules such as purity, refs, immutability, set-state-in-render and incompatible-library.\n\nThe lint rules are useful even without the compiler. A component reported there is one the compiler will likely skip, so the report is a list of work.\n\nTo check a specific component:\n\n- In DevTools, compiled components carry a **Memo badge**, which is the quickest check.\n- The compiler's logger option can report skipped functions during the build.\n\nA **\"use no memo\"** directive at the top of a function or file opts it out deliberately. It is a debugging tool: if a bug disappears with it, the component probably breaks a rule, or you found a compiler problem. Treat it as temporary and leave a comment saying why.\n\nSkipping is **per function**, so one bad component does not disable its neighbours.\n\nThe panicThreshold option can turn diagnostics into build failures, but the React docs advise against that in production builds, where skipping is the right behaviour.",
+                                    "explanation": "When the compiler finds that optimizing a component or hook may not be safe, it **leaves that function exactly as written** and continues with the rest. The build succeeds.\n\nThis is a safe default. It also means a green build says nothing about how much of your code was compiled.\n\n**Common reasons** are breaking a Rule of React:\n\n- mutating props, state or values returned from hooks\n- reading or writing ref.current during render\n- calling hooks conditionally\n- reassigning outer variables during render\n\nAnother is a library whose API returns functions that read mutable internal state, so caching would show stale data. TanStack Table and the watch function of React Hook Form are examples the lint rule knows about. Some syntax is not yet supported either.\n\nThe **React Hooks ESLint plugin** reports these, with rules such as purity, refs, immutability, set-state-in-render and incompatible-library.\n\nThe lint rules are useful even without the compiler. A component reported there is one the compiler will likely skip, so the report is a list of work.\n\nTo check a specific component:\n\n- In DevTools, compiled components carry a **Memo badge**, which is the quickest check.\n- The compiler's logger option can report skipped functions during the build.\n\nA **\"use no memo\"** directive at the top of a function or file opts it out deliberately. It is a debugging tool: if a bug disappears with it, the component probably breaks a rule, or you found a compiler problem. Treat it as temporary and leave a comment saying why.\n\nSkipping is **per function**, so one bad component does not disable its neighbours.\n\nThe panicThreshold option can turn diagnostics into build failures, but the React docs advise against that in production builds, where skipping is the right behaviour.\n\n**Make value flow analyzable**\n\nCompiler diagnostics can identify code that violates React's purity rules. Fix the underlying behavior even when an uncompiled component appears to work. Mutating a prop can affect sibling renders and any work that relies on earlier snapshots. A new result array or a scoped local mutation of a fresh allocation keeps ownership clear.",
                                     "codeExamples": [
                                         {
                                             "title": "One component skipped, one compiled",
                                             "language": "tsx",
                                             "code": "import { useRef } from \"react\";\n\n// Skipped: reads a ref while rendering\nfunction Unsafe() {\n    const renders = useRef(0);\n    renders.current += 1;\n    return <p>{renders.current}</p>;\n}\n\n// Opted out on purpose while debugging\nfunction Paused({ n }: { n: number }) {\n    \"use no memo\";\n    return <p>{n * 2}</p>;\n}\n\nexport default function App() {\n    return (\n        <>\n            <Unsafe />\n            <Paused n={21} />\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Sort without mutating input",
+                                            "language": "tsx",
+                                            "code": "export function Tags({ tags }: { tags: readonly string[] }) {\n    const sorted = [...tags].sort();\n    return <p>{sorted.join(\", \")}</p>;\n}"
+                                        },
+                                        {
+                                            "title": "Move a side effect to a handler",
+                                            "language": "tsx",
+                                            "code": "export function TrackedButton({ report }: { report: (name: string) => void }) {\n    return <button onClick={() => report(\"clicked\")}>Open</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Replace tags.sort() with const sorted = [...tags].sort() and render sorted.join(). Keep tags typed readonly string[] to catch in-place changes. For [\"b\", \"a\"] the view shows \"a,b\" while the caller's order remains [\"b\", \"a\"]."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Delete the increment from render. In the click handler, call a telemetry function that records the click. A speculative render or development purity replay then creates no new click event."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4241,7 +4543,7 @@
                                         "Leaving \"use no memo\" in place after the real problem is fixed."
                                     ],
                                     "exercise": {
-                                        "prompt": "Make this component safe for the compiler.",
+                                        "prompt": "1. Make this component safe for the compiler.\n\n2. A component increments a module-scope counter while rendering. Move the operation to report one completed click.",
                                         "starterCode": "export default function Tags({ tags = [\"b\", \"a\"] }) {\n    tags.sort();\n    return <p>{tags.join()}</p>;\n}",
                                         "hints": ["sort changes the prop in place.", "toSorted returns a new array."]
                                     },
@@ -4277,13 +4579,33 @@
                                     "level": "subsection",
                                     "title": "Enabling It in Vite",
                                     "parentId": "4.4.3.2",
-                                    "explanation": "With **@vitejs/plugin-react 6**, install the compiler and the Babel bridge as development dependencies:\n\nnpm install -D babel-plugin-react-compiler@latest @rolldown/plugin-babel @babel/core\n\nThen add the Babel plugin with the exported preset next to the React plugin in vite.config.ts:\n\nplugins: [react(), babel({ presets: [reactCompilerPreset()] })]\n\nVersion 6 of the React plugin transforms JSX with **Oxc** and no longer takes a babel option, so older guides that pass react({ babel: { plugins: [...] } }) do not apply.\n\nA configuration copied from them produces no memoization and no obvious error, which is why **verifying matters**.\n\nThe plugin also offers an experimental native compiler option. Check its current status before relying on it, and prefer the Babel preset as the established route.\n\n**To confirm it works:**\n\n- open React DevTools and look for the Memo badge beside components, or\n- inspect the built output for the compiler's cache helper.\n\nRunning Babel over your sources adds to build and dev server time, so compare before and after on a large project.\n\n**Adopt it gradually** in existing code:\n\n1. Enable the compiler rules in eslint-plugin-react-hooks and fix what they report.\n2. Compile one folder, or use compilationMode \"annotation\" so only functions marked \"use memo\" are compiled.\n3. Widen from there.\n\nReact recommends **pinning an exact compiler version** if your test coverage is thin, because a newer version may memoize differently and expose code that relied on the old behaviour.\n\nFor React 17 or 18, set the target option and add react-compiler-runtime. A library should compile before publishing, so its users benefit without configuring anything.\n\nTest the production build as usual, since this transforms your code, and keep your end to end tests in the loop when upgrading the compiler.",
+                                    "explanation": "With **@vitejs/plugin-react 6**, install the compiler and the Babel bridge as development dependencies:\n\nnpm install -D babel-plugin-react-compiler@latest @rolldown/plugin-babel @babel/core\n\nThen add the Babel plugin with the exported preset next to the React plugin in vite.config.ts:\n\nplugins: [react(), babel({ presets: [reactCompilerPreset()] })]\n\nVersion 6 of the React plugin transforms JSX with **Oxc** and no longer takes a babel option, so older guides that pass react({ babel: { plugins: [...] } }) do not apply.\n\nA configuration copied from them produces no memoization and no obvious error, which is why **verifying matters**.\n\nThe plugin also offers an experimental native compiler option. Check its current status before relying on it, and prefer the Babel preset as the established route.\n\n**To confirm it works:**\n\n- open React DevTools and look for the Memo badge beside components, or\n- inspect the built output for the compiler's cache helper.\n\nRunning Babel over your sources adds to build and dev server time, so compare before and after on a large project.\n\n**Adopt it gradually** in existing code:\n\n1. Enable the compiler rules in eslint-plugin-react-hooks and fix what they report.\n2. Compile one folder, or use compilationMode \"annotation\" so only functions marked \"use memo\" are compiled.\n3. Widen from there.\n\nReact recommends **pinning an exact compiler version** if your test coverage is thin, because a newer version may memoize differently and expose code that relied on the old behaviour.\n\nFor React 17 or 18, set the target option and add react-compiler-runtime. A library should compile before publishing, so its users benefit without configuring anything.\n\nTest the production build as usual, since this transforms your code, and keep your end to end tests in the loop when upgrading the compiler.\n\n**Stage compiler adoption per component**\n\nAnnotation mode selects candidate functions with the use memo directive. Compile both an annotated and an unannotated component in a disposable Vite project so the comparison uses the same toolchain. Inspect the emitted modules or DevTools and check warnings before expanding the rollout. The app's runtime can still render ordinary uncompiled components.",
                                     "codeExamples": [
                                         {
                                             "title": "vite.config.ts",
                                             "language": "ts",
                                             "code": "import babel from \"@rolldown/plugin-babel\";\nimport react, { reactCompilerPreset } from \"@vitejs/plugin-react\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({\n    plugins: [\n        react(),\n        // Runs React Compiler through Babel\n        babel({ presets: [reactCompilerPreset()] }),\n    ],\n});",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Opt one component into compilation",
+                                            "language": "tsx",
+                                            "code": "export function AnnotatedTotal({ items }: { items: readonly number[] }) {\n    \"use memo\";\n    const total = items.reduce((sum, item) => sum + item, 0);\n    return <output>{total}</output>;\n}"
+                                        },
+                                        {
+                                            "title": "Keep a neighboring component unannotated",
+                                            "language": "tsx",
+                                            "code": "export function OrdinaryTotal({ items }: { items: readonly number[] }) {\n    const total = items.reduce((sum, item) => sum + item, 0);\n    return <output>{total}</output>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Use import babel from \"@rolldown/plugin-babel\" and plugins: [react(), babel({ presets: [reactCompilerPreset({ compilationMode: \"annotation\" })] })] inside defineConfig. Put \"use memo\" at the start of the candidate component body. Install the compiler and Babel integration in the practice project using the lesson's Vite toolchain."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The annotated component is eligible; the ordinary one is outside annotation mode. Eligibility still depends on compiler analysis. Run a production build and inspect compiler output or use the React DevTools Memo badge for the candidate. Resolve skipped diagnostics before treating eligibility as proof of compilation."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4291,7 +4613,7 @@
                                         "Forgetting the lint rules that explain why components are skipped."
                                     ],
                                     "exercise": {
-                                        "prompt": "Configure the preset so that only components marked \"use memo\" are compiled.",
+                                        "prompt": "1. Configure the preset so that only components marked \"use memo\" are compiled.\n\n2. Add one component with the directive and another without it. Predict what annotation mode selects and how to check the result.",
                                         "starterCode": "import react, { reactCompilerPreset } from \"@vitejs/plugin-react\";\n\nexport const plugins = [react(), reactCompilerPreset];",
                                         "hints": [
                                             "reactCompilerPreset accepts options.",
@@ -4317,7 +4639,7 @@
                                     "level": "subsection",
                                     "title": "When to Keep Manual Memoization",
                                     "parentId": "4.4.3.2",
-                                    "explanation": "With the compiler on, **write plain code first**. New components normally need no useMemo, useCallback or memo, and adding them adds noise and dependency lists to maintain.\n\nFor **existing code**, leave manual memoization in place unless you test its removal. The compiler preserves what you wrote where it can, and removing a hook can change which values are cached and how often an Effect runs.\n\nDelete gradually, with a profile and tests, not in one sweeping commit.\n\nManual memoization **still has a place**:\n\n- A value's identity carries meaning you want to state explicitly, typically an Effect dependency that must not change needlessly.\n- Code the compiler skips, such as components wrapping an incompatible library, or files opted out.\n- Work shared across components, which per-component memoization never covers: use a module-level cache or a data library.\n\n**React.memo** with a custom comparison function remains a manual tool too, to be used sparingly: a comparison that ignores a function prop leaves the child calling a stale one.\n\nIn all cases, **caching stays an optimization**. An Effect must still be correct if it runs more often than expected, and a render must be correct if everything is recomputed.\n\nCode that works only because a value happens to be cached will break after an innocent refactor or a compiler upgrade.\n\nThe compiler **does not change architecture decisions**:\n\n- State placed too high still re-renders what reads it.\n- A context value that changes on every keystroke still re-renders every consumer.\n- Long lists still need virtualization.\n- Slow updates still benefit from transitions.\n\nWhen something is slow with the compiler on, the **Profiler** is still the first step. Find which component rendered and why, check whether it was compiled, then decide whether the fix is structural.",
+                                    "explanation": "With the compiler on, **write plain code first**. New components normally need no useMemo, useCallback or memo, and adding them adds noise and dependency lists to maintain.\n\nFor **existing code**, leave manual memoization in place unless you test its removal. The compiler preserves what you wrote where it can, and removing a hook can change which values are cached and how often an Effect runs.\n\nDelete gradually, with a profile and tests, not in one sweeping commit.\n\nManual memoization **still has a place**:\n\n- A value's identity carries meaning you want to state explicitly, typically an Effect dependency that must not change needlessly.\n- Code the compiler skips, such as components wrapping an incompatible library, or files opted out.\n- Work shared across components, which per-component memoization never covers: use a module-level cache or a data library.\n\n**React.memo** with a custom comparison function remains a manual tool too, to be used sparingly: a comparison that ignores a function prop leaves the child calling a stale one.\n\nIn all cases, **caching stays an optimization**. An Effect must still be correct if it runs more often than expected, and a render must be correct if everything is recomputed.\n\nCode that works only because a value happens to be cached will break after an innocent refactor or a compiler upgrade.\n\nThe compiler **does not change architecture decisions**:\n\n- State placed too high still re-renders what reads it.\n- A context value that changes on every keystroke still re-renders every consumer.\n- Long lists still need virtualization.\n- Slow updates still benefit from transitions.\n\nWhen something is slow with the compiler on, the **Profiler** is still the first step. Find which component rendered and why, check whether it was compiled, then decide whether the fix is structural.\n\n**Prefer resource keys over cache identity**\n\nWhen memoization exists to keep an effect from restarting, review the resource key before relying on the cache. Often only a few primitive fields identify the resource. Build the options object in setup and list those primitive dependencies. Keep manual memoization when a measured cost or an identity-sensitive interface justifies it.",
                                     "declarations": [
                                         {
                                             "type": "Profiler",
@@ -4333,6 +4655,26 @@
                                             "code": "import { useEffect, useMemo } from \"react\";\n\nexport default function Feed({ topic = \"react\" }) {\n    // Kept: this identity decides when to reconnect\n    const options = useMemo(() => ({ topic, retries: 3 }), [topic]);\n\n    useEffect(() => {\n        console.log(`subscribe ${options.topic}`); // Output 1: subscribe react\n    }, [options]);\n\n    return <h2>{topic}</h2>;\n}",
                                             "runnable": true,
                                             "expectedOutput": "subscribe react"
+                                        },
+                                        {
+                                            "title": "Construct settings inside the effect",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\nexport function Feed({ topic, connect }: {\n    topic: string; connect: (options: { topic: string; retries: number }) => () => void;\n}) {\n    useEffect(() => connect({ topic, retries: 3 }), [topic, connect]);\n    return <h2>{topic}</h2>;\n}"
+                                        },
+                                        {
+                                            "title": "Hoist a true constant",
+                                            "language": "tsx",
+                                            "code": "const defaultOptions = Object.freeze({ retries: 3 });\nexport function readRetryLimit() {\n    return defaultOptions.retries;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Remove useMemo. In Feed use useEffect(() => { const options = { topic }; console.log(options.topic); }, [topic]). React synchronizes when topic changes. Other rerenders with the same topic leave the process alone."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Set RETRIES at module scope and build { topic, retries: RETRIES } inside setup. Depend on topic and on any reactive connection factory passed by the caller. Changing unrelated UI state does not require reconnecting."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4340,7 +4682,7 @@
                                         "Code that is only correct because a value happens to be cached."
                                     ],
                                     "exercise": {
-                                        "prompt": "Rewrite the example so that no memoization is needed at all.",
+                                        "prompt": "1. Rewrite the example so that no memoization is needed at all.\n\n2. A connection takes topic and a constant retry limit. Identify which value should be a dependency and where to construct the object.",
                                         "starterCode": "import { useEffect, useMemo } from \"react\";\n\nexport default function Feed({ topic = \"react\" }) {\n    const options = useMemo(() => ({ topic }), [topic]);\n    useEffect(() => console.log(options.topic), [options]);\n    return null;\n}",
                                         "hints": ["Create the object inside the Effect.", "Depend on topic."]
                                     },
