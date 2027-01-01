@@ -1,0 +1,740 @@
+{
+    "id": "26",
+    "level": "module",
+    "title": "TypeScript Declarations and Public API Design",
+    "parentId": null,
+    "introduction": "Design a small public TypeScript contract, build and inspect its declarations, and verify a locally packed package from real ESM and CommonJS consumers.",
+    "children": [
+        {
+            "id": "26.1",
+            "level": "lesson",
+            "title": "Describe the exported surface",
+            "parentId": "26",
+            "introduction": "Create portable declarations, connect augmentation to actual installation and choose consumer-facing types deliberately.",
+            "goal": "Create portable declarations, connect augmentation to actual installation and choose consumer-facing types deliberately.",
+            "children": [
+                {
+                    "id": "26.1.1",
+                    "level": "topic",
+                    "title": "Declaration emit, ambient types and API design",
+                    "parentId": "26.1",
+                    "introduction": "Create portable declarations, connect augmentation to actual installation and choose consumer-facing types deliberately.",
+                    "children": [
+                        {
+                            "id": "26.1.1.1",
+                            "level": "section",
+                            "title": "Declaration emit, ambient types and API design",
+                            "parentId": "26.1.1",
+                            "children": [
+                                {
+                                    "id": "26.1.1.1.1",
+                                    "level": "subsection",
+                                    "title": "Read declarations as release artifacts",
+                                    "parentId": "26.1.1.1",
+                                    "explanation": "A declaration is the compiler-facing description of a module or JavaScript environment. It tells a consumer the names, types and relationships that TypeScript should use when checking code. Its claims need to match the runtime API that consumers actually load. A declaration that describes an unavailable function can typecheck a consumer right up to the runtime failure. A runtime function with no suitable declaration can work in JavaScript while forcing a TypeScript caller to use an untyped boundary. Package authors must ship and verify both artifacts.\n\nDeclaration emit derives a description from TypeScript source. With declaration enabled, a build can write declarations alongside JavaScript. With emitDeclarationOnly, TypeScript writes the declarations while something else owns JavaScript output. The first example builds a library both ways and inspects the directory contents. Notice what the declaration exposes about a function's parameters and result, and what it leaves out about implementation. A private helper that has no bearing on a public exported type may disappear entirely, while a helper type referenced by a public declaration may still be required for consumers to understand the result.\n\nA published contract deserves deliberate types at export boundaries. Inference can be accurate yet expose details a maintainer did not intend to support. Suppose a storage adapter returns an object with both a documented status and an internal trace field. A public function that directly returns the inferred result gives consumers an opportunity to depend on the trace field. Annotate the public result with the intended interface and decide whether to project away internal runtime fields as well. TypeScript's structural assignment allows an object with extra fields to satisfy an interface, so an annotation alone changes what callers can see through the type and does not necessarily remove fields from the object.\n\nThe second example compares an annotated public return with an inferred one. Read the emitted declaration as if it were a proposal for the next release. Which field has become a contract? Could the implementation remove it in a later refactor? If a dependency's unexported type is inferred through your public return value, declaration emit may need a portable name for it. Introduce a public type at the boundary, use an accessible import from the dependency when that relationship is intentional, and confirm the installed consumer can resolve that type without your development configuration.\n\nDeclaration files follow the format model of their runtime counterpart. Explicit mjs and cjs assets correspond to d.mts and d.cts contracts. Common d.ts files inherit the interpretation of their package scope when the Node-aware resolver is active. The third example emits both explicit declaration formats. Check names and paths rather than copying one declaration blindly to both locations. Even if the shapes happen to look identical today, the declaration file's module kind still matters to the consumer resolver and to how it interprets imports.\n\nDeclaration maps can point editors from a declaration back to its originating TypeScript source. They improve navigation when the mapped sources are available within the consuming setup. They do not affect the runtime or supply missing types. If you publish maps, try the installed package in an editor or inspect the sources array to see whether the mapped files can actually be reached. A project reference inside a monorepo may make source navigation look excellent while the packed package omits the corresponding sources.\n\nTreat generated declarations as release artifacts. Write them to a clean directory. Inspect their imports, their public function signatures and the format-specific names. Compare against the last supported release if a change affects input shape, output inference, generic defaults or exported type names. Use consumer code to exercise structural relationships that raw text diffs cannot judge. An apparently small diff such as making an output property optional can force widespread new narrowing in callers.\n\nWhen separate build tools emit JavaScript and declarations, confirm both tools agree on entry names, module formats, and file layout. Configure the public package map against actual output directories and use a clean package build to avoid stale files. Attach the resolution and type checks to the package release command as independent checks. A checker-only verification in the author checkout tells you about local source, while the installed consumer reveals what you are about to distribute.\n\nDuring handoff, make the declaration output directory an explicit artifact of the build instead of assuming it mirrors source control. A published package can contain declaration files that never existed in the source tree. Conversely, an ambient shim present in the source may need a packaging step because declaration emit does not copy arbitrary input declaration files into the destination. Start the consumer without the author's source or ambient configuration and check that all declaration dependencies resolve from the installed layout. This catches a missing shim and also catches undeclared dependencies on development-only types.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Compare normal emit and declaration-only emit",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > api.ts <<'FILE_1'\nexport function trim(value: string): string { return value.trim(); }\nFILE_1\ntsc --strict --target ES2022 --module NodeNext --declaration --outDir joint api.ts\ntsc --strict --target ES2022 --module NodeNext --declaration --emitDeclarationOnly --outDir types api.ts\ntest -f joint/api.js && test -f joint/api.d.ts && test ! -f types/api.js\ncat types/api.d.ts",
+                                            "expectedOutput": "export declare function trim(value: string): string;",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Compare inferred and deliberate export signatures",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > api.ts <<'FILE_1'\ninterface Label { text: string }\nexport const inferred = () => ({ text: \"ready\", trace: 7 });\nexport const deliberate = (): Label => ({ text: \"ready\" });\nFILE_1\ntsc --strict --target ES2022 --module NodeNext --declaration --emitDeclarationOnly api.ts\ngrep -m1 \"trace: number\" api.d.ts | sed \"s/^ *//\"\ngrep \"deliberate:\" api.d.ts",
+                                            "expectedOutput": "trace: number;\nexport declare const deliberate: () => Label;",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Emit explicit declaration module formats",
+                                            "language": "bash",
+                                            "code": "cat > a.mts <<'FILE_0'\nexport const mode = \"esm\";\nFILE_0\ncat > b.cts <<'FILE_1'\nexport const mode = \"cjs\";\nFILE_1\ntsc --strict --target ES2022 --module NodeNext --declaration --emitDeclarationOnly a.mts b.cts\nls a.d.mts b.d.cts",
+                                            "expectedOutput": "a.d.mts\nb.d.cts",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Read a declaration-map source name",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > label.ts <<'FILE_1'\nexport const label: string = \"ready\";\nFILE_1\ntsc --strict --target ES2022 --module NodeNext --declaration --declarationMap --emitDeclarationOnly label.ts\nnode -e 'const m = JSON.parse(require(\"node:fs\").readFileSync(\"label.d.ts.map\", \"utf8\")); console.log(m.sources[0]);'",
+                                            "expectedOutput": "label.ts",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Solution 1 — Produce a declaration without JavaScript",
+                                            "language": "bash",
+                                            "code": "# The checker creates the consumer contract and does not write the runtime file.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > id.ts <<'FILE_1'\nexport function id(value: string): string { return value; }\nFILE_1\ntsc --strict --target ES2022 --module NodeNext --declaration --emitDeclarationOnly --outDir out id.ts\ntest ! -f out/id.js\ncat out/id.d.ts",
+                                            "expectedOutput": "export declare function id(value: string): string;",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify a purposeful return type",
+                                            "language": "bash",
+                                            "code": "# The exported function advertises its deliberate contract instead of inferring private fields.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > api.ts <<'FILE_1'\ninterface PublicResult { readonly label: string }\nexport function parse(value: string): PublicResult { const record = { label: value.trim(), trace: 7 }; return { label: record.label }; }\nFILE_1\ntsc --strict --target ES2022 --module NodeNext --declaration --emitDeclarationOnly api.ts\n! grep -q trace api.d.ts\ngrep \"function parse\" api.d.ts",
+                                            "expectedOutput": "export declare function parse(value: string): PublicResult;",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Declaration-only builds do not generate the JavaScript entry.",
+                                        "Publication can omit sources referenced by declaration maps."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Write declaration output while delegating JavaScript production to another tool.\n2. Expose only the deliberate PublicResult interface and check the emitted signature.\n\nReference solutions: Examples 5 and 6, in exercise order.",
+                                        "starterCode": "# Exercise 1: Produce a declaration without JavaScript\n# TODO: Implement and check the requested behavior.\n\n# Exercise 2: Verify a purposeful return type\n# TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Use declaration and emitDeclarationOnly.",
+                                            "2. Annotate the exported function with its public result."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Declaration Files — Modules",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/declaration-files/templates/module-d-ts.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Declaration Merging",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/declaration-merging.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Modules Reference",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/reference.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 3.9 — expect-error",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-9.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "npm CLI v11 — npm pack",
+                                            "url": "https://docs.npmjs.com/cli/v11/commands/npm-pack/",
+                                            "license": "Artistic-2.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Distribution artifacts",
+                                            "description": "Keep the role and presence of each emitted artifact visible.",
+                                            "columns": ["File", "Consumer", "Purpose"],
+                                            "rows": [
+                                                [".js / .mjs / .cjs", "Runtime", "Executable implementation"],
+                                                [".d.ts / .d.mts / .d.cts", "TypeScript", "Static module description"],
+                                                [".d.ts.map", "Compatible editor", "Source navigation when sources exist"]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "26.1.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Connect ambient declarations to actual runtime code",
+                                    "parentId": "26.1.1.1",
+                                    "explanation": "Ambient declarations describe an entity that already exists elsewhere at runtime. They are a bridge when an existing JavaScript dependency, platform capability or injected runtime value needs a type description. The declaration does not create the entity. Keep the runtime installation or initialization path visible alongside the corresponding declaration. A global provided by an embedding host should be described where that host is actually selected. Adding it to a shared application configuration may make code appear portable when some target processes never install the global.\n\nThe first fixture retrofits a local declaration for a small JavaScript package. A useful declaration starts from the real consumer-facing behavior. Inspect the implementation, run a few representative calls and decide which parameters and return values it truly supports. Use a small interface and narrow result types that reflect supported behavior. When a JavaScript function can receive invalid external data, a TypeScript declaration documents the supported parameter shape. It does not perform input validation. If callers bypass types, or the boundary receives untyped inputs, the implementation still needs whatever runtime checks its contract requires.\n\nIn a declaration file, a top-level script with a declare module block can describe an otherwise untyped package. A file with a top-level import or export becomes an external module in the common cases covered here. A declare module block inside such a file is instead a module augmentation. Moving an import across that boundary can change semantics unexpectedly. If you need to refer to a type inside an ambient module declaration, use a type import within the declared module or an import type expression as appropriate. Compile a tiny consumer after rearranging declarations, and use a resolution trace to confirm which file satisfied the request.\n\nAugmentation extends an existing declaration. For example, a plugin may add an optional field to an interface or patch a prototype with a new method. The type declaration makes callers aware of the additional member. The patch installation makes the actual value available. These are separate requirements, and either can be missing. The second example installs an augmentation and performs its real patch. The third demonstrates what happens when the static declaration is present but the associated runtime initialization does not run. Use a bootstrapping import or call that depends on the patch and test it in a fresh process.\n\nModule augmentation is limited to merging with existing named declarations. It cannot add unrelated top-level declarations to that module, and default exports are not augmentable by name in the same manner because there is no exported name available to target. Design extension points as named interfaces or exported registries where practical. A framework whose plugin interface is a named declaration can be extended without rewriting the whole module. If a default export is all you have, consider an adapter with an explicitly typed result instead of a risky ambient patch.\n\nBe conservative about global declarations. Global augmentation from a module uses a declare global block. That choice affects every file in the compiler program once the augmentation is included. Choose a sufficiently specific name, isolate it by environment, and establish who owns startup. Avoid adding broad ambient declarations solely to suppress a missing module error. Declaring a module without a useful shape can make calls effectively untyped and defer errors to runtime. A focused temporary declaration with clear ownership and a migration path is stronger evidence than a blanket wildcard.\n\nWhen an upstream release finally ships types, remove or reconcile local declarations. A local copy can mask new upstream affordances or merge unexpectedly. Compile with strict settings using dependency versions the package genuinely supports, and verify the runtime initialization separately. If module augmentation is the advertised plugin interface, give the public declaration and installation statement equal visibility in the documentation so callers do not import only a type and assume an effect happened.\n\nFor the exercises, keep each workspace isolated. The outcome to look for is whether declaration availability and runtime implementation can be varied independently. Use a named module with a narrow public surface, and confirm which TypeScript file actually participated in the program. A reproducible missing-patch failure demonstrates why successful checking is one gate in a broader compatibility test.\n\nThink about who loads the runtime patch. If an application's top-level test setup imports it before every test, a unit fixture can accidentally pass while the production entry point skips it. Run the standalone consumer with no implicit setup and import only the documented entry. A package can expose an explicit install function or a dedicated subpath for side-effecting setup. A dedicated entry makes it possible for callers that need the base interface to avoid the patch and for operators to reason about startup ordering.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Describe an untyped JavaScript module",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\nmkdir -p node_modules/untyped-label\ncat > node_modules/untyped-label/package.json <<'FILE_1'\n{\"name\":\"untyped-label\",\"type\":\"module\",\"exports\":\"./index.js\"}\nFILE_1\nmkdir -p node_modules/untyped-label\ncat > node_modules/untyped-label/index.js <<'FILE_2'\nexport const label = (x) => x.trim();\nFILE_2\ncat > shim.d.ts <<'FILE_3'\ndeclare module \"untyped-label\" { export function label(value: string): string; }\nFILE_3\ncat > main.ts <<'FILE_4'\nimport { label } from \"untyped-label\";\nconsole.log(label(\" ready \"));\nFILE_4\ntsc --strict --target ES2022 --module NodeNext --outDir dist main.ts shim.d.ts\nnode dist/main.js",
+                                            "expectedOutput": "ready",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Install a named module augmentation",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > core.ts <<'FILE_1'\nexport class Report { constructor(readonly name: string) {} }\nFILE_1\ncat > patch.ts <<'FILE_2'\nimport { Report } from \"./core.js\";\ndeclare module \"./core.js\" { interface Report { caption(): string } }\nReport.prototype.caption = function () { return this.name.toUpperCase(); };\nFILE_2\ncat > main.ts <<'FILE_3'\nimport { Report } from \"./core.js\";\nimport \"./patch.js\";\nconsole.log(new Report(\"audit\").caption());\nFILE_3\ntsc --strict --target ES2022 --module NodeNext --outDir dist core.ts patch.ts main.ts\nnode dist/main.js",
+                                            "expectedOutput": "AUDIT",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Observe an augmentation without installation",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > core.ts <<'FILE_1'\nexport class Report { constructor(readonly name: string) {} }\nFILE_1\ncat > patch.ts <<'FILE_2'\nimport { Report } from \"./core.js\";\ndeclare module \"./core.js\" { interface Report { caption(): string } }\nReport.prototype.caption = function () { return this.name.toUpperCase(); };\nFILE_2\ncat > main.ts <<'FILE_3'\nimport { Report } from \"./core.js\";\nconst report = new Report(\"audit\");\nconsole.log(typeof report.caption);\nFILE_3\ntsc --strict --target ES2022 --module NodeNext --outDir dist core.ts patch.ts main.ts\nnode dist/main.js",
+                                            "expectedOutput": "undefined",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Install an explicitly declared host global",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > main.ts <<'FILE_1'\nexport {};\ndeclare global { var hostLabel: string; }\nglobalThis.hostLabel = \"host\";\nconsole.log(globalThis.hostLabel);\nFILE_1\ntsc --strict --target ES2022 --module NodeNext main.ts\nnode main.js",
+                                            "expectedOutput": "host",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Solution 1 — Make the patch run before use",
+                                            "language": "bash",
+                                            "code": "# The side-effect import executes installation before the main module calls the method.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > core.ts <<'FILE_1'\nexport class Report { constructor(readonly name: string) {} }\nFILE_1\ncat > patch.ts <<'FILE_2'\nimport { Report } from \"./core.js\";\ndeclare module \"./core.js\" { interface Report { caption(): string } }\nReport.prototype.caption = function () { return this.name.toUpperCase(); };\nFILE_2\ncat > main.ts <<'FILE_3'\nimport \"./patch.js\";\nimport { Report } from \"./core.js\";\nconst report = new Report(\"ready\");\nconsole.log(report.caption());\nFILE_3\ntsc --strict --target ES2022 --module NodeNext --outDir dist core.ts patch.ts main.ts\nnode dist/main.js",
+                                            "expectedOutput": "READY",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Provide an independently declared global",
+                                            "language": "bash",
+                                            "code": "# The declaration describes the name, while the assignment makes it available in this host.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > main.ts <<'FILE_1'\nexport {};\ndeclare global { var appPort: number; }\nglobalThis.appPort = 3000;\nconsole.log(appPort);\nFILE_1\ntsc --strict --target ES2022 --module NodeNext main.ts\nnode main.js",
+                                            "expectedOutput": "3000",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Ambient declarations can claim runtime values that were never installed.",
+                                        "Top-level imports can change a declare module block into a module augmentation."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Make a patched caption available under the advertised runtime method.\n2. Create a bounded host global and verify the real value is installed.\n\nReference solutions: Examples 5 and 6, in exercise order.",
+                                        "starterCode": "# Exercise 1: Make the patch run before use\n# TODO: Implement and check the requested behavior.\n\n# Exercise 2: Provide an independently declared global\n# TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Add an intentional side-effect import from the executable entry.",
+                                            "2. Declare and assign it in the fixture startup."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Declaration Files — Modules",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/declaration-files/templates/module-d-ts.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Declaration Merging",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/declaration-merging.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Modules Reference",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/reference.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 3.9 — expect-error",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-9.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "npm CLI v11 — npm pack",
+                                            "url": "https://docs.npmjs.com/cli/v11/commands/npm-pack/",
+                                            "license": "Artistic-2.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Two obligations for a patched method",
+                                            "description": "Successful checking and runtime installation both matter.",
+                                            "definition": "flowchart TD\n A[\"Consumer calls caption\"] --> B[\"Checker sees named augmentation\"]\n A --> C[\"Node loads patch module\"]\n C --> D[\"Patch installs prototype method\"]\n B --> E[\"Checked call\"]\n D --> F[\"Working runtime call\"]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "26.1.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Own the public signature and runtime view",
+                                    "parentId": "26.1.1.1",
+                                    "explanation": "A public API is a set of choices that downstream code can rely on. It includes function behavior, request shapes, result shapes, named type exports and supported entry points. Exposed signatures are particularly influential because callers use them to decide how much narrowing is needed, which generic arguments are inferred, and which values can be assigned to callback or configuration fields. Prefer a contract that reflects actual use cases and can survive changes in internal representations.\n\nStart designing from a consumer call site. Write the main supported operation and at least one misuse that the checker should reject. Determine whether overloads express meaningful relationships between different inputs and outputs or whether a single union or generic is clearer. For example, a lookup that returns a record for one input mode and a list for another mode can benefit from a relationship in its signature. If the implementation sometimes returns no record, reflect that possibility rather than using a shorthand promise that callers will trust. The first example has a result with an explicit discriminant and checks what that choice means at the consumer.\n\nA package can export named result interfaces and keep internal fields or helper types private. Structural typing means that an implementation can satisfy such a contract using a different object shape that contains at least the promised fields. If you also intend to prevent observation of private data at runtime, return an object containing only those fields. The second example projects an internal record to such a public view. It shows the difference between hiding implementation details from type signatures and consciously controlling what properties leave the boundary.\n\nFunction input compatibility differs from output compatibility. Accepting additional inputs can be backward compatible for common direct calls. Narrowing an existing input usually breaks callers that could previously supply the wider set. Adding an output option such as a new discriminant can break code that exhaustively handles the old alternatives, even if many callers continue to work. Changing properties from present to optional can force defensive branching everywhere they are read. The third example models a type-level consumer that protects a variance relationship rather than merely checking a single runtime success.\n\nDesign generic defaults and overload order with intention. A default may become observable when consumers omit a type argument or when inference is unable to choose a useful type. An overload placed earlier may capture calls differently than intended, especially when its parameters are broad. Preserve several representative call patterns as type fixtures. Include a concrete success case and an ambiguous or empty input case. Explain whether a given test is protecting assignability against a wider contract or exact inference of a type for a supported call. Those are different acceptance checks.\n\nObject types and options bags should communicate ownership and presence. Use readonly properties or readonly collections where callers should not mutate what they receive. Accept readonly inputs when the implementation merely reads from them. Document explicitly whether an absent property differs from a present property whose value is undefined, especially when consumers use exact optional property types. Consider whether a breaking change in optionality could instead be exposed through a new, named convenience function with a separate result contract.\n\nA public barrel determines what people see first and what package consumers can conveniently import. Choose named exports deliberately instead of forwarding every internal symbol. Export type-only declarations explicitly. Link documented subpaths to stable entries. When publishing types for JavaScript, match the function, object or constructor shape of module.exports rather than copying a generic declaration template that assumes a different shape. Use installed fixtures for both types and values when the package supports more than one loader.\n\nDuring review, read the emitted package interface and record the intended compatibility envelope. Start with a concrete invocation from a known consumer. Compile it against both old and candidate declarations. If you want to widen a result union, discuss how exhaustive users discover and migrate to the new member. Preserve an owned type test for the old use that remains supported, or version the contract appropriately. This work is much easier when the API exposes small, purposeful structures instead of inferred types that describe every detail of an implementation.\n\nFor the exercises, allow the implementation to have richer internal data than a consumer receives. Verify the public projection at runtime and use a negative type assertion to catch accidental type widening. That combination checks the promises at both boundaries.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Return a discriminated public lookup result",
+                                            "language": "typescript",
+                                            "code": "type Result = { kind: \"ready\"; label: string } | { kind: \"missing\" };\nfunction find(key: string): Result { return key === \"audit\" ? { kind: \"ready\", label: \"Audit\" } : { kind: \"missing\" }; }\nconst result = find(\"audit\");\nconsole.log(result.kind === \"ready\" ? result.label : \"Missing\");",
+                                            "expectedOutput": "Audit",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Project private fields away at the boundary",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > api.ts <<'FILE_1'\ninterface PublicResult { readonly label: string }\nexport function parse(value: string): PublicResult { const record = { label: value.trim(), trace: 7 }; return { label: record.label }; }\nFILE_1\ncat > main.ts <<'FILE_2'\nimport { parse } from \"./api.js\";\nconsole.log(Object.keys(parse(\" ready \")).join(\",\"));\nFILE_2\ntsc --strict --target ES2022 --module NodeNext api.ts main.ts\nnode main.js",
+                                            "expectedOutput": "label",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Keep a wider callback assignable to a supported consumer",
+                                            "language": "typescript",
+                                            "code": "type Event = { kind: \"saved\" };\nconst handle: (event: { kind: string }) => string = event => event.kind.toUpperCase();\nconst use: (event: Event) => string = handle;\nconsole.log(use({ kind: \"saved\" }));",
+                                            "expectedOutput": "SAVED",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Accept a readonly view without mutating it",
+                                            "language": "typescript",
+                                            "code": "function head(values: readonly string[]): string | undefined { return values[0]; }\nconst values = [\"alpha\", \"beta\"] as const;\nconsole.log(head(values));",
+                                            "expectedOutput": "alpha",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Solution 1 — Check the public view and hide trace",
+                                            "language": "bash",
+                                            "code": "# Projection establishes both the runtime boundary and the deliberate public result shape.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > api.ts <<'FILE_1'\ninterface PublicResult { readonly label: string }\nexport function parse(value: string): PublicResult { const record = { label: value.trim(), trace: 7 }; return { label: record.label }; }\nFILE_1\ncat > main.ts <<'FILE_2'\nimport { parse } from \"./api.js\";\nconst result = parse(\" ready \");\n// @ts-expect-error trace is internal\nconst trace = result.trace;\nconsole.log(result.label, trace === undefined);\nFILE_2\ntsc --strict --target ES2022 --module NodeNext api.ts main.ts\nnode main.js",
+                                            "expectedOutput": "ready true",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Handle the complete lookup result",
+                                            "language": "typescript",
+                                            "code": "// The discriminant makes presence of the label explicit to every consumer.\ntype Result = { kind: \"ready\"; label: string } | { kind: \"missing\" };\nfunction render(result: Result): string { return result.kind === \"ready\" ? result.label : \"Missing\"; }\nconsole.log(render({ kind: \"missing\" }), render({ kind: \"ready\", label: \"Ready\" }));",
+                                            "expectedOutput": "Missing Ready",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "An annotation can hide fields from TypeScript while leaving them observable at runtime.",
+                                        "Adding a discriminant can break existing exhaustive consumers."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Expose only label from an internal record with a trace field. Check runtime keys and reject static trace access.\n2. Write a consumer for a public result that may be missing. Verify both branches produce stable output.\n\nReference solutions: Examples 5 and 6, in exercise order.",
+                                        "starterCode": "# Exercise 1: Check the public view and hide trace\n# TODO: Implement and check the requested behavior.\n\n// Exercise 2: Handle the complete lookup result\n// TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Return a fresh projected object and run a focused type assertion.",
+                                            "2. Use a discriminant and narrow before reading label."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Declaration Files — Modules",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/declaration-files/templates/module-d-ts.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Declaration Merging",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/declaration-merging.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Modules Reference",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/reference.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 3.9 — expect-error",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-9.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "npm CLI v11 — npm pack",
+                                            "url": "https://docs.npmjs.com/cli/v11/commands/npm-pack/",
+                                            "license": "Artistic-2.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Public design effects",
+                                            "description": "Check each effect against the intended consumer contract.",
+                                            "columns": ["Change", "Consumer concern"],
+                                            "rows": [
+                                                ["Narrow input", "Existing callers may be rejected"],
+                                                ["Widen output union", "Callers may need to handle another variant"],
+                                                ["Project to a view", "Internal fields disappear from runtime and public type"],
+                                                ["Export inferred shape", "Internal structure can become depended upon"]
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "26.2",
+            "level": "lesson",
+            "title": "Verify the installed contract",
+            "parentId": "26",
+            "introduction": "Install the local tarball, check positive and negative type contracts and execute each supported format.",
+            "goal": "Install the local tarball, check positive and negative type contracts and execute each supported format.",
+            "children": [
+                {
+                    "id": "26.2.1",
+                    "level": "topic",
+                    "title": "Packed consumers, type fixtures and release verification",
+                    "parentId": "26.2",
+                    "introduction": "Install the local tarball, check positive and negative type contracts and execute each supported format.",
+                    "children": [
+                        {
+                            "id": "26.2.1.1",
+                            "level": "section",
+                            "title": "Packed consumers, type fixtures and release verification",
+                            "parentId": "26.2.1",
+                            "children": [
+                                {
+                                    "id": "26.2.1.1.1",
+                                    "level": "subsection",
+                                    "title": "Test the tarball as an installed consumer",
+                                    "parentId": "26.2.1.1",
+                                    "explanation": "Compatibility for a package is observable only from a specific consumer setup. Specify which runtime versions, module formats and TypeScript resolution modes are supported. A library that advertises Node ESM and CommonJS should check both the declaration selected by each compiler consumer and the implementation selected by each loader. Build output inside a workspace can succeed if local source, symlinks or a hoisted dev dependency accidentally fill in a missing artifact. A local pack followed by a clean install reveals that failure without publishing anything to a registry.\n\nRun the examples in an empty directory with Node 24, npm 11 and TypeScript 6 on the path. The first fixture builds and packs an ESM package. It creates a fresh consuming directory, installs the tarball with scripts disabled, checks the consumer using NodeNext and runs emitted JavaScript. There is no workspace alias. The consumer resolves the package from its own installation. Examine the selected export entry, the JavaScript path in the tarball and the declaration companion. Their names and module format need to agree.\n\nA package's files list can include only known output directories. This limits accidental exposure of source or unrelated development inputs and makes audits clearer. It does not correct wrong export targets. To detect a mismatch early, inspect the pack list using npm pack in dry-run or JSON mode. Then perform the real local installation that exercises the artifact. In the second example, a manifest advertises a target absent from the tarball. The runtime error helps distinguish a valid export key with a missing file from a subpath that the package never exported.\n\nThe third fixture adds a second consumer format. The package declares separate targets under import and require. Each branch puts its types condition ahead of the runtime default, with declaration files matching the branch's module kind. One installation is checked using ESM source, and another entry uses CommonJS syntax compatible with its cts source. A literal return value distinguishes the implementation selected by the runtime. The type assertion also distinguishes the declaration selected by the checker. If either side silently takes the wrong branch, at least one assertion will fail.\n\nMinimize avoidable ambiguity in format support. An ESM-only package can expose a clear import contract and document its intended launch options. Supporting CommonJS is a separate compatibility commitment. Recent Node versions support require of some synchronous ESM graphs, but that behavior should not be substituted for a documented explicit branch unless it is the actual contract and you validate its supported versions and top-level await constraints. When both formats are required, select the implementation structure with awareness of possible duplicated state.\n\nToolchains sometimes continue resolving the author's sources even after emission. To avoid that escape route, use a clean consumer outside the workspace package hierarchy. Check paths and inherited compiler configuration. Install only the local package artifact and its declared consumer dependencies. For a reproducible fixture with no external dependencies, there is no need to reach a registry. Treat a package with real dependencies differently by using the lockfile or supported dependency ranges and recording the versions selected.\n\nA useful compatibility matrix has one row per consumer setup. Record consumer file extension and compiler options, the runtime import style, the expected declaration and runtime entry, and the observed behavior. Include a negative case for a subpath you intentionally keep private. The matrix highlights missing checks when someone adds a browser, server, or bundler condition. A smoke fixture establishes behavior for the named setup rather than guaranteeing compatibility with all possible versions.\n\nWhen triaging an installed-package failure, inspect the artifact before changing source. Check for both public targets in the installed directory. Compare the compiler trace with the package map. Run Node directly from the consumer and note what it actually selected. Should a fix require moving files, repeat packing and reinstall in a fresh directory. An old package installation can mask fixes just as stale emitted files can. The reference solutions check the selected public shape under the formats they claim and prove that an omitted target cannot be recovered by compiler configuration.\n\nCheck files whose extensions make their role easy to miss. A d.cts is a CommonJS declaration even when the package declares itself to be ESM by default. In contrast, using d.ts for the declaration of a cjs file inside that same scope can give the checker the wrong interpretation. A consistent suffix convention helps reviewers associate each target with its companion. Write the expected files into the compatibility matrix before testing and compare that list to the actual tarball.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Install and verify an ESM tarball",
+                                            "language": "bash",
+                                            "code": "mkdir -p producer\ncat > producer/package.json <<'FILE_0'\n{\"name\":\"label-kit\",\"version\":\"1.0.0\",\"type\":\"module\",\"files\":[\"dist\"],\"exports\":{\".\":{\"import\":{\"types\":\"./dist/entry.d.mts\",\"default\":\"./dist/entry.mjs\"},\"require\":{\"types\":\"./dist/entry.d.cts\",\"default\":\"./dist/entry.cjs\"}}}}\nFILE_0\nmkdir -p producer/dist\ncat > producer/dist/entry.mjs <<'FILE_1'\nexport function label(x) { return \"esm:\" + x.trim(); }\nFILE_1\nmkdir -p producer/dist\ncat > producer/dist/entry.cjs <<'FILE_2'\nexports.label = (x) => \"cjs:\" + x.trim();\nFILE_2\nmkdir -p producer/dist\ncat > producer/dist/entry.d.mts <<'FILE_3'\nexport declare function label(x: string): `esm:${string}`;\nFILE_3\nmkdir -p producer/dist\ncat > producer/dist/entry.d.cts <<'FILE_4'\nexport declare function label(x: string): `cjs:${string}`;\nFILE_4\nmkdir -p consumer\ncat > consumer/package.json <<'FILE_5'\n{\"private\":true}\nFILE_5\nmkdir -p consumer\ncat > consumer/use.mts <<'FILE_6'\nimport { label } from \"label-kit\";\nconst value: `esm:${string}` = label(\" ready \");\nif (value !== \"esm:ready\") throw new Error(value);\nconsole.log(value);\nFILE_6\nmkdir -p consumer\ncat > consumer/use.cts <<'FILE_7'\nimport pkg = require(\"label-kit\");\nconst value: `cjs:${string}` = pkg.label(\" ready \");\nif (value !== \"cjs:ready\") throw new Error(value);\nconsole.log(value);\nFILE_7\nnpm pack ./producer --pack-destination . --ignore-scripts --silent >/dev/null\ncd consumer\nnpm install --offline --no-audit --no-fund --ignore-scripts --silent ../label-kit-1.0.0.tgz\ntsc --strict --target ES2022 --module NodeNext use.mts\nnode use.mjs",
+                                            "expectedOutput": "esm:ready",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Detect a runtime entry omitted from the tarball",
+                                            "language": "bash",
+                                            "code": "mkdir -p producer\ncat > producer/package.json <<'FILE_0'\n{\"name\":\"label-kit\",\"version\":\"1.0.0\",\"type\":\"module\",\"files\":[\"dist\"],\"exports\":\"./missing.mjs\"}\nFILE_0\nmkdir -p producer/dist\ncat > producer/dist/entry.mjs <<'FILE_1'\nexport function label(x) { return \"esm:\" + x.trim(); }\nFILE_1\nmkdir -p producer/dist\ncat > producer/dist/entry.cjs <<'FILE_2'\nexports.label = (x) => \"cjs:\" + x.trim();\nFILE_2\nmkdir -p producer/dist\ncat > producer/dist/entry.d.mts <<'FILE_3'\nexport declare function label(x: string): `esm:${string}`;\nFILE_3\nmkdir -p producer/dist\ncat > producer/dist/entry.d.cts <<'FILE_4'\nexport declare function label(x: string): `cjs:${string}`;\nFILE_4\nmkdir -p consumer\ncat > consumer/package.json <<'FILE_5'\n{\"private\":true}\nFILE_5\nmkdir -p consumer\ncat > consumer/use.mts <<'FILE_6'\nimport { label } from \"label-kit\";\nconst value: `esm:${string}` = label(\" ready \");\nif (value !== \"esm:ready\") throw new Error(value);\nconsole.log(value);\nFILE_6\nmkdir -p consumer\ncat > consumer/use.cts <<'FILE_7'\nimport pkg = require(\"label-kit\");\nconst value: `cjs:${string}` = pkg.label(\" ready \");\nif (value !== \"cjs:ready\") throw new Error(value);\nconsole.log(value);\nFILE_7\nnpm pack ./producer --pack-destination . --ignore-scripts --silent >/dev/null\ncd consumer\nnpm install --offline --no-audit --no-fund --ignore-scripts --silent ../label-kit-1.0.0.tgz\nnode --input-type=module -e 'try { await import(\"label-kit\"); process.exitCode = 1; } catch (e) { if (e.code !== \"ERR_MODULE_NOT_FOUND\") throw e; console.log(e.code); }'",
+                                            "expectedOutput": "ERR_MODULE_NOT_FOUND",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Exercise both conditional format branches",
+                                            "language": "bash",
+                                            "code": "mkdir -p producer\ncat > producer/package.json <<'FILE_0'\n{\"name\":\"label-kit\",\"version\":\"1.0.0\",\"type\":\"module\",\"files\":[\"dist\"],\"exports\":{\".\":{\"import\":{\"types\":\"./dist/entry.d.mts\",\"default\":\"./dist/entry.mjs\"},\"require\":{\"types\":\"./dist/entry.d.cts\",\"default\":\"./dist/entry.cjs\"}}}}\nFILE_0\nmkdir -p producer/dist\ncat > producer/dist/entry.mjs <<'FILE_1'\nexport function label(x) { return \"esm:\" + x.trim(); }\nFILE_1\nmkdir -p producer/dist\ncat > producer/dist/entry.cjs <<'FILE_2'\nexports.label = (x) => \"cjs:\" + x.trim();\nFILE_2\nmkdir -p producer/dist\ncat > producer/dist/entry.d.mts <<'FILE_3'\nexport declare function label(x: string): `esm:${string}`;\nFILE_3\nmkdir -p producer/dist\ncat > producer/dist/entry.d.cts <<'FILE_4'\nexport declare function label(x: string): `cjs:${string}`;\nFILE_4\nmkdir -p consumer\ncat > consumer/package.json <<'FILE_5'\n{\"private\":true}\nFILE_5\nmkdir -p consumer\ncat > consumer/use.mts <<'FILE_6'\nimport { label } from \"label-kit\";\nconst value: `esm:${string}` = label(\" ready \");\nif (value !== \"esm:ready\") throw new Error(value);\nconsole.log(value);\nFILE_6\nmkdir -p consumer\ncat > consumer/use.cts <<'FILE_7'\nimport pkg = require(\"label-kit\");\nconst value: `cjs:${string}` = pkg.label(\" ready \");\nif (value !== \"cjs:ready\") throw new Error(value);\nconsole.log(value);\nFILE_7\nnpm pack ./producer --pack-destination . --ignore-scripts --silent >/dev/null\ncd consumer\nnpm install --offline --no-audit --no-fund --ignore-scripts --silent ../label-kit-1.0.0.tgz\ntsc --strict --target ES2022 --module NodeNext use.mts use.cts\nnode use.mjs\nnode use.cjs",
+                                            "expectedOutput": "esm:ready\ncjs:ready",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Inspect packaged paths before publishing",
+                                            "language": "bash",
+                                            "code": "mkdir -p producer\ncat > producer/package.json <<'FILE_0'\n{\"name\":\"label-kit\",\"version\":\"1.0.0\",\"type\":\"module\",\"files\":[\"dist\"],\"exports\":{\".\":{\"import\":{\"types\":\"./dist/entry.d.mts\",\"default\":\"./dist/entry.mjs\"},\"require\":{\"types\":\"./dist/entry.d.cts\",\"default\":\"./dist/entry.cjs\"}}}}\nFILE_0\nmkdir -p producer/dist\ncat > producer/dist/entry.mjs <<'FILE_1'\nexport function label(x) { return \"esm:\" + x.trim(); }\nFILE_1\nmkdir -p producer/dist\ncat > producer/dist/entry.cjs <<'FILE_2'\nexports.label = (x) => \"cjs:\" + x.trim();\nFILE_2\nmkdir -p producer/dist\ncat > producer/dist/entry.d.mts <<'FILE_3'\nexport declare function label(x: string): `esm:${string}`;\nFILE_3\nmkdir -p producer/dist\ncat > producer/dist/entry.d.cts <<'FILE_4'\nexport declare function label(x: string): `cjs:${string}`;\nFILE_4\nmkdir -p consumer\ncat > consumer/package.json <<'FILE_5'\n{\"private\":true}\nFILE_5\nmkdir -p consumer\ncat > consumer/use.mts <<'FILE_6'\nimport { label } from \"label-kit\";\nconst value: `esm:${string}` = label(\" ready \");\nif (value !== \"esm:ready\") throw new Error(value);\nconsole.log(value);\nFILE_6\nmkdir -p consumer\ncat > consumer/use.cts <<'FILE_7'\nimport pkg = require(\"label-kit\");\nconst value: `cjs:${string}` = pkg.label(\" ready \");\nif (value !== \"cjs:ready\") throw new Error(value);\nconsole.log(value);\nFILE_7\nnpm pack ./producer --dry-run --json --ignore-scripts > pack.json\nnode -e 'const manifest = require(\"./pack.json\")[0]; for (const item of manifest.files) console.log(item.path);'",
+                                            "expectedOutput": "dist/entry.cjs\ndist/entry.d.cts\ndist/entry.d.mts\ndist/entry.mjs\npackage.json",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Build both declaration and runtime artifacts before packing",
+                                            "language": "bash",
+                                            "code": "mkdir -p producer\ncat > producer/package.json <<'FILE_0'\n{\"name\":\"label-kit\",\"version\":\"1.0.0\",\"type\":\"module\",\"files\":[\"dist\"],\"exports\":{\".\":{\"import\":{\"types\":\"./dist/entry.d.mts\",\"default\":\"./dist/entry.mjs\"},\"require\":{\"types\":\"./dist/entry.d.cts\",\"default\":\"./dist/entry.cjs\"}}}}\nFILE_0\nmkdir -p producer\ncat > producer/entry.mts <<'FILE_1'\nexport function label(value: string): `esm:${string}` { return `esm:${value.trim()}`; }\nFILE_1\nmkdir -p producer\ncat > producer/entry.cts <<'FILE_2'\nfunction label(value: string): `cjs:${string}` { return `cjs:${value.trim()}`; }\nexport = { label };\nFILE_2\nmkdir -p consumer\ncat > consumer/package.json <<'FILE_3'\n{\"private\":true}\nFILE_3\nmkdir -p consumer\ncat > consumer/use.mts <<'FILE_4'\nimport { label } from \"label-kit\";\nconst value: `esm:${string}` = label(\" ready \");\nif (value !== \"esm:ready\") throw new Error(value);\nconsole.log(value);\nFILE_4\nmkdir -p consumer\ncat > consumer/use.cts <<'FILE_5'\nimport pkg = require(\"label-kit\");\nconst value: `cjs:${string}` = pkg.label(\" ready \");\nif (value !== \"cjs:ready\") throw new Error(value);\nconsole.log(value);\nFILE_5\ntsc --strict --target ES2022 --module NodeNext --declaration --outDir producer/dist producer/entry.mts producer/entry.cts\nnpm pack ./producer --pack-destination . --ignore-scripts --silent >/dev/null\ncd consumer\nnpm install --offline --no-audit --no-fund --ignore-scripts --silent ../label-kit-1.0.0.tgz\ntsc --strict --target ES2022 --module NodeNext use.mts use.cts\nnode use.mjs\nnode use.cjs",
+                                            "expectedOutput": "esm:ready\ncjs:ready",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 1 — Verify ESM from packed artifacts",
+                                            "language": "bash",
+                                            "code": "# The fixture resolves the installed declaration and executes the matching runtime branch.\nmkdir -p producer\ncat > producer/package.json <<'FILE_0'\n{\"name\":\"label-kit\",\"version\":\"1.0.0\",\"type\":\"module\",\"files\":[\"dist\"],\"exports\":{\".\":{\"import\":{\"types\":\"./dist/entry.d.mts\",\"default\":\"./dist/entry.mjs\"},\"require\":{\"types\":\"./dist/entry.d.cts\",\"default\":\"./dist/entry.cjs\"}}}}\nFILE_0\nmkdir -p producer/dist\ncat > producer/dist/entry.mjs <<'FILE_1'\nexport function label(x) { return \"esm:\" + x.trim(); }\nFILE_1\nmkdir -p producer/dist\ncat > producer/dist/entry.cjs <<'FILE_2'\nexports.label = (x) => \"cjs:\" + x.trim();\nFILE_2\nmkdir -p producer/dist\ncat > producer/dist/entry.d.mts <<'FILE_3'\nexport declare function label(x: string): `esm:${string}`;\nFILE_3\nmkdir -p producer/dist\ncat > producer/dist/entry.d.cts <<'FILE_4'\nexport declare function label(x: string): `cjs:${string}`;\nFILE_4\nmkdir -p consumer\ncat > consumer/package.json <<'FILE_5'\n{\"private\":true}\nFILE_5\nmkdir -p consumer\ncat > consumer/use.mts <<'FILE_6'\nimport { label } from \"label-kit\";\nconst value: `esm:${string}` = label(\" ready \");\nif (value !== \"esm:ready\") throw new Error(value);\nconsole.log(value);\nFILE_6\nmkdir -p consumer\ncat > consumer/use.cts <<'FILE_7'\nimport pkg = require(\"label-kit\");\nconst value: `cjs:${string}` = pkg.label(\" ready \");\nif (value !== \"cjs:ready\") throw new Error(value);\nconsole.log(value);\nFILE_7\nnpm pack ./producer --pack-destination . --ignore-scripts --silent >/dev/null\ncd consumer\nnpm install --offline --no-audit --no-fund --ignore-scripts --silent ../label-kit-1.0.0.tgz\ntsc --strict --target ES2022 --module NodeNext use.mts\nnode use.mjs",
+                                            "expectedOutput": "esm:ready",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify CommonJS as a second consumer",
+                                            "language": "bash",
+                                            "code": "# An expected literal return distinguishes both the declaration and the implementation selection.\nmkdir -p producer\ncat > producer/package.json <<'FILE_0'\n{\"name\":\"label-kit\",\"version\":\"1.0.0\",\"type\":\"module\",\"files\":[\"dist\"],\"exports\":{\".\":{\"import\":{\"types\":\"./dist/entry.d.mts\",\"default\":\"./dist/entry.mjs\"},\"require\":{\"types\":\"./dist/entry.d.cts\",\"default\":\"./dist/entry.cjs\"}}}}\nFILE_0\nmkdir -p producer/dist\ncat > producer/dist/entry.mjs <<'FILE_1'\nexport function label(x) { return \"esm:\" + x.trim(); }\nFILE_1\nmkdir -p producer/dist\ncat > producer/dist/entry.cjs <<'FILE_2'\nexports.label = (x) => \"cjs:\" + x.trim();\nFILE_2\nmkdir -p producer/dist\ncat > producer/dist/entry.d.mts <<'FILE_3'\nexport declare function label(x: string): `esm:${string}`;\nFILE_3\nmkdir -p producer/dist\ncat > producer/dist/entry.d.cts <<'FILE_4'\nexport declare function label(x: string): `cjs:${string}`;\nFILE_4\nmkdir -p consumer\ncat > consumer/package.json <<'FILE_5'\n{\"private\":true}\nFILE_5\nmkdir -p consumer\ncat > consumer/use.mts <<'FILE_6'\nimport { label } from \"label-kit\";\nconst value: `esm:${string}` = label(\" ready \");\nif (value !== \"esm:ready\") throw new Error(value);\nconsole.log(value);\nFILE_6\nmkdir -p consumer\ncat > consumer/use.cts <<'FILE_7'\nimport pkg = require(\"label-kit\");\nconst value: `cjs:${string}` = pkg.label(\" ready \");\nif (value !== \"cjs:ready\") throw new Error(value);\nconsole.log(value);\nFILE_7\nnpm pack ./producer --pack-destination . --ignore-scripts --silent >/dev/null\ncd consumer\nnpm install --offline --no-audit --no-fund --ignore-scripts --silent ../label-kit-1.0.0.tgz\ntsc --strict --target ES2022 --module NodeNext use.cts\nnode use.cjs",
+                                            "expectedOutput": "cjs:ready",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "An export map can point to an omitted file even if it checks locally.",
+                                        "A workspace link may allow consumer fixtures to see source absent from the tarball."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Install a locally packed package in a clean consumer and verify it selects the ESM branch.\n2. Add a CommonJS consumer whose literal assertion distinguishes it from ESM.\n\nReference solutions: Examples 6 and 7, in exercise order.",
+                                        "starterCode": "# Exercise 1: Verify ESM from packed artifacts\n# TODO: Implement and check the requested behavior.\n\n# Exercise 2: Verify CommonJS as a second consumer\n# TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Compile an mts fixture and run its corresponding mjs.",
+                                            "2. Use cts source and import assignment."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Declaration Files — Modules",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/declaration-files/templates/module-d-ts.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Declaration Merging",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/declaration-merging.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Modules Reference",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/reference.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 3.9 — expect-error",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-9.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "npm CLI v11 — npm pack",
+                                            "url": "https://docs.npmjs.com/cli/v11/commands/npm-pack/",
+                                            "license": "Artistic-2.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Local pack rehearsal",
+                                            "description": "Verify the actual packed artifacts from each supported consumer.",
+                                            "definition": "flowchart TD\n A[\"Build JS and declarations\"] --> B[\"Pack local tarball\"]\n B --> C[\"Install in clean consumer\"]\n C --> D[\"Compile ESM and CJS fixtures\"]\n C --> E[\"Run Node entry points\"]\n D --> F[\"Record package evidence\"]\n E --> F"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "26.2.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Test accepted and rejected type contracts",
+                                    "parentId": "26.2.1.1",
+                                    "explanation": "A type test is a small consumer program whose compilation result expresses an API expectation. Positive tests demonstrate that supported code still checks or that a known inference result is available. Negative tests demonstrate that unsupported code is rejected. Runtime tests verify returned values and behavior. In a package, all three can depend on the installed declaration and runtime artifacts. A direct source test can protect an implementation detail while missing a regression introduced by declaration emission or package resolution.\n\nThe first example tests a positive assignment of an inferred value to a narrower expected type. That protects the facts a consumer relies on. A one-way assignment may allow a more specific inferred type than intended, depending on which direction you chose. When an API promises an exact literal union or an exact discriminated result, test both directions or use a carefully understood equality helper. Read the resulting type fixtures as consumer examples. Excessively clever type equality logic can itself become hard to maintain, especially when compiler behavior differs across versions for intersections, aliases or overloaded functions.\n\nA negative fixture can use an expect-error directive above the statement expected to fail. TypeScript reports an unused directive when that line no longer produces a diagnostic. Place only the relevant expression on the next line. A missing name or accidental unrelated mistake on the line can satisfy the directive while the expected incompatibility disappeared. For especially important package guarantees, isolate a fixture with one failure and assert the diagnostic code using compiler output or diagnostics APIs. The second example isolates a rejected input and also demonstrates an adjacent valid input.\n\nThe third example demonstrates a type regression that runtime tests can miss. Literal identity preserved through a generic result may be widened by an annotation, even though the JavaScript return value stays the same. A consumer relying on that literal for discrimination can lose precision. A runtime test that compares the produced string still passes. Protect inference intentionally when it matters to the documented use case, and avoid enforcing exact inferred shapes on internals that should remain free to change.\n\nKeep a test project for type fixtures. Include it explicitly and enable the compiler settings that represent the consumers you support. Use noEmit for purely static fixtures. Do not accidentally run negative type fixtures as application JavaScript. A fast transpiler or a test runner that strips types can emit or execute code that the semantic TypeScript checker would reject. Run a separate command for type fixtures as part of release verification. Add a packed consumer case whenever a public entry or declaration path is at risk.\n\nA small public test suite can document expected generic behavior. Cover empty inputs, union inputs and explicit type arguments when those affect the result. For callbacks, verify both consumer assignability and error cases where a narrow callback cannot safely receive every possible event. For typed discriminators, test a known positive call and an exhaustive consumer. A newly added result case may be an intentional change, in which case update the compatibility contract explicitly rather than deleting the fixture silently.\n\nStatic checks and runtime behavior are evidence with different granularity. A type fixture can detect a widening return before any application code executes. A behavior fixture can reveal unexpected string formatting, object mutation or missing values even with excellent declarations. A packed consumer check can detect missing artifacts that neither direct source check sees. Use the failures to route investigation to the responsible boundary. A consumer compile failure after changing packaging means inspect the selected declaration before concluding the API signature itself changed.\n\nExercise both types and values in the reference patterns. The first solution protects a literal inference promise with a positive and a negative assignment. The second isolates a bad input in a separate no-emit invocation and checks its diagnostic. For a public contract review, explain in normal language exactly what each assertion guarantees. That explanation helps keep a fixture focused as the compiler, package structure or API evolves.\n\nKeep negative tests beside a corresponding supported call so a reader can infer the rule from the difference. For a formatter, guarded input fields may be mandatory while optional formatting controls can be omitted. Test each obligation independently by holding the other inputs steady. When a test introduces several invalid fields at once, the continued rejection of one can hide a regression in another. Stable mistake categories are often a better testing target than exact wording, which can vary between compiler releases and compiler output settings.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Assert that a generic call preserves its literal",
+                                            "language": "typescript",
+                                            "code": "function tag<const T extends string>(value: T): T { return value; }\nconst exact: \"audit\" = tag(\"audit\");\nconsole.log(exact);",
+                                            "expectedOutput": "audit",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Pair an intentional error with a supported call",
+                                            "language": "typescript",
+                                            "code": "function label(value: string): string { return value.trim(); }\nif (false) {\n    // @ts-expect-error label accepts strings only\n    label(42);\n}\nconsole.log(label(\" ready \"));",
+                                            "expectedOutput": "ready",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Show unchanged runtime values after inferred type widening",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > api.ts <<'FILE_1'\nexport function tag(value: string): string { return value; }\nFILE_1\ncat > main.ts <<'FILE_2'\nimport { tag } from \"./api.js\";\n// @ts-expect-error a widened string is not a promised literal\nconst value: \"audit\" = tag(\"audit\");\nconsole.log(value);\nFILE_2\ntsc --strict --target ES2022 --module NodeNext api.ts main.ts\nnode main.js",
+                                            "expectedOutput": "audit",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Use noEmit for a standalone type test",
+                                            "language": "bash",
+                                            "code": "cat > api.ts <<'FILE_0'\nexport function tag<T extends string>(value: T): T { return value; }\nFILE_0\ncat > api.type-test.ts <<'FILE_1'\nimport { tag } from \"./api.js\";\nconst exact: \"ready\" = tag(\"ready\");\nvoid exact;\nFILE_1\ntsc --strict --target ES2022 --module NodeNext --noEmit api.ts api.type-test.ts\ntest ! -f api.type-test.js\necho \"contract checked without emit\"",
+                                            "expectedOutput": "contract checked without emit",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Solution 1 — Check precise inference in both directions",
+                                            "language": "typescript",
+                                            "code": "// A wider return would fail the positive assignment, and the negative test protects the incompatible assignment.\nfunction name<const T extends string>(value: T): T { return value; }\nconst ready: \"ready\" = name(\"ready\");\n// @ts-expect-error ready and failed are different literals\nconst failed: \"failed\" = ready;\nconsole.log(ready);",
+                                            "expectedOutput": "ready",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 2 — Assert the diagnostic category",
+                                            "language": "bash",
+                                            "code": "# The isolated misuse provides a specific compiler signal instead of accepting any failed invocation.\ncat > fixture.ts <<'FILE_0'\nfunction label(x: string): string { return x.trim(); }\nlabel(42);\nFILE_0\nif tsc --strict --target ES2022 --module NodeNext --noEmit fixture.ts > diagnostics; then exit 1; fi\ngrep -q TS2345 diagnostics\necho \"TS2345\"",
+                                            "expectedOutput": "TS2345",
+                                            "linkAfter": 9
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "An unrelated diagnostic on the next line can satisfy an expect-error directive.",
+                                        "A successful runtime call does not prove that literal inference was preserved."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Protect a literal output promise and explicitly reject assigning it to an unrelated literal.\n2. Check that passing a number produces the argument-type diagnostic in a no-emit fixture.\n\nReference solutions: Examples 5 and 6, in exercise order.",
+                                        "starterCode": "// Exercise 1: Check precise inference in both directions\n// TODO: Implement and check the requested behavior.\n\n# Exercise 2: Assert the diagnostic category\n# TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Use a positive assignment and a focused expect-error.",
+                                            "2. Keep only one misuse and assert TS2345."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Declaration Files — Modules",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/declaration-files/templates/module-d-ts.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Declaration Merging",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/declaration-merging.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Modules Reference",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/reference.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 3.9 — expect-error",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-9.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "npm CLI v11 — npm pack",
+                                            "url": "https://docs.npmjs.com/cli/v11/commands/npm-pack/",
+                                            "license": "Artistic-2.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Type fixture choices",
+                                            "description": "Choose an assertion that matches the claim you intend to protect.",
+                                            "columns": ["Fixture", "Guarantee", "Common mistake"],
+                                            "rows": [
+                                                [
+                                                    "Positive assignment",
+                                                    "Consumer can rely on an assignable value",
+                                                    "Testing the wrong direction"
+                                                ],
+                                                ["Expect-error", "Next line is rejected", "Multiple possible failure causes"],
+                                                [
+                                                    "Diagnostic check",
+                                                    "Fixture produces the chosen diagnostic category",
+                                                    "Relying on exact localized wording"
+                                                ],
+                                                [
+                                                    "Runtime assertion",
+                                                    "Actual behavior is observed",
+                                                    "Assuming it constrains inference"
+                                                ]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "26.2.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Lab — rehearse format and declaration compatibility",
+                                    "parentId": "26.2.1.1",
+                                    "explanation": "A release rehearsal should be small enough that a maintainer can run it on any change to a package boundary. This lab picks a formatter whose supported entry produces a normalized label. It packages the implementation locally and then uses clean ESM and CommonJS consumers to check the format-specific contracts. For both consumers, run a positive type assertion and verify the actual value in Node. Use a fresh install directory per rehearsal to ensure that the tests describe the artifact being produced by the current run.\n\nStart by declaring the supported surface in terms a downstream engineer understands. Name the package root, state the function signature and document the two loaders that can use it. Put the runtime entries and declarations in the public file list. A public file list is the intersection between what the packaging tool includes and what the export map promises. Inspect likely failure scenarios such as an absent declaration, a misspelled path, or both conditions pointing to the same runtime entry. Decide which fixture will expose each failure before introducing any mutation.\n\nUse the first example to check a no-emit consumer against an installed tarball and record the runtime output in the second step. The second example verifies that a types branch missing its target fails as expected when the package has no inferred declaration for that file. With strict checking, a JavaScript implementation can be reachable while its type information is missing. The observed diagnostic is evidence about the selected declaration boundary. Avoid treating a permissive local consumer with implicit any as proof that the package is properly typed.\n\nUse the third example to detect a declaration/runtime disagreement. Both artifacts can exist and load, yet the declaration may promise an output different from what the runtime implements. Test this with an output or branch marker of known value. A paired check compiles an assignment based on what the declaration promises and then compares the loaded result with an expected value. If the package is intentional about literal labels in its interface, protect them with fixture cases. For functions with broader result domains, choose multiple meaningful inputs and assert resulting observable behavior.\n\nBuild failures should identify the layer and configuration. Prefix or group logs by mode so an engineer can find the file that failed without paging through unrelated output. Preserve the packed file list and relevant diagnostics when a failure is difficult to reproduce. Do not confuse a compile-time artifact missing from the package with a missing JavaScript dependency. The fixes usually belong to different build steps. If a build uses a declaration bundler, check whether it preserved public named exports and correct module kinds.\n\nA maintainer can evolve this lab into a prepublish gate without publishing to a registry during development. First build from a clean tree. Pack locally and inspect the output filename and file list. Install it into the target fixtures. Run their type checks and start their runtime entry points. Confirm that unsupported subpaths remain unavailable if encapsulation is part of the guarantee. Only successful checks apply to the artifact that was actually packed. Rebuilding with different flags after validation invalidates that evidence.\n\nTreat TypeScript version range and runtime range as explicit rows in a release matrix. One verified TypeScript version and one Node version establish a baseline. A package claiming broader support needs additional evidence at the declared boundaries. When a new TypeScript feature generates newer syntax in declaration files, a consumer on an older compiler may fail despite running fine on the same Node version. Similarly, a newer Node runtime may support an interop case unavailable in an older supported version. Pin representative tools and record what the fixture actually covered.\n\nFor the exercises, give the ESM and CommonJS consumers distinct module extensions and run each against installed package files. Then introduce one change that leaves a valid runtime implementation but changes the checker-facing signature. Use the resulting failure to explain why shipping runtime and type artifacts as a coordinated interface is part of ownership, especially when several build tools share responsibility.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Check ESM types without emit, then execute the installed package",
+                                            "language": "bash",
+                                            "code": "mkdir -p producer\ncat > producer/package.json <<'FILE_0'\n{\"name\":\"label-kit\",\"version\":\"1.0.0\",\"type\":\"module\",\"files\":[\"dist\"],\"exports\":{\".\":{\"import\":{\"types\":\"./dist/entry.d.mts\",\"default\":\"./dist/entry.mjs\"},\"require\":{\"types\":\"./dist/entry.d.cts\",\"default\":\"./dist/entry.cjs\"}}}}\nFILE_0\nmkdir -p producer/dist\ncat > producer/dist/entry.mjs <<'FILE_1'\nexport function label(x) { return \"esm:\" + x.trim(); }\nFILE_1\nmkdir -p producer/dist\ncat > producer/dist/entry.cjs <<'FILE_2'\nexports.label = (x) => \"cjs:\" + x.trim();\nFILE_2\nmkdir -p producer/dist\ncat > producer/dist/entry.d.mts <<'FILE_3'\nexport declare function label(x: string): `esm:${string}`;\nFILE_3\nmkdir -p producer/dist\ncat > producer/dist/entry.d.cts <<'FILE_4'\nexport declare function label(x: string): `cjs:${string}`;\nFILE_4\nmkdir -p consumer\ncat > consumer/package.json <<'FILE_5'\n{\"private\":true}\nFILE_5\nmkdir -p consumer\ncat > consumer/use.mts <<'FILE_6'\nimport { label } from \"label-kit\";\nconst value: `esm:${string}` = label(\" ready \");\nif (value !== \"esm:ready\") throw new Error(value);\nconsole.log(value);\nFILE_6\nmkdir -p consumer\ncat > consumer/use.cts <<'FILE_7'\nimport pkg = require(\"label-kit\");\nconst value: `cjs:${string}` = pkg.label(\" ready \");\nif (value !== \"cjs:ready\") throw new Error(value);\nconsole.log(value);\nFILE_7\nnpm pack ./producer --pack-destination . --ignore-scripts --silent >/dev/null\ncd consumer\nnpm install --offline --no-audit --no-fund --ignore-scripts --silent ../label-kit-1.0.0.tgz\ntsc --strict --target ES2022 --module NodeNext --noEmit use.mts\nnode --input-type=module -e 'import { label } from \"label-kit\"; console.log(label(\" ready \"));'",
+                                            "expectedOutput": "esm:ready",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Fail a strict consumer when its declaration is absent",
+                                            "language": "bash",
+                                            "code": "mkdir -p producer\ncat > producer/package.json <<'FILE_0'\n{\"name\":\"label-kit\",\"version\":\"1.0.0\",\"type\":\"module\",\"files\":[\"dist\"],\"exports\":{\".\":{\"import\":{\"types\":\"./dist/entry.d.mts\",\"default\":\"./dist/entry.mjs\"},\"require\":{\"types\":\"./dist/entry.d.cts\",\"default\":\"./dist/entry.cjs\"}}}}\nFILE_0\nmkdir -p producer/dist\ncat > producer/dist/entry.mjs <<'FILE_1'\nexport function label(x) { return \"esm:\" + x.trim(); }\nFILE_1\nmkdir -p producer/dist\ncat > producer/dist/entry.cjs <<'FILE_2'\nexports.label = (x) => \"cjs:\" + x.trim();\nFILE_2\nmkdir -p producer/dist\ncat > producer/dist/entry.d.cts <<'FILE_3'\nexport declare function label(x: string): `cjs:${string}`;\nFILE_3\nmkdir -p consumer\ncat > consumer/package.json <<'FILE_4'\n{\"private\":true}\nFILE_4\nmkdir -p consumer\ncat > consumer/use.mts <<'FILE_5'\nimport { label } from \"label-kit\";\nconst value: `esm:${string}` = label(\" ready \");\nif (value !== \"esm:ready\") throw new Error(value);\nconsole.log(value);\nFILE_5\nmkdir -p consumer\ncat > consumer/use.cts <<'FILE_6'\nimport pkg = require(\"label-kit\");\nconst value: `cjs:${string}` = pkg.label(\" ready \");\nif (value !== \"cjs:ready\") throw new Error(value);\nconsole.log(value);\nFILE_6\nnpm pack ./producer --pack-destination . --ignore-scripts --silent >/dev/null\ncd consumer\nnpm install --offline --no-audit --no-fund --ignore-scripts --silent ../label-kit-1.0.0.tgz\nif tsc --strict --target ES2022 --module NodeNext --noEmit use.mts > diagnostics; then exit 1; fi\ngrep -q TS7016 diagnostics\necho \"TS7016: declaration missing\"",
+                                            "expectedOutput": "TS7016: declaration missing",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Catch runtime output that contradicts the installed declaration",
+                                            "language": "bash",
+                                            "code": "mkdir -p producer\ncat > producer/package.json <<'FILE_0'\n{\"name\":\"label-kit\",\"version\":\"1.0.0\",\"type\":\"module\",\"files\":[\"dist\"],\"exports\":{\".\":{\"import\":{\"types\":\"./dist/entry.d.mts\",\"default\":\"./dist/entry.mjs\"},\"require\":{\"types\":\"./dist/entry.d.cts\",\"default\":\"./dist/entry.cjs\"}}}}\nFILE_0\nmkdir -p producer/dist\ncat > producer/dist/entry.mjs <<'FILE_1'\nexport function label(x) { return \"unexpected:\" + x.trim(); }\nFILE_1\nmkdir -p producer/dist\ncat > producer/dist/entry.cjs <<'FILE_2'\nexports.label = (x) => \"cjs:\" + x.trim();\nFILE_2\nmkdir -p producer/dist\ncat > producer/dist/entry.d.mts <<'FILE_3'\nexport declare function label(x: string): `esm:${string}`;\nFILE_3\nmkdir -p producer/dist\ncat > producer/dist/entry.d.cts <<'FILE_4'\nexport declare function label(x: string): `cjs:${string}`;\nFILE_4\nmkdir -p consumer\ncat > consumer/package.json <<'FILE_5'\n{\"private\":true}\nFILE_5\nmkdir -p consumer\ncat > consumer/use.mts <<'FILE_6'\nimport { label } from \"label-kit\";\nconst value: `esm:${string}` = label(\" ready \");\nif (value !== \"esm:ready\") throw new Error(value);\nconsole.log(value);\nFILE_6\nmkdir -p consumer\ncat > consumer/use.cts <<'FILE_7'\nimport pkg = require(\"label-kit\");\nconst value: `cjs:${string}` = pkg.label(\" ready \");\nif (value !== \"cjs:ready\") throw new Error(value);\nconsole.log(value);\nFILE_7\nnpm pack ./producer --pack-destination . --ignore-scripts --silent >/dev/null\ncd consumer\nnpm install --offline --no-audit --no-fund --ignore-scripts --silent ../label-kit-1.0.0.tgz\ntsc --strict --target ES2022 --module NodeNext use.mts\nif node use.mjs 2> failure.log; then exit 1; fi\ngrep -q \"unexpected:ready\" failure.log\necho \"runtime contract failed\"",
+                                            "expectedOutput": "runtime contract failed",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Approve the local artifact under both formats",
+                                            "language": "bash",
+                                            "code": "mkdir -p producer\ncat > producer/package.json <<'FILE_0'\n{\"name\":\"label-kit\",\"version\":\"1.0.0\",\"type\":\"module\",\"files\":[\"dist\"],\"exports\":{\".\":{\"import\":{\"types\":\"./dist/entry.d.mts\",\"default\":\"./dist/entry.mjs\"},\"require\":{\"types\":\"./dist/entry.d.cts\",\"default\":\"./dist/entry.cjs\"}}}}\nFILE_0\nmkdir -p producer/dist\ncat > producer/dist/entry.mjs <<'FILE_1'\nexport function label(x) { return \"esm:\" + x.trim(); }\nFILE_1\nmkdir -p producer/dist\ncat > producer/dist/entry.cjs <<'FILE_2'\nexports.label = (x) => \"cjs:\" + x.trim();\nFILE_2\nmkdir -p producer/dist\ncat > producer/dist/entry.d.mts <<'FILE_3'\nexport declare function label(x: string): `esm:${string}`;\nFILE_3\nmkdir -p producer/dist\ncat > producer/dist/entry.d.cts <<'FILE_4'\nexport declare function label(x: string): `cjs:${string}`;\nFILE_4\nmkdir -p consumer\ncat > consumer/package.json <<'FILE_5'\n{\"private\":true}\nFILE_5\nmkdir -p consumer\ncat > consumer/use.mts <<'FILE_6'\nimport { label } from \"label-kit\";\nconst value: `esm:${string}` = label(\" ready \");\nif (value !== \"esm:ready\") throw new Error(value);\nconsole.log(value);\nFILE_6\nmkdir -p consumer\ncat > consumer/use.cts <<'FILE_7'\nimport pkg = require(\"label-kit\");\nconst value: `cjs:${string}` = pkg.label(\" ready \");\nif (value !== \"cjs:ready\") throw new Error(value);\nconsole.log(value);\nFILE_7\nnpm pack ./producer --pack-destination . --ignore-scripts --silent >/dev/null\ncd consumer\nnpm install --offline --no-audit --no-fund --ignore-scripts --silent ../label-kit-1.0.0.tgz\ntsc --strict --target ES2022 --module NodeNext use.mts use.cts\nnode use.mjs\nnode use.cjs",
+                                            "expectedOutput": "esm:ready\ncjs:ready",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Reject a private file as a package subpath",
+                                            "language": "bash",
+                                            "code": "mkdir -p producer\ncat > producer/package.json <<'FILE_0'\n{\"name\":\"label-kit\",\"version\":\"1.0.0\",\"type\":\"module\",\"files\":[\"dist\"],\"exports\":{\".\":{\"import\":{\"types\":\"./dist/entry.d.mts\",\"default\":\"./dist/entry.mjs\"},\"require\":{\"types\":\"./dist/entry.d.cts\",\"default\":\"./dist/entry.cjs\"}}}}\nFILE_0\nmkdir -p producer/dist\ncat > producer/dist/entry.mjs <<'FILE_1'\nexport function label(x) { return \"esm:\" + x.trim(); }\nFILE_1\nmkdir -p producer/dist\ncat > producer/dist/entry.cjs <<'FILE_2'\nexports.label = (x) => \"cjs:\" + x.trim();\nFILE_2\nmkdir -p producer/dist\ncat > producer/dist/entry.d.mts <<'FILE_3'\nexport declare function label(x: string): `esm:${string}`;\nFILE_3\nmkdir -p producer/dist\ncat > producer/dist/entry.d.cts <<'FILE_4'\nexport declare function label(x: string): `cjs:${string}`;\nFILE_4\nmkdir -p consumer\ncat > consumer/package.json <<'FILE_5'\n{\"private\":true}\nFILE_5\nmkdir -p consumer\ncat > consumer/use.mts <<'FILE_6'\nimport { label } from \"label-kit\";\nconst value: `esm:${string}` = label(\" ready \");\nif (value !== \"esm:ready\") throw new Error(value);\nconsole.log(value);\nFILE_6\nmkdir -p consumer\ncat > consumer/use.cts <<'FILE_7'\nimport pkg = require(\"label-kit\");\nconst value: `cjs:${string}` = pkg.label(\" ready \");\nif (value !== \"cjs:ready\") throw new Error(value);\nconsole.log(value);\nFILE_7\nnpm pack ./producer --pack-destination . --ignore-scripts --silent >/dev/null\ncd consumer\nnpm install --offline --no-audit --no-fund --ignore-scripts --silent ../label-kit-1.0.0.tgz\nnode --input-type=module -e 'try { await import(\"label-kit/dist/entry.mjs\"); process.exitCode = 1; } catch (e) { if (e.code !== \"ERR_PACKAGE_PATH_NOT_EXPORTED\") throw e; console.log(e.code); }'",
+                                            "expectedOutput": "ERR_PACKAGE_PATH_NOT_EXPORTED",
+                                            "linkAfter": 8
+                                        },
+                                        {
+                                            "title": "Solution 1 — Validate the installed dual-format interface",
+                                            "language": "bash",
+                                            "code": "# The two consumer files encode independent literal commitments and run in their respective loaders.\nmkdir -p producer\ncat > producer/package.json <<'FILE_0'\n{\"name\":\"label-kit\",\"version\":\"1.0.0\",\"type\":\"module\",\"files\":[\"dist\"],\"exports\":{\".\":{\"import\":{\"types\":\"./dist/entry.d.mts\",\"default\":\"./dist/entry.mjs\"},\"require\":{\"types\":\"./dist/entry.d.cts\",\"default\":\"./dist/entry.cjs\"}}}}\nFILE_0\nmkdir -p producer/dist\ncat > producer/dist/entry.mjs <<'FILE_1'\nexport function label(x) { return \"esm:\" + x.trim(); }\nFILE_1\nmkdir -p producer/dist\ncat > producer/dist/entry.cjs <<'FILE_2'\nexports.label = (x) => \"cjs:\" + x.trim();\nFILE_2\nmkdir -p producer/dist\ncat > producer/dist/entry.d.mts <<'FILE_3'\nexport declare function label(x: string): `esm:${string}`;\nFILE_3\nmkdir -p producer/dist\ncat > producer/dist/entry.d.cts <<'FILE_4'\nexport declare function label(x: string): `cjs:${string}`;\nFILE_4\nmkdir -p consumer\ncat > consumer/package.json <<'FILE_5'\n{\"private\":true}\nFILE_5\nmkdir -p consumer\ncat > consumer/use.mts <<'FILE_6'\nimport { label } from \"label-kit\";\nconst value: `esm:${string}` = label(\" ready \");\nif (value !== \"esm:ready\") throw new Error(value);\nconsole.log(value);\nFILE_6\nmkdir -p consumer\ncat > consumer/use.cts <<'FILE_7'\nimport pkg = require(\"label-kit\");\nconst value: `cjs:${string}` = pkg.label(\" ready \");\nif (value !== \"cjs:ready\") throw new Error(value);\nconsole.log(value);\nFILE_7\nnpm pack ./producer --pack-destination . --ignore-scripts --silent >/dev/null\ncd consumer\nnpm install --offline --no-audit --no-fund --ignore-scripts --silent ../label-kit-1.0.0.tgz\ntsc --strict --target ES2022 --module NodeNext use.mts use.cts\nnode use.mjs\nnode use.cjs",
+                                            "expectedOutput": "esm:ready\ncjs:ready",
+                                            "linkAfter": 8
+                                        },
+                                        {
+                                            "title": "Solution 2 — Expose widening with a passing runtime",
+                                            "language": "bash",
+                                            "code": "# The loader observes the original value while the compiler protects the narrower public promise.\nmkdir -p producer\ncat > producer/package.json <<'FILE_0'\n{\"name\":\"label-kit\",\"version\":\"1.0.0\",\"type\":\"module\",\"files\":[\"dist\"],\"exports\":{\".\":{\"import\":{\"types\":\"./dist/entry.d.mts\",\"default\":\"./dist/entry.mjs\"},\"require\":{\"types\":\"./dist/entry.d.cts\",\"default\":\"./dist/entry.cjs\"}}}}\nFILE_0\nmkdir -p producer/dist\ncat > producer/dist/entry.mjs <<'FILE_1'\nexport function label(x) { return \"esm:\" + x.trim(); }\nFILE_1\nmkdir -p producer/dist\ncat > producer/dist/entry.cjs <<'FILE_2'\nexports.label = (x) => \"cjs:\" + x.trim();\nFILE_2\nmkdir -p producer/dist\ncat > producer/dist/entry.d.mts <<'FILE_3'\nexport declare function label(x: string): `esm:${string}`;\nFILE_3\nmkdir -p producer/dist\ncat > producer/dist/entry.d.cts <<'FILE_4'\nexport declare function label(x: string): string;\nFILE_4\nmkdir -p consumer\ncat > consumer/package.json <<'FILE_5'\n{\"private\":true}\nFILE_5\nmkdir -p consumer\ncat > consumer/use.mts <<'FILE_6'\nimport { label } from \"label-kit\";\nconst value: `esm:${string}` = label(\" ready \");\nif (value !== \"esm:ready\") throw new Error(value);\nconsole.log(value);\nFILE_6\nmkdir -p consumer\ncat > consumer/use.cts <<'FILE_7'\nimport pkg = require(\"label-kit\");\nconst value: `cjs:${string}` = pkg.label(\" ready \");\nif (value !== \"cjs:ready\") throw new Error(value);\nconsole.log(value);\nFILE_7\nnpm pack ./producer --pack-destination . --ignore-scripts --silent >/dev/null\ncd consumer\nnpm install --offline --no-audit --no-fund --ignore-scripts --silent ../label-kit-1.0.0.tgz\nif tsc --strict --target ES2022 --module NodeNext --noEmit use.cts > diagnostics; then exit 1; fi\ngrep -q TS2322 diagnostics\necho \"type regression\"\nnode -e 'console.log(require(\"label-kit\").label(\" ready \"));'",
+                                            "expectedOutput": "type regression\ncjs:ready",
+                                            "linkAfter": 8
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A missing declaration and a false declaration yield different failures.",
+                                        "Validation applies to the tarball that was actually installed."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Prove that both shipped format branches satisfy their type and output promises.\n2. Introduce a declaration that widens the CommonJS return type without modifying its runtime file. Prove the checks differ.\n\nReference solutions: Examples 6 and 7, in exercise order.",
+                                        "starterCode": "# Exercise 1: Validate the installed dual-format interface\n# TODO: Implement and check the requested behavior.\n\n# Exercise 2: Expose widening with a passing runtime\n# TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Check the mts and cts consumers from a fresh install.",
+                                            "2. Compile the cts consumer and run require independently."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Declaration Files — Modules",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/declaration-files/templates/module-d-ts.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Declaration Merging",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/declaration-merging.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Modules Reference",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/modules/reference.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TypeScript 3.9 — expect-error",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-9.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "npm CLI v11 — npm pack",
+                                            "url": "https://docs.npmjs.com/cli/v11/commands/npm-pack/",
+                                            "license": "Artistic-2.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Consumer setup matrix",
+                                            "description": "Make each configuration and artifact pairing explicit.",
+                                            "columns": ["Consumer", "Declaration", "Runtime", "Expected result"],
+                                            "rows": [
+                                                ["NodeNext mts", "entry.d.mts", "entry.mjs", "esm:ready"],
+                                                ["NodeNext cts", "entry.d.cts", "entry.cjs", "cjs:ready"],
+                                                [
+                                                    "Unsupported deep import",
+                                                    "No public target",
+                                                    "No public target",
+                                                    "ERR_PACKAGE_PATH_NOT_EXPORTED"
+                                                ]
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

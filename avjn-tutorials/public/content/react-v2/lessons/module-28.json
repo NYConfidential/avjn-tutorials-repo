@@ -1,0 +1,713 @@
+{
+    "id": "28",
+    "level": "module",
+    "title": "TypeScript Testing Typed Systems",
+    "parentId": null,
+    "introduction": "Design separate behavioral, compile-time and contract tests. Use deterministic data and injected failures, then prove that a type regression and a data regression fail different CI checks.",
+    "children": [
+        {
+            "id": "28.1",
+            "level": "lesson",
+            "title": "Choose the evidence for each test",
+            "parentId": "28",
+            "introduction": "Check values through executable tests and protect static promises with isolated consumer fixtures.",
+            "goal": "Check values through executable tests and protect static promises with isolated consumer fixtures.",
+            "children": [
+                {
+                    "id": "28.1.1",
+                    "level": "topic",
+                    "title": "Behavior, type fixtures and representative data",
+                    "parentId": "28.1",
+                    "introduction": "Check values through executable tests and protect static promises with isolated consumer fixtures.",
+                    "children": [
+                        {
+                            "id": "28.1.1.1",
+                            "level": "section",
+                            "title": "Behavior, type fixtures and representative data",
+                            "parentId": "28.1.1",
+                            "children": [
+                                {
+                                    "id": "28.1.1.1.1",
+                                    "level": "subsection",
+                                    "title": "Assert executable behavior at the appropriate boundary",
+                                    "parentId": "28.1.1.1",
+                                    "explanation": "A test should state what kind of failure it can detect. A runtime test observes execution. It can prove that a function returned the expected value for a specific input, that a decoder rejected an invalid payload, or that an adapter rolled back after an injected failure. A compile-time test observes a TypeScript program under a known set of options. It can prove that a supported consumer compiles or that an unsound consumer expression is rejected. A contract fixture provides evidence about the agreement between producers and consumers over time. These checks overlap in what part of the application they exercise, but their verdicts are distinct.\n\nBegin with a simple observable invariant. If a reservation count cannot go below zero, test a valid exact allocation and a request that exceeds available stock. Assert results through the public API. Include persisted state or a returned state object when the program promises a transactional boundary. The first example shows deterministic behavior with a function whose return makes success and refusal explicit. Choosing a discriminated result also makes it easier to avoid assertions on an unrelated internal property. A readable test demonstrates which alternatives the caller should handle.\n\nDistinguish test intent from test machinery. Two runners can both call a function with the same input and assert the same output. For the examples that use Node's test runner, explicit assert calls are enough to show the behavior without an extra package. A project can use another runner and retain the same assertions. Inspect how that runner processes TypeScript. Some runners transpile or invoke Node with type stripping and skip semantic checking. Include a compiler command for type fixtures so a passing behavioral suite cannot be mistaken for static type validation.\n\nThe second example keeps a non-TypeScript input at an unknown boundary and verifies the decoder before checking expected behavior. Tests that pass a value already asserted as a domain type can accidentally bypass the validation under test. A realistic input fixture should look like what the caller would actually deliver. Use plain JSON data for transport tests and make ownership over parsing and decoding clear. A malformed JSON string exercises syntax handling. A well-formed JSON value with a wrong field type exercises the decoder. Those failures often produce different API responses and should have separate fixtures.\n\nThe third example puts several behavior cases in a table. Name each case so the failing premise is visible. Table entries should vary the input that matters to the specific rule. When valid data has a legitimate falsy value such as zero, make a case that exercises it deliberately. Avoid duplicating the implementation within expected output computations. Write concrete expected results for a handful of meaningful inputs. Tests that calculate expected values through the same formula as production can reproduce the same mistake and pass.\n\nRuntime tests also help make asynchronous behavior observable. A promise that resolves successfully does not prove the caller awaited it at the intended boundary. Inject a dependency that records operations or a stable callback that represents the next step, then assert their order where the order is part of the contract. Avoid relying on arbitrary timer sleeps or a race against the scheduler. Use explicit synchronization, controlled time or a runner mechanism where delay behavior is essential. For an ordinary synchronous domain operation, use a plain synchronous test so it is easy to see which effect occurred.\n\nA test can pass because it never reached its critical assertion. Return or await asynchronous work. Check branch outcomes explicitly, and use an assertion that can observe a missing failure path. For a negative result, verifying that any exception occurred can be too broad. Check the error category or structured result that the caller is supposed to react to. Keep unexpected exceptions visible. The exercise on errors distinguishes a known domain rejection from a programming failure that should still propagate.\n\nA good runtime test explains its expected behavior without exposing implementation details unnecessarily. A private helper, internal array layout or logger wording may change without altering the contract. Assert those details only if they matter to the user, operational workflow or downstream integration. Incremental refactors are easier when tests permit equivalent implementations. A release fixture against an installed package or actual service boundary can be more valuable than a dozen assertions about local helper calls if the risk is output compatibility.\n\nFor the exercises, build one small behavior matrix and one explicit check that an invalid external value reaches the intended failure path. Give each case a concrete expectation and ensure a broken version would fail for the reason you intend. This establishes test sensitivity before expanding coverage. During code review, ask whether each test would still be valid if the implementation used a different internal data structure.\n\nChoose a runner invocation that behaves like CI. A local watch process may preserve caches, environment variables and filtered test selections from an earlier run. For release evidence, run the named suite in a fresh process with explicit arguments and confirm that the cases you expect were discovered. A zero-test run is not evidence about behavior. Likewise, a test file name that the runner ignores can make a code change look fully verified. Check the suite summary and one deliberately broken implementation when introducing a major new gate. The durable fix is good discovery and stable fixture assertions, not keeping failing code checked in.\n\nObserve how the failure reports differ between a runner assertion and a compiler diagnostic. The runtime assertion typically identifies a case name, expected value, and actual value. A compiler diagnostic identifies the source location and the type relationship that failed. Good fixture names can make both reports comprehensible even when they are read as snippets from CI. Use selected values that make common implementation mistakes obvious. For an allocation operation, a request at the exact available limit is helpful because it distinguishes an incorrect strict comparison from a correct inclusive one.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Observe success and stock refusal",
+                                            "language": "typescript",
+                                            "code": "function reserve(available: number, requested: number): { ok: true; remaining: number } | { ok: false; reason: \"stock\" } {\n    return requested <= available ? { ok: true, remaining: available - requested } : { ok: false, reason: \"stock\" };\n}\nconsole.log(reserve(3, 3), reserve(3, 4));",
+                                            "expectedOutput": "{ ok: true, remaining: 0 } { ok: false, reason: 'stock' }",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Feed the decoder a raw runtime value",
+                                            "language": "typescript",
+                                            "code": "function decode(value: unknown): \"accepted\" | \"invalid\" {\n    if (typeof value !== \"object\" || value === null || !(\"count\" in value) || typeof value.count !== \"number\" || !Number.isInteger(value.count) || value.count < 0) return \"invalid\";\n    return \"accepted\";\n}\nconst raw: unknown = JSON.parse('{\"count\":\"2\"}');\nconsole.log(decode(raw));",
+                                            "expectedOutput": "invalid",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Run a named table of behavioral cases",
+                                            "language": "bash",
+                                            "code": "cat > check.test.mjs <<'FILE_0'\nimport test from 'node:test';\nimport assert from 'node:assert/strict';\nconst limit = (n) => Math.min(n, 3);\nfor (const [name, input, expected] of [[\"zero\", 0, 0], [\"at cap\", 3, 3], [\"over cap\", 4, 3]]) {\n    test(name, () => assert.equal(limit(input), expected));\n}\nFILE_0\nnode --test --test-reporter=dot check.test.mjs > runtime.log\necho \"three runtime cases passed\"",
+                                            "expectedOutput": "three runtime cases passed",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Check a specific refusal category",
+                                            "language": "bash",
+                                            "code": "cat > check.test.mjs <<'FILE_0'\nimport test from 'node:test';\nimport assert from 'node:assert/strict';\nfunction reserve(available, requested) { if (requested > available) throw new RangeError(\"stock\"); }\ntest(\"stock problem\", () => assert.throws(() => reserve(2, 3), { name: \"RangeError\", message: \"stock\" }));\nFILE_0\nnode --test --test-reporter=dot check.test.mjs > runtime.log\necho \"stock refusal verified\"",
+                                            "expectedOutput": "stock refusal verified",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Solution 1 — Check the reservation boundaries",
+                                            "language": "bash",
+                                            "code": "# The at-limit case distinguishes inclusive acceptance from an accidental strict comparison.\ncat > check.test.mjs <<'FILE_0'\nimport test from 'node:test';\nimport assert from 'node:assert/strict';\nfunction reserve(available, requested) { return requested <= available ? available - requested : \"stock\"; }\nfor (const [request, expected] of [[2, 1], [3, 0], [4, \"stock\"]]) {\n    test(\"request \" + request, () => assert.equal(reserve(3, request), expected));\n}\nFILE_0\nnode --test --test-reporter=dot check.test.mjs > runtime.log\necho \"reservation boundaries passed\"",
+                                            "expectedOutput": "reservation boundaries passed",
+                                            "linkAfter": 11
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify accepted and rejected runtime payloads",
+                                            "language": "typescript",
+                                            "code": "// The fixture preserves the received shape and exercises validation rather than bypassing it.\nfunction decode(value: unknown): \"accepted\" | \"invalid\" {\n    if (typeof value !== \"object\" || value === null || !(\"count\" in value) || typeof value.count !== \"number\" || !Number.isInteger(value.count) || value.count < 0) return \"invalid\";\n    return \"accepted\";\n}\nconst data: unknown[] = [JSON.parse('{\"count\":0}'), JSON.parse('{\"count\":\"0\"}')];\nfor (const item of data) console.log(decode(item));",
+                                            "expectedOutput": "accepted\ninvalid",
+                                            "linkAfter": 11
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A passing TypeScript-aware runtime runner does not guarantee that it checked semantic types.",
+                                        "An arbitrary thrown exception is weak evidence for a specific domain rejection."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Create a test matrix with requests below, at and above the available limit. Assert the meaningful output per case.\n2. Send a numeric and a string quantity through the real decoder and check the corresponding decisions.\n\nReference solutions: Examples 5 and 6, in exercise order.",
+                                        "starterCode": "# Exercise 1: Check the reservation boundaries\n# TODO: Implement and check the requested behavior.\n\n// Exercise 2: Verify accepted and rejected runtime payloads\n// TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Keep expectations concrete and inspect the exact-limit case.",
+                                            "2. Start each payload at an unknown boundary."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — TypeScript 3.9 — @ts-expect-error",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-9.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Narrowing",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Test Runner",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/test.html",
+                                            "license": "MIT"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Strict Assertion Testing",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/assert.html",
+                                            "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Claims and executable evidence",
+                                            "description": "Choose an observable result that can disprove the claim.",
+                                            "columns": ["Claim", "Runtime evidence"],
+                                            "rows": [
+                                                ["Exact stock allocation works", "Remaining count equals zero"],
+                                                ["Malformed data is rejected", "Decoder emits its documented issue category"],
+                                                [
+                                                    "Effects happen in order",
+                                                    "Event trace or observed state reflects the required sequence"
+                                                ]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "28.1.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Protect type inference and invalid-call restrictions",
+                                    "parentId": "28.1.1.1",
+                                    "explanation": "Type-level tests encode promises that exist in the compiler rather than the executed program. Use a positive case when the author wants to preserve inference or assignability for a supported call. Use a negative case when a caller must not be able to supply an unsafe combination. Choose the smallest type relationship that represents the user's intent. A test that demands every inferred field remain identical can turn internal organization into accidental API. A test that merely accepts any string can miss the literal preservation that a caller genuinely depends on.\n\nStart with an exported function that accepts a discriminated request. A valid request should typecheck when written normally in a consumer. An invalid request with fields from another variant should produce an error on one focused line. Preserve the expected diagnostic using an expect-error directive where appropriate. TypeScript reports an unused directive when nothing on that line is rejected. If you expect the directive to detect an accidental broadening, make sure the invalid line has no unrelated missing symbol or type error that could satisfy it. Place a valid neighboring call in the same fixture.\n\nThe first example checks that a supported generic call preserves its selected literal. The actual runtime value is easy to print, but the important predicate is a narrower assignment that the checker must accept. Where extra precision is allowed, assert assignability. Where the result should match a particular union in both directions, assert that the result is assignable to the expected type and that the expected type is assignable to the result. Use common helpers only when their behavior is understood for the tested types, especially in the presence of any, never or overloaded signatures.\n\nThe second example uses expect-error next to a single unsupported call. Keep error fixtures out of executable suites, or guard code deliberately in a small teaching example so the bad call cannot execute. A package's normal type fixture should be checked with noEmit. Running a program that intentionally violates its own input assumptions could produce a runtime failure unrelated to the test's purpose. The third fixture asserts the diagnostic category from a dedicated compiler run, which can be useful when a differential test must isolate the exact reason for failure.\n\nImport the public surface in consumers rather than testing only local declarations or implementation source. Testing a deep source path may ignore package exports and consumer resolution. For multi-format packages, declarations may differ between NodeNext import and require paths. Maintain a small matrix covering only modes you promise. A test against one compiler version protects that version's behavior. If you claim a broader TypeScript version band, run representative fixtures at the supported boundaries, particularly if generic inference or newly emitted declaration syntax is part of the change.\n\nThe TypeScript settings for a test fixture matter. Under exact optional property types, a fixture can reject explicit undefined in an optional field. Another project without that setting might accept it. Under strict function types, a callback test can detect a narrow parameter type that cannot receive the full event union. Keep strictness explicit in the configuration and explain why it represents your intended consumer. When the API supports a permissive environment too, keep that coverage separate from assertions about strict behavior instead of using a single ambiguous fixture.\n\nAvoid shaping the test expression to force the desired result. An as assertion may suppress the very incompatibility the test should report. An annotation on the input can hide inference differences by fixing the type before the API sees it. Write the call the way a downstream consumer does, then inspect the inferred output or assignment at the boundary. Use satisfies when the intent is to check compatibility while retaining the expression's useful inferred type, and still explicitly check the downstream result that matters.\n\nKeep the names of type tests descriptive. An expected return type should line up with a concrete agreed capability, such as a tag preserved through generic selection. If a contract changes intentionally, update the fixture and explain the compatibility impact. Do not remove the type assertion merely because runtime examples still pass. Conversely, avoid creating static promises for behavior that the runtime cannot guarantee. For example, a decoder's declared result does not show how it responds to malformed inputs.\n\nFor the exercises, design a positive case and a narrowly isolated negative case around the same small API. Confirm the negative test reacts when the unsafe call accidentally becomes permitted. Then transform the test into an installed-consumer fixture if it protects a published API. Keep compiler failure evidence alongside the expected runtime test result when performing a release review.\n\nMake the boundary between the type fixture and runtime source obvious in the project layout. A file named as a type test can be included in a dedicated no-emit config and excluded from application bundles by actual dependency structure. Keep shared type declarations reachable through the same import paths available to users. When several scenarios should produce distinct diagnostics, give them separate inputs or fixture files. A compiler stop caused by one invalid setting could otherwise appear to validate every negative case. A useful confidence check is to replace the invalid call with its supported counterpart and confirm the diagnostic disappears; then restore the focused negative expression.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Pin a supported generic inference result",
+                                            "language": "typescript",
+                                            "code": "function choose<const T extends string>(name: T): T { return name; }\nconst exact: \"standard\" = choose(\"standard\");\nconsole.log(exact);",
+                                            "expectedOutput": "standard",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Reject a cross-variant request with one targeted error",
+                                            "language": "typescript",
+                                            "code": "type Request = { kind: \"get\"; key: string } | { kind: \"list\"; limit: number };\nfunction process(request: Request): string { return request.kind; }\nif (false) {\n    // @ts-expect-error get requests require a key\n    process({ kind: \"get\", limit: 2 });\n}\nconsole.log(process({ kind: \"get\", key: \"x\" }));",
+                                            "expectedOutput": "get",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Assert a diagnostic from a dedicated no-emit check",
+                                            "language": "bash",
+                                            "code": "cat > bad.ts <<'FILE_0'\nfunction total(value: number): number { return value; }\ntotal(\"2\");\nFILE_0\nif tsc --strict --target ES2022 --module NodeNext --noEmit bad.ts > diagnostics; then exit 1; fi\ngrep -q TS2345 diagnostics\necho \"TS2345: argument type\"",
+                                            "expectedOutput": "TS2345: argument type",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Check that the compiler reports an unused directive",
+                                            "language": "bash",
+                                            "code": "cat > bad.ts <<'FILE_0'\nfunction total(value: number | string): number { return Number(value); }\n// @ts-expect-error strings were formerly rejected\ntotal(\"2\");\nFILE_0\nif tsc --strict --target ES2022 --module NodeNext --noEmit bad.ts > diagnostics; then exit 1; fi\ngrep -q TS2578 diagnostics\necho \"TS2578: unused directive\"",
+                                            "expectedOutput": "TS2578: unused directive",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Compile a consumer with exact optional property semantics",
+                                            "language": "bash",
+                                            "code": "cat > fixtures.ts <<'FILE_0'\ntype Patch = { label?: string };\nconst leave: Patch = {};\n// @ts-expect-error explicit undefined is outside the patch contract\nconst invalid: Patch = { label: undefined };\nvoid [leave, invalid];\nFILE_0\ntsc --strict --target ES2022 --module NodeNext --noEmit --exactOptionalPropertyTypes fixtures.ts\necho \"exact optional contract checked\"",
+                                            "expectedOutput": "exact optional contract checked",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 1 — Prove literal precision is visible to consumers",
+                                            "language": "typescript",
+                                            "code": "// The valid assignment protects the useful precision and the isolated error checks the incompatible assignment.\nfunction tag<const T extends string>(value: T): T { return value; }\nconst ready: \"ready\" = tag(\"ready\");\n// @ts-expect-error ready is not failed\nconst failed: \"failed\" = ready;\nconsole.log(ready);",
+                                            "expectedOutput": "ready",
+                                            "linkAfter": 10
+                                        },
+                                        {
+                                            "title": "Solution 2 — Reject a callback that cannot receive every event",
+                                            "language": "bash",
+                                            "code": "# The caller of the callback can supply either event, so a narrower handler is not safe.\ncat > fixture.ts <<'FILE_0'\ntype AppEvent = { kind: \"ready\" } | { kind: \"failed\" };\nfunction listen(_callback: (event: AppEvent) => void): void {}\nlisten((_event: { kind: \"ready\" }) => {});\nFILE_0\nif tsc --strict --target ES2022 --module NodeNext --noEmit fixture.ts > diagnostics; then exit 1; fi\ngrep -q TS2345 diagnostics\necho \"TS2345: unsafe callback\"",
+                                            "expectedOutput": "TS2345: unsafe callback",
+                                            "linkAfter": 10
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "An unrelated error can satisfy a directive and conceal a widened API.",
+                                        "Adding a cast before a consumer call can hide inference regressions."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Protect a literal result and reject assigning it to an incompatible consumer type.\n2. Show that an overly narrow callback violates the rule for a union of events. Confirm the expected compiler diagnostic.\n\nReference solutions: Examples 6 and 7, in exercise order.",
+                                        "starterCode": "// Exercise 1: Prove literal precision is visible to consumers\n// TODO: Implement and check the requested behavior.\n\n# Exercise 2: Reject a callback that cannot receive every event\n# TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Use a supported call before the focused negative assignment.",
+                                            "2. Give the callback parameter one member of the union and check under strict."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — TypeScript 3.9 — @ts-expect-error",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-9.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Narrowing",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Test Runner",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/test.html",
+                                            "license": "MIT"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Strict Assertion Testing",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/assert.html",
+                                            "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Static consumer assertions",
+                                            "description": "Use fixtures that match the intended contract.",
+                                            "columns": ["Technique", "Use"],
+                                            "rows": [
+                                                ["Positive assignment", "Preserve an inferred value useful to callers"],
+                                                ["Expect-error", "Require rejection of one unsupported expression"],
+                                                ["Focused diagnostic fixture", "Verify a specific failure category"],
+                                                ["No-emit project", "Keep intentionally invalid calls out of runtime artifacts"]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "28.1.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Build fixtures that preserve wire compatibility",
+                                    "parentId": "28.1.1.1",
+                                    "explanation": "A fixture is deliberately chosen data used to exercise a specific behavior. Good fixtures reflect the boundary where the program obtains data. A test for a JSON endpoint should include actual JSON values or text when serialization semantics matter. A test for a domain function can use an already validated domain object. A test for a versioned adapter often needs snapshots of old and new producer payloads. State the fixture's lineage and whether it is representative, synthetic or copied from a stable specification. Synthetic data makes independent tests easier to reproduce and avoids carrying sensitive payloads into the test suite.\n\nThe first example creates a small validation table. Each entry represents a different rule, such as optional metadata, a required numeric value or an unsupported version. Each failure label is tied to what the application can communicate to downstream callers. Checking structured issue codes is useful when the message text can evolve. A diagnostic intended for humans can still have a stable category for programmatic responses. Include a known-good last case to show that the decoder is capable of accepting valid input as well as rejecting invalid data.\n\nKeep fixtures minimal but realistic. If the rule concerns absent versus null, include precisely those cases. If an array can be empty, test that case independently from a missing property, because they can have different business meaning. If the producer's format allows unknown keys, decide whether to ignore them or reject them and encode that as a contract choice. When a customer reports a regression, reduce the input to the few values necessary to reproduce the issue. Keep its role visible through the case name and expected outcome instead of preserving an oversized incident dump.\n\nA fixture builder should reduce boilerplate without hiding required data. Give the builder a valid baseline construction, support concise overrides and validate the assertions that rely on that baseline. If the test harness calls a builder that automatically corrects invalid data, the malformed cases may never be malformed. When a fixture represents an old payload, store its known version directly and avoid sharing a builder that gets updated with the new producer schema. The second example uses a frozen written historical payload and compares it with a current representation through the same adapter.\n\nWire compatibility is directional. A new consumer accepting messages written by old producers is one promise. Old consumers accepting new messages is a different promise, often requiring an old reader to ignore extensions. A change that adds a field can be compatible when a decoder ignores unknown keys and incompatible when that decoder is strict. The third example presents both outcomes using the same added field. A compatibility matrix is useful because a pass for one combination does not tell you what all other producer/consumer combinations do.\n\nAssertions can focus on semantic results instead of serializing every output for comparison. If a data contract requires exact field names and formats, a targeted wire snapshot can be appropriate. Otherwise assert the key values, stable error identifiers and presence or absence of essential data. Large snapshots tend to be revised in bulk, which makes unnoticed changes easier. When using snapshots, include review rules that require someone to identify whether newly added fields, enum members or representations are expected.\n\nBe precise about how fixture data enters the test. Inline TypeScript literals can gain contextual types and trigger excess property checks that are only compiler behavior. Data from a real network or JSON parser enters as an unknown runtime shape. Use separate functions to create known-good typed domain fixtures and raw untrusted fixtures. A boundary case can pass as untrusted unknown, even though the test source itself knows the exact concrete value. No cast is needed to simulate external input.\n\nThe coverage matrix for this section separates producer version, consumer behavior and observed outcome. Use it to pick a small deterministic set of cases. If compatibility is delegated to a schema validator, the fixture should exercise the actual schema and options used in production. Also verify the domain projection, since syntactically valid values can still break business expectations. Consider recording whether compatibility was checked at the wire schema, application output, or both.\n\nFor the exercises, preserve a previously accepted payload and create a newer payload with one additive field. Verify each supported consumer explicitly. Add one malformed input with a precise failure category. This suite establishes a concrete compatibility floor and gives reviewers a clear location to add coverage when the format changes.\n\nUse a fixture bundle when a single specimen cannot tell the whole compatibility story. For a versioned feed, record one successful specimen for each promised version, one semantically invalid specimen for each important rejection rule, and one genuine boundary example such as an empty list. Give maintainers a readable description of the rule each fixture protects. If the format embeds values such as timestamps or precision-sensitive identifiers, preserve their actual wire representation across fixture generation. Avoid converting the values through a helper that would silently normalize or round them before the decoder is exercised. The fixture should expose defects at that boundary instead of repairing inputs on the way in.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Classify representative input cases",
+                                            "language": "typescript",
+                                            "code": "function decode(value: unknown): \"accepted\" | \"invalid\" {\n    if (typeof value !== \"object\" || value === null || !(\"count\" in value) || typeof value.count !== \"number\" || !Number.isInteger(value.count) || value.count < 0) return \"invalid\";\n    return \"accepted\";\n}\nconst cases: unknown[] = [{ count: 0 }, { count: -1 }, { count: \"2\" }, {}];\nconsole.log(cases.map(decode).join(\",\"));",
+                                            "expectedOutput": "accepted,invalid,invalid,invalid",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Read an old and a new frozen wire shape",
+                                            "language": "typescript",
+                                            "code": "function read(payload: unknown): string {\n    if (typeof payload !== \"object\" || payload === null || !(\"version\" in payload)) return \"invalid\";\n    if (payload.version === 1 && \"name\" in payload && typeof payload.name === \"string\") return payload.name;\n    if (payload.version === 2 && \"label\" in payload && typeof payload.label === \"string\") return payload.label;\n    return \"invalid\";\n}\nconst old: unknown = JSON.parse('{\"version\":1,\"name\":\"Audit\"}');\nconst next: unknown = JSON.parse('{\"version\":2,\"label\":\"Audit\"}');\nconsole.log(read(old), read(next));",
+                                            "expectedOutput": "Audit Audit",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Compare permissive and strict additive-field readers",
+                                            "language": "typescript",
+                                            "code": "const candidate = { count: 2, source: \"feed\" };\nconst permissive = typeof candidate.count === \"number\";\nconst strict = permissive && Object.keys(candidate).every(key => key === \"count\");\nconsole.log(permissive, strict);",
+                                            "expectedOutput": "true false",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Preserve the distinction between null and omission",
+                                            "language": "typescript",
+                                            "code": "const clear: unknown = JSON.parse('{\"label\":null}');\nconst keep: unknown = JSON.parse(\"{}\");\nfunction operation(value: unknown): string { return typeof value === \"object\" && value !== null && \"label\" in value && value.label === null ? \"clear\" : \"keep\"; }\nconsole.log(operation(clear), operation(keep));",
+                                            "expectedOutput": "clear keep",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Keep parser and decoder failures independently visible",
+                                            "language": "typescript",
+                                            "code": "function decode(value: unknown): \"accepted\" | \"invalid\" {\n    if (typeof value !== \"object\" || value === null || !(\"count\" in value) || typeof value.count !== \"number\" || !Number.isInteger(value.count) || value.count < 0) return \"invalid\";\n    return \"accepted\";\n}\nfunction report(input: string): string {\n    let parsed: unknown;\n    try { parsed = JSON.parse(input); } catch { return \"syntax\"; }\n    return decode(parsed);\n}\nconsole.log(report(\"{\"), report('{\"count\":null}'), report('{\"count\":2}'));",
+                                            "expectedOutput": "syntax invalid accepted",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 1 — Preserve historical wire compatibility",
+                                            "language": "typescript",
+                                            "code": "// Independent historical data protects the actual old wire shape.\nfunction read(payload: unknown): string {\n    if (typeof payload !== \"object\" || payload === null || !(\"version\" in payload)) return \"invalid\";\n    if (payload.version === 1 && \"name\" in payload && typeof payload.name === \"string\") return payload.name;\n    if (payload.version === 2 && \"label\" in payload && typeof payload.label === \"string\") return payload.label;\n    return \"invalid\";\n}\nconst fixtures = ['{\"version\":1,\"name\":\"Stable\"}', '{\"version\":2,\"label\":\"Stable\",\"source\":\"new\"}'];\nfor (const text of fixtures) { const raw: unknown = JSON.parse(text); console.log(read(raw)); }",
+                                            "expectedOutput": "Stable\nStable",
+                                            "linkAfter": 10
+                                        },
+                                        {
+                                            "title": "Solution 2 — Reject invalid compatibility cases",
+                                            "language": "typescript",
+                                            "code": "// The fixtures vary version and field shape separately, isolating two compatibility rules.\nfunction read(payload: unknown): string {\n    if (typeof payload !== \"object\" || payload === null || !(\"version\" in payload)) return \"invalid\";\n    if (payload.version === 1 && \"name\" in payload && typeof payload.name === \"string\") return payload.name;\n    if (payload.version === 2 && \"label\" in payload && typeof payload.label === \"string\") return payload.label;\n    return \"invalid\";\n}\nconsole.log(read({ version: 9, label: \"New\" }), read({ version: 2, label: 3 }));",
+                                            "expectedOutput": "invalid invalid",
+                                            "linkAfter": 10
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Updating historical fixtures in place can quietly remove the old-format check.",
+                                        "A typed literal fixture avoids part of an untrusted input path if it is passed directly as a domain object."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Keep a historical v1 representation and compare its normalized label with a v2 payload.\n2. Add one unsupported version and one malformed supported payload. Verify both are rejected.\n\nReference solutions: Examples 6 and 7, in exercise order.",
+                                        "starterCode": "// Exercise 1: Preserve historical wire compatibility\n// TODO: Implement and check the requested behavior.\n\n// Exercise 2: Reject invalid compatibility cases\n// TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Store both raw JSON texts and decode them with the same reader.",
+                                            "2. Change only the field needed to produce each failure."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — TypeScript 3.9 — @ts-expect-error",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-9.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Narrowing",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Test Runner",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/test.html",
+                                            "license": "MIT"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Strict Assertion Testing",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/assert.html",
+                                            "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Producer and consumer fixture pairs",
+                                            "description": "Compatibility depends on the direction and the receiving policy.",
+                                            "columns": ["Producer", "Consumer rule", "Expected result"],
+                                            "rows": [
+                                                ["V1 name", "Dual reader", "Normalized label"],
+                                                ["V2 label", "Dual reader", "Normalized label"],
+                                                ["Added field", "Reader ignores unknown fields", "Accepted"],
+                                                ["Added field", "Strict known-field reader", "Rejected"]
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "28.2",
+            "level": "lesson",
+            "title": "Keep boundaries reliable under change",
+            "parentId": "28",
+            "introduction": "Check compatible implementations at shared boundaries and demonstrate different failure signals for static and runtime regressions.",
+            "goal": "Check compatible implementations at shared boundaries and demonstrate different failure signals for static and runtime regressions.",
+            "children": [
+                {
+                    "id": "28.2.1",
+                    "level": "topic",
+                    "title": "Contract tests, failure injection and CI lab",
+                    "parentId": "28.2",
+                    "introduction": "Check compatible implementations at shared boundaries and demonstrate different failure signals for static and runtime regressions.",
+                    "children": [
+                        {
+                            "id": "28.2.1.1",
+                            "level": "section",
+                            "title": "Contract tests, failure injection and CI lab",
+                            "parentId": "28.2.1",
+                            "children": [
+                                {
+                                    "id": "28.2.1.1.1",
+                                    "level": "subsection",
+                                    "title": "Exercise contracts across implementations and versions",
+                                    "parentId": "28.2.1.1",
+                                    "explanation": "A contract test exercises a promise at a boundary shared by two independently changing parts of a system. A provider produces values or effects. A consumer relies on selected properties of them. You can check that promise without testing every internal implementation detail of both components together. The key is to run the contract assertions against a representative boundary under declared assumptions. A TypeScript interface alone cannot ensure a remote service returns the specified JSON, and a successful response alone cannot show a downstream package's public declaration is correct.\n\nThe first example uses one behavior contract across two storage-shaped adapters. Both need to preserve a value if it is found and return a distinct missing state otherwise. The test takes a factory so each run starts with fresh state. If one implementation intentionally supports different behavior, do not force both under a single overly broad contract. Give common callers a minimal interface and document narrower extension capabilities separately. A contract suite is helpful when it captures actual expectations shared by all clients.\n\nThe second example works across a producer/consumer boundary with versioned messages. It commits to a discriminant and selected data fields. It checks the response using the same decoder clients call, starting with a raw value. That matters because otherwise a test might accidentally use a provider helper that normalizes the response before the consumer sees it. Use representative encoding for the real boundary. HTTP status, serialization, header and content type behavior may require an additional integration check if they are part of the contract. A function-level test of a decoded object covers the object semantics only.\n\nNegative contract checks are useful for limiting acceptable drift. If the consumer depends on stable rejection of unknown versions, exercise explicit invalid cases. If it ignores additive fields, test that behavior using a fixture that actually contains one. When adding an optional property changes how defaults are chosen, add a case where the optional field is absent rather than relying on a fixture builder that always supplies it. The third example deliberately violates an adapter contract and shows the test detecting the violation without asserting its internal algorithm.\n\nPlan for evolution as part of the contract. A compatible additive change for one consumer may be breaking for another using strict validation or exhaustive handling. Record which consumer variants are supported and how they will be migrated. Consider dual-read or dual-write periods where necessary and document when old format support can be retired. Keep an old fixture unchanged while ramping the new format. If you overwrite the old fixture with a newly produced representation, the check no longer covers the compatibility promise it originally established.\n\nA contract test should be deterministic. Use stable clock values and controlled IDs when fields must match known expectations. If a request has generated timestamps, assert important semantics such as shape or ordering instead of exact volatile values, or inject a clock so exact comparison is meaningful. Avoid live dependencies for routine firmware, service or package tests when a local representative boundary can establish the rule. If live checks are also needed, define them separately with their own failure handling and interpret their outcomes at the right scope.\n\nFailures are more useful when assigned to the party who can act. A provider fixture showing an absent field points to wire compatibility. A consumer panic on a documented response points toward the consumer's decoder or downstream guard. A contract check that assumes the provider's mocked shape rather than the real exported shape can misassign responsibility. Keep fixture owners visible and map what is checked at each boundary. Where the same artifact drives runtimes and consumers, verify generated code against representative fixtures so drift is visible before publication.\n\nUse CI to run a bounded contract suite automatically when relevant packages or schemas change. Include both positive and negative fixture cases. A provider version matrix may be appropriate for stable supported releases, but running every possible pairing can be costly. Choose pairings around active migration, current stable compatibility and any preserved legacy contract. Make unsupported pairings explicit so that failures have a clear action.\n\nFor the exercises, write two adapter implementations and apply the same test contract to both, including a missing-key outcome. Then intentionally break one implementation and confirm the expected contract assertion fails. Restore it and verify both positive cases. This sensitivity step shows that the suite detects real contract drift rather than simply calling an implementation and discarding its result.\n\nChoose how to communicate contract failures to both sides of the boundary. A local incompatibility in provider code can be reported with the contract name, producer version, known accepted payload and observed output class. A mismatch confined to one consumer flavor should name that flavor and the assumptions it made. Keep raw customer data out of ordinary artifacts by reproducing the decisive shape with synthetic values. A failure summary should contain enough information to run the same consumer against a local candidate without granting access to a live system. Compatibility work advances faster when owners can independently reproduce the same issue with a small fixture.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Run the same storage contract for two adapters",
+                                            "language": "typescript",
+                                            "code": "type Store = { put(key: string, value: string): void; get(key: string): string | undefined };\nconst makeMap = (): Store => { const rows = new Map<string, string>(); return { put: (k, v) => { rows.set(k, v); }, get: k => rows.get(k) }; };\nconst makeRecord = (): Store => { const rows: Record<string, string> = Object.create(null); return { put: (k, v) => { rows[k] = v; }, get: k => rows[k] }; };\nfunction contract(factory: () => Store): void { const store = factory(); if (store.get(\"missing\") !== undefined) throw new Error(\"missing\"); store.put(\"a\", \"ready\"); if (store.get(\"a\") !== \"ready\") throw new Error(\"round trip\"); }\ncontract(makeMap); contract(makeRecord);\nconsole.log(\"two adapters passed\");",
+                                            "expectedOutput": "two adapters passed",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Use the real consumer adapter on producer output",
+                                            "language": "typescript",
+                                            "code": "function read(payload: unknown): string {\n    if (typeof payload !== \"object\" || payload === null || !(\"version\" in payload)) return \"invalid\";\n    if (payload.version === 1 && \"name\" in payload && typeof payload.name === \"string\") return payload.name;\n    if (payload.version === 2 && \"label\" in payload && typeof payload.label === \"string\") return payload.label;\n    return \"invalid\";\n}\nfunction produce(label: string): string { return JSON.stringify({ version: 2, label }); }\nconst raw: unknown = JSON.parse(produce(\"Audit\"));\nconsole.log(read(raw));",
+                                            "expectedOutput": "Audit",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Demonstrate sensitivity to a bad adapter implementation",
+                                            "language": "typescript",
+                                            "code": "type Store = { put(key: string, value: string): void; get(key: string): string | undefined };\nconst makeMap = (): Store => { const rows = new Map<string, string>(); return { put: (k, v) => { rows.set(k, v); }, get: k => rows.get(k) }; };\nconst makeRecord = (): Store => { const rows: Record<string, string> = Object.create(null); return { put: (k, v) => { rows[k] = v; }, get: k => rows[k] }; };\nfunction contract(factory: () => Store): void { const store = factory(); if (store.get(\"missing\") !== undefined) throw new Error(\"missing\"); store.put(\"a\", \"ready\"); if (store.get(\"a\") !== \"ready\") throw new Error(\"round trip\"); }\ntry { contract(() => ({ put() {}, get: () => undefined })); throw new Error(\"contract unexpectedly passed\"); }\ncatch (error) { if (!(error instanceof Error) || error.message !== \"round trip\") throw error; console.log(\"round trip violation detected\"); }",
+                                            "expectedOutput": "round trip violation detected",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Check which version a strict legacy consumer can read",
+                                            "language": "typescript",
+                                            "code": "function legacy(message: { version?: number; name?: string }): string { return message.version === 1 && typeof message.name === \"string\" ? message.name : \"unsupported\"; }\nconsole.log(legacy({ version: 1, name: \"Audit\" }), legacy({ version: 2 }));",
+                                            "expectedOutput": "Audit unsupported",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Solution 1 — Check update and missing semantics across adapters",
+                                            "language": "typescript",
+                                            "code": "// A shared fixture verifies the guarantees that the two adapters actually expose.\ntype Store = { put(key: string, value: string): void; get(key: string): string | undefined };\nconst makeMap = (): Store => { const rows = new Map<string, string>(); return { put: (k, v) => { rows.set(k, v); }, get: k => rows.get(k) }; };\nconst makeRecord = (): Store => { const rows: Record<string, string> = Object.create(null); return { put: (k, v) => { rows[k] = v; }, get: k => rows[k] }; };\nfunction contract(factory: () => Store): void { const store = factory(); if (store.get(\"missing\") !== undefined) throw new Error(\"missing\"); store.put(\"a\", \"ready\"); if (store.get(\"a\") !== \"ready\") throw new Error(\"round trip\"); }\nfor (const create of [makeMap, makeRecord]) {\n    const store = create();\n    store.put(\"x\", \"old\"); store.put(\"x\", \"new\");\n    if (store.get(\"x\") !== \"new\" || store.get(\"other\") !== undefined) throw new Error(\"adapter contract\");\n}\nconsole.log(\"updated and missing outcomes verified\");",
+                                            "expectedOutput": "updated and missing outcomes verified",
+                                            "linkAfter": 10
+                                        },
+                                        {
+                                            "title": "Solution 2 — Find a missing-state contract violation",
+                                            "language": "typescript",
+                                            "code": "// Checking the precise missing outcome protects legitimate empty values from being conflated with absence.\ntype Store = { put(key: string, value: string): void; get(key: string): string | undefined };\nconst makeMap = (): Store => { const rows = new Map<string, string>(); return { put: (k, v) => { rows.set(k, v); }, get: k => rows.get(k) }; };\nconst makeRecord = (): Store => { const rows: Record<string, string> = Object.create(null); return { put: (k, v) => { rows[k] = v; }, get: k => rows[k] }; };\nfunction contract(factory: () => Store): void { const store = factory(); if (store.get(\"missing\") !== undefined) throw new Error(\"missing\"); store.put(\"a\", \"ready\"); if (store.get(\"a\") !== \"ready\") throw new Error(\"round trip\"); }\ntry { contract(() => ({ put() {}, get: () => \"\" })); throw new Error(\"unexpected pass\"); }\ncatch (error) { if (!(error instanceof Error) || error.message !== \"missing\") throw error; console.log(\"missing-state violation detected\"); }",
+                                            "expectedOutput": "missing-state violation detected",
+                                            "linkAfter": 10
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Contract fixtures should exercise real shared promises rather than demanding one implementation structure.",
+                                        "Contract coverage at a decoded-object boundary does not establish HTTP behavior."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Assert that each fresh adapter can replace a key while preserving the missing-key outcome.\n2. Reject an adapter that leaks present empty strings into missing-key lookups.\n\nReference solutions: Examples 5 and 6, in exercise order.",
+                                        "starterCode": "// Exercise 1: Check update and missing semantics across adapters\n// TODO: Implement and check the requested behavior.\n\n// Exercise 2: Find a missing-state contract violation\n// TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Use a shared contract and fresh factory calls.",
+                                            "2. Assert absence as undefined, not falsiness."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — TypeScript 3.9 — @ts-expect-error",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-9.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Narrowing",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Test Runner",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/test.html",
+                                            "license": "MIT"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Strict Assertion Testing",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/assert.html",
+                                            "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Shared adapter contract",
+                                            "description": "The same assertions exercise each supported implementation through its public interface.",
+                                            "definition": "flowchart TD\n A[\"Consumer storage contract\"] --> B[\"Shared assertions\"]\n B --> C[\"Fresh map adapter\"]\n B --> D[\"Fresh record adapter\"]\n C --> E[\"Observed results\"]\n D --> E"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "28.2.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Inject bounded and observable failures",
+                                    "parentId": "28.2.1.1",
+                                    "explanation": "Failure injection replaces an external collaborator with a deterministic implementation that fails in a way the application must handle. It can verify cleanup, retry policy, useful error reporting or protection against partially applied effects. Inject at a boundary where the application already relies on a capability, such as a storage port, network transport, clock or scheduler. A fake that imitates every internal decision of a real dependency can become coupled to the implementation and hard to trust. Prefer the smallest behavior that exposes the promised outcome.\n\nThe first example gives an operation a fake sender that fails once with a known transient error and then succeeds. The test records attempts and checks the returned result. This verifies a specifically bounded policy without waiting on timeouts or contacting a service. Design the fake to reveal all possible escaped calls. If the application should retry one time and then stop, a fixture with an always-failing sender is also valuable. Assert both the number of attempts and the final error category. A fake that succeeds on any later attempt might accidentally permit an unbounded production policy to pass.\n\nThe second example injects a permanent failure. A permanent validation or policy error should follow the documented path instead of being treated as transient. The outcome can be an explicit discriminated result or a well-defined exception. Check the error category and whether retries or side effects occurred. Avoid catching an arbitrary exception and converting it into a business rejection when the caller cannot distinguish defects from known failures. Tests for unexpected failures should show how they propagate or become operational errors without silently undermining the original safe state.\n\nWhen an operation has more than one effect, it matters where the failure occurs. A fixture that fails before the first write says little about cleanup after a partial success. The third example records start, stage, fail and rollback events. It injects a failure at the point after staging and checks that no final commit occurs. Use the observable contract of the transaction, such as persisted state or published message absence, where possible. Event traces are a compact way to explain order, but rely on a final state assertion when correctness depends on durable effects.\n\nFailure timing can matter in asynchronous systems. Use a deferred promise or another explicit synchronization primitive to hold an operation at the boundary, then release it when the test is ready. This is more deterministic than sleeping for an arbitrary duration. When timeout behavior is essential, use a controlled clock or runner timer facility and verify both the visible outcome and cancellation signals. A canceled request may still need cleanup after the caller has moved on. Model cancellation independently from network or validation failure so the test can identify whether the correct policy ran.\n\nA retry may not be safe if the previous attempt's side effects are uncertain. Design with idempotency or an operation identifier when the operation can be repeated, and verify how the application behaves after an ambiguous result. A unit fixture for retry alone cannot establish exactly-once behavior of a distributed system. Exercise the local guarantee you actually own, such as preserving an operation ID across attempts or refusing to retry an operation that is explicitly not repeatable. Use a representative integration contract for durable behavior across real components where needed.\n\nMake every assertion relevant to user-visible guarantees. Logging can be valuable for diagnosis, but exact log wording typically should not be the first assertion for a business effect. Prefer stable event categories or observable outputs. Check that rolled-back data is absent, a successful fallback value is returned, or a final error contains the documented issue kind. Use event logs to support order-sensitive claims where result state alone is insufficient.\n\nKeep injected failures local to each test. Reset fake state by constructing a fresh instance or scope. Otherwise a previous test's call history can affect later results, especially during concurrent runs. If shared data is essential to the simulated scenario, isolate it in that single scenario and control sequencing through explicit awaits. Teach the same isolation principle for time and environment so every failure can be replayed deterministically.\n\nFor the exercises, simulate one transient failure and one permanent failure under the same retry contract. Add a failure after a staged effect and confirm rollback evidence. Discuss what your deterministic fake verifies and what would still require a real integration boundary, such as checking durability of the final saved state under independent processes.\n\nDesign the fake's failure conditions to include a stable signal that proves the intended path was reached. A one-time failure fake can record the first call, which input it saw, and whether the retry kept the same operation key. A staged storage fake can expose both staged and committed values to the test, making rollback visible through state and not just through a function call. Avoid asserting every internal interaction when the guarantee is smaller. For a transaction, meaningful observables may include an empty committed collection, a retained original value, and one explicit error result reported to the caller.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Retry one intentional transient failure",
+                                            "language": "typescript",
+                                            "code": "class Transient extends Error {}\nasync function sendWithRetry<T>(send: () => Promise<T>): Promise<T> {\n    try { return await send(); } catch (error: unknown) {\n        if (!(error instanceof Transient)) throw error;\n        return send();\n    }\n}\nlet attempts = 0;\nconst result = await sendWithRetry(async () => { attempts++; if (attempts === 1) throw new Transient(); return \"sent\"; });\nconsole.log(result, attempts);",
+                                            "expectedOutput": "sent 2",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Do not retry a permanent failure",
+                                            "language": "typescript",
+                                            "code": "class Transient extends Error {}\nasync function sendWithRetry<T>(send: () => Promise<T>): Promise<T> {\n    try { return await send(); } catch (error: unknown) {\n        if (!(error instanceof Transient)) throw error;\n        return send();\n    }\n}\nlet attempts = 0;\ntry { await sendWithRetry(async () => { attempts++; throw new RangeError(\"invalid\"); }); }\ncatch (error) { if (!(error instanceof RangeError)) throw error; console.log(error.message, attempts); }",
+                                            "expectedOutput": "invalid 1",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Verify rollback after staging",
+                                            "language": "typescript",
+                                            "code": "function apply(fail: () => void): { events: string[]; committed: string[] } {\n    const events = [\"start\"]; const staged = [\"draft\"]; const committed: string[] = [];\n    try { events.push(\"stage\"); fail(); committed.push(...staged); events.push(\"commit\"); }\n    catch (error: unknown) { if (!(error instanceof StorageFailure)) throw error; staged.length = 0; events.push(\"rollback\"); }\n    return { events, committed };\n}\nclass StorageFailure extends Error {}\nconst result = apply(() => { throw new StorageFailure(); });\nconsole.log(result.events.join(\",\"), result.committed.length);",
+                                            "expectedOutput": "start,stage,rollback 0",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Use a controlled promise rather than a timing guess",
+                                            "language": "typescript",
+                                            "code": "let signal: (() => void) | undefined;\nconst ready = new Promise<void>(resolve => { signal = resolve; });\nconst events = [\"started\"];\nconst pending = ready.then(() => events.push(\"released\"));\nconsole.log(events.join(\",\"));\nsignal?.();\nawait pending;\nconsole.log(events.join(\",\"));",
+                                            "expectedOutput": "started\nstarted,released",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Preserve the same operation key across a retry",
+                                            "language": "typescript",
+                                            "code": "class Transient extends Error {}\nasync function sendWithRetry<T>(send: () => Promise<T>): Promise<T> {\n    try { return await send(); } catch (error: unknown) {\n        if (!(error instanceof Transient)) throw error;\n        return send();\n    }\n}\nconst seen: string[] = []; const operation = \"reserve-7\";\nawait sendWithRetry(async () => { seen.push(operation); if (seen.length === 1) throw new Transient(); });\nconsole.log(seen.join(\",\"));",
+                                            "expectedOutput": "reserve-7,reserve-7",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 1 — Assert the terminal transient failure",
+                                            "language": "typescript",
+                                            "code": "// The fixture exposes whether the retry budget was exceeded or the terminal failure was swallowed.\nclass Transient extends Error {}\nasync function sendWithRetry<T>(send: () => Promise<T>): Promise<T> {\n    try { return await send(); } catch (error: unknown) {\n        if (!(error instanceof Transient)) throw error;\n        return send();\n    }\n}\nlet attempts = 0;\ntry { await sendWithRetry(async () => { attempts++; throw new Transient(\"transport\"); }); }\ncatch (error) { if (!(error instanceof Transient)) throw error; console.log(error.message, attempts); }",
+                                            "expectedOutput": "transport 2",
+                                            "linkAfter": 10
+                                        },
+                                        {
+                                            "title": "Solution 2 — Compare a successful transaction with rollback",
+                                            "language": "typescript",
+                                            "code": "// A final-state assertion distinguishes cleanup from merely recording a rollback event.\nfunction apply(fail: () => void): { events: string[]; committed: string[] } {\n    const events = [\"start\"]; const staged = [\"draft\"]; const committed: string[] = [];\n    try { events.push(\"stage\"); fail(); committed.push(...staged); events.push(\"commit\"); }\n    catch (error: unknown) { if (!(error instanceof StorageFailure)) throw error; staged.length = 0; events.push(\"rollback\"); }\n    return { events, committed };\n}\nclass StorageFailure extends Error {}\nconst failed = apply(() => { throw new StorageFailure(); });\nconst ok = apply(() => {});\nconsole.log(failed.events.at(-1), failed.committed.length, ok.events.at(-1), ok.committed[0]);",
+                                            "expectedOutput": "rollback 0 commit draft",
+                                            "linkAfter": 10
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "An arbitrary sleep does not establish that an asynchronous boundary was reached.",
+                                        "A retry after an ambiguous effect needs an explicit safety policy for that operation."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Prove attempts stop after a second transient failure rather than retrying indefinitely.\n2. Check rollback after staging and prove the same operation can commit when no failure is injected.\n\nReference solutions: Examples 6 and 7, in exercise order.",
+                                        "starterCode": "// Exercise 1: Assert the terminal transient failure\n// TODO: Implement and check the requested behavior.\n\n// Exercise 2: Compare a successful transaction with rollback\n// TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Always fail the injected send and count attempts.",
+                                            "2. Compare final committed state and event paths."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — TypeScript 3.9 — @ts-expect-error",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-9.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Narrowing",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Test Runner",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/test.html",
+                                            "license": "MIT"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Strict Assertion Testing",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/assert.html",
+                                            "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Failure after staging",
+                                            "description": "The behavioral assertion reads committed state after the selected outcome.",
+                                            "definition": "flowchart TD\n A[\"Begin operation\"] --> B[\"Stage change\"]\n B --> C{\"Injected storage error?\"}\n C -->|Yes| D[\"Roll back staged state\"]\n C -->|No| E[\"Commit staged value\"]\n D --> F[\"Assert final state\"]\n E --> F"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "28.2.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Lab — distinguish type and runtime regressions in CI",
+                                    "parentId": "28.2.1.1",
+                                    "explanation": "A useful CI layout exposes different regression classes as different failed checks. A type job should identify the compiler configuration and input fixture that violated a static promise. A behavior job should identify the runtime case and unexpected output. A contract job should report the producer and consumer setup that disagreed. Separating the results helps engineers find the right artifact without reading a full pipeline log. A final release gate can depend on these checks and continue only for the verified artifacts.\n\nThis lab compares two independent mutations to a small decoder and formatter. In the first mutation, a public function's declared result becomes less precise while its implementation still returns the same value for the tested input. The positive type fixture fails. The runtime behavior fixture passes. In the second mutation, the type promise is unchanged while the decoder starts accepting a malformed payload. This time the type fixture passes and the runtime fixture fails. Preserve the original fixture and change one factor at a time so the results are attributable to the intended mutation.\n\nRun the examples from separate directories with Node 24 and TypeScript 6. In the TypeScript regression scenario, typecheck a real consumer-shaped call. An assignment to a public literal is a small visible assertion of precise inference. In the runtime scenario, run a behavioral check where the invalid fixture comes in as a plain unknown value and the decoder remains responsible for validation. TypeScript annotations must not be used to convert the input into a trusted payload. A test using a cast to the desired result before decoding would undermine the exercise.\n\nThe first recipe runs the clean base and observes both successful checks. The second introduces the type change and asserts the expected diagnostic while independently running the behavioral fixture. Its behavioral fixture imports compiled implementation from a configuration that does not include the intentionally failing type test. This keeps the comparison clear. The third recipe introduces the runtime change and checks that the expected behavior assertion fails using Node's test runner. See which part of the pipeline signals the regression and which artifacts are still valid.\n\nA reliable CI job must respect the underlying exit status. A shell pipeline that ends with a successful log filter can mask a failing compiler if it fails to preserve the earlier command status. Use an explicit conditional around expected failures in a teaching fixture. Production jobs should fail on an unexpected nonzero status. If jobs run concurrently, make downstream packaging or deployment depend on all required successes, and carry the exact artifact that passed through to deployment. When failure artifacts are kept for diagnosis, avoid accidentally treating them as release candidates.\n\nAdd only checks that express an owned risk. A type check against a local source module protects static contracts in that checker program. A packed consumer fixture protects declarations and entries as they will be distributed. A runtime decoder check protects behavior for the represented input class. An integration environment can add further evidence about transport implementation and infrastructure. State explicitly which is needed during routine pull requests and which applies at release. Keeping suites focused makes it easier to run them frequently and understand a failure quickly.\n\nThe illustrative chart gives the number of failed gates for each independent mutation. Both mutations produce a failed gate, but the gates have different names and owners. A single aggregate pass/fail count would hide that distinction. For a real CI incident, preserve failed fixture names, diagnostic codes and enough command context to reproduce locally. When checking multiple package versions, record the package and toolchain version with the result. Do not compare aggregate check counts across releases when coverage changed at the same time.\n\nA workflow's reliability extends to its fixtures. If a check fails only intermittently, look for timing assumptions, shared state or environmental dependencies. Replace arbitrary sleeps with explicit readiness, isolate fixture directories and pin controllable dependencies. An intentional runtime mutation should fail consistently at the same assertion. An intentional type mutation should produce the expected diagnostic consistently under the pinned compiler configuration. This is how you distinguish a meaningful gate from a check that can be green or red for incidental reasons.\n\nFor the exercises, implement another pair of small regressions. Make the first change break static inference without altering the test value. Make the second change break validation while keeping the type fixture intact. Demonstrate each failure by running one command for the compiler fixture and another for the behavioral suite. Finally restore the base and rerun both. In a real review, state which downstream caller contract each command represents and what an engineer should inspect first when that check fails.\n\nKeep the static and behavioral checks against the same revision and environment assumptions so their comparison is meaningful. If one job uses an older package artifact while the other uses current source, opposite outcomes may signal stale dependencies instead of the intended mutation. Pin shared fixtures or build inputs and print enough provenance to tie both jobs to a revision. Where container images or lockfiles are part of that provenance, record them in normal CI metadata. A change that affects the shared fixture should trigger both checks because neither isolated result represents the complete regression story. Repeat both checks on the repaired fixture before calling the lab complete.\n\nGuard runtime tests from accidental substitution of a stub for the implementation. A locally mocked decoder appropriate for a service test should not be imported into the decoder's own fixture. In the lab the static fixture imports the public function and the behavior fixture imports its actual emitted implementation. Check that those paths name the intended module by looking at the small emitted consumer. This is particularly important when a repository contains tutorial versions, compiled outputs from previous runs, or multiple conditional exports that expose similarly named functions.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Run independent checks on a clean baseline",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > api.ts <<'FILE_1'\nexport function status(): \"ready\" { return \"ready\"; }\nexport function decode(value: unknown): \"ok\" | \"invalid\" {\n    if (typeof value !== \"object\" || value === null || !(\"quantity\" in value) || typeof value.quantity !== \"number\") return \"invalid\";\n    return \"ok\";\n}\nFILE_1\ncat > api.type-test.ts <<'FILE_2'\nimport { status } from \"./api.js\";\nconst ready: \"ready\" = status();\nvoid ready;\nFILE_2\ncat > check.test.mjs <<'FILE_3'\nimport test from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { status, decode } from \"./api.js\";\ntest(\"status is ready\", () => assert.equal(status(), \"ready\"));\ntest(\"numeric quantity is required\", () => {\n    assert.equal(decode({ quantity: 2 }), \"ok\");\n    assert.equal(decode({ quantity: \"2\" }), \"invalid\", \"malformed quantity\");\n});\nFILE_3\ntsc --strict --target ES2022 --module NodeNext --noEmit api.ts api.type-test.ts\necho \"type: pass\"\ntsc --strict --target ES2022 --module NodeNext api.ts\nnode --test --test-reporter=dot check.test.mjs > runtime.log\necho \"runtime: pass\"",
+                                            "expectedOutput": "type: pass\nruntime: pass",
+                                            "linkAfter": 1
+                                        },
+                                        {
+                                            "title": "Widen a public type without changing tested runtime values",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > api.ts <<'FILE_1'\nexport function status(): string { return \"ready\"; }\nexport function decode(value: unknown): \"ok\" | \"invalid\" {\n    if (typeof value !== \"object\" || value === null || !(\"quantity\" in value) || typeof value.quantity !== \"number\") return \"invalid\";\n    return \"ok\";\n}\nFILE_1\ncat > api.type-test.ts <<'FILE_2'\nimport { status } from \"./api.js\";\nconst ready: \"ready\" = status();\nvoid ready;\nFILE_2\ncat > check.test.mjs <<'FILE_3'\nimport test from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { status, decode } from \"./api.js\";\ntest(\"status is ready\", () => assert.equal(status(), \"ready\"));\ntest(\"numeric quantity is required\", () => {\n    assert.equal(decode({ quantity: 2 }), \"ok\");\n    assert.equal(decode({ quantity: \"2\" }), \"invalid\", \"malformed quantity\");\n});\nFILE_3\nif tsc --strict --target ES2022 --module NodeNext --noEmit api.ts api.type-test.ts > diagnostics.log; then exit 1; fi\ngrep -q TS2322 diagnostics.log\necho \"type: TS2322\"\ntsc --strict --target ES2022 --module NodeNext api.ts\nnode --test --test-reporter=dot check.test.mjs > runtime.log\necho \"runtime: pass\"",
+                                            "expectedOutput": "type: TS2322\nruntime: pass",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Break validation without widening the declared output",
+                                            "language": "bash",
+                                            "code": "cat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > api.ts <<'FILE_1'\nexport function status(): \"ready\" { return \"ready\"; }\nexport function decode(value: unknown): \"ok\" | \"invalid\" {\n    if (typeof value !== \"object\" || value === null) return \"invalid\";\n    return \"ok\";\n}\nFILE_1\ncat > api.type-test.ts <<'FILE_2'\nimport { status } from \"./api.js\";\nconst ready: \"ready\" = status();\nvoid ready;\nFILE_2\ncat > check.test.mjs <<'FILE_3'\nimport test from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { status, decode } from \"./api.js\";\ntest(\"status is ready\", () => assert.equal(status(), \"ready\"));\ntest(\"numeric quantity is required\", () => {\n    assert.equal(decode({ quantity: 2 }), \"ok\");\n    assert.equal(decode({ quantity: \"2\" }), \"invalid\", \"malformed quantity\");\n});\nFILE_3\ntsc --strict --target ES2022 --module NodeNext --noEmit api.ts api.type-test.ts\necho \"type: pass\"\ntsc --strict --target ES2022 --module NodeNext api.ts\nif node --test --test-reporter=dot check.test.mjs > runtime.log; then exit 1; fi\ngrep -q \"malformed quantity\" runtime.log\necho \"runtime: malformed quantity accepted\"",
+                                            "expectedOutput": "type: pass\nruntime: malformed quantity accepted",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Bound runtime CI to a specific behavior assertion",
+                                            "language": "bash",
+                                            "code": "cat > check.test.mjs <<'FILE_0'\nimport test from 'node:test';\nimport assert from 'node:assert/strict';\ntest(\"correctly reject string quantity\", () => { const decode = (value) => typeof value.quantity === \"number\" ? \"ok\" : \"invalid\"; assert.equal(decode({ quantity: \"2\" }), \"invalid\"); });\nFILE_0\nnode --test --test-reporter=dot check.test.mjs > runtime.log\necho \"behavior gate passed\"",
+                                            "expectedOutput": "behavior gate passed",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Preserve intentionally different compiler and runtime statuses",
+                                            "language": "bash",
+                                            "code": "cat > type.ts <<'FILE_0'\nconst state: \"ready\" = \"widened\";\nvoid state;\nFILE_0\ncat > runtime.mjs <<'FILE_1'\nif (\"ready\".length !== 5) process.exitCode = 1;\nFILE_1\nif tsc --strict --target ES2022 --module NodeNext --noEmit type.ts > diagnostics; then exit 1; fi\ngrep -q TS2322 diagnostics\necho \"static rejection\"\nnode runtime.mjs\necho \"runtime completion\"",
+                                            "expectedOutput": "static rejection\nruntime completion",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Solution 1 — Detect the API typing regression",
+                                            "language": "bash",
+                                            "code": "# The consumer assignment detects widening while the real runtime behavior still meets its assertions.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > api.ts <<'FILE_1'\nexport function status(): string { return \"ready\"; }\nexport function decode(value: unknown): \"ok\" | \"invalid\" {\n    if (typeof value !== \"object\" || value === null || !(\"quantity\" in value) || typeof value.quantity !== \"number\") return \"invalid\";\n    return \"ok\";\n}\nFILE_1\ncat > api.type-test.ts <<'FILE_2'\nimport { status } from \"./api.js\";\nconst ready: \"ready\" = status();\nvoid ready;\nFILE_2\ncat > check.test.mjs <<'FILE_3'\nimport test from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { status, decode } from \"./api.js\";\ntest(\"status is ready\", () => assert.equal(status(), \"ready\"));\ntest(\"numeric quantity is required\", () => {\n    assert.equal(decode({ quantity: 2 }), \"ok\");\n    assert.equal(decode({ quantity: \"2\" }), \"invalid\", \"malformed quantity\");\n});\nFILE_3\nif tsc --strict --target ES2022 --module NodeNext --noEmit api.ts api.type-test.ts > diagnostics.log; then exit 1; fi\ngrep -q TS2322 diagnostics.log\necho \"type: TS2322\"\ntsc --strict --target ES2022 --module NodeNext api.ts\nnode --test --test-reporter=dot check.test.mjs > runtime.log\necho \"runtime: pass\"",
+                                            "expectedOutput": "type: TS2322\nruntime: pass",
+                                            "linkAfter": 11
+                                        },
+                                        {
+                                            "title": "Solution 2 — Detect the data boundary regression",
+                                            "language": "bash",
+                                            "code": "# The static promise is unchanged, so runtime tests expose the lost validation rule.\ncat > package.json <<'FILE_0'\n{\"type\":\"module\"}\nFILE_0\ncat > api.ts <<'FILE_1'\nexport function status(): \"ready\" { return \"ready\"; }\nexport function decode(value: unknown): \"ok\" | \"invalid\" {\n    if (typeof value !== \"object\" || value === null) return \"invalid\";\n    return \"ok\";\n}\nFILE_1\ncat > api.type-test.ts <<'FILE_2'\nimport { status } from \"./api.js\";\nconst ready: \"ready\" = status();\nvoid ready;\nFILE_2\ncat > check.test.mjs <<'FILE_3'\nimport test from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { status, decode } from \"./api.js\";\ntest(\"status is ready\", () => assert.equal(status(), \"ready\"));\ntest(\"numeric quantity is required\", () => {\n    assert.equal(decode({ quantity: 2 }), \"ok\");\n    assert.equal(decode({ quantity: \"2\" }), \"invalid\", \"malformed quantity\");\n});\nFILE_3\ntsc --strict --target ES2022 --module NodeNext --noEmit api.ts api.type-test.ts\necho \"type: pass\"\ntsc --strict --target ES2022 --module NodeNext api.ts\nif node --test --test-reporter=dot check.test.mjs > runtime.log; then exit 1; fi\ngrep -q \"malformed quantity\" runtime.log\necho \"runtime: malformed quantity accepted\"",
+                                            "expectedOutput": "type: pass\nruntime: malformed quantity accepted",
+                                            "linkAfter": 11
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "The final command in a shell pipeline can mask an earlier error unless status propagation is handled.",
+                                        "A release gate should promote the same artifact that passed its required verification."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Make a public ready result widen without altering the implementation value. Confirm only the type check fails.\n2. Allow a malformed quantity while leaving status inference intact. Confirm only the behavioral check fails.\n\nReference solutions: Examples 6 and 7, in exercise order.",
+                                        "starterCode": "# Exercise 1: Detect the API typing regression\n# TODO: Implement and check the requested behavior.\n\n# Exercise 2: Detect the data boundary regression\n# TODO: Implement and check the requested behavior.",
+                                        "hints": [
+                                            "1. Run the compiler fixture separately from the runtime test inputs.",
+                                            "2. Run the true decoder against the unsupported string payload."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript — TypeScript 3.9 — @ts-expect-error",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-9.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — TSConfig Reference",
+                                            "url": "https://www.typescriptlang.org/tsconfig/",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "TypeScript — Narrowing",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+                                            "license": "CC BY 4.0"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Test Runner",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/test.html",
+                                            "license": "MIT"
+                                        },
+                                        {
+                                            "name": "Node.js 24 — Strict Assertion Testing",
+                                            "url": "https://nodejs.org/docs/latest-v24.x/api/assert.html",
+                                            "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "chart",
+                                            "chart": "bar",
+                                            "title": "Illustrative CI failure outcomes",
+                                            "description": "Counts by scenario in the lab. Inspect the check name to distinguish the two single-failure cases.",
+                                            "dataKind": "illustrative",
+                                            "categories": ["Baseline", "Type widened", "Validation removed"],
+                                            "series": [
+                                                {
+                                                    "name": "Fixture count",
+                                                    "values": [0, 1, 1]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

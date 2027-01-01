@@ -11,7 +11,7 @@ React TypeScript V2 retains modules **1–16** and every stable content and asse
 
 ## Independent TypeScript track
 
-Implementation status through T02B is recorded in the [T02A report](T02A-Completion-Report.md) and [T02B report](T02B-Completion-Report.md). The independent track now includes curriculum IDs 17–24 with 39,110 instructional words. The allocations below are the original T01 targets.
+Implementation status through T02C is recorded in the [T02A report](T02A-Completion-Report.md), [T02B report](T02B-Completion-Report.md) and [T02C report](T02C-Completion-Report.md). The independent track now includes curriculum IDs 17–28 with 59,466 instructional words. The allocations below are the original T01 targets.
 
 The budget is **78,000 instructional words**, with acceptance at **60,000–90,000** using the baseline measurement scope. The chapter sequence starts with execution and basic modeling, then covers abstraction, boundaries, packaging and production. Target roughly 95–125 substantive subsections across the track, with the final count driven by the learning objectives. Module 33 is applied practice outside the required track word budget.
 
