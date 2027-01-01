@@ -4727,13 +4727,33 @@
                                     "level": "subsection",
                                     "title": "Sharing Logic, Not State",
                                     "parentId": "4.5.1.1",
-                                    "explanation": "A **custom hook** is a function whose name starts with use and that calls other hooks.\n\nIt lets components share **how something works**: the state, the Effects, the handlers and the way they fit together.\n\nIt does **not share the values**. Each call gets its own state and runs its own Effects, exactly as if the code were written inline.\n\nCalling useOnlineStatus in twenty components creates twenty subscriptions. That is usually fine for a cheap event listener, and not fine for a WebSocket or a polling request.\n\nWhen components must see the same data or share one connection:\n\n- lift the state to a common parent,\n- provide it through context, or\n- move it into an external store that the hook reads with useSyncExternalStore.\n\nThe hook can still be the public face of that shared source.\n\nCompared with higher-order components and render props, hooks:\n\n- add no wrapper components\n- make the data flow visible as ordinary variables\n- compose without name collisions between injected props\n\nThey cannot render anything or provide context by themselves, so a behaviour that needs to wrap the DOM still needs a component.\n\nA custom hook runs **as part of its caller's render**. State changes inside it re-render the whole calling component, even if it reads only a value derived from that state.\n\nA mouse position hook used in a page component re-renders the page on every movement, so call it in the small component that needs it.\n\nThe benefit is that the component **reads as intent**: const results = useSearch(query). The cost is indirection, since the Effects are now in another file.\n\nThat trade is worthwhile when the hook hides a complete concern with a clear contract, and not when it merely moves lines out of sight.",
+                                    "explanation": "A **custom hook** is a function whose name starts with use and that calls other hooks.\n\nIt lets components share **how something works**: the state, the Effects, the handlers and the way they fit together.\n\nIt does **not share the values**. Each call gets its own state and runs its own Effects, exactly as if the code were written inline.\n\nCalling useOnlineStatus in twenty components creates twenty subscriptions. That is usually fine for a cheap event listener, and not fine for a WebSocket or a polling request.\n\nWhen components must see the same data or share one connection:\n\n- lift the state to a common parent,\n- provide it through context, or\n- move it into an external store that the hook reads with useSyncExternalStore.\n\nThe hook can still be the public face of that shared source.\n\nCompared with higher-order components and render props, hooks:\n\n- add no wrapper components\n- make the data flow visible as ordinary variables\n- compose without name collisions between injected props\n\nThey cannot render anything or provide context by themselves, so a behaviour that needs to wrap the DOM still needs a component.\n\nA custom hook runs **as part of its caller's render**. State changes inside it re-render the whole calling component, even if it reads only a value derived from that state.\n\nA mouse position hook used in a page component re-renders the page on every movement, so call it in the small component that needs it.\n\nThe benefit is that the component **reads as intent**: const results = useSearch(query). The cost is indirection, since the Effects are now in another file.\n\nThat trade is worthwhile when the hook hides a complete concern with a clear contract, and not when it merely moves lines out of sight.\n\n**Choose the owner of shared values**\n\nEach call to a custom hook is a separate position in its caller's hook sequence. Confirm independence by editing one result while observing the other. When components must share the value as well as the behavior, give the state one common owner and pass controlled props or use a store subscription.",
                                     "codeExamples": [
                                         {
                                             "title": "Two calls, two states",
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\n\nfunction useCounter() {\n    const [count, setCount] = useState(0);\n    return { count, add: () => setCount((c) => c + 1) };\n}\n\nexport default function Scores() {\n    const home = useCounter();\n    const away = useCounter();\n\n    return (\n        <>\n            <button onClick={home.add}>Home {home.count}</button>\n            <button onClick={away.add}>Away {away.count}</button>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Instantiate two local fields",
+                                            "language": "tsx",
+                                            "code": "import { useState, type ChangeEvent } from \"react\";\nfunction useField() {\n    const [value, setValue] = useState(\"\");\n    return { value, onChange: (event: ChangeEvent<HTMLInputElement>) => setValue(event.currentTarget.value) };\n}\nexport function Profile() {\n    const first = useField();\n    const last = useField();\n    return <><input aria-label=\"First\" {...first} /><input aria-label=\"Last\" {...last} /></>;\n}"
+                                        },
+                                        {
+                                            "title": "Pass a single controlled value",
+                                            "language": "tsx",
+                                            "code": "export function SharedText({ value, set }: { value: string; set: (text: string) => void }) {\n    return <><input aria-label=\"Left\" value={value} onChange={e => set(e.target.value)} />\n        <input aria-label=\"Right\" value={value} onChange={e => set(e.target.value)} /></>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Define useField with const [value, setValue] = useState(\"\") and return { value, onChange: (e: ChangeEvent<HTMLInputElement>) => setValue(e.currentTarget.value) }. Call it twice in Form and spread each return object into its corresponding labeled input."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "With two calls the values are Ada and Lin independently. If both inputs spread the same result, they show the same value and either input writes it. Use the shared result only when mirroring is intentional."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4741,7 +4761,7 @@
                                         "Creating a \"hook\" that calls no hooks; it is just a function."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write useField() that returns value and onChange, and use it for two inputs.",
+                                        "prompt": "1. Write useField() that returns value and onChange, and use it for two inputs.\n\n2. Type Ada into First and Lin into Last. Compare expected behavior with two inputs sharing one hook result.",
                                         "starterCode": "export default function Form() {\n    return (\n        <>\n            <input aria-label=\"First\" />\n            <input aria-label=\"Last\" />\n        </>\n    );\n}",
                                         "hints": ["One useState inside the hook.", "Spread the result onto the input."]
                                     },
@@ -4759,7 +4779,7 @@
                                     "level": "subsection",
                                     "title": "Naming with use",
                                     "parentId": "4.5.1.1",
-                                    "explanation": "Hook names **start with use** followed by a capital letter, as in useOnlineStatus. This convention has tooling behind it:\n\n- The linter applies the Rules of Hooks and dependency checks to such functions.\n- React Compiler treats them as hooks.\n- Readers know the function may hold state and must be called at the top level.\n\nA function that **calls no hooks** should not use the prefix, so it can be called anywhere: in loops, conditions and event handlers. Naming a pure sorting helper useSorted forbids all of that for no reason.\n\nThe reasonable exception is a placeholder that will soon use hooks, such as a useAuth stub in early development.\n\nThe converse is **more dangerous**. A function that calls hooks but lacks the prefix, such as getTheme calling useContext, can be called conditionally without any warning, and fails at run time when the hook order changes.\n\nThe **capital letter** matters: user and useful are not hooks, and username() is checked as an ordinary function. The API named **use** is a special case, a React function that may be called conditionally.\n\nName hooks for **what they provide** or keep in step, such as useChatRoom, useDocumentTitle or useCartTotal, not for when they run, such as useOnMount.\n\nA good name lets a reader predict the arguments and the return value. If you cannot find one, the hook probably does too much or is not yet a real concept.\n\nFactories that create hooks, and passing hooks as props or values, break the assumption that a call site always runs the same hook, so React advises against both.\n\nDeclare hooks at module level and call them directly. In TypeScript the name alone enforces nothing; the lint plugin in CI is what makes the convention real.",
+                                    "explanation": "Hook names **start with use** followed by a capital letter, as in useOnlineStatus. This convention has tooling behind it:\n\n- The linter applies the Rules of Hooks and dependency checks to such functions.\n- React Compiler treats them as hooks.\n- Readers know the function may hold state and must be called at the top level.\n\nA function that **calls no hooks** should not use the prefix, so it can be called anywhere: in loops, conditions and event handlers. Naming a pure sorting helper useSorted forbids all of that for no reason.\n\nThe reasonable exception is a placeholder that will soon use hooks, such as a useAuth stub in early development.\n\nThe converse is **more dangerous**. A function that calls hooks but lacks the prefix, such as getTheme calling useContext, can be called conditionally without any warning, and fails at run time when the hook order changes.\n\nThe **capital letter** matters: user and useful are not hooks, and username() is checked as an ordinary function. The API named **use** is a special case, a React function that may be called conditionally.\n\nName hooks for **what they provide** or keep in step, such as useChatRoom, useDocumentTitle or useCartTotal, not for when they run, such as useOnMount.\n\nA good name lets a reader predict the arguments and the return value. If you cannot find one, the hook probably does too much or is not yet a real concept.\n\nFactories that create hooks, and passing hooks as props or values, break the assumption that a call site always runs the same hook, so React advises against both.\n\nDeclare hooks at module level and call them directly. In TypeScript the name alone enforces nothing; the lint plugin in CI is what makes the convention real.\n\n**Let the function name reflect its call contract**\n\nThe use prefix communicates hook call-site restrictions to readers and lint tools. A plain computation can run in a branch, a reducer or a script, so giving it a hook name imposes needless constraints. Function names should describe the stateful capability, rather than how copying a helper made it available.",
                                     "declarations": [
                                         {
                                             "type": "use",
@@ -4774,6 +4794,26 @@
                                             "language": "tsx",
                                             "code": "import { useEffect } from \"react\";\n\n// Calls a hook, so it is a hook\nfunction useDocumentTitle(title: string) {\n    useEffect(() => {\n        document.title = title;\n    }, [title]);\n}\n\n// No hooks inside, so no \"use\" prefix\nfunction formatTitle(page: string) {\n    return `Shop | ${page}`;\n}\n\nexport default function Cart() {\n    useDocumentTitle(formatTitle(\"Cart\"));\n    return <h1>Cart</h1>;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Name stateful behavior",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\nexport function useToggleState() {\n    const [on, setOn] = useState(false);\n    return { on, toggle: () => setOn(v => !v) };\n}"
+                                        },
+                                        {
+                                            "title": "Keep a pure helper callable anywhere",
+                                            "language": "tsx",
+                                            "code": "export function formatAmount(amount: number, locale: string) {\n    return new Intl.NumberFormat(locale).format(amount);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Rename toggleState to useToggleState because it calls useState. Rename useDouble to double because it only multiplies a number. Call useToggleState at the top level of App and call double(Number(on)) when calculating the label."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Rename it to useLocaleFormatter, call it at the top level of a component or hook, and return a plain format function that can be called while rendering or in handlers. Leave formatAmount(amount, locale) as a plain helper if passing locale explicitly satisfies callers."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4781,7 +4821,7 @@
                                         "Naming a hook without use, so the linter cannot check its calls."
                                     ],
                                     "exercise": {
-                                        "prompt": "Rename these two functions correctly.",
+                                        "prompt": "1. Rename these two functions correctly.\n\n2. A formatting helper becomes a hook that reads locale context. Update the API shape and describe where callers use it.",
                                         "starterCode": "import { useState } from \"react\";\n\nfunction toggleState() {\n    return useState(false);\n}\n\nfunction useDouble(n: number) {\n    return n * 2;\n}\n\nexport default function App() {\n    const [on] = toggleState();\n    return <p>{useDouble(Number(on))}</p>;\n}",
                                         "hints": ["One calls a hook and one does not.", "Swap the prefix accordingly."]
                                     },
@@ -4799,18 +4839,38 @@
                                     "level": "subsection",
                                     "title": "Rules of Hooks",
                                     "parentId": "4.5.1.1",
-                                    "explanation": "Call hooks **only at the top level** of a component or another hook, and only from components and custom hooks. Never call them in:\n\n- conditions or loops\n- nested functions or event handlers\n- try blocks\n- code after an early return\n\nThe reason is **how React stores hook state**. It has no names to go by: it keeps a list per component instance and matches the calls by their order.\n\nIf a condition skips the second hook on one render, the third call receives the second one's state.\n\nReact detects some cases and throws \"Rendered fewer hooks than expected\". Others silently mix up values, especially when the types happen to match.\n\nWhen you want **conditional behaviour**:\n\n- Call useEffect always and return early in its body.\n- Or pass a flag such as enabled to a custom hook.\n- For a list, create a component per item and call the hooks there.\n- If a whole set of hooks applies only in one case, split the component so each variant has its own.\n\nThe **exception is use**, the React 19 API that reads a promise or context. It may be called in conditions and loops, and after an early return, though still only during render, and not inside try blocks. It does not rely on call order in the same way.\n\nUse an error boundary for a rejected promise. Pass use a promise created outside the render or cached, not a new one each time.\n\nThese rules are part of the wider **Rules of React**, along with purity and immutability, which React Compiler relies on.\n\nThe rules-of-hooks lint rule catches nearly all violations, so it should be an error in CI. A component that calls a hook passed as a prop slips past it, which is another reason not to pass hooks around.",
+                                    "explanation": "Call hooks **only at the top level** of a component or another hook, and only from components and custom hooks. Never call them in:\n\n- conditions or loops\n- nested functions or event handlers\n- try blocks\n- code after an early return\n\nThe reason is **how React stores hook state**. It has no names to go by: it keeps a list per component instance and matches the calls by their order.\n\nIf a condition skips the second hook on one render, the third call receives the second one's state.\n\nReact detects some cases and throws \"Rendered fewer hooks than expected\". Others silently mix up values, especially when the types happen to match.\n\nWhen you want **conditional behaviour**:\n\n- Call useEffect always and return early in its body.\n- Or pass a flag such as enabled to a custom hook.\n- For a list, create a component per item and call the hooks there.\n- If a whole set of hooks applies only in one case, split the component so each variant has its own.\n\nThe **exception is use**, the React 19 API that reads a promise or context. It may be called in conditions and loops, and after an early return, though still only during render, and not inside try blocks. It does not rely on call order in the same way.\n\nUse an error boundary for a rejected promise. Pass use a promise created outside the render or cached, not a new one each time.\n\nThese rules are part of the wider **Rules of React**, along with purity and immutability, which React Compiler relies on.\n\nThe rules-of-hooks lint rule catches nearly all violations, so it should be an error in CI. A component that calls a hook passed as a prop slips past it, which is another reason not to pass hooks around.\n\n**Place optional work inside a stable structure**\n\nReact associates hook state with call order within a render. Early returns can change that order on the next render. Either call hooks before returning, or render a child that owns the optional behavior. Choose deliberately, since keeping a component mounted retains its state while removing the child resets the child's state.",
                                     "codeExamples": [
                                         {
                                             "title": "Keep the call, move the condition",
                                             "language": "tsx",
                                             "code": "import { createContext, use, useEffect } from \"react\";\n\nconst Theme = createContext(\"light\");\n\nexport default function Header({ show = true, name = \"Ada\" }) {\n    // The condition goes inside the Effect\n    useEffect(() => {\n        if (show) document.title = name;\n    }, [show, name]);\n\n    if (!show) return null;\n\n    // use may follow a condition\n    const theme = use(Theme);\n\n    return <h1 data-theme={theme}>{name}</h1>;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Call the hook before returning",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\nexport function RetainedPanel({ open }: { open: boolean }) {\n    const [tab, setTab] = useState(\"Info\");\n    if (!open) return null;\n    return <button onClick={() => setTab(\"Details\")}>{tab}</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Mount a dedicated optional owner",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\nfunction Body() {\n    const [tab, setTab] = useState(\"Info\");\n    return <button onClick={() => setTab(\"Details\")}>{tab}</button>;\n}\nexport function RemountedPanel({ open }: { open: boolean }) {\n    return open ? <Body /> : null;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Move const [tab] = useState(\"info\") above if (!open) return null. Alternatively move the hook and the panel JSX into a child and mount the child only when open becomes true. Use the first version when tab state should survive hiding the panel."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Keeping the hook in the always-mounted parent preserves Details. Unmounting the child destroys its local state, so reopening initializes the tab to Info. The required UX determines the boundary."
                                         }
                                     ],
                                     "pitfalls": ["An early return above a hook call.", "Calling a hook from an event handler."],
                                     "exercise": {
-                                        "prompt": "Fix the hook order in this component.",
+                                        "prompt": "1. Fix the hook order in this component.\n\n2. The user selects Details, closes the panel, and reopens it. Compare the two versions.",
                                         "starterCode": "import { useState } from \"react\";\n\nexport default function Panel({ open = false }) {\n    if (!open) return null;\n    const [tab] = useState(\"info\");\n    return <p>{tab}</p>;\n}",
                                         "hints": ["Move useState above the return.", "The condition can stay where it is."]
                                     },
@@ -4841,7 +4901,7 @@
                                     "level": "subsection",
                                     "title": "Spotting Repeated Logic",
                                     "parentId": "4.5.1.2",
-                                    "explanation": "Look for the **same group of hooks** appearing in several components:\n\n- a state variable\n- an Effect that keeps it up to date\n- perhaps a handler that changes it\n\nThat group is a concept that deserves a name. The second copy is where its bugs start to diverge, when one gets the cleanup or race condition fix and the other does not.\n\n**Repeated lines are not enough.** Two components that both call useState(\"\") share no logic.\n\nA good candidate:\n\n- has a purpose you can state in a few words\n- takes a few clear inputs\n- returns something meaningful\n- would be fixed in one place if it had a bug\n\nDuplication is **not the only reason** to extract. A single Effect that manages a socket, media query or intersection observer is worth wrapping even with one caller:\n\n- The component states what it needs.\n- The synchronization can be tested and replaced on its own.\n- Newer platform features can be adopted inside the hook without touching callers.\n\nBe wary of **abstracting too early**. The first use shows one set of requirements; guessing the second produces options nobody needs.\n\nWhen a hook gains boolean flags that switch behaviour, such as skipFetch or isAdminMode, it serves two purposes. Split it, or extract the shared core into a smaller hook used by two specific ones.\n\nCheck also **whether you need a hook at all**:\n\n- Logic with no state or Effects: a plain function is better. It is easier to test and can be called anywhere.\n- Markup: it is a component.\n- Already provided by a maintained library, such as a query library for server data: use that, rather than growing your own with fewer edge cases handled.",
+                                    "explanation": "Look for the **same group of hooks** appearing in several components:\n\n- a state variable\n- an Effect that keeps it up to date\n- perhaps a handler that changes it\n\nThat group is a concept that deserves a name. The second copy is where its bugs start to diverge, when one gets the cleanup or race condition fix and the other does not.\n\n**Repeated lines are not enough.** Two components that both call useState(\"\") share no logic.\n\nA good candidate:\n\n- has a purpose you can state in a few words\n- takes a few clear inputs\n- returns something meaningful\n- would be fixed in one place if it had a bug\n\nDuplication is **not the only reason** to extract. A single Effect that manages a socket, media query or intersection observer is worth wrapping even with one caller:\n\n- The component states what it needs.\n- The synchronization can be tested and replaced on its own.\n- Newer platform features can be adopted inside the hook without touching callers.\n\nBe wary of **abstracting too early**. The first use shows one set of requirements; guessing the second produces options nobody needs.\n\nWhen a hook gains boolean flags that switch behaviour, such as skipFetch or isAdminMode, it serves two purposes. Split it, or extract the shared core into a smaller hook used by two specific ones.\n\nCheck also **whether you need a hook at all**:\n\n- Logic with no state or Effects: a plain function is better. It is easier to test and can be called anywhere.\n- Markup: it is a component.\n- Already provided by a maintained library, such as a query library for server data: use that, rather than growing your own with fewer edge cases handled.\n\n**Extract a shared lifecycle and its tests**\n\nRepeated code is worth extracting when the copies are meant to obey the same lifecycle and error rules. A review should compare setup, notification and cleanup paths. Write the regression case before extracting, so the hook becomes the one place that can verify the behavior reused by all callers.",
                                     "declarations": [
                                         {
                                             "type": "useState",
@@ -4856,6 +4916,26 @@
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\nfunction SaveButton() {\n    const [online, setOnline] = useState(true);\n    useEffect(() => {\n        const update = () => setOnline(navigator.onLine);\n        window.addEventListener(\"offline\", update);\n        return () => window.removeEventListener(\"offline\", update);\n    }, []);\n    return <button disabled={!online}>Save</button>;\n}\n\n// The same logic again: a hook is waiting to be named\nfunction StatusBar() {\n    const [online, setOnline] = useState(true);\n    useEffect(() => {\n        const update = () => setOnline(navigator.onLine);\n        window.addEventListener(\"offline\", update);\n        return () => window.removeEventListener(\"offline\", update);\n    }, []);\n    return <p>{online ? \"Online\" : \"Offline\"}</p>;\n}\n\nexport default function App() {\n    return (\n        <>\n            <SaveButton />\n            <StatusBar />\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Handle both network status events",
+                                            "language": "tsx",
+                                            "code": "export function listenForConnectivity(target: EventTarget, notify: () => void) {\n    target.addEventListener(\"online\", notify);\n    target.addEventListener(\"offline\", notify);\n    return () => {\n        target.removeEventListener(\"online\", notify);\n        target.removeEventListener(\"offline\", notify);\n    };\n}"
+                                        },
+                                        {
+                                            "title": "Use one observer callback",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\nexport function useViewportReport(report: (width: number) => void) {\n    useEffect(() => {\n        const update = () => report(window.innerWidth);\n        window.addEventListener(\"resize\", update);\n        update();\n        return () => window.removeEventListener(\"resize\", update);\n    }, [report]);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "The example listens for online and omits offline. Before extraction the missing offline registration and cleanup must be corrected in both copies. After extraction, subscribe to both events in one hook or shared store subscription and use the hook in both components."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Mount both callers with a fake EventTarget and count active online and offline listeners. Unmount both callers and assert that both event types have zero active listeners. Dispatch offline afterward and verify no removed subscriber runs."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4863,7 +4943,7 @@
                                         "A hook with many flags that serves two different purposes."
                                     ],
                                     "exercise": {
-                                        "prompt": "Find the bug shared by both copies in the example, and note how many places you must edit.",
+                                        "prompt": "1. Find the bug shared by both copies in the example, and note how many places you must edit.\n\n2. The duplicated listeners handle offline at setup but forget to remove it. Describe a fixture that demonstrates the leak.",
                                         "starterCode": "export default function App() {\n    // TODO: which event is never listened for?\n    return <p>Online</p>;\n}",
                                         "hints": ["The browser also fires \"online\".", "A hook would give you one place to fix."]
                                     },
@@ -4881,13 +4961,33 @@
                                     "level": "subsection",
                                     "title": "Turning It into a Hook",
                                     "parentId": "4.5.1.2",
-                                    "explanation": "To turn logic into a hook:\n\n1. Cut the state, Effects and handlers out of the component into a function named use...\n2. Return what the component reads.\n3. Call it where the code was.\n\nValues the logic needs from outside become **parameters**. A hook runs again on every render of its caller, so it receives the latest arguments each time, and changes in props flow through without extra wiring.\n\nDo it as a **pure refactoring** first. Keep the hooks in the same order with the same dependencies, run the tests, and only then improve the hook.\n\nChanging structure and behaviour in one step makes a regression hard to trace.\n\nThe extraction often reveals **hidden coupling**: a variable you expected to be local is used by another Effect, or a setter is called from a distant handler.\n\nLet the hook own its state and expose named functions such as reset or select, instead of receiving setters from outside or returning them raw.\n\nIf the logic needs to notify the component, accept a callback and wrap it in an Effect Event, so callers can pass inline functions without restarting subscriptions.\n\nArguments that are **objects or functions** are new on each render of the caller, which matters as soon as the hook lists them as dependencies. Destructure primitives inside, or document that the argument must be stable.\n\nDecide the **return shape** from how callers use it, and type it explicitly if the hook is shared.\n\n**Test through the hook's public surface** with renderHook from React Testing Library:\n\n- use rerender with new arguments to check that it re-synchronizes\n- use unmount to check that it cleans up\n\nThose two tests catch most real bugs in hooks. A hook tightly tied to one component's markup may be better tested through that component.",
+                                    "explanation": "To turn logic into a hook:\n\n1. Cut the state, Effects and handlers out of the component into a function named use...\n2. Return what the component reads.\n3. Call it where the code was.\n\nValues the logic needs from outside become **parameters**. A hook runs again on every render of its caller, so it receives the latest arguments each time, and changes in props flow through without extra wiring.\n\nDo it as a **pure refactoring** first. Keep the hooks in the same order with the same dependencies, run the tests, and only then improve the hook.\n\nChanging structure and behaviour in one step makes a regression hard to trace.\n\nThe extraction often reveals **hidden coupling**: a variable you expected to be local is used by another Effect, or a setter is called from a distant handler.\n\nLet the hook own its state and expose named functions such as reset or select, instead of receiving setters from outside or returning them raw.\n\nIf the logic needs to notify the component, accept a callback and wrap it in an Effect Event, so callers can pass inline functions without restarting subscriptions.\n\nArguments that are **objects or functions** are new on each render of the caller, which matters as soon as the hook lists them as dependencies. Destructure primitives inside, or document that the argument must be stable.\n\nDecide the **return shape** from how callers use it, and type it explicitly if the hook is shared.\n\n**Test through the hook's public surface** with renderHook from React Testing Library:\n\n- use rerender with new arguments to check that it re-synchronizes\n- use unmount to check that it cleans up\n\nThose two tests catch most real bugs in hooks. A hook tightly tied to one component's markup may be better tested through that component.\n\n**Keep ownership explicit after extraction**\n\nExtraction moves orchestration into a named hook while leaving the caller responsible for deciding what title is desired. Let the hook own browser effects and keep the string calculation in render. Several independent title owners can still interfere with one another, so mount one owner for the active route when ownership is exclusive.",
                                     "codeExamples": [
                                         {
                                             "title": "One hook for both components",
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\nfunction useOnline() {\n    const [online, setOnline] = useState(true);\n\n    useEffect(() => {\n        const update = () => setOnline(navigator.onLine);\n        window.addEventListener(\"online\", update);\n        window.addEventListener(\"offline\", update);\n        return () => {\n            window.removeEventListener(\"online\", update);\n            window.removeEventListener(\"offline\", update);\n        };\n    }, []);\n\n    return online;\n}\n\nfunction SaveButton() {\n    return <button disabled={!useOnline()}>Save</button>;\n}\n\nexport default function App() {\n    const online = useOnline();\n    return (\n        <>\n            <SaveButton />\n            <p>{online ? \"Online\" : \"Offline\"}</p>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Extract the title effect",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\nexport function useDocumentTitle(title: string) {\n    useEffect(() => {\n        const old = document.title;\n        document.title = title;\n        return () => { document.title = old; };\n    }, [title]);\n}"
+                                        },
+                                        {
+                                            "title": "Derive the title at the call site",
+                                            "language": "tsx",
+                                            "code": "export function formatTitle(name: string, count: number) {\n    return `${name} (${count})`;\n}\nexport function SearchTitle({ name, count }: { name: string; count: number }) {\n    return <h1>{formatTitle(name, count)}</h1>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Define function useTitle(title: string) { useEffect(() => { document.title = title; }, [title]); } and call useTitle(name) in Page. The heading remains <h1>{name}</h1>. Add previous-title restoration if this hook represents temporary ownership."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Call useTitle(`${name} (${count})`) once at the top level. A change that produces a different title string reruns its effect. Rerendering with the same string does not. Keep the generated title visible as a prop or local constant if the heading should show it too."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4895,7 +4995,7 @@
                                         "Passing setters into the hook from outside instead of letting it own its state."
                                     ],
                                     "exercise": {
-                                        "prompt": "Extract the title logic into useTitle(title).",
+                                        "prompt": "1. Extract the title logic into useTitle(title).\n\n2. Use a title formed from the route name and count, and predict which changes update document.title.",
                                         "starterCode": "import { useEffect } from \"react\";\n\nexport default function Page({ name = \"Home\" }) {\n    useEffect(() => {\n        document.title = name;\n    }, [name]);\n    return <h1>{name}</h1>;\n}",
                                         "hints": ["The parameter replaces the prop.", "The hook returns nothing."]
                                     },
@@ -4930,7 +5030,7 @@
                                     "level": "subsection",
                                     "title": "Accepting an Options Object",
                                     "parentId": "4.5.2.1",
-                                    "explanation": "When a hook takes more than one or two settings, accept an **options object**:\n\n- Call sites name each value, and order stops mattering.\n- Options can be added without breaking callers.\n- Two parameters of the same type cannot be swapped by accident.\n\nusePoll(url, 1000, true, false) tells a reader nothing.\n\nA common shape keeps the essential argument positional and the rest optional: useFetch(url, { retries, enabled }).\n\nGive defaults in the destructuring, so types and behaviour agree in one place. If some options only make sense together, express that with a union type instead of several optional fields.\n\n**The catch is identity.** Callers write the object inline, so it is new on every render. Listing options as a dependency restarts the Effect each time, and if the Effect sets state, it loops.\n\n- Destructure the primitive values and depend on those.\n- For functions such as onSuccess, use an Effect Event, so the latest one is called without being a dependency.\n- For arrays or nested objects, require the caller to keep them stable and say so, or derive a primitive key such as ids.join(\",\") when the content is small.\n\nWatch the **defaults** for the same reason: a default of [] or {} in the destructuring is a new value on each render. Declare it as a constant outside the hook.\n\nTypeScript checks object literals for **unknown properties**, which catches a misspelled option at the call site. It does not when the object was stored in a variable first; satisfies restores the check there.\n\nFor libraries, treat the options type as **public API**. Export it, keep new fields optional with defaults that preserve old behaviour, and prefer a specific mode union over an accumulation of booleans.",
+                                    "explanation": "When a hook takes more than one or two settings, accept an **options object**:\n\n- Call sites name each value, and order stops mattering.\n- Options can be added without breaking callers.\n- Two parameters of the same type cannot be swapped by accident.\n\nusePoll(url, 1000, true, false) tells a reader nothing.\n\nA common shape keeps the essential argument positional and the rest optional: useFetch(url, { retries, enabled }).\n\nGive defaults in the destructuring, so types and behaviour agree in one place. If some options only make sense together, express that with a union type instead of several optional fields.\n\n**The catch is identity.** Callers write the object inline, so it is new on every render. Listing options as a dependency restarts the Effect each time, and if the Effect sets state, it loops.\n\n- Destructure the primitive values and depend on those.\n- For functions such as onSuccess, use an Effect Event, so the latest one is called without being a dependency.\n- For arrays or nested objects, require the caller to keep them stable and say so, or derive a primitive key such as ids.join(\",\") when the content is small.\n\nWatch the **defaults** for the same reason: a default of [] or {} in the destructuring is a new value on each render. Declare it as a constant outside the hook.\n\nTypeScript checks object literals for **unknown properties**, which catches a misspelled option at the call site. It does not when the object was stored in a variable first; satisfies restores the check there.\n\nFor libraries, treat the options type as **public API**. Export it, keep new fields optional with defaults that preserve old behaviour, and prefer a specific mode union over an accumulation of booleans.\n\n**Treat defaults as part of the public API**\n\nAn options object makes optional settings discoverable and leaves room for additive changes. Destructure defaults before the effect so a new container object does not by itself reset the schedule. Document whether changing any option recreates the process, and validate interval values if they come from user-controlled configuration.",
                                     "declarations": [
                                         {
                                             "type": "useState",
@@ -4945,6 +5045,26 @@
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\ninterface PollOptions {\n    url: string;\n    everyMs?: number;\n    enabled?: boolean;\n}\n\nfunction usePoll({\n    url,\n    everyMs = 1000,\n    enabled = true,\n}: PollOptions) {\n    const [ticks, setTicks] = useState(0);\n\n    useEffect(() => {\n        if (!enabled) return;\n        const id = setInterval(() => {\n            console.log(`poll ${url}`);\n            setTicks((t) => t + 1);\n        }, everyMs);\n        return () => clearInterval(id);\n    }, [url, everyMs, enabled]);\n\n    return ticks;\n}\n\nexport default function Status() {\n    const ticks = usePoll({ url: \"/health\", everyMs: 5000 });\n    return <p>Checks: {ticks}</p>;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Destructure scheduling options",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\ntype Options = { everyMs?: number; immediate?: boolean };\nexport function usePolling({ everyMs = 1000, immediate = false }: Options, check: () => void) {\n    useEffect(() => {\n        if (immediate) check();\n        const timer = window.setInterval(check, everyMs);\n        return () => window.clearInterval(timer);\n    }, [everyMs, immediate, check]);\n}"
+                                        },
+                                        {
+                                            "title": "Name the actual reactive inputs",
+                                            "language": "tsx",
+                                            "code": "type Options = { url: string; everyMs?: number; immediate?: boolean };\nexport function normalize({ url, everyMs = 1000, immediate = false }: Options) {\n    if (!Number.isFinite(everyMs) || everyMs <= 0) throw new RangeError(\"Invalid interval\");\n    return { url, everyMs, immediate };\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Define immediate?: boolean on PollOptions. Destructure { url, everyMs = 1000, immediate = false }, call check() once in setup when immediate is true, then start the interval. Clear it in cleanup and include url, everyMs and immediate alongside any reactive check callback dependency."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The identical primitive fields keep the existing timer. Changing immediate to true triggers cleanup and setup because it changes setup behavior. The new setup runs one check immediately and starts its next interval."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4952,7 +5072,7 @@
                                         "Positional booleans such as usePoll(url, 1000, true, false)."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add an immediate option that runs the first check without waiting.",
+                                        "prompt": "1. Add an immediate option that runs the first check without waiting.\n\n2. Re-render with a newly allocated options object but identical fields, then turn immediate on. Predict the schedule changes.",
                                         "starterCode": "interface PollOptions {\n    url: string;\n    everyMs?: number;\n}\n\nexport default function App() {\n    const o: PollOptions = { url: \"/health\" };\n    return <p>{o.url}</p>;\n}",
                                         "hints": ["Default it to false.", "Add it to the destructuring and the dependencies."]
                                     },
@@ -4975,7 +5095,7 @@
                                     "level": "subsection",
                                     "title": "Generic Hook Parameters",
                                     "parentId": "4.5.2.1",
-                                    "explanation": "A **generic hook** works with any type while preserving it. useList<T>(initial: T[]) returns a list of T and functions that accept T, so a list of users cannot receive a product.\n\nTypeScript usually infers T from the arguments, and callers write no type argument.\n\n**Constrain T** when the hook needs something from it, such as T extends { id: string } to select or remove by id. Constraints document the requirement and give a clear error at the call site.\n\nAn alternative that imposes nothing on the data is to accept a getKey: (item: T) => string function.\n\nWhen the argument **cannot reveal the type**, the caller must supply it:\n\n- useList([]) infers never[]: write useList<User>([]).\n- useStored(key, null) infers null: write useStored<User | null>(key, null).\n\nA related surprise is **literal widening**: useToggleState(\"on\") infers string, not the union you meant, unless the caller provides it or you use a const type parameter. NoInfer<T> can stop a second argument, such as a fallback, from widening what the first established.\n\nA generic type parameter is a promise about relationships between types, **not a runtime check**. useStored<User> that does JSON.parse and returns it as T claims something it has not verified.\n\nWhere data comes from outside, accept a validator or schema, (raw: unknown) => T, and let T be inferred from what it returns. Then the type and the check cannot disagree.\n\nA type parameter that appears **only once** usually checks nothing and is a disguised cast.\n\nIn .tsx files, write a generic arrow function as <T,> so it is not read as JSX, or use a function declaration. Functions returned to callers keep T, so memoize them as usual and the caller's types flow through.",
+                                    "explanation": "A **generic hook** works with any type while preserving it. useList<T>(initial: T[]) returns a list of T and functions that accept T, so a list of users cannot receive a product.\n\nTypeScript usually infers T from the arguments, and callers write no type argument.\n\n**Constrain T** when the hook needs something from it, such as T extends { id: string } to select or remove by id. Constraints document the requirement and give a clear error at the call site.\n\nAn alternative that imposes nothing on the data is to accept a getKey: (item: T) => string function.\n\nWhen the argument **cannot reveal the type**, the caller must supply it:\n\n- useList([]) infers never[]: write useList<User>([]).\n- useStored(key, null) infers null: write useStored<User | null>(key, null).\n\nA related surprise is **literal widening**: useToggleState(\"on\") infers string, not the union you meant, unless the caller provides it or you use a const type parameter. NoInfer<T> can stop a second argument, such as a fallback, from widening what the first established.\n\nA generic type parameter is a promise about relationships between types, **not a runtime check**. useStored<User> that does JSON.parse and returns it as T claims something it has not verified.\n\nWhere data comes from outside, accept a validator or schema, (raw: unknown) => T, and let T be inferred from what it returns. Then the type and the check cannot disagree.\n\nA type parameter that appears **only once** usually checks nothing and is a disguised cast.\n\nIn .tsx files, write a generic arrow function as <T,> so it is not read as JSX, or use a function declaration. Functions returned to callers keep T, so memoize them as usual and the caller's types flow through.\n\n**Preserve the caller's element type**\n\nA generic hook should preserve the caller's data model across inputs, stored values and returned operations. Specify what remove means when duplicate values exist or when elements are objects with different identities. A predicate or key selector gives callers domain control while the hook retains the same immutable update rule.",
                                     "declarations": [
                                         {
                                             "type": "NoInfer<T>",
@@ -4995,6 +5115,26 @@
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\n\nfunction useSelection<T extends { id: string }>(items: T[]) {\n    const [id, setId] = useState<string | null>(null);\n    const selected = items.find((item) => item.id === id);\n    return [selected, (item: T) => setId(item.id)] as const;\n}\n\nconst BOOKS = [\n    { id: \"a\", title: \"Dune\" },\n    { id: \"b\", title: \"Emma\" },\n];\n\nexport default function Shelf() {\n    // selected is inferred with a title property\n    const [selected, select] = useSelection(BOOKS);\n\n    return (\n        <>\n            {BOOKS.map((book) => (\n                <button key={book.id} onClick={() => select(book)}>\n                    {book.title}\n                </button>\n            ))}\n            <p>{selected?.title ?? \"None\"}</p>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Implement list operations with T",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\nexport function useList<T>(initial: readonly T[]) {\n    const [items, setItems] = useState<T[]>(() => [...initial]);\n    return {\n        items,\n        add: (value: T) => setItems(rows => [...rows, value]),\n        remove: (value: T) => setItems(rows => rows.filter(row => !Object.is(row, value))),\n    };\n}"
+                                        },
+                                        {
+                                            "title": "Remove domain objects by ID",
+                                            "language": "tsx",
+                                            "code": "export function removeByKey<T, K>(items: readonly T[], keyOf: (item: T) => K, key: K) {\n    return items.filter(item => !Object.is(keyOf(item), key));\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Implement function useList<T>(initial: readonly T[]) using useState<T[]>(() => [...initial]). Return items, add: (value: T) => setItems(rows => [...rows, value]), and remove: (value: T) => setItems(rows => rows.filter(item => !Object.is(item, value))). For useList<string>([]), add(\"a\") is valid and add(1) is rejected."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Expose removeWhere(predicate) that updates rows with rows.filter(row => !predicate(row)). Calling removeWhere(row => row.id === \"a\") removes both matching objects. A unique key invariant can instead ensure at most one row matches."
                                         }
                                     ],
                                     "pitfalls": [
@@ -5002,7 +5142,7 @@
                                         "Adding a type parameter that appears only once and so checks nothing."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write useList<T> with add and remove.",
+                                        "prompt": "1. Write useList<T> with add and remove.\n\n2. Two distinct objects have id \"a\". Remove items by id rather than by reference, and specify whether duplicates survive.",
                                         "starterCode": "export default function App() {\n    // TODO: const list = useList<string>([])\n    return <p>0</p>;\n}",
                                         "hints": ["useState<T[]>(initial).", "remove can filter by reference."]
                                     },
@@ -5033,13 +5173,33 @@
                                     "level": "subsection",
                                     "title": "Returning a Tuple",
                                     "parentId": "4.5.2.2",
-                                    "explanation": "Return a **tuple**, as useState does, when there are one or two values that callers will want to name themselves. const [open, toggleOpen] and const [dark, toggleDark] read naturally side by side.\n\nWithout help, TypeScript infers [value, toggle] as an **array of the union** of both types, so calling the second element is an error. Fix it with either:\n\n- **as const**, which produces a readonly tuple with exact positions, or\n- a return type annotation such as [boolean, () => void].\n\nAn explicit annotation is clearer in shared hooks and lets you label elements, as in [value: boolean, toggle: () => void], which editors show in hints.\n\nas const also preserves literal types, which is occasionally more than you want: a returned \"idle\" keeps that literal type. The annotation avoids that.\n\n**The limit is readability.** Position is the only label:\n\n- At three items readers start to count, and beyond that they make mistakes, especially when neighbours share a type and TypeScript cannot catch a swap.\n- Callers who want only the second value must write a hole, such as [, toggle].\n- Adding a value later is safe only at the end.\n\nChoose by the caller's experience: a generic primitive used several times in one component suits a tuple; a domain hook with named parts suits an object.\n\nA tuple is a **new array on every call**. That is harmless when destructured immediately, and matters if someone stores the whole result and passes it to a memo child or lists it as a dependency.\n\nKeep the functions inside it stable with useCallback or the compiler, since those are what callers put into dependency arrays.",
+                                    "explanation": "Return a **tuple**, as useState does, when there are one or two values that callers will want to name themselves. const [open, toggleOpen] and const [dark, toggleDark] read naturally side by side.\n\nWithout help, TypeScript infers [value, toggle] as an **array of the union** of both types, so calling the second element is an error. Fix it with either:\n\n- **as const**, which produces a readonly tuple with exact positions, or\n- a return type annotation such as [boolean, () => void].\n\nAn explicit annotation is clearer in shared hooks and lets you label elements, as in [value: boolean, toggle: () => void], which editors show in hints.\n\nas const also preserves literal types, which is occasionally more than you want: a returned \"idle\" keeps that literal type. The annotation avoids that.\n\n**The limit is readability.** Position is the only label:\n\n- At three items readers start to count, and beyond that they make mistakes, especially when neighbours share a type and TypeScript cannot catch a swap.\n- Callers who want only the second value must write a hole, such as [, toggle].\n- Adding a value later is safe only at the end.\n\nChoose by the caller's experience: a generic primitive used several times in one component suits a tuple; a domain hook with named parts suits an object.\n\nA tuple is a **new array on every call**. That is harmless when destructured immediately, and matters if someone stores the whole result and passes it to a memo child or lists it as a dependency.\n\nKeep the functions inside it stable with useCallback or the compiler, since those are what callers put into dependency arrays.\n\n**Preserve tuple positions and types**\n\nA tuple is a useful compact contract when positions have a fixed meaning and the list is short. Let TypeScript retain the positional relationship with an explicit return type or const assertion. Adding unrelated controls makes indexed access harder to understand; stop and consider a named object before extending a tuple.",
                                     "codeExamples": [
                                         {
                                             "title": "A tuple with its types kept",
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\n\nfunction useFlag(initial = false) {\n    const [on, setOn] = useState(initial);\n    const toggle = () => setOn((value) => !value);\n\n    // Without as const: (boolean | (() => void))[]\n    return [on, toggle] as const;\n}\n\nexport default function Menu() {\n    const [open, toggleOpen] = useFlag();\n    const [pinned, togglePinned] = useFlag(true);\n\n    return (\n        <>\n            <button onClick={toggleOpen}>\n                Open: {String(open)}\n            </button>\n            <button onClick={togglePinned}>\n                Pinned: {String(pinned)}\n            </button>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Return a labeled pair",
+                                            "language": "tsx",
+                                            "code": "import { useState, type ChangeEventHandler } from \"react\";\nexport function useInput(): readonly [value: string, onChange: ChangeEventHandler<HTMLInputElement>] {\n    const [value, setValue] = useState(\"\");\n    return [value, event => setValue(event.currentTarget.value)];\n}"
+                                        },
+                                        {
+                                            "title": "Consume only the needed item",
+                                            "language": "tsx",
+                                            "code": "export function firstValue(pair: readonly [text: string, change: (text: string) => void]) {\n    const [text] = pair;\n    return text;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Declare useInput(): readonly [value: string, onChange: ChangeEventHandler<HTMLInputElement>]. Return [value, event => setValue(event.currentTarget.value)] and use const [value, onChange] = useInput() with <input value={value} onChange={onChange} />."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Use const [value] = useInput() and render <output>{value}</output>. Tuple position zero is explicitly string, so destructuring does not widen it to a union with the handler type."
                                         }
                                     ],
                                     "pitfalls": [
@@ -5047,7 +5207,7 @@
                                         "A five-element tuple that callers must count through."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write useInput that returns [value, onChange] with correct types.",
+                                        "prompt": "1. Write useInput that returns [value, onChange] with correct types.\n\n2. A caller only needs the current text in an output display. Show the destructuring and explain why TypeScript keeps it a string.",
                                         "starterCode": "import { useState } from \"react\";\n\nfunction useInput() {\n    const [value, setValue] = useState(\"\");\n    return [value, setValue];\n}\n\nexport default function App() {\n    const [value] = useInput();\n    return <p>{String(value)}</p>;\n}",
                                         "hints": ["Add as const.", "Hover over the result to see the difference."]
                                     },
@@ -5070,13 +5230,33 @@
                                     "level": "subsection",
                                     "title": "Returning an Object",
                                     "parentId": "4.5.2.2",
-                                    "explanation": "Return an **object** when there are several values or callers usually want only some of them:\n\n- Properties are named and can be picked in any order.\n- New ones can be added without breaking existing callers.\n\nconst { data, error, reload } = useUsers() documents itself.\n\nWhen the same hook is used twice in one component, rename while destructuring, const { data: users }, or keep the object and read users.data.\n\nTypeScript infers the type. Write an **interface** for the return value when the hook is part of a shared API: changes become deliberate, inference errors surface inside the hook, and editors show a readable name.\n\nReturn the **smallest surface** callers need. A raw setter lets any caller put the hook into a state it did not plan for. Expose functions that express intent instead, such as selectNext or reset.\n\nThe object itself is **new on every render**, even when its members are unchanged.\n\n- Depending on result in an Effect, or passing it whole to a memo component, never hits the cache.\n- Depend on the members you use.\n- If the object is provided through context, memoize it.\n\n**Stabilize the functions** you return. Callers will list them as dependencies and cannot fix an unstable one from outside. State setters and dispatch are already stable.\n\nFor hooks over **shared stores**, returning a large object makes every caller re-render when any part changes.\n\nSelector arguments, such as useCart(state => state.count), let each component subscribe to only what it reads, which is how external store libraries work.\n\nAvoid a selector that builds a new object on each call with useSyncExternalStore, because the snapshot then always looks changed.",
+                                    "explanation": "Return an **object** when there are several values or callers usually want only some of them:\n\n- Properties are named and can be picked in any order.\n- New ones can be added without breaking existing callers.\n\nconst { data, error, reload } = useUsers() documents itself.\n\nWhen the same hook is used twice in one component, rename while destructuring, const { data: users }, or keep the object and read users.data.\n\nTypeScript infers the type. Write an **interface** for the return value when the hook is part of a shared API: changes become deliberate, inference errors surface inside the hook, and editors show a readable name.\n\nReturn the **smallest surface** callers need. A raw setter lets any caller put the hook into a state it did not plan for. Expose functions that express intent instead, such as selectNext or reset.\n\nThe object itself is **new on every render**, even when its members are unchanged.\n\n- Depending on result in an Effect, or passing it whole to a memo component, never hits the cache.\n- Depend on the members you use.\n- If the object is provided through context, memoize it.\n\n**Stabilize the functions** you return. Callers will list them as dependencies and cannot fix an unstable one from outside. State setters and dispatch are already stable.\n\nFor hooks over **shared stores**, returning a large object makes every caller re-render when any part changes.\n\nSelector arguments, such as useCart(state => state.count), let each component subscribe to only what it reads, which is how external store libraries work.\n\nAvoid a selector that builds a new object on each call with useSyncExternalStore, because the snapshot then always looks changed.\n\n**Group related capabilities by name**\n\nAn object return lets consumers take independent fields without remembering positions. Specify how page state behaves when the result count shrinks or the page size changes. Keep bounds enforcement in the owner and expose canNext as derived information, so consumers cannot calculate a different limit.",
                                     "codeExamples": [
                                         {
                                             "title": "Pick what you need",
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\n\ninterface Pagination {\n    page: number;\n    canPrevious: boolean;\n    next: () => void;\n    previous: () => void;\n}\n\nfunction usePagination(pages: number): Pagination {\n    const [page, setPage] = useState(1);\n\n    return {\n        page,\n        canPrevious: page > 1,\n        next: () => setPage((p) => Math.min(p + 1, pages)),\n        previous: () => setPage((p) => Math.max(p - 1, 1)),\n    };\n}\n\nexport default function Pager() {\n    const { page, next } = usePagination(5);\n    return <button onClick={next}>Page {page}</button>;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Return pagination as an object",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\nexport function usePagination(pageCount: number) {\n    const last = Math.max(1, pageCount);\n    const [requested, setRequested] = useState(1);\n    const page = Math.min(requested, last);\n    return {\n        page,\n        canNext: page < last,\n        next: () => setRequested(n => Math.min(n + 1, last)),\n        reset: () => setRequested(1),\n    };\n}"
+                                        },
+                                        {
+                                            "title": "Derive controls from current bounds",
+                                            "language": "tsx",
+                                            "code": "export function PageControls({ page, canNext, next, reset }: {\n    page: number; canNext: boolean; next: () => void; reset: () => void;\n}) {\n    return <><output>{page}</output><button disabled={!canNext} onClick={next}>Next</button>\n        <button onClick={reset}>Reset</button></>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Keep page state and derive canNext = page < pageCount. Return { page, canNext, next, reset }. next uses a functional update bounded by pageCount, and reset sets page to 1. Define pageCount as at least 1 even when the list is empty. If the dataset can change, clamp the displayed page to the new bound."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Display page 2 and disable Next because the clamped page equals the bound. Reset selects page 1. If the dataset expands again and page 4 must stay forgotten, reset the stored selection on the dataset-change transition or remount the pagination owner for the new search."
                                         }
                                     ],
                                     "pitfalls": [
@@ -5084,7 +5264,7 @@
                                         "Returning internal setters that let callers break the hook's rules."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add canNext and a reset function.",
+                                        "prompt": "1. Add canNext and a reset function.\n\n2. The current page is 4 and the result set shrinks to two pages. Specify display, Next behavior and Reset behavior.",
                                         "starterCode": "export default function App() {\n    // TODO: extend usePagination\n    return <p>Page 1</p>;\n}",
                                         "hints": ["canNext compares page with pages.", "reset sets the page to 1."]
                                     },
@@ -5107,7 +5287,7 @@
                                     "level": "subsection",
                                     "title": "Returning a Status Union",
                                     "parentId": "4.5.2.2",
-                                    "explanation": "A hook that does asynchronous work should say **which situation it is in**. Return a discriminated union:\n\n- { status: \"loading\" }\n- { status: \"success\", data }\n- { status: \"error\", error }\n\nCallers then cannot read data that is not there. Three independent fields allow eight combinations, and every caller has to guess which are real.\n\nDeclare the union as the return type. After checking status, TypeScript **narrows** the object and offers exactly the fields of that case.\n\nDestructuring status and data keeps the link with a const destructuring in current TypeScript, but a let, or an intermediate copy, loses it. A switch with a never check in the default ensures a new status is handled everywhere.\n\n**Design the statuses from what the screen must show:**\n\n- Is there an idle state before any request, for a search box with no query?\n- Should a refresh keep showing the old data while loading?\n\nGive the loading or success case the fields to express that, such as isRefreshing on success, rather than falling back to a spinner that erases the page.\n\nA subtle problem appears **when the input changes**. The first render with a new id still holds the old success result until the Effect sets loading.\n\nStore which input the result belongs to and derive the status during render: if it does not match the current id, report loading. That removes the stale frame without an extra Effect.\n\nType the error as **unknown**, since anything can be thrown, and narrow it before use.\n\nLibraries make different choices. **TanStack Query** exposes a status union and separate flags such as isFetching, because \"has data\" and \"is fetching\" are independent.\n\nWith **Suspense** and use, loading and error move out of the component to boundaries, and the hook can simply return the data.",
+                                    "explanation": "A hook that does asynchronous work should say **which situation it is in**. Return a discriminated union:\n\n- { status: \"loading\" }\n- { status: \"success\", data }\n- { status: \"error\", error }\n\nCallers then cannot read data that is not there. Three independent fields allow eight combinations, and every caller has to guess which are real.\n\nDeclare the union as the return type. After checking status, TypeScript **narrows** the object and offers exactly the fields of that case.\n\nDestructuring status and data keeps the link with a const destructuring in current TypeScript, but a let, or an intermediate copy, loses it. A switch with a never check in the default ensures a new status is handled everywhere.\n\n**Design the statuses from what the screen must show:**\n\n- Is there an idle state before any request, for a search box with no query?\n- Should a refresh keep showing the old data while loading?\n\nGive the loading or success case the fields to express that, such as isRefreshing on success, rather than falling back to a spinner that erases the page.\n\nA subtle problem appears **when the input changes**. The first render with a new id still holds the old success result until the Effect sets loading.\n\nStore which input the result belongs to and derive the status during render: if it does not match the current id, report loading. That removes the stale frame without an extra Effect.\n\nType the error as **unknown**, since anything can be thrown, and narrow it before use.\n\nLibraries make different choices. **TanStack Query** exposes a status union and separate flags such as isFetching, because \"has data\" and \"is fetching\" are independent.\n\nWith **Suspense** and use, loading and error move out of the component to boundaries, and the hook can simply return the data.\n\n**Make idle and loading visibly different**\n\nIdle means no work has started, while loading means a specific request is in flight. Distinguish them so the user sees an instruction at idle and progress after initiation. A union gives the loading view no accidental access to old data. If retained data is a requirement, represent refresh as its own state or explicit field.",
                                     "declarations": [
                                         {
                                             "type": "Suspense",
@@ -5122,6 +5302,26 @@
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\ntype Result =\n    | { status: \"loading\" }\n    | { status: \"success\"; data: string }\n    | { status: \"error\"; message: string };\n\nfunction useGreeting(load: () => Promise<string>): Result {\n    const [result, setResult] = useState<Result>({\n        status: \"loading\",\n    });\n\n    useEffect(() => {\n        let ignore = false;\n        load().then(\n            (data) =>\n                !ignore && setResult({ status: \"success\", data }),\n            (e: Error) =>\n                !ignore &&\n                setResult({ status: \"error\", message: e.message }),\n        );\n        return () => {\n            ignore = true;\n        };\n    }, [load]);\n\n    return result;\n}\n\nconst loadHello = () => Promise.resolve(\"Hello\");\n\nexport default function Greeting() {\n    const result = useGreeting(loadHello);\n\n    if (result.status === \"loading\") return <p>Loading…</p>;\n    if (result.status === \"error\") return <p>{result.message}</p>;\n    return <p>{result.data}</p>;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Render each async result",
+                                            "language": "tsx",
+                                            "code": "type Result<T> = { status: \"idle\" | \"loading\" } | { status: \"success\"; data: T };\nexport function ResultText({ value }: { value: Result<string> }) {\n    if (value.status === \"success\") return <output>{value.data}</output>;\n    return <output>{value.status === \"idle\" ? \"Choose an item\" : \"Loading…\"}</output>;\n}"
+                                        },
+                                        {
+                                            "title": "Match data access to the success branch",
+                                            "language": "tsx",
+                                            "code": "type Result<T> = { status: \"loading\" } | { status: \"success\" | \"refreshing\"; data: T };\nexport function visibleData<T>(result: Result<T>): T | undefined {\n    return result.status === \"loading\" ? undefined : result.data;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Extend Result with { status: \"idle\" } and initialize it to that variant before any key is selected. Set { status: \"loading\" } when the request starts and { status: \"success\", data } when it completes. Render a selection prompt for idle, progress for loading, and data for success."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Add { status: \"refreshing\"; data: T } alongside initial loading without data. Access data in success and refreshing branches. Show progress with the retained data in refreshing, and a standalone loading message only when loading has no old value."
                                         }
                                     ],
                                     "pitfalls": [
@@ -5129,7 +5329,7 @@
                                         "Returning data, error and loading as independent optional fields."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add an \"idle\" state for when there is nothing to load yet.",
+                                        "prompt": "1. Add an \"idle\" state for when there is nothing to load yet.\n\n2. Plan a variant that can show a previous successful value while refreshing, and state why loading alone is insufficient.",
                                         "starterCode": "type Result =\n    { status: \"loading\" } | { status: \"success\"; data: string };\n\nexport default function App() {\n    const r: Result = { status: \"loading\" };\n    return <p>{r.status}</p>;\n}",
                                         "hints": ["Add a member to the union.", "The caller's checks must handle it."]
                                     },
@@ -5144,6 +5344,20 @@
                                             "name": "Reusing Logic with Custom Hooks",
                                             "url": "https://react.dev/learn/reusing-logic-with-custom-hooks",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Request state and UI",
+                                            "description": "Use the status tag to decide what data and actions are available.",
+                                            "columns": ["Status", "Data", "UI"],
+                                            "rows": [
+                                                ["Idle", "None", "Choose item"],
+                                                ["Loading", "None", "Loading indicator"],
+                                                ["Success", "Current data", "Result"],
+                                                ["Refreshing", "Previous data", "Result and progress"]
+                                            ]
                                         }
                                     ]
                                 }
@@ -5169,7 +5383,7 @@
                                     "level": "subsection",
                                     "title": "useToggle",
                                     "parentId": "4.5.3.1",
-                                    "explanation": "**useToggle** is a small hook that shows several good habits:\n\n- a boolean state\n- a toggle written with an updater, so repeated calls work\n- a stable function identity, so it can be passed to memo children or listed as a dependency\n\nsetOn(v => !v) flips the value React holds when the update is applied. setOn(!on) uses the value from the render, so two calls in one event cancel out to a single flip.\n\nA very compact version uses **useReducer**: const [on, toggle] = useReducer((v: boolean) => !v, false). dispatch is stable, so no useCallback is needed.\n\nA common extension accepts an optional value, **toggle(next?: boolean)**, so the same function can force on or off.\n\nThen onClick={toggle} passes the click event as that argument. TypeScript rejects it for a parameter typed boolean; a JavaScript caller would set the state to an event object, which is truthy. Either:\n\n- write onClick={() => toggle()},\n- check typeof next === \"boolean\" inside, or\n- expose separate open, close and toggle functions, which also reads better at call sites.\n\n**Use an explicit value where you mean one.** A close button that calls toggle will reopen the panel if clicked twice, or if something else already closed it. close() is idempotent.\n\nThink about **whether local state is the right home**:\n\n- For a menu or dialog, the platform's popover attribute and dialog element track openness themselves, including Escape and focus.\n- If the state should survive reload or be linkable, put it in the URL.\n- If parents sometimes need to control it, support value and onChange as inputs do.\n\nThe hook is simple; the decision about who owns the boolean is the part worth discussing.",
+                                    "explanation": "**useToggle** is a small hook that shows several good habits:\n\n- a boolean state\n- a toggle written with an updater, so repeated calls work\n- a stable function identity, so it can be passed to memo children or listed as a dependency\n\nsetOn(v => !v) flips the value React holds when the update is applied. setOn(!on) uses the value from the render, so two calls in one event cancel out to a single flip.\n\nA very compact version uses **useReducer**: const [on, toggle] = useReducer((v: boolean) => !v, false). dispatch is stable, so no useCallback is needed.\n\nA common extension accepts an optional value, **toggle(next?: boolean)**, so the same function can force on or off.\n\nThen onClick={toggle} passes the click event as that argument. TypeScript rejects it for a parameter typed boolean; a JavaScript caller would set the state to an event object, which is truthy. Either:\n\n- write onClick={() => toggle()},\n- check typeof next === \"boolean\" inside, or\n- expose separate open, close and toggle functions, which also reads better at call sites.\n\n**Use an explicit value where you mean one.** A close button that calls toggle will reopen the panel if clicked twice, or if something else already closed it. close() is idempotent.\n\nThink about **whether local state is the right home**:\n\n- For a menu or dialog, the platform's popover attribute and dialog element track openness themselves, including Escape and focus.\n- If the state should survive reload or be linkable, put it in the URL.\n- If parents sometimes need to control it, support value and onChange as inputs do.\n\nThe hook is simple; the decision about who owns the boolean is the part worth discussing.\n\n**Distinguish a toggle from named commands**\n\nA toggle expresses inversion, which is useful for a single button that always changes the current state. A dismissal button or Escape handler expresses a desired end state and should be idempotent. Providing both operations gives callers a vocabulary that stays correct when callbacks run repeatedly or from different inputs.",
                                     "declarations": [
                                         {
                                             "type": "useReducer",
@@ -5190,6 +5404,26 @@
                                             "language": "tsx",
                                             "code": "import { useCallback, useState } from \"react\";\n\nfunction useToggle(initial = false) {\n    const [on, setOn] = useState(initial);\n\n    const toggle = useCallback((next?: boolean) => {\n        setOn((current) => next ?? !current);\n    }, []);\n\n    return [on, toggle] as const;\n}\n\nexport default function Details() {\n    const [open, toggle] = useToggle();\n\n    return (\n        <>\n            {/* Wrapped, so the event is not passed in */}\n            <button aria-expanded={open} onClick={() => toggle()}>\n                Details\n            </button>\n            {open && (\n                <p>\n                    More{\" \"}\n                    <button onClick={() => toggle(false)}>\n                        Close\n                    </button>\n                </p>\n            )}\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Expose explicit open and close operations",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\nexport function useToggle(initial = false) {\n    const [on, set] = useState(initial);\n    return { on, toggle: () => set(value => !value), open: () => set(true), close: () => set(false) };\n}"
+                                        },
+                                        {
+                                            "title": "Use close for dismissal",
+                                            "language": "tsx",
+                                            "code": "export function Dismiss({ close }: { close: () => void }) {\n    return <button type=\"button\" onClick={close}>Close</button>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Return { on, toggle: () => setOn(v => !v), open: () => setOn(true), close: () => setOn(false) }. Use toggle for the switch control and close for dismissal. Calling close twice stays closed."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Two repeated Escape events can close and then reopen it. Bind the dismissal intent to close(), which requests false on every call. Reserve toggle for the control designed to reverse the state."
                                         }
                                     ],
                                     "pitfalls": [
@@ -5197,7 +5431,7 @@
                                         "onClick={toggle} with a parameter of type boolean; TypeScript will reject it."
                                     ],
                                     "exercise": {
-                                        "prompt": "Extend the hook to also return explicit open and close functions.",
+                                        "prompt": "1. Extend the hook to also return explicit open and close functions.\n\n2. A modal closes when Escape is pressed. What is the bug when Escape uses toggle?",
                                         "starterCode": "import { useState } from \"react\";\n\nfunction useToggle() {\n    const [on, setOn] = useState(false);\n    return [on, () => setOn((v) => !v)] as const;\n}\n\nexport default function App() {\n    const [on, toggle] = useToggle();\n    return <button onClick={toggle}>{String(on)}</button>;\n}",
                                         "hints": [
                                             "Both can be built with useCallback and no dependencies.",
@@ -5223,7 +5457,7 @@
                                     "level": "subsection",
                                     "title": "Typed useLocalStorage",
                                     "parentId": "4.5.3.1",
-                                    "explanation": "**useLocalStorage** keeps state across reloads.\n\nRead storage once with a lazy initializer, and write either in the setter or in an Effect. Writing in an Effect keeps the updater form simple, but also writes the initial value on first mount, which may not be wanted.\n\nStorage holds **only strings, and anything can be in it**: data from an older release, edits by the user, another app on the same origin.\n\n- Parse inside try.\n- Validate the shape with a type guard or schema. A generic type argument checks nothing at run time.\n- Version the key or the payload, so you can migrate or discard old formats.\n\n**Access can fail.** getItem may throw when storage is blocked by privacy settings, and setItem throws when the quota is exceeded. Catch both and keep working in memory.\n\nThe simple version has **two gaps**:\n\n1. It does not follow changes. Other tabs fire the storage event, but two components in the same tab using one key hold separate state and drift apart.\n2. It assumes client-only rendering. The server has no storage, and reading it in the initializer on the client causes a hydration mismatch.\n\n**useSyncExternalStore** solves both:\n\n- subscribe to the storage event and your own notifications\n- return the raw string as the snapshot, so it is stable\n- parse it with useMemo\n- give a server snapshot\n\nReturning a freshly parsed object from getSnapshot would loop.\n\n**Changing the key** while mounted is another trap: state keeps the old value and an Effect then writes it under the new key. Store the key with the value, or give the component a key.\n\n**Never put session tokens** or sensitive data there, since any script on the page can read it. It is also synchronous, so large values block the main thread; use IndexedDB for those.",
+                                    "explanation": "**useLocalStorage** keeps state across reloads.\n\nRead storage once with a lazy initializer, and write either in the setter or in an Effect. Writing in an Effect keeps the updater form simple, but also writes the initial value on first mount, which may not be wanted.\n\nStorage holds **only strings, and anything can be in it**: data from an older release, edits by the user, another app on the same origin.\n\n- Parse inside try.\n- Validate the shape with a type guard or schema. A generic type argument checks nothing at run time.\n- Version the key or the payload, so you can migrate or discard old formats.\n\n**Access can fail.** getItem may throw when storage is blocked by privacy settings, and setItem throws when the quota is exceeded. Catch both and keep working in memory.\n\nThe simple version has **two gaps**:\n\n1. It does not follow changes. Other tabs fire the storage event, but two components in the same tab using one key hold separate state and drift apart.\n2. It assumes client-only rendering. The server has no storage, and reading it in the initializer on the client causes a hydration mismatch.\n\n**useSyncExternalStore** solves both:\n\n- subscribe to the storage event and your own notifications\n- return the raw string as the snapshot, so it is stable\n- parse it with useMemo\n- give a server snapshot\n\nReturning a freshly parsed object from getSnapshot would loop.\n\n**Changing the key** while mounted is another trap: state keeps the old value and an Effect then writes it under the new key. Store the key with the value, or give the component a key.\n\n**Never put session tokens** or sensitive data there, since any script on the page can read it. It is also synchronous, so large values block the main thread; use IndexedDB for those.\n\n**Validate persisted values at the read boundary**\n\nA type parameter describes what callers may send, while storage returns untrusted strings and can contain previous versions of the app's data. Decode before creating typed state. Also decide how the UI behaves if storage is blocked or the quota is reached. Keep the current session usable even when a preference cannot persist.",
                                     "declarations": [
                                         {
                                             "type": "Storage",
@@ -5249,6 +5483,26 @@
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\nfunction useLocalStorage<T>(\n    key: string,\n    fallback: T,\n    isValid: (value: unknown) => value is T,\n) {\n    const [value, setValue] = useState<T>(() => {\n        try {\n            const saved: unknown = JSON.parse(\n                localStorage.getItem(key) ?? \"null\",\n            );\n            return isValid(saved) ? saved : fallback;\n        } catch {\n            return fallback;\n        }\n    });\n\n    useEffect(() => {\n        try {\n            localStorage.setItem(key, JSON.stringify(value));\n        } catch {\n            // Storage may be full or blocked\n        }\n    }, [key, value]);\n\n    return [value, setValue] as const;\n}\n\nconst isNumber = (v: unknown): v is number => typeof v === \"number\";\n\nexport default function Visits() {\n    const [count, setCount] = useLocalStorage(\"count\", 0, isNumber);\n    return (\n        <button onClick={() => setCount(count + 1)}>{count}</button>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Decode only supported themes",
+                                            "language": "tsx",
+                                            "code": "type Theme = \"light\" | \"dark\";\nexport function readTheme(raw: string | null): Theme {\n    return raw === \"dark\" ? \"dark\" : \"light\";\n}"
+                                        },
+                                        {
+                                            "title": "Write with a recoverable UI status",
+                                            "language": "tsx",
+                                            "code": "type Theme = \"light\" | \"dark\";\nexport function storeTheme(storage: Storage, theme: Theme) {\n    try { storage.setItem(\"theme\", theme); return \"saved\"; }\n    catch { return \"unavailable\"; }\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Define type Theme = \"light\" | \"dark\" and a decoder that returns raw when raw is \"light\" or \"dark\", otherwise \"light\". Have the typed hook read through the decoder and permit only Theme in its setter. On read failure use the fallback; on write failure keep the in-memory preference and surface a persistence status if the app requires it."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Decode sepia to the light fallback at startup. Selecting dark updates session state to dark even if the write fails, and a status can indicate the preference could not be saved. The next session may fall back to light until storage works."
                                         }
                                     ],
                                     "pitfalls": [
@@ -5256,7 +5510,7 @@
                                         "Reading storage on every render instead of in the initializer."
                                     ],
                                     "exercise": {
-                                        "prompt": "Store a theme that can only be \"light\" or \"dark\".",
+                                        "prompt": "1. Store a theme that can only be \"light\" or \"dark\".\n\n2. Storage has \"sepia\" from a retired theme, and the user later selects dark while storage is blocked. What should the page show?",
                                         "starterCode": "type Theme = \"light\" | \"dark\";\n\nexport default function App() {\n    const theme: Theme = \"light\";\n    return <p>{theme}</p>;\n}",
                                         "hints": ["Write a type guard for Theme.", "Pass \"light\" as the fallback."]
                                     },
@@ -5287,7 +5541,7 @@
                                     "level": "subsection",
                                     "title": "useMediaQuery",
                                     "parentId": "4.5.3.2",
-                                    "explanation": "A media query can change while the app runs: the window is resized, the device rotated, the system switches to dark mode. A hook must therefore **subscribe**.\n\n**window.matchMedia** returns a MediaQueryList with a matches flag and a change event. That is an external store, so useSyncExternalStore reads it without an Effect, an extra render or tearing between components.\n\nThe **subscribe function** depends on the query. Created inline, it is new on every render, so React resubscribes each time. Wrap it in useCallback with the query as the dependency, or create it outside for fixed queries.\n\nThe snapshot is a boolean, so it is naturally stable.\n\nThe third argument supplies the value for **server rendering** and hydration. There is no window on the server, so it is a guess, and after hydration React renders again with the real value. If the guess is wrong, users see the layout switch.\n\nThat is why **CSS is better for pure styling**: media and container queries apply before any script runs, need no React render and cannot mismatch.\n\nUse the hook when the **rendered tree or behaviour must differ**:\n\n- mounting a heavy desktop sidebar only when there is room\n- choosing a drawer instead of a dialog\n- disabling an animation library for prefers-reduced-motion\n- passing a theme to a canvas chart that CSS cannot reach\n\nEach caller adds its own listener. That is cheap, but for dozens of callers a shared store or a context is tidier.\n\nKeep breakpoint strings in one place, shared with the CSS if possible, so they cannot drift apart.\n\nIn tests, jsdom does not implement matchMedia, so provide a fake that can fire change events, and test both values.",
+                                    "explanation": "A media query can change while the app runs: the window is resized, the device rotated, the system switches to dark mode. A hook must therefore **subscribe**.\n\n**window.matchMedia** returns a MediaQueryList with a matches flag and a change event. That is an external store, so useSyncExternalStore reads it without an Effect, an extra render or tearing between components.\n\nThe **subscribe function** depends on the query. Created inline, it is new on every render, so React resubscribes each time. Wrap it in useCallback with the query as the dependency, or create it outside for fixed queries.\n\nThe snapshot is a boolean, so it is naturally stable.\n\nThe third argument supplies the value for **server rendering** and hydration. There is no window on the server, so it is a guess, and after hydration React renders again with the real value. If the guess is wrong, users see the layout switch.\n\nThat is why **CSS is better for pure styling**: media and container queries apply before any script runs, need no React render and cannot mismatch.\n\nUse the hook when the **rendered tree or behaviour must differ**:\n\n- mounting a heavy desktop sidebar only when there is room\n- choosing a drawer instead of a dialog\n- disabling an animation library for prefers-reduced-motion\n- passing a theme to a canvas chart that CSS cannot reach\n\nEach caller adds its own listener. That is cheap, but for dozens of callers a shared store or a context is tidier.\n\nKeep breakpoint strings in one place, shared with the CSS if possible, so they cannot drift apart.\n\nIn tests, jsdom does not implement matchMedia, so provide a fake that can fire change events, and test both values.\n\n**Select an accessible server fallback**\n\nMedia preferences can change while the page is open. Attach to the query's change event and read a current snapshot when subscribing. For server rendering, provide a deterministic initial snapshot and decide whether conservative behavior is appropriate. Reduced motion can disable decorative animation while preserving the loading message and progress information.",
                                     "declarations": [
                                         {
                                             "type": "matchMedia",
@@ -5301,6 +5555,26 @@
                                             "language": "tsx",
                                             "code": "import { useCallback, useSyncExternalStore } from \"react\";\n\nfunction useMediaQuery(query: string) {\n    const subscribe = useCallback(\n        (onChange: () => void) => {\n            const media = window.matchMedia(query);\n            media.addEventListener(\"change\", onChange);\n            return () =>\n                media.removeEventListener(\"change\", onChange);\n        },\n        [query],\n    );\n\n    return useSyncExternalStore(\n        subscribe,\n        () => window.matchMedia(query).matches,\n        // Used on the server\n        () => false,\n    );\n}\n\nexport default function Layout() {\n    const wide = useMediaQuery(\"(min-width: 800px)\");\n    return <p>{wide ? \"Sidebar layout\" : \"Stacked layout\"}</p>;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Subscribe to reduced motion",
+                                            "language": "tsx",
+                                            "code": "import { useSyncExternalStore } from \"react\";\nconst query = \"(prefers-reduced-motion: reduce)\";\nconst subscribe = (notify: () => void) => {\n    const list = window.matchMedia(query);\n    list.addEventListener(\"change\", notify);\n    return () => list.removeEventListener(\"change\", notify);\n};\nexport function useReducedMotion() {\n    return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches, () => true);\n}"
+                                        },
+                                        {
+                                            "title": "Apply the preference to animation",
+                                            "language": "tsx",
+                                            "code": "export function Spinner({ reduce }: { reduce: boolean }) {\n    return <span role=\"status\" className={reduce ? undefined : \"spin\"}>Loading</span>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Call useMediaQuery(\"(prefers-reduced-motion: reduce)\") unconditionally. Render the spinner with className={reduce ? undefined : \"spin\"} and keep the text Loading visible. Include an appropriately labeled status or output if the spinner represents a background operation."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The MediaQueryList change event updates the query snapshot. The next render removes the animation class. The Loading text and its status role remain available, so the preference affects motion only."
                                         }
                                     ],
                                     "pitfalls": [
@@ -5308,7 +5582,7 @@
                                         "Passing a new subscribe function on every render, which re-subscribes each time."
                                     ],
                                     "exercise": {
-                                        "prompt": "Use the hook to disable an animation when the user prefers reduced motion.",
+                                        "prompt": "1. Use the hook to disable an animation when the user prefers reduced motion.\n\n2. A user enables reduced motion while loading. Specify which part updates and what should remain visible.",
                                         "starterCode": "export default function Spinner() {\n    return <div className=\"spin\">Loading</div>;\n}",
                                         "hints": [
                                             "The query is (prefers-reduced-motion: reduce).",
@@ -5334,7 +5608,7 @@
                                     "level": "subsection",
                                     "title": "useDebouncedValue",
                                     "parentId": "4.5.3.2",
-                                    "explanation": "**Debouncing** waits until a value stops changing before acting on it, for example to search after the user pauses typing.\n\nThe hook keeps a second copy of the value and updates it from a timer. Each new value clears the previous timer through the Effect cleanup, so only the last one survives.\n\nThis is a legitimate use of an Effect with state, because the timer is an external system.\n\nKeep the input bound to the **immediate value** and use the debounced one only for the expensive or remote work. Debouncing the input's own value makes typing lag.\n\nThe delayed value **trails behind**, and the screen should say so: when value differs from debounced, show a pending indicator rather than presenting old results as current.\n\nDebouncing also does not solve **race conditions**. Two debounced requests can still finish out of order, so abort or ignore the older one.\n\n**Objects and arrays** need care. A new reference on every render restarts the timer each time, so the debounced value may never update while the parent keeps rendering, and each update causes another render.\n\nDebounce primitives. The hook returns the first value immediately, which is usually right.\n\nFor keeping typing responsive while React renders a slow list, **useDeferredValue** is the better tool:\n\n- It has no fixed delay: React renders the old value first, then the new one in the background.\n- It abandons that work if another keystroke arrives.\n- It adapts to the device, while a 300 millisecond debounce makes a fast machine wait and still freezes a slow one.\n\nIt does not reduce network requests, so debouncing or a query library remains the answer there.\n\nA related tool is **throttling**, which runs at most once per interval. It suits progress or position updates that should keep flowing during continuous input.",
+                                    "explanation": "**Debouncing** waits until a value stops changing before acting on it, for example to search after the user pauses typing.\n\nThe hook keeps a second copy of the value and updates it from a timer. Each new value clears the previous timer through the Effect cleanup, so only the last one survives.\n\nThis is a legitimate use of an Effect with state, because the timer is an external system.\n\nKeep the input bound to the **immediate value** and use the debounced one only for the expensive or remote work. Debouncing the input's own value makes typing lag.\n\nThe delayed value **trails behind**, and the screen should say so: when value differs from debounced, show a pending indicator rather than presenting old results as current.\n\nDebouncing also does not solve **race conditions**. Two debounced requests can still finish out of order, so abort or ignore the older one.\n\n**Objects and arrays** need care. A new reference on every render restarts the timer each time, so the debounced value may never update while the parent keeps rendering, and each update causes another render.\n\nDebounce primitives. The hook returns the first value immediately, which is usually right.\n\nFor keeping typing responsive while React renders a slow list, **useDeferredValue** is the better tool:\n\n- It has no fixed delay: React renders the old value first, then the new one in the background.\n- It abandons that work if another keystroke arrives.\n- It adapts to the device, while a 300 millisecond debounce makes a fast machine wait and still freezes a slow one.\n\nIt does not reduce network requests, so debouncing or a query library remains the answer there.\n\nA related tool is **throttling**, which runs at most once per interval. It suits progress or position updates that should keep flowing during continuous input.\n\n**Separate the editing value from settled work**\n\nA debounced result follows the live input only after edits settle for the configured delay. Use live state as the input's value so typing stays immediate. Request results using the settled value, then handle cancellation or staleness separately for requests already started. Debouncing by itself does not resolve delivery order.",
                                     "declarations": [
                                         {
                                             "type": "useDeferredValue",
@@ -5349,6 +5623,26 @@
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\nfunction useDebouncedValue<T>(value: T, delayMs: number) {\n    const [debounced, setDebounced] = useState(value);\n\n    useEffect(() => {\n        const id = setTimeout(() => setDebounced(value), delayMs);\n        return () => clearTimeout(id);\n    }, [value, delayMs]);\n\n    return debounced;\n}\n\nexport default function Search() {\n    const [text, setText] = useState(\"\");\n    const query = useDebouncedValue(text, 300);\n\n    return (\n        <>\n            <input\n                aria-label=\"Search\"\n                value={text}\n                onChange={(e) => setText(e.target.value)}\n            />\n            <p>Searching for: {query}</p>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Capture the debounced snapshot",
+                                            "language": "tsx",
+                                            "code": "import { useEffect, useState } from \"react\";\nexport function useDebouncedValue<T>(value: T, delay: number) {\n    const [settled, setSettled] = useState(() => value);\n    useEffect(() => {\n        const id = window.setTimeout(() => setSettled(() => value), delay);\n        return () => window.clearTimeout(id);\n    }, [value, delay]);\n    return settled;\n}"
+                                        },
+                                        {
+                                            "title": "Scope a waiting status to pending changes",
+                                            "language": "tsx",
+                                            "code": "export function SettledQuery({ text, query }: { text: string; query: string }) {\n    return <output aria-live=\"polite\">{text === query ? query : \"waiting…\"}</output>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Keep const [text, setText] = useState(\"\") and const query = useDebouncedValue(text, 300). Bind the input to text and render <output>{text !== query ? \"waiting…\" : query}</output>. The hook clears and reschedules its timeout when text changes."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The input immediately shows A then AB. The timer for A is cleared on the next text change. Waiting stays visible until 300 ms after AB, at which point the settled query becomes AB and waiting clears."
                                         }
                                     ],
                                     "pitfalls": [
@@ -5356,7 +5650,7 @@
                                         "Forgetting clearTimeout, so every keystroke fires later."
                                     ],
                                     "exercise": {
-                                        "prompt": "Show \"waiting…\" while the debounced value differs from the typed one.",
+                                        "prompt": "1. Show \"waiting…\" while the debounced value differs from the typed one.\n\n2. Type A and AB 100 ms apart with a 300 ms delay. Trace the input, waiting status and settled query.",
                                         "starterCode": "export default function Search() {\n    // TODO: compare text with the debounced query\n    return <input aria-label=\"Search\" />;\n}",
                                         "hints": ["No new state is needed.", "Derive a boolean during render."]
                                     },
@@ -5379,7 +5673,7 @@
                                     "level": "subsection",
                                     "title": "useOnlineStatus with useSyncExternalStore",
                                     "parentId": "4.5.3.2",
-                                    "explanation": "**useSyncExternalStore**(subscribe, getSnapshot, getServerSnapshot) reads data that lives outside React: browser state such as navigator.onLine, or a store you or a library manage.\n\n- **subscribe** registers a callback and returns an unsubscribe function.\n- **getSnapshot** returns the current value. React re-renders when it changes by Object.is.\n\nIt exists because the hand-written version, useState plus an Effect that subscribes, has **two faults**:\n\n1. It misses changes that happen between render and subscription.\n2. With concurrent rendering, different components can read different values of a mutable source in one pass, which is called **tearing**.\n\nThis hook checks the snapshot again and, if it changed during a render, renders synchronously so the screen is consistent.\n\nThat guarantee **has a price**: updates from an external store cannot be non-blocking transitions, and if one causes a component to suspend, the Suspense fallback can replace content already on screen.\n\nKeep fast-changing data that drives heavy rendering in React state where possible, or pass it through useDeferredValue.\n\ngetSnapshot **must return the same value** while nothing has changed. Building a new object each time triggers an endless loop and an error.\n\n- Return a primitive or a cached immutable object.\n- Define subscribe outside the hook, or memoize it, or React resubscribes on every render.\n\nThe **server snapshot** is used for server rendering and hydration, so it must match on both. Without it, server rendering of the component fails.\n\n**navigator.onLine** only reports whether a network interface is connected. It can be true behind a captive portal or when your server is down.\n\nTreat false as a reliable hint and true as \"maybe\". The real test is whether requests succeed, so handle their failures regardless.",
+                                    "explanation": "**useSyncExternalStore**(subscribe, getSnapshot, getServerSnapshot) reads data that lives outside React: browser state such as navigator.onLine, or a store you or a library manage.\n\n- **subscribe** registers a callback and returns an unsubscribe function.\n- **getSnapshot** returns the current value. React re-renders when it changes by Object.is.\n\nIt exists because the hand-written version, useState plus an Effect that subscribes, has **two faults**:\n\n1. It misses changes that happen between render and subscription.\n2. With concurrent rendering, different components can read different values of a mutable source in one pass, which is called **tearing**.\n\nThis hook checks the snapshot again and, if it changed during a render, renders synchronously so the screen is consistent.\n\nThat guarantee **has a price**: updates from an external store cannot be non-blocking transitions, and if one causes a component to suspend, the Suspense fallback can replace content already on screen.\n\nKeep fast-changing data that drives heavy rendering in React state where possible, or pass it through useDeferredValue.\n\ngetSnapshot **must return the same value** while nothing has changed. Building a new object each time triggers an endless loop and an error.\n\n- Return a primitive or a cached immutable object.\n- Define subscribe outside the hook, or memoize it, or React resubscribes on every render.\n\nThe **server snapshot** is used for server rendering and hydration, so it must match on both. Without it, server rendering of the component fails.\n\n**navigator.onLine** only reports whether a network interface is connected. It can be true behind a captive portal or when your server is down.\n\nTreat false as a reliable hint and true as \"maybe\". The real test is whether requests succeed, so handle their failures regardless.\n\n**Supply a stable external snapshot**\n\nAn external-store snapshot should have stable equality until the underlying value changes. A primitive width satisfies that requirement. Returning a fresh object on every read can cause extra updates or a snapshot caching error. Put subscriptions at module scope when they have no reactive inputs so React can reuse the connection.",
                                     "declarations": [
                                         {
                                             "type": "useSyncExternalStore",
@@ -5394,6 +5688,26 @@
                                             "language": "tsx",
                                             "code": "import { useSyncExternalStore } from \"react\";\n\nfunction subscribe(onChange: () => void) {\n    window.addEventListener(\"online\", onChange);\n    window.addEventListener(\"offline\", onChange);\n    return () => {\n        window.removeEventListener(\"online\", onChange);\n        window.removeEventListener(\"offline\", onChange);\n    };\n}\n\nfunction useOnlineStatus() {\n    return useSyncExternalStore(\n        subscribe,\n        () => navigator.onLine,\n        // Assume online while server rendering\n        () => true,\n    );\n}\n\nexport default function Status() {\n    const online = useOnlineStatus();\n    return <p role=\"status\">{online ? \"Online\" : \"Offline\"}</p>;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Subscribe to window width",
+                                            "language": "tsx",
+                                            "code": "import { useSyncExternalStore } from \"react\";\nfunction subscribe(notify: () => void) {\n    window.addEventListener(\"resize\", notify);\n    return () => window.removeEventListener(\"resize\", notify);\n}\nexport function useWindowWidth() {\n    return useSyncExternalStore(subscribe, () => window.innerWidth, () => 0);\n}"
+                                        },
+                                        {
+                                            "title": "Use a deterministic hydration value",
+                                            "language": "tsx",
+                                            "code": "export function WidthStatus({ width }: { width: number }) {\n    return <output>{width === 0 ? \"Measuring viewport…\" : `${width}px`}</output>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Define subscribe(notify) with window.addEventListener(\"resize\", notify) and return removal of that listener. Define getSnapshot as () => window.innerWidth and getServerSnapshot as () => 0. In useWindowWidth return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot). Render the number from the hook."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The server and hydration both use 0. React then reads the client snapshot and updates the view to 1440. A server fallback UI can use the zero state as an explicit unmeasured placeholder."
                                         }
                                     ],
                                     "pitfalls": [
@@ -5401,7 +5715,7 @@
                                         "Treating navigator.onLine as proof that your server is reachable."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write useWindowWidth with useSyncExternalStore.",
+                                        "prompt": "1. Write useWindowWidth with useSyncExternalStore.\n\n2. A server render emits width 0 and a desktop first measures 1440. Explain the hydration sequence.",
                                         "starterCode": "export default function Width() {\n    // TODO: subscribe to resize and return window.innerWidth\n    return <p>0</p>;\n}",
                                         "hints": ["The snapshot is a number, so it is stable.", "The server value can be 0."]
                                     },
@@ -5436,7 +5750,7 @@
                                     "level": "subsection",
                                     "title": "One Purpose per Hook",
                                     "parentId": "4.5.4.1",
-                                    "explanation": "**A good hook does one thing that you can name.** useChatRoom connects to a room; it should not also track analytics, format messages and manage the draft.\n\nNarrow hooks are easier to test, reuse, replace and reason about, because their inputs are few and their Effects restart for one reason.\n\nThe **warning signs** are concrete:\n\n- a parameter list full of switches, so different callers use different halves\n- a return object with unrelated members\n- an Effect with dependencies from different concerns, so changing the theme reconnects the socket\n- a name that needs \"and\", or says nothing, such as usePageStuff, or useDashboard holding every piece of page logic\n\n**Split by concern, not by hook type.** One hook should not own all the state of a page and another all its Effects.\n\nEach should contain the state, Effects and handlers that change for the same reason. The component calls the parts it needs and connects them with ordinary values.\n\nThere is a **performance side**:\n\n- All state inside a hook re-renders the calling component.\n- A large hook used for one of its values makes the caller pay for every change to the others.\n- Smaller hooks can be called lower in the tree, where the update is local.\n\n**Do not overcorrect.** Twenty hooks of three lines each scatter one behaviour over many files, and readers must reassemble it.\n\nThe right size is a complete concern with a small interface, one you could describe in a sentence in a code review.\n\nTo split an existing large hook, keep its name and return value as a thin composition of the new ones, so callers do not change. Then move them over one by one and delete the wrapper.",
+                                    "explanation": "**A good hook does one thing that you can name.** useChatRoom connects to a room; it should not also track analytics, format messages and manage the draft.\n\nNarrow hooks are easier to test, reuse, replace and reason about, because their inputs are few and their Effects restart for one reason.\n\nThe **warning signs** are concrete:\n\n- a parameter list full of switches, so different callers use different halves\n- a return object with unrelated members\n- an Effect with dependencies from different concerns, so changing the theme reconnects the socket\n- a name that needs \"and\", or says nothing, such as usePageStuff, or useDashboard holding every piece of page logic\n\n**Split by concern, not by hook type.** One hook should not own all the state of a page and another all its Effects.\n\nEach should contain the state, Effects and handlers that change for the same reason. The component calls the parts it needs and connects them with ordinary values.\n\nThere is a **performance side**:\n\n- All state inside a hook re-renders the calling component.\n- A large hook used for one of its values makes the caller pay for every change to the others.\n- Smaller hooks can be called lower in the tree, where the update is local.\n\n**Do not overcorrect.** Twenty hooks of three lines each scatter one behaviour over many files, and readers must reassemble it.\n\nThe right size is a complete concern with a small interface, one you could describe in a sentence in a code review.\n\nTo split an existing large hook, keep its name and return value as a thin composition of the new ones, so callers do not change. Then move them over one by one and delete the wrapper.\n\n**Split independently changing processes**\n\nA hook can contain several effects, but its name and inputs should still describe one reason to use it. When changing a title accidentally produces an analytics record, the two external processes have been coupled. First give each process truthful dependencies, and then decide whether callers benefit from separate named hooks.",
                                     "codeExamples": [
                                         {
                                             "title": "Two hooks, two jobs",
@@ -5444,6 +5758,26 @@
                                             "code": "import { useEffect } from \"react\";\n\nfunction useDocumentTitle(title: string) {\n    useEffect(() => {\n        document.title = title;\n    }, [title]);\n}\n\nfunction useVisitLog(page: string) {\n    useEffect(() => {\n        console.log(`visit ${page}`); // Output 1: visit pricing\n    }, [page]);\n}\n\nexport default function Pricing() {\n    useDocumentTitle(\"Pricing\");\n    useVisitLog(\"pricing\");\n    return <h1>Pricing</h1>;\n}",
                                             "runnable": true,
                                             "expectedOutput": "visit pricing"
+                                        },
+                                        {
+                                            "title": "Run the title effect by title",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\nexport function useTitle(title: string) {\n    useEffect(() => { document.title = title; }, [title]);\n}"
+                                        },
+                                        {
+                                            "title": "Keep analytics keyed by user",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\nexport function useUserTrace(userId: string) {\n    useEffect(() => { console.log(\"user\", userId); }, [userId]);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Write useTitle(title) with useEffect(() => { document.title = title; }, [title]). Write useUserTrace(userId) with useEffect(() => { console.log(\"user\", userId); }, [userId]). In App call both at the top level with \"Home\" and \"7\". Each can now change independently."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The title effect updates document.title to Details. The user trace effect keeps its previous dependency value and produces no new record for this update."
                                         }
                                     ],
                                     "pitfalls": [
@@ -5451,7 +5785,7 @@
                                         "One Effect with two unrelated dependencies, so a change to either redoes both."
                                     ],
                                     "exercise": {
-                                        "prompt": "Split this hook into two.",
+                                        "prompt": "1. Split this hook into two.\n\n2. The title changes to Details while the user ID remains 7. Which external work should run?",
                                         "starterCode": "import { useEffect } from \"react\";\n\nfunction usePage(title: string, userId: string) {\n    useEffect(() => {\n        document.title = title;\n        console.log(\"user\", userId);\n    }, [title, userId]);\n}\n\nexport default function App() {\n    usePage(\"Home\", \"7\");\n    return null;\n}",
                                         "hints": ["One hook per dependency here.", "Name each after what it does."]
                                     },
@@ -5474,13 +5808,33 @@
                                     "level": "subsection",
                                     "title": "Composing Hooks",
                                     "parentId": "4.5.4.1",
-                                    "explanation": "**Hooks can call other hooks**, so small ones build larger ones.\n\nA search hook can combine useDebouncedValue with a fetching hook, and the component sees one call: const results = useProductSearch(query).\n\nData passes from one hook to the next **during render**, as ordinary values:\n\n1. State changes and the component renders.\n2. Every hook in the chain runs in order with the new arguments.\n3. Effects with changed dependencies re-synchronize.\n\nThere is no separate wiring or event system to maintain.\n\n**Order is the order of calls.** A hook can use what an earlier one returned, but not what a later one will return. When two hooks need each other, the state probably belongs in one of them or in their caller.\n\nKeep the composed hook's contract at the **level of the domain**. It should return what the feature needs, not pass through every member of the hooks underneath. Otherwise callers become coupled to the implementation and you cannot swap the fetching library.\n\nA thin domain hook such as useUser(id) around useQuery is valuable for exactly that reason: the query key, stale time and error mapping live in one place.\n\nAvoid communication through module variables or shared refs behind the scenes. It works with one instance and fails with two. Pass values as arguments.\n\n**Deep layers have a cost.** A state change five hooks down re-renders the component at the top, and finding where a value comes from means opening five files. DevTools shows the nesting, which helps. Collapse layers that each add one line.\n\n**For testing**, test each building block on its own for its edge cases, and the composed hook for how the pieces interact, such as queries resolving out of order.",
+                                    "explanation": "**Hooks can call other hooks**, so small ones build larger ones.\n\nA search hook can combine useDebouncedValue with a fetching hook, and the component sees one call: const results = useProductSearch(query).\n\nData passes from one hook to the next **during render**, as ordinary values:\n\n1. State changes and the component renders.\n2. Every hook in the chain runs in order with the new arguments.\n3. Effects with changed dependencies re-synchronize.\n\nThere is no separate wiring or event system to maintain.\n\n**Order is the order of calls.** A hook can use what an earlier one returned, but not what a later one will return. When two hooks need each other, the state probably belongs in one of them or in their caller.\n\nKeep the composed hook's contract at the **level of the domain**. It should return what the feature needs, not pass through every member of the hooks underneath. Otherwise callers become coupled to the implementation and you cannot swap the fetching library.\n\nA thin domain hook such as useUser(id) around useQuery is valuable for exactly that reason: the query key, stale time and error mapping live in one place.\n\nAvoid communication through module variables or shared refs behind the scenes. It works with one instance and fails with two. Pass values as arguments.\n\n**Deep layers have a cost.** A state change five hooks down re-renders the component at the top, and finding where a value comes from means opening five files. DevTools shows the nesting, which helps. Collapse layers that each add one line.\n\n**For testing**, test each building block on its own for its edge cases, and the composed hook for how the pieces interact, such as queries resolving out of order.\n\n**Compose a directional data flow**\n\nComposition works best when each hook accepts an explicit input and returns a value or behavior. Trace query into the result filter and then into the title, keeping this flow one way. Use one owner for async loading and avoid building a second request in the count hook when search results are already available.",
                                     "codeExamples": [
                                         {
                                             "title": "One hook feeding another",
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\nfunction useDebounced(value: string, ms: number) {\n    const [result, setResult] = useState(value);\n    useEffect(() => {\n        const id = setTimeout(() => setResult(value), ms);\n        return () => clearTimeout(id);\n    }, [value, ms]);\n    return result;\n}\n\nfunction useTitle(title: string) {\n    useEffect(() => {\n        document.title = title;\n    }, [title]);\n}\n\n// Built from the two hooks above\nfunction useSearch() {\n    const [text, setText] = useState(\"\");\n    const query = useDebounced(text, 200);\n    useTitle(query ? `Search: ${query}` : \"Search\");\n    return { text, setText, query };\n}\n\nexport default function Search() {\n    const { text, setText } = useSearch();\n    return (\n        <input\n            aria-label=\"Search\"\n            value={text}\n            onChange={(e) => setText(e.target.value)}\n        />\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Derive counts from current rows",
+                                            "language": "tsx",
+                                            "code": "export function matchingCount(items: readonly string[], query: string) {\n    return items.filter(item => item.includes(query)).length;\n}"
+                                        },
+                                        {
+                                            "title": "Feed a title hook from render",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\nexport function useResultTitle(rows: readonly string[]) {\n    const title = `Search (${rows.length})`;\n    useEffect(() => { document.title = title; }, [title]);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Define useResultCount(query) to filter the same available results as the search view, or pass those results to the count calculation. In Search call the query hook, const count = useResultCount(query), then useTitle(`Search (${count})`). Keep all calls unconditional. Changing the query changes both results and title on the same render path."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Use the settled query or count the displayed rows directly. The title then describes the visible result set. Use the live text only to report editing or waiting status."
                                         }
                                     ],
                                     "pitfalls": [
@@ -5488,7 +5842,7 @@
                                         "Sharing data between hooks through a module variable instead of arguments."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add the result count to the title using a third small hook.",
+                                        "prompt": "1. Add the result count to the title using a third small hook.\n\n2. The list shows only matches from a settled query while text is still changing. Which query should the count use?",
                                         "starterCode": "export default function Search() {\n    // TODO: useResultCount(query) and include it in the title\n    return <input aria-label=\"Search\" />;\n}",
                                         "hints": [
                                             "A fake count can be derived from the query length.",
@@ -5502,6 +5856,14 @@
                                             "url": "https://react.dev/learn/reusing-logic-with-custom-hooks",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Search results and title ownership",
+                                            "description": "The same filtered rows inform the list and the document title.",
+                                            "definition": "flowchart TD\n    A[\"Settled query\"] --> B[\"Visible rows\"]\n    B --> C[\"Render list\"]\n    B --> D[\"Count rows\"]\n    D --> E[\"Sync document title\"]"
+                                        }
                                     ]
                                 },
                                 {
@@ -5509,7 +5871,7 @@
                                     "level": "subsection",
                                     "title": "Avoiding Lifecycle Wrappers",
                                     "parentId": "4.5.4.1",
-                                    "explanation": "Hooks such as **useMount**, **useUnmount** or **useUpdateEffect** try to bring class lifecycle thinking back. They look tidy and work against how Effects are designed.\n\nAn Effect describes **synchronization with given values**: start with these, stop, start again with others. A lifecycle wrapper describes a moment.\n\n- useMount(() => connect(roomId)) runs once and never reconnects when roomId changes.\n- The linter cannot warn, because the wrapper takes a callback and no dependency array.\n- useUnmount often captures values from the first render and cleans up the wrong thing.\n\n**useUpdateEffect**, which skips the first run with a ref, breaks in StrictMode and with Activity. The simulated unmount and remount reuse the ref, so the Effect runs when it should have been skipped.\n\nThe need usually means the code reacts to an event, \"when the user changes the filter, reset the page\", which belongs in the handler that changes the filter.\n\n**Write hooks around a purpose** instead: useChatRoom(options), useWindowEvent(type, listener), useDocumentTitle(title).\n\nCall useEffect directly inside them with honest dependencies, and use an Effect Event for callbacks that should not restart the work.\n\nFor work that truly happens **once per application**, such as initializing a client library, do it at module level or in the entry file, outside any component.\n\nIn a codebase that already has these wrappers, replace them one call site at a time:\n\n1. Inline the Effect.\n2. Let the linter list the missing values.\n3. Decide for each whether it should restart the work.\n\nThat exercise often uncovers real bugs.",
+                                    "explanation": "Hooks such as **useMount**, **useUnmount** or **useUpdateEffect** try to bring class lifecycle thinking back. They look tidy and work against how Effects are designed.\n\nAn Effect describes **synchronization with given values**: start with these, stop, start again with others. A lifecycle wrapper describes a moment.\n\n- useMount(() => connect(roomId)) runs once and never reconnects when roomId changes.\n- The linter cannot warn, because the wrapper takes a callback and no dependency array.\n- useUnmount often captures values from the first render and cleans up the wrong thing.\n\n**useUpdateEffect**, which skips the first run with a ref, breaks in StrictMode and with Activity. The simulated unmount and remount reuse the ref, so the Effect runs when it should have been skipped.\n\nThe need usually means the code reacts to an event, \"when the user changes the filter, reset the page\", which belongs in the handler that changes the filter.\n\n**Write hooks around a purpose** instead: useChatRoom(options), useWindowEvent(type, listener), useDocumentTitle(title).\n\nCall useEffect directly inside them with honest dependencies, and use an Effect Event for callbacks that should not restart the work.\n\nFor work that truly happens **once per application**, such as initializing a client library, do it at module level or in the entry file, outside any component.\n\nIn a codebase that already has these wrappers, replace them one call site at a time:\n\n1. Inline the Effect.\n2. Let the linter list the missing values.\n3. Decide for each whether it should restart the work.\n\nThat exercise often uncovers real bugs.\n\n**Name the synchronization goal**\n\nA wrapper named useMount encourages callers to pass functions whose dependencies are hidden from the lifecycle decision. A purpose-built hook can declare the values that define an external process and test how they change. Review route reuse and remount behavior separately; changing an identifier can require synchronization without changing the component instance.",
                                     "declarations": [
                                         {
                                             "type": "StrictMode",
@@ -5525,6 +5887,26 @@
                                             "code": "import { useEffect } from \"react\";\n\nfunction connect(roomId: string) {\n    console.log(`join ${roomId}`); // Output 1: join general\n    return () => console.log(`leave ${roomId}`);\n}\n\n// Says what it does, and follows roomId\nfunction useChatRoom(roomId: string) {\n    useEffect(() => connect(roomId), [roomId]);\n}\n\nexport default function Chat({ roomId = \"general\" }) {\n    useChatRoom(roomId);\n    return <h1>{roomId}</h1>;\n}",
                                             "runnable": true,
                                             "expectedOutput": "join general"
+                                        },
+                                        {
+                                            "title": "Track the real view identity",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\nexport function usePageView(id: string) {\n    useEffect(() => { console.log(\"view\", id); }, [id]);\n}"
+                                        },
+                                        {
+                                            "title": "Subscribe by resource key",
+                                            "language": "tsx",
+                                            "code": "import { useEffect } from \"react\";\nexport function useTopicMembership(topic: string, join: (topic: string) => () => void) {\n    useEffect(() => join(topic), [topic, join]);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Replace useMount with function usePageView(id: string) { useEffect(() => { console.log(\"view\", id); }, [id]); }. Page calls usePageView(id). Reusing the component for ID 2 records a new view even though the component never unmounts."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The mounted-only wrapper records view 1 and misses item 2. The new hook records view 1 on the first committed ID and view 2 on the changed ID. Development replay can add an initial record."
                                         }
                                     ],
                                     "pitfalls": [
@@ -5532,7 +5914,7 @@
                                         "Skipping the first run with a ref, which breaks under StrictMode's double setup."
                                     ],
                                     "exercise": {
-                                        "prompt": "Replace useMount with a purpose-built hook.",
+                                        "prompt": "1. Replace useMount with a purpose-built hook.\n\n2. Navigate from item 1 to item 2 without remounting Page. Compare the mounted-only wrapper's trace and the purpose-built hook's trace.",
                                         "starterCode": "import { useEffect } from \"react\";\n\nfunction useMount(run: () => void) {\n    useEffect(run, []);\n}\n\nexport default function Page({ id = \"1\" }) {\n    useMount(() => console.log(\"view\", id));\n    return null;\n}",
                                         "hints": [
                                             "Name it after the job, such as useViewLog.",
@@ -5566,7 +5948,7 @@
                                     "level": "subsection",
                                     "title": "Labels with useDebugValue",
                                     "parentId": "4.5.4.2",
-                                    "explanation": "**useDebugValue**(value) adds a label to your custom hook in React DevTools, so you can see \"Online\" or \"3 items\" beside the hook's name without expanding it. It has no effect on the screen or on behaviour.\n\nThe optional second argument is a **formatting function**: useDebugValue(date, d => d.toISOString()). React calls it only when DevTools inspects that component, so expensive formatting costs nothing in normal use.\n\nFormatting eagerly in the first argument, such as JSON.stringify of a large cache, runs on every render for every user.\n\nIt labels the custom hook it is called in, so it has no useful meaning directly in a component. It is a hook itself: no calls inside conditions.\n\nIt is **most valuable** in hooks shared by many components or published in a library, where the internal state is several refs and reducers that mean little to the caller.\n\nIn application hooks with one or two plainly named state variables, DevTools already shows enough, and the call is noise.\n\n**Label what helps diagnose problems:**\n\n- a derived status\n- the input the current result belongs to\n- whether a subscription is active\n\nDo not put secrets or personal data there. Anyone can open DevTools on your site, and a label makes the value more prominent.\n\nFor logging that must work outside DevTools, such as production error reports, use your logging tool in a handler or an Effect. To see a value once while debugging, a console.log or a logpoint is faster.",
+                                    "explanation": "**useDebugValue**(value) adds a label to your custom hook in React DevTools, so you can see \"Online\" or \"3 items\" beside the hook's name without expanding it. It has no effect on the screen or on behaviour.\n\nThe optional second argument is a **formatting function**: useDebugValue(date, d => d.toISOString()). React calls it only when DevTools inspects that component, so expensive formatting costs nothing in normal use.\n\nFormatting eagerly in the first argument, such as JSON.stringify of a large cache, runs on every render for every user.\n\nIt labels the custom hook it is called in, so it has no useful meaning directly in a component. It is a hook itself: no calls inside conditions.\n\nIt is **most valuable** in hooks shared by many components or published in a library, where the internal state is several refs and reducers that mean little to the caller.\n\nIn application hooks with one or two plainly named state variables, DevTools already shows enough, and the call is noise.\n\n**Label what helps diagnose problems:**\n\n- a derived status\n- the input the current result belongs to\n- whether a subscription is active\n\nDo not put secrets or personal data there. Anyone can open DevTools on your site, and a label makes the value more prominent.\n\nFor logging that must work outside DevTools, such as production error reports, use your logging tool in a handler or an Effect. To see a value once while debugging, a console.log or a logpoint is faster.\n\n**Label what a developer needs to inspect**\n\nDebug values are for diagnostics, and the rendered UI should still come from the normal hook result. Keep the label compact and avoid exposing personal or sensitive payload fields to inspectors. Formatting via a callback can avoid doing expensive label work on every normal render and keeps the hook's behavior independent of the debugging tool.",
                                     "declarations": [
                                         {
                                             "type": "useDebugValue",
@@ -5586,6 +5968,26 @@
                                             "language": "tsx",
                                             "code": "import { useDebugValue, useState } from \"react\";\n\nfunction useSession() {\n    const [startedAt] = useState(() => new Date(0));\n\n    useDebugValue(startedAt, (date) => date.toISOString());\n\n    return startedAt;\n}\n\nexport default function Account() {\n    const startedAt = useSession();\n    return <p>Since {startedAt.getUTCFullYear()}</p>;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Expose a cart count label",
+                                            "language": "tsx",
+                                            "code": "import { useDebugValue, useState } from \"react\";\nexport function useCart() {\n    const [items, setItems] = useState<string[]>([]);\n    useDebugValue(items.length, count => `${count} items`);\n    return { items, setItems };\n}"
+                                        },
+                                        {
+                                            "title": "Defer formatting until inspection",
+                                            "language": "tsx",
+                                            "code": "import { useDebugValue } from \"react\";\nexport function useUnitCount(items: readonly { qty: number }[]) {\n    const total = items.reduce((sum, item) => sum + item.qty, 0);\n    useDebugValue(total, value => `${value} units`);\n    return total;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Import useDebugValue and call useDebugValue(items.length, count => `${count} items`) inside useCart after declaring the state. Return items as before. DevTools can label the hook 0 items initially and update the label as items change."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Compute total = items.reduce((sum, row) => sum + row.qty, 0) and expose useDebugValue(total, n => `${n} units`). With two rows of quantities 2 and 3 the label shows 5 units rather than 2 lines."
                                         }
                                     ],
                                     "pitfalls": [
@@ -5593,7 +5995,7 @@
                                         "Formatting eagerly in the first argument."
                                     ],
                                     "exercise": {
-                                        "prompt": "Label a useCart hook with the number of items.",
+                                        "prompt": "1. Label a useCart hook with the number of items.\n\n2. The cart UI counts quantity rather than rows. Decide which label to expose for debugging quantity errors.",
                                         "starterCode": "import { useState } from \"react\";\n\nfunction useCart() {\n    const [items] = useState<string[]>([]);\n    return items;\n}\n\nexport default function App() {\n    return <p>{useCart().length}</p>;\n}",
                                         "hints": [
                                             "Pass the length, or format it with the second argument.",
@@ -5614,7 +6016,7 @@
                                     "level": "subsection",
                                     "title": "Tracing Hook State in DevTools",
                                     "parentId": "4.5.4.2",
-                                    "explanation": "In **React DevTools**, select a component in the Components tab to see its props and its hooks, listed in call order with current values.\n\nCustom hooks appear as groups you can expand to see the state, reducers, refs and Effects inside.\n\nDevTools shows generic names such as State. Turn on parsing of hook names to see your variable names, which needs source maps.\n\nYou can also:\n\n- **edit state values**, a fast way to see loading, empty and error screens without a real server\n- see which component rendered this one\n- jump to the source, or log the component's data to the console\n\nTo answer **\"why did this render\"**, use the Profiler:\n\n1. Enable \"Record why each component rendered\".\n2. Record the interaction.\n3. Select a commit.\n\nIt reports which props changed, whether state or a particular hook changed, whether context changed, or whether the parent simply rendered. A hook number there matches the order in the Components tab.\n\n\"Highlight updates when components render\" gives a quick visual check of how far an update spreads.\n\nCompiled components show a **Memo badge**. React 19.2 also adds React tracks to the browser's Performance panel, showing rendering and Effect work by priority next to network and layout activity.\n\nIn **production builds** names are minified and timing data is absent unless you use the profiling build and keep function names. Reproduce in development or a profiling build.\n\nFor bugs that depend on a sequence, such as an Effect that restarts, a log in both setup and cleanup with the dependency values shows the order of events more clearly than any snapshot view.",
+                                    "explanation": "In **React DevTools**, select a component in the Components tab to see its props and its hooks, listed in call order with current values.\n\nCustom hooks appear as groups you can expand to see the state, reducers, refs and Effects inside.\n\nDevTools shows generic names such as State. Turn on parsing of hook names to see your variable names, which needs source maps.\n\nYou can also:\n\n- **edit state values**, a fast way to see loading, empty and error screens without a real server\n- see which component rendered this one\n- jump to the source, or log the component's data to the console\n\nTo answer **\"why did this render\"**, use the Profiler:\n\n1. Enable \"Record why each component rendered\".\n2. Record the interaction.\n3. Select a commit.\n\nIt reports which props changed, whether state or a particular hook changed, whether context changed, or whether the parent simply rendered. A hook number there matches the order in the Components tab.\n\n\"Highlight updates when components render\" gives a quick visual check of how far an update spreads.\n\nCompiled components show a **Memo badge**. React 19.2 also adds React tracks to the browser's Performance panel, showing rendering and Effect work by priority next to network and layout activity.\n\nIn **production builds** names are minified and timing data is absent unless you use the profiling build and keep function names. Reproduce in development or a profiling build.\n\nFor bugs that depend on a sequence, such as an Effect that restarts, a log in both setup and cleanup with the dependency values shows the order of events more clearly than any snapshot view.\n\n**Use a temporary local probe**\n\nSelect the component instance whose behavior is wrong. A list may render several copies with independent hook state, so inspect identity and props before editing any value. Temporary DevTools edits test assumptions about rendering ownership. Reproduce the same transition through normal UI afterward to verify the underlying handler.",
                                     "declarations": [
                                         {
                                             "type": "useDebugValue",
@@ -5629,6 +6031,26 @@
                                             "language": "tsx",
                                             "code": "import { useDebugValue, useState } from \"react\";\n\nfunction useForm() {\n    const [name, setName] = useState(\"Ada\");\n    const [agree, setAgree] = useState(false);\n    useDebugValue(agree ? \"ready\" : \"incomplete\");\n    return { name, setName, agree, setAgree };\n}\n\n// In DevTools: Form, then hooks: Form, State, State\nexport default function SignUp() {\n    const form = useForm();\n\n    return (\n        <>\n            <input\n                aria-label=\"Name\"\n                value={form.name}\n                onChange={(e) => form.setName(e.target.value)}\n            />\n            <label>\n                <input\n                    type=\"checkbox\"\n                    checked={form.agree}\n                    onChange={(e) =>\n                        form.setAgree(e.target.checked)\n                    }\n                />\n                I agree\n            </label>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Inspect controlled input state",
+                                            "language": "tsx",
+                                            "code": "import { useDebugValue, useState } from \"react\";\nfunction useName() {\n    const [name, setName] = useState(\"Ada\");\n    useDebugValue(name.length, n => `${n} characters`);\n    return { name, setName };\n}\nexport function NameProbe() {\n    const { name, setName } = useName();\n    return <input aria-label=\"Name\" value={name} onChange={e => setName(e.target.value)} />;\n}"
+                                        },
+                                        {
+                                            "title": "Label a hook's current mode",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\nfunction Probe() {\n    const [value] = useState(42);\n    return <output>{value}</output>;\n}\nexport function ProbePair({ secondId }: { secondId: string }) {\n    return <><Probe /><Probe key={secondId} /></>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "For the existing controlled-name example, select its component in the React DevTools Components tab, locate the name state, edit it to Lin and observe the input. The starter Probe exposes a numeric state instead; edit 42 to 7 there and confirm the paragraph changes to 7 when the installed DevTools supports editing."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The first instance stays at 42 and the second shows the temporary edited value. Remounting the second instance initializes its independent state to 42 again. Its previous DevTools value belongs to the removed instance."
                                         }
                                     ],
                                     "pitfalls": [
@@ -5636,7 +6058,7 @@
                                         "Reading minified names in a production build and assuming DevTools is broken."
                                     ],
                                     "exercise": {
-                                        "prompt": "Open the example in DevTools, change name from the panel, and watch the input.",
+                                        "prompt": "1. Open the example in DevTools, change name from the panel, and watch the input.\n\n2. Render two copies of the probe and edit the second one in DevTools. Predict each output and how it changes after remounting the second.",
                                         "starterCode": "import { useState } from \"react\";\n\nexport default function Probe() {\n    const [value] = useState(42);\n    return <p>{value}</p>;\n}",
                                         "hints": [
                                             "Select the component, then look at the hooks list.",
