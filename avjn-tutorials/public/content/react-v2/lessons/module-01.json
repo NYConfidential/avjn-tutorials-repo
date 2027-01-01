@@ -31,7 +31,7 @@
                                     "level": "subsection",
                                     "title": "React as a UI Library",
                                     "parentId": "1.1.1.1",
-                                    "explanation": "**React** is a library for describing user interfaces as a function of data.\n\n- A component takes **props** and **state** and returns **elements**.\n- Elements are small, immutable objects that say what should be on screen.\n- React calls your components and compares the result with what it rendered last time.\n- It applies the difference to a **host**: the DOM in a browser, native views in React Native.\n\nThat split is why the core package, react, knows nothing about the DOM. react-dom is a separate renderer.\n\nThe **declarative model** trades control for predictability. You never write the transition from \"three rows\" to \"two rows and a spinner\". You describe each state, and React works out the transition.\n\n- **What you gain:** the screen is recomputed from the data, so the two can't drift apart.\n- **The price:** React must run your code to find out what changed, and you can't assume when, or how often, it will.\n\n**Concurrent rendering** can pause a render, throw it away or start again. That is only safe when rendering has no side effects.\n\nThe boundary of the library matters in design discussions.\n\n- **React gives you** components, state, context, effects, Suspense and transitions.\n- **React does not choose** a router, a server cache, a form library or a build tool.\n- A **framework** such as Next.js or React Router's framework mode adds those, plus server rendering.\n\nThe React team recommends starting a new app with a framework. A plain Vite app, as in this module, is reasonable for an app behind a login or a widget inside a larger page. It makes you responsible for routing, data loading and code splitting.\n\n**Escape hatches** cover the cases the model doesn't, such as:\n\n- focusing an input\n- measuring an element\n- driving a third-party map widget\n\nUse a ref and an effect for those, and let React keep ownership of the nodes it created. If other code removes or moves such a node, React's picture of the page is wrong. A later commit can then fail or overwrite the change.",
+                                    "explanation": "**React** is a library for describing user interfaces as a function of data.\n\n- A component takes **props** and **state** and returns **elements**.\n- Elements are small, immutable objects that say what should be on screen.\n- React calls your components and compares the result with what it rendered last time.\n- It applies the difference to a **host**: the DOM in a browser, native views in React Native.\n\nThat split is why the core package, react, knows nothing about the DOM. react-dom is a separate renderer.\n\nThe **declarative model** trades control for predictability. You never write the transition from \"three rows\" to \"two rows and a spinner\". You describe each state, and React works out the transition.\n\n- **What you gain:** the screen is recomputed from the data, so the two can't drift apart.\n- **The price:** React must run your code to find out what changed, and you can't assume when, or how often, it will.\n\n**Concurrent rendering** can pause a render, throw it away or start again. That is only safe when rendering has no side effects.\n\nThe boundary of the library matters in design discussions.\n\n- **React gives you** components, state, context, effects, Suspense and transitions.\n- **React does not choose** a router, a server cache, a form library or a build tool.\n- A **framework** such as Next.js or React Router's framework mode adds those, plus server rendering.\n\nThe React team recommends starting a new app with a framework. A plain Vite app, as in this module, is reasonable for an app behind a login or a widget inside a larger page. It makes you responsible for routing, data loading and code splitting.\n\n**Escape hatches** cover the cases the model doesn't, such as:\n\n- focusing an input\n- measuring an element\n- driving a third-party map widget\n\nUse a ref and an effect for those, and let React keep ownership of the nodes it created. If other code removes or moves such a node, React's picture of the page is wrong. A later commit can then fail or overwrite the change.\n\n**A boundary you can test.** Treat the component input as a contract between data ownership and presentation. A parent that queries inventory might hold a request status, item count and timestamp. A badge only needs the count and the meaning of zero. Passing the whole request object ties the badge to loading decisions made elsewhere. Passing a labelled count lets the parent choose whether to render a badge at all, and lets a test exercise the component without a server, router or browser.\n\nThe typed props are checked at the call site. The browser receives JavaScript values and React elements. An element records the requested type and props. In the browser, work on that description can be retried before the renderer commits it to the DOM. In a server-side markup test, the server renderer consumes the description and returns text. Use a markup test to establish the visible label for each input branch. Use browser interaction to establish focus, events or live announcements because the test string contains none of that behavior.\n\nWhen triaging a stale badge, capture the props entering the component in React DevTools. If the input is already stale, trace the data owner. If the props are current and the rendered label is old, inspect the component's calculation and any local copy of its input. If the DOM label is current but the user sees an old value, look for another mounted badge, an overlay, or layout that hides the current text. These observations narrow the investigation without changing the component's ownership boundary.",
                                     "codeExamples": [
                                         {
                                             "title": "The UI as a function of data",
@@ -46,6 +46,27 @@
                                             "code": "function Badge({ count }: { count: number }) {\n    return <span>{count} unread</span>;\n}\n\nconst element = <Badge count={2} />;\n\n// Creating the element did not call Badge\nconsole.log(element.type === Badge); // Output 1: true\nconsole.log(element.props.count); // Output 2: 2",
                                             "expectedOutput": "true\n2",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Keep request state in the parent",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\ntype Inventory = { state: \"loading\" } | { state: \"ready\"; count: number };\n\nfunction StockBadge({ count }: { count: number }) {\n    return <strong>{count === 0 ? \"Sold out\" : `${count} available`}</strong>;\n}\n\nfunction InventoryPanel({ inventory }: { inventory: Inventory }) {\n    if (inventory.state === \"loading\") return <p>Checking availability</p>;\n    return <StockBadge count={inventory.count} />;\n}\n\nconsole.log(renderToStaticMarkup(<InventoryPanel inventory={{ state: \"ready\", count: 0 }} />));",
+                                            "expectedOutput": "<strong>Sold out</strong>",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Solution 1 — Render the temperature",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nfunction Temperature({ celsius }: { celsius: number }) {\n    return <p>{`${celsius} °C`}</p>;\n}\n\nconsole.log(renderToStaticMarkup(<Temperature celsius={21} />));",
+                                            "expectedOutput": "<p>21 °C</p>",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Solution 2 — Render both connection states",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\ntype Connection = \"online\" | \"offline\";\n\nfunction ConnectionBadge({ status }: { status: Connection }) {\n    return <span>{status === \"online\" ? \"Connected\" : \"Disconnected\"}</span>;\n}\n\nfor (const status of [\"online\", \"offline\"] as const) {\n    console.log(renderToStaticMarkup(<ConnectionBadge status={status} />));\n}",
+                                            "expectedOutput": "<span>Connected</span>\n<span>Disconnected</span>",
+                                            "runnable": true
                                         }
                                     ],
                                     "pitfalls": [
@@ -54,7 +75,7 @@
                                         "Assuming one state change means one call of your component. React may call it again, or call it and discard the result."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write a component Temperature that receives a number called celsius and returns a paragraph such as \"21 °C\".",
+                                        "prompt": "1. Write a component Temperature that receives a number called celsius and returns a paragraph such as \"21 °C\".\n2. Create a connection badge for an online or offline status. Render both inputs with the server renderer and confirm that each produces a readable text label.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "function Temperature({ celsius }: { celsius: number }) {\n    // Return a paragraph that shows the value\n}",
                                         "hints": ["Put the value in braces inside the JSX."]
                                     },
@@ -70,6 +91,14 @@
                                             "url": "https://react.dev/learn/creating-a-react-app",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "From data to host output",
+                                            "description": "Typed application data enters a React component. The component returns elements, which a renderer turns into DOM updates or server-side HTML.",
+                                            "definition": "flowchart TD\n  A[\"Typed application data\"] --> B[\"Component\"]\n  B --> C[\"React elements\"]\n  C --> D[\"Browser renderer\"]\n  C --> E[\"Server renderer\"]\n  D --> F[\"DOM commit\"]\n  E --> G[\"HTML string\"]"
+                                        }
                                     ]
                                 },
                                 {
@@ -77,7 +106,7 @@
                                     "level": "subsection",
                                     "title": "TypeScript as a Type Checker",
                                     "parentId": "1.1.1.1",
-                                    "explanation": "**TypeScript** adds a static type system to JavaScript. The checker reads the whole program without running it and reports:\n\n- misspelled properties\n- missing arguments\n- unhandled undefined values\n- broken contracts between modules\n\nIts largest payoff in a big code base is **change**. Rename a field or add a case to a union, and the compiler lists every place that has to follow.\n\n**Types are erased.** No check of them survives into the JavaScript that runs, so a type is a claim about values, not a guard.\n\nAnything that crosses a **boundary** can be anything at all, for example:\n\n- an HTTP response\n- localStorage or a URL parameter\n- a message from another window\n- an untyped library\n\nValidate it there, with a hand-written type guard or a schema library, and let the checked type flow inward.\n\nThe system is deliberately **unsound** in places, because it has to describe existing JavaScript.\n\n- any turns checking off.\n- An assertion with as takes your word.\n- Array indexing is assumed to succeed unless you turn on noUncheckedIndexedAccess.\n- Parameters of methods declared with method syntax are checked more loosely than function-typed properties.\n\nSo a clean compile lowers the odds of a bug. It does not prove there is none.\n\nTyping is also **structural**: two types with the same shape are compatible, whatever their names.\n\n- That makes test doubles and plain objects easy.\n- It also means a UserId and an OrderId that are both strings can be swapped silently, unless you **brand** them.\n\n**Checking and compiling are separate jobs.** Tools such as Vite strip types file by file and run code that has type errors, so something has to run tsc on purpose.\n\n- **TypeScript 6.0** is the last compiler written in JavaScript.\n- **TypeScript 7** is a native port written in Go that checks much faster.\n- Tools that call the compiler's JavaScript API, including typescript-eslint today, still require 6.0. That is why the tutorial's template stays on it.",
+                                    "explanation": "**TypeScript** adds a static type system to JavaScript. The checker reads the whole program without running it and reports:\n\n- misspelled properties\n- missing arguments\n- unhandled undefined values\n- broken contracts between modules\n\nIts largest payoff in a big code base is **change**. Rename a field or add a case to a union, and the compiler lists every place that has to follow.\n\n**Types are erased.** No check of them survives into the JavaScript that runs, so a type is a claim about values, not a guard.\n\nAnything that crosses a **boundary** can be anything at all, for example:\n\n- an HTTP response\n- localStorage or a URL parameter\n- a message from another window\n- an untyped library\n\nValidate it there, with a hand-written type guard or a schema library, and let the checked type flow inward.\n\nThe system is deliberately **unsound** in places, because it has to describe existing JavaScript.\n\n- any turns checking off.\n- An assertion with as takes your word.\n- Array indexing is assumed to succeed unless you turn on noUncheckedIndexedAccess.\n- Parameters of methods declared with method syntax are checked more loosely than function-typed properties.\n\nSo a clean compile lowers the odds of a bug. It does not prove there is none.\n\nTyping is also **structural**: two types with the same shape are compatible, whatever their names.\n\n- That makes test doubles and plain objects easy.\n- It also means a UserId and an OrderId that are both strings can be swapped silently, unless you **brand** them.\n\n**Checking and compiling are separate jobs.** Tools such as Vite strip types file by file and run code that has type errors, so something has to run tsc on purpose.\n\n- **TypeScript 6.0** is the last compiler written in JavaScript.\n- **TypeScript 7** is a native port written in Go that checks much faster.\n- Tools that call the compiler's JavaScript API, including typescript-eslint today, still require 6.0. That is why the tutorial's template stays on it.\n\n**Separate the checks in a React project.** A TypeScript check can reject a misspelled prop before a component ever runs. To make that guarantee part of a release, run the repository's typecheck command against the application configuration and make CI fail on its exit status. The dev server can still serve a transformed module with an invalid prop because the transformation and full type check are separate operations. In a reproduction, establish which command produced the diagnostic before changing your component.\n\nData from a request crosses a second boundary. Keep the parsed result in an unknown variable until a decoder checks the fields the component actually renders. An annotation on the left of JSON.parse can accidentally let the function's any result bypass checking. A type assertion makes the same claim without adding runtime validation. Narrowing by a runtime predicate instead makes the React-facing props reflect what parsing established.\n\nA successful structural check still needs domain constraints. A count badge might accept finite nonnegative integers. The test fixtures should include zero, a numeric string, a negative number and a fractional number. If you silently coerce a numeric string, write that behavior in the contract and test the same conversion on both the browser and server paths. Otherwise, keep a separate invalid-data state so a malformed count cannot be mistaken for an empty inventory.",
                                     "codeExamples": [
                                         {
                                             "title": "A mistake caught before running",
@@ -92,6 +121,27 @@
                                             "code": "type UserId = string & { readonly __brand: \"UserId\" };\ntype OrderId = string & { readonly __brand: \"OrderId\" };\n\nfunction loadUser(id: UserId) {\n    return `user ${id}`;\n}\n\n// The assertion belongs in one place, where the value is validated\nconst userId = \"u1\" as UserId;\nconst orderId = \"o1\" as OrderId;\n\nconsole.log(loadUser(userId)); // Output 1: user u1\n\n// @ts-expect-error: an order ID is not a user ID\nconsole.log(loadUser(orderId)); // Output 2: user o1",
                                             "expectedOutput": "user u1\nuser o1",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Check a payload before rendering a badge",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\nfunction decodeCount(payload: unknown) {\n    if (typeof payload !== \"object\" || payload === null || !(\"count\" in payload)) return null;\n    const { count } = payload;\n    return typeof count === \"number\" && Number.isSafeInteger(count) && count >= 0 ? count : null;\n}\n\nfunction Inventory({ payload }: { payload: unknown }) {\n    const count = decodeCount(payload);\n    return <p>{count === null ? \"Availability unknown\" : `${count} in stock`}</p>;\n}\n\nconst input: unknown = JSON.parse('{\"count\": \"3\"}');\nconsole.log(renderToStaticMarkup(<Inventory payload={input} />));",
+                                            "expectedOutput": "<p>Availability unknown</p>",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Solution 1 — Check the numeric parameter",
+                                            "language": "typescript",
+                                            "code": "function total(quantity: number) {\n    return quantity * 4;\n}\nconsole.log(total(3));\n\n// Negative type-check fixture. Remove the directive to see the diagnostic.\n// @ts-expect-error total only accepts a number\nconst rejectedCall = () => total(\"3\");\nvoid rejectedCall;",
+                                            "expectedOutput": "12",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Solution 2 — Preserve the invalid status",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\n\ntype Status = \"ready\" | \"busy\";\n\nfunction decodeStatus(input: unknown): Status | null {\n    return input === \"ready\" || input === \"busy\" ? input : null;\n}\n\nfunction Label({ input }: { input: unknown }) {\n    const status = decodeStatus(input);\n    return <p>{status ?? \"Unknown status\"}</p>;\n}\n\nconsole.log(renderToStaticMarkup(<Label input=\"busy\" />));\nconsole.log(renderToStaticMarkup(<Label input={1} />));",
+                                            "expectedOutput": "<p>busy</p>\n<p>Unknown status</p>",
+                                            "runnable": true
                                         }
                                     ],
                                     "pitfalls": [
@@ -100,7 +150,7 @@
                                         "Relying on two aliases of string to keep IDs apart. They are the same type to the checker."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a type to the parameter so that calling total(\"3\") becomes a compile error.",
+                                        "prompt": "1. Add a type to the parameter so that calling total(\"3\") becomes a compile error.\n2. Decode an unknown status into \"ready\" or \"busy\". Keep the invalid case visible and verify the inputs \"busy\" and 1.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "function total(prices) {\n    return prices.reduce((sum, p) => sum + p, 0);\n}",
                                         "hints": ["The parameter is an array of numbers: number[]."]
                                     },
@@ -116,6 +166,19 @@
                                             "url": "https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/",
                                             "license": "Microsoft blog post"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Which check can see the fault?",
+                                            "description": "Match the symptom to the check that observes it. Runtime data needs a runtime check.",
+                                            "columns": ["Fault", "First useful check", "Evidence"],
+                                            "rows": [
+                                                ["Misspelled component prop", "TypeScript", "JSX call site diagnostic"],
+                                                ["Malformed API field", "Runtime decoder", "Rejected payload fixture"],
+                                                ["Incorrect label for zero", "Component test", "Rendered text for zero"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -123,12 +186,32 @@
                                     "level": "subsection",
                                     "title": "Vite as Dev Server and Bundler",
                                     "parentId": "1.1.1.1",
-                                    "explanation": "**Vite** has two modes that work quite differently.\n\nIn **development** it starts an HTTP server and serves your source as native ES modules.\n\n1. The browser asks for main.tsx.\n2. It sees that file's imports and asks for those.\n3. Vite transforms each file only when it is requested.\n\n**Dependencies** are handled apart. Rolldown **pre-bundles** them once:\n\n- CommonJS packages become ES modules.\n- Packages with hundreds of files collapse into a few requests.\n- The browser caches them aggressively.\n\nSo startup cost depends on what the current page needs, not on the size of the app.\n\nFor **production**, vite build follows the imports from index.html and bundles with Rolldown. It:\n\n- removes unused code and minifies\n- splits chunks at dynamic import() boundaries\n- adds content hashes to file names\n\nShipping unbundled modules would cost a waterfall of requests, one level of imports at a time.\n\nIn both modes the **Oxc** tools do the transforms, and they only strip TypeScript. Vite never type-checks, because checking needs the whole program while transforming needs one file.\n\nThe two pipelines can still differ, so test the real build with **vite preview** before release. Typical surprises are:\n\n- a file-name case mismatch that works on macOS and fails on Linux\n- CSS order changing with chunking\n- environment variables that were never defined for the build\n\n**Environment variables** are replaced at build time.\n\n- Only names that start with VITE_ are exposed through import.meta.env.\n- Whatever is exposed is readable by anyone who opens the bundle, so it must never hold a secret.\n- To change a value without rebuilding, serve it at run time instead.\n\n**Deployment** has one consequence to plan for:\n\n- Hashed files can be cached forever, but index.html must be revalidated.\n- A user with an old tab may request a chunk that the new release deleted.\n- Vite raises a vite:preloadError event for that, where you can reload.",
+                                    "explanation": "**Vite** has two modes that work quite differently.\n\nIn **development** it starts an HTTP server and serves your source as native ES modules.\n\n1. The browser asks for main.tsx.\n2. It sees that file's imports and asks for those.\n3. Vite transforms each file only when it is requested.\n\n**Dependencies** are handled apart. Rolldown **pre-bundles** them once:\n\n- CommonJS packages become ES modules.\n- Packages with hundreds of files collapse into a few requests.\n- The browser caches them aggressively.\n\nSo startup cost depends on what the current page needs, not on the size of the app.\n\nFor **production**, vite build follows the imports from index.html and bundles with Rolldown. It:\n\n- removes unused code and minifies\n- splits chunks at dynamic import() boundaries\n- adds content hashes to file names\n\nShipping unbundled modules would cost a waterfall of requests, one level of imports at a time.\n\nIn both modes the **Oxc** tools do the transforms, and they only strip TypeScript. Vite never type-checks, because checking needs the whole program while transforming needs one file.\n\nThe two pipelines can still differ, so test the real build with **vite preview** before release. Typical surprises are:\n\n- a file-name case mismatch that works on macOS and fails on Linux\n- CSS order changing with chunking\n- environment variables that were never defined for the build\n\n**Environment variables** are replaced at build time.\n\n- Only names that start with VITE_ are exposed through import.meta.env.\n- Whatever is exposed is readable by anyone who opens the bundle, so it must never hold a secret.\n- To change a value without rebuilding, serve it at run time instead.\n\n**Deployment** has one consequence to plan for:\n\n- Hashed files can be cached forever, but index.html must be revalidated.\n- A user with an old tab may request a chunk that the new release deleted.\n- Vite raises a vite:preloadError event for that, where you can reload.\n\n**Follow the asset through both modes.** Start with an image imported by a React component and a robots.txt file in public. In development, the imported image participates in the module graph and its import resolves to an asset URL. During a production build, the bundler can inline a small image or emit it with a hashed name. The public file takes a separate path and is copied with its original name. The output directory is an artifact: inspect it after the build and serve it with the preview command to verify the generated URLs.\n\nA root-relative public asset URL works when the site is mounted at the domain root. A deployment below a path such as /inventory/ needs the agreed base setting. Vite rewrites supported imported asset URLs for that base. For a public file URL constructed at runtime, use the configured base string rather than assuming that the path starts at the domain root. In the production preview's Network panel, verify the requested URL and response content type. Some hosts return the app HTML for missing paths. A successful HTTP status can hide that the intended image was never served.\n\nFor cache diagnosis, compare the current HTML with the built asset names viewed in the failing request. An HTML document from an older deployment might still name an asset the server has removed. Keep public entry-point caching and hashed asset caching separate, and retain an older deployment's assets when releases overlap. If both local preview and the remote build point to the expected file, check the host's base path and fallback before changing the component.",
                                     "codeExamples": [
                                         {
                                             "title": "The two jobs, as commands",
                                             "language": "bash",
                                             "code": "# Serve the source files while you work\nnpx vite\n\n# Bundle the app into dist/\nnpx vite build\n\n# Serve the built files locally to try them\nnpx vite preview"
+                                        },
+                                        {
+                                            "title": "Import an image from the source graph",
+                                            "language": "tsx",
+                                            "code": "import logoUrl from \"./logo.svg\";\n\n// Place logo.svg next to this component in a Vite React application.\nexport function Header() {\n    return <img src={logoUrl} alt=\"Inventory\" width={120} height={32} />;\n}"
+                                        },
+                                        {
+                                            "title": "Build a URL for a public download",
+                                            "language": "tsx",
+                                            "code": "export function SampleDownload() {\n    // Keep sample.csv in public/ when its deployed name must remain sample.csv.\n    const sample = `${import.meta.env.BASE_URL}sample.csv`;\n    return <a href={sample} download>Download sample data</a>;\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Inspect the production asset names",
+                                            "language": "bash",
+                                            "code": "npm run build\nnode --input-type=module -e 'import { readdirSync } from \"node:fs\"; console.log(readdirSync(\"dist\")); console.log(readdirSync(\"dist/assets\"));'"
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify a base-prefixed public file",
+                                            "language": "bash",
+                                            "code": "# Run after adding public/sample.csv and the SampleDownload component.\nnpm run build -- --base=/inventory/\nnpm run preview -- --base=/inventory/\n# Open the base URL printed by the preview server.\n# Click Download sample data and verify a request ending in /inventory/sample.csv.\n# Confirm the downloaded header matches the first line of public/sample.csv."
                                         }
                                     ],
                                     "pitfalls": [
@@ -137,7 +220,7 @@
                                         "Putting an API secret in a VITE_ variable. It is copied into the JavaScript that every visitor downloads."
                                     ],
                                     "exercise": {
-                                        "prompt": "In a Vite project, run the build and list what appears in dist. Which file names contain a hash?",
+                                        "prompt": "1. In a Vite project, run the build and list what appears in dist. Which file names contain a hash?\n2. Deploy a local preview under /inventory/. Add public/sample.csv, use the download link from the example and verify the URL and contents in the Network panel.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "",
                                         "hints": ["Look in dist/assets.", "The hash changes when the file's content changes."]
                                     },
@@ -163,6 +246,19 @@
                                             "url": "https://vite.dev/guide/env-and-mode",
                                             "license": "MIT"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Source imports and public files",
+                                            "description": "The file location determines whether Vite processes its URL or preserves its name.",
+                                            "columns": ["Input", "Build behavior", "Use"],
+                                            "rows": [
+                                                ["Imported source image", "Hashed asset or inline URL", "Component image"],
+                                                ["public/sample.csv", "Copied as sample.csv", "Stable download name"],
+                                                ["index.html", "Rewritten entry URLs", "Host entry point"]
+                                            ]
+                                        }
                                     ]
                                 }
                             ]
@@ -178,7 +274,7 @@
                                     "level": "subsection",
                                     "title": "Compiling TSX to JavaScript",
                                     "parentId": "1.1.1.2",
-                                    "explanation": "Browsers run neither TypeScript nor JSX, so each .tsx file is **transformed** first.\n\n- Types are erased.\n- Each JSX tag becomes a call that returns a **React element**.\n- An element is an object holding the type (a string such as \"h1\" or your component function), the key and the props, including children.\n\nNothing is rendered by that call. React decides later whether and when to call the component.\n\nThat distinction explains several behaviours.\n\n- Writing <Profile /> hands React a component it manages, with its own state and place in the tree.\n- Calling Profile() yourself runs its Hooks as part of the caller. It has no identity of its own, and a conditional call breaks the order of Hooks.\n- Passing elements as children or props is cheap, because they are just values.\n\nThe **compiler options** choose the output.\n\n- With \"jsx\": \"react-jsx\", the **automatic runtime**, it imports jsx and jsxs from react/jsx-runtime for you.\n- jsxs is used when there are several static children, so React need not warn about missing keys for them.\n- The development build uses jsxDEV, which also records debugging information.\n- The older **classic** setting emitted React.createElement and needed React in scope. That is why old files begin with import React.\n\nReact 19 requires the new transform for some features, such as passing ref as an ordinary prop.\n\nBecause {expressions} are passed as values, React **escapes text** when it writes it. That blocks the usual injection through a user's name or comment.\n\nIt is not complete protection:\n\n- dangerouslySetInnerHTML inserts raw markup.\n- A URL or a spread object taken from user input needs checking.\n\nTransforming happens **per file**. A transpiler can't know whether an imported name is a type. So type-only imports should say import type, which verbatimModuleSyntax enforces.",
+                                    "explanation": "Browsers run neither TypeScript nor JSX, so each .tsx file is **transformed** first.\n\n- Types are erased.\n- Each JSX tag becomes a call that returns a **React element**.\n- An element is an object holding the type (a string such as \"h1\" or your component function), the key and the props, including children.\n\nNothing is rendered by that call. React decides later whether and when to call the component.\n\nThat distinction explains several behaviours.\n\n- Writing <Profile /> hands React a component it manages, with its own state and place in the tree.\n- Calling Profile() yourself runs its Hooks as part of the caller. It has no identity of its own, and a conditional call breaks the order of Hooks.\n- Passing elements as children or props is cheap, because they are just values.\n\nThe **compiler options** choose the output.\n\n- With \"jsx\": \"react-jsx\", the **automatic runtime**, it imports jsx and jsxs from react/jsx-runtime for you.\n- jsxs is used when there are several static children, so React need not warn about missing keys for them.\n- The development build uses jsxDEV, which also records debugging information.\n- The older **classic** setting emitted React.createElement and needed React in scope. That is why old files begin with import React.\n\nReact 19 requires the new transform for some features, such as passing ref as an ordinary prop.\n\nBecause {expressions} are passed as values, React **escapes text** when it writes it. That blocks the usual injection through a user's name or comment.\n\nIt is not complete protection:\n\n- dangerouslySetInnerHTML inserts raw markup.\n- A URL or a spread object taken from user input needs checking.\n\nTransforming happens **per file**. A transpiler can't know whether an imported name is a type. So type-only imports should say import type, which verbatimModuleSyntax enforces.\n\n**Work from the generated call.** In an automatic JSX runtime, a lowercase tag becomes a string and a capitalized component becomes a JavaScript value passed to a JSX factory. The resulting element is an instruction for the renderer. Inspect the JavaScript a browser receives or compare the generated element's type and props in a test. Bundlers can rename helper bindings, and development transforms can attach source metadata. The observable contract is the element type and props the renderer receives.\n\nWith a single child the generated props commonly contain a scalar children value. Several children can be represented by an array. Component APIs should accept the ReactNode shape they intend to render, which avoids coupling them to a particular compiler helper or an assumed array length. A component that iterates through its children should use React's Children APIs when it means to operate on an opaque children collection. It should accept explicit data when the caller needs control over item identity or ordering.\n\nIf the editor reports that a JSX component has no matching props but the browser runs the app, isolate the source-level type check first. If the browser fails to resolve the JSX runtime import, inspect the package resolution and transformed JavaScript. A build configuration that chooses a different JSX import source can affect both typing and the runtime helper package. Confirm the two paths agree using a small typed component and a build from the checked-in dependency lockfile.",
                                     "codeExamples": [
                                         {
                                             "title": "What you write",
@@ -189,6 +285,27 @@
                                             "title": "Roughly what the browser receives",
                                             "language": "ts",
                                             "code": "import { jsxs } from \"react/jsx-runtime\";\n\nexport function Hello({ name }: { name: string }) {\n    return jsxs(\"h1\", {\n        className: \"title\",\n        children: [\"Hello, \", name],\n    });\n}"
+                                        },
+                                        {
+                                            "title": "Inspect a component element from an automatic factory",
+                                            "language": "tsx",
+                                            "code": "import { jsx } from \"react/jsx-runtime\";\n\nfunction Label({ text }: { text: string }) {\n    return <span>{text}</span>;\n}\n\nconst element = jsx(Label, { text: \"Ready\" });\nconsole.log(element.type === Label);\nconst props = element.props;\nif (typeof props === \"object\" && props !== null && \"text\" in props) {\n    console.log(props.text);\n}",
+                                            "expectedOutput": "true\nReady",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Solution 1 — Construct the link element",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\nimport { jsx } from \"react/jsx-runtime\";\n\nconsole.log(renderToStaticMarkup(jsx(\"a\", { href: \"/home\", children: \"Home\" })));",
+                                            "expectedOutput": "<a href=\"/home\">Home</a>",
+                                            "runnable": true
+                                        },
+                                        {
+                                            "title": "Solution 2 — Represent multiple children",
+                                            "language": "tsx",
+                                            "code": "import { renderToStaticMarkup } from \"react-dom/server\";\nimport { jsx, jsxs } from \"react/jsx-runtime\";\n\nconst paragraph = jsxs(\"p\", {\n    children: [\n        jsx(\"strong\", { children: \"Stock\" }),\n        jsx(\"strong\", { children: \"Ready\" }),\n    ],\n});\n\nconsole.log(renderToStaticMarkup(paragraph));",
+                                            "expectedOutput": "<p><strong>Stock</strong><strong>Ready</strong></p>",
+                                            "runnable": true
                                         }
                                     ],
                                     "pitfalls": [
@@ -197,7 +314,7 @@
                                         "Spreading an object from a URL or an API into an element. The sender then chooses its props."
                                     ],
                                     "exercise": {
-                                        "prompt": "By hand, write the object-producing call for <a href=\"/home\">Home</a>.",
+                                        "prompt": "1. By hand, write the object-producing call for <a href=\"/home\">Home</a>.\n2. Represent a paragraph with two strong elements using the automatic JSX runtime. Print its static markup and identify the array passed through children.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "import { jsx } from \"react/jsx-runtime\";\n\nconst link = jsx(/* type */, /* props */);",
                                         "hints": [
                                             "An element with a single child uses jsx, and the child goes in props.children."
@@ -220,6 +337,14 @@
                                             "url": "https://react.dev/reference/react/createElement",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "What a JSX expression produces",
+                                            "description": "The JSX compiler selects a string for an intrinsic tag and a value for a component, then passes the type and props to a factory.",
+                                            "definition": "flowchart TD\n  A[\"JSX expression\"] --> B{\"Tag syntax\"}\n  B -->|\"lowercase\"| C[\"String type\"]\n  B -->|\"capitalized\"| D[\"Component value\"]\n  C --> E[\"Factory with props\"]\n  D --> E\n  E --> F[\"React element\"]"
+                                        }
                                     ]
                                 },
                                 {
@@ -227,12 +352,32 @@
                                     "level": "subsection",
                                     "title": "Hot Reload During Development",
                                     "parentId": "1.1.1.2",
-                                    "explanation": "**Hot Module Replacement** lets the dev server push one changed module into the running page.\n\n1. Vite tracks the import graph.\n2. When a file changes, the update travels up the graph to a module that accepts it.\n3. If none does, the page reloads.\n\n**React Fast Refresh**, added by the React plugin, is what accepts updates for component modules. It swaps each component's implementation and keeps the existing tree, so useState and useRef keep their values.\n\nIt can only do that safely when the module's **exports are components**. Other importers of a changed helper or object would still hold the old value.\n\n- Vite's React plugin tolerates a constant exported beside a component, as long as its value has not changed.\n- The simplest rule is to move helpers into their own file.\n- The react-refresh lint rule points out violations.\n\nPreserved state is a convenience with **limits**:\n\n- Changing the order or number of Hooks resets the component.\n- Hooks with dependency lists, such as useEffect and useMemo, run again on refresh whatever their dependencies say, because your edit might be inside them.\n- So an effect without proper cleanup piles up timers or subscriptions while you edit. Production would reach that bug by other routes.\n- Class components lose their state.\n- The comment // @refresh reset forces a remount on every edit, which helps when working on mount behaviour.\n\n**Module-level code** is the usual source of confusion. A singleton at the top of an edited file, such as a socket or a store, is created again. The old one may still be alive and subscribed.\n\nKeep such objects in modules you rarely edit, or dispose of them with import.meta.hot.dispose. When behaviour looks impossible after many edits, reload the page before you start debugging.",
+                                    "explanation": "**Hot Module Replacement** lets the dev server push one changed module into the running page.\n\n1. Vite tracks the import graph.\n2. When a file changes, the update travels up the graph to a module that accepts it.\n3. If none does, the page reloads.\n\n**React Fast Refresh**, added by the React plugin, is what accepts updates for component modules. It swaps each component's implementation and keeps the existing tree, so useState and useRef keep their values.\n\nIt can only do that safely when the module's **exports are components**. Other importers of a changed helper or object would still hold the old value.\n\n- Vite's React plugin tolerates a constant exported beside a component, as long as its value has not changed.\n- The simplest rule is to move helpers into their own file.\n- The react-refresh lint rule points out violations.\n\nPreserved state is a convenience with **limits**:\n\n- Changing the order or number of Hooks resets the component.\n- Hooks with dependency lists, such as useEffect and useMemo, run again on refresh whatever their dependencies say, because your edit might be inside them.\n- So an effect without proper cleanup piles up timers or subscriptions while you edit. Production would reach that bug by other routes.\n- Class components lose their state.\n- The comment // @refresh reset forces a remount on every edit, which helps when working on mount behaviour.\n\n**Module-level code** is the usual source of confusion. A singleton at the top of an edited file, such as a socket or a store, is created again. The old one may still be alive and subscribed.\n\nKeep such objects in modules you rarely edit, or dispose of them with import.meta.hot.dispose. When behaviour looks impossible after many edits, reload the page before you start debugging.\n\n**Make refresh behavior observable.** Use a stateful component as a probe. Change visible text without touching the state declarations, then compare the UI count and look for a new document request in the browser's Network panel. Keep a breakpoint inside the component body and a second one inside the click handler. The body can run after a file save while the click handler runs on interaction. This gives you a better diagnosis than a breakpoint in a hot-refresh runtime file.\n\nA remount can reset state without requesting a new document. Changing a component key deliberately tells React to start a new instance in the same document. A full page reload creates a fresh page and JavaScript environment. Check the document request and a second independent piece of state before concluding which happened. A layout that replaced the whole app during a refresh may also reset local state in a wider region than the component you edited.\n\nRefresh behavior depends on the module boundary recognized by the React plugin. Keep components in their own module when a shared export makes refresh unreliable, and move other exports into a separate utility module. Then repeat the same lab on a normal browser reload. Exercise first-load logic and initialization separately with a clean fixture. A fast edit loop can preserve enough previous state to make a startup regression invisible.",
                                     "codeExamples": [
                                         {
                                             "title": "Keep constants out of component files",
                                             "language": "tsx",
                                             "code": "// File: src/limits.ts\nexport const MAX_ITEMS = 20;\n\n// File: src/Counter.tsx\nimport { useState } from \"react\";\nimport { MAX_ITEMS } from \"./limits\";\n\nexport function Counter() {\n    const [count, setCount] = useState(0);\n    return (\n        <button onClick={() => setCount(count + 1)}>\n            {count} of {MAX_ITEMS}\n        </button>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Keep the refresh probe in a component module",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nexport function RefreshProbe() {\n    const [clicks, setClicks] = useState(0);\n    return <button onClick={() => setClicks(value => value + 1)}>Probe {clicks}</button>;\n}\n\n// Mount the probe in App. Click twice before editing the label."
+                                        },
+                                        {
+                                            "title": "Reset just one component while the page stays loaded",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nfunction Counter() {\n    const [count, setCount] = useState(0);\n    return <button onClick={() => setCount(n => n + 1)}>Count {count}</button>;\n}\n\nexport function ResetProbe() {\n    const [instance, setInstance] = useState(0);\n    return (\n        <>\n            <Counter key={instance} />\n            <button onClick={() => setInstance(n => n + 1)}>Reset counter</button>\n        </>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Compare an edit with a reload",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nexport function EditProbe() {\n    const [count, setCount] = useState(0);\n    return <button onClick={() => setCount(n => n + 1)}>Tap again {count}</button>;\n}\n\n// Start with \"Tap\" and increment to 3. Save the label above as \"Tap again\".\n// A compatible refresh should display \"Tap again 3\".\n// A manual reload starts a fresh instance and should display \"Tap again 0\"."
+                                        },
+                                        {
+                                            "title": "Solution 2 — Observe which state resets",
+                                            "language": "tsx",
+                                            "code": "import { useState } from \"react\";\n\nfunction CountButton({ label }: { label: string }) {\n    const [n, setN] = useState(0);\n    return <button onClick={() => setN(value => value + 1)}>{label}: {n}</button>;\n}\n\nexport function TwoCounters() {\n    const [key, setKey] = useState(0);\n    return (\n        <>\n            <CountButton key={key} label=\"Draft\" />\n            <CountButton label=\"Total\" />\n            <button onClick={() => setKey(n => n + 1)}>Reset draft</button>\n        </>\n    );\n}\n\n// Click Draft and Total once. Reset draft yields Draft: 0 and Total: 1."
                                         }
                                     ],
                                     "pitfalls": [
@@ -241,7 +386,7 @@
                                         "Opening a socket at the top of a module you keep editing. Each update can leave another connection behind."
                                     ],
                                     "exercise": {
-                                        "prompt": "Run the app, click the counter a few times, then change the text of the button and save. Does the count survive?",
+                                        "prompt": "1. Run the app, click the counter a few times, then change the text of the button and save. Does the count survive?\n2. Increment both counters in the solution probe. Reset only the keyed counter. Confirm that the other count and current document survive.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "",
                                         "hints": [
                                             "Do not reload the page by hand.",
@@ -259,6 +404,19 @@
                                             "name": "Fast Refresh (React Native docs)",
                                             "url": "https://reactnative.dev/docs/fast-refresh",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Distinguish three resets",
+                                            "description": "A second counter and the Network panel separate a keyed remount from a page reload.",
+                                            "columns": ["Change", "Document request", "Typical outcome"],
+                                            "rows": [
+                                                ["Compatible text edit", "No", "Local counts preserved"],
+                                                ["Change one counter key", "No", "One counter resets"],
+                                                ["Reload the page", "Yes", "Both local counts reset"]
+                                            ]
                                         }
                                     ]
                                 }
@@ -285,12 +443,32 @@
                                     "basic": true,
                                     "title": "Installing Node and npm",
                                     "parentId": "1.1.2.1",
-                                    "explanation": "Vite and the other tools run on **Node.js**, and **npm**, which comes with Node, installs packages. You need Node only on your machine and on build servers. The finished app is static files that run in the browser.\n\n- Install a current **LTS** (long-term support) release, such as Node 24 or 26.\n- Vite 8 needs at least Node 20.19 or 22.12.\n- A **version manager** such as fnm or nvm lets different projects use different versions.",
+                                    "explanation": "Vite and the other tools run on **Node.js**, and **npm**, which comes with Node, installs packages. You need Node only on your machine and on build servers. The finished app is static files that run in the browser.\n\n- Install a current **LTS** (long-term support) release, such as Node 24 or 26.\n- Vite 8 needs at least Node 20.19 or 22.12.\n- A **version manager** such as fnm or nvm lets different projects use different versions.\n\n**Check the process that actually starts Vite.** A terminal can find one Node executable while an IDE run configuration uses another. Print process.execPath in both contexts and compare versions before reinstalling packages. The version required by the project comes from the pinned Vite release and any engines field in the project manifest. Select a maintained Node release that satisfies both. Record the Node line and package-manager version alongside the lockfile so a teammate can reproduce the toolchain.\n\nAn install can surface a version warning and still leave enough of the dependency tree for the first command to run. To prove the environment is compatible, reproduce installation and a production build in the same shell and working directory CI uses. If only the editor is failing, update its project interpreter to the compatible runtime before reopening the project or reinstalling packages.",
                                     "codeExamples": [
                                         {
                                             "title": "Check what you have",
                                             "language": "bash",
                                             "code": "node --version\nnpm --version"
+                                        },
+                                        {
+                                            "title": "Print the executable and versions together",
+                                            "language": "bash",
+                                            "code": "node -p 'JSON.stringify({ executable: process.execPath, node: process.version })'\nnpm --version"
+                                        },
+                                        {
+                                            "title": "Inspect the Vite engine range after install",
+                                            "language": "bash",
+                                            "code": "node -p 'require(\"vite/package.json\").version'\nnode -p 'require(\"vite/package.json\").engines.node'"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Compare the runtime with the package engine range",
+                                            "language": "bash",
+                                            "code": "node --version\nnode -p 'require(\"vite/package.json\").engines.node'\n# Compare the Node version with each allowed range printed by the second command.\n# Before an install, use the engine range documented for the intended Vite release."
+                                        },
+                                        {
+                                            "title": "Solution 2 — Print the IDE interpreter from its run configuration",
+                                            "language": "bash",
+                                            "code": "node -p 'process.execPath'\n# Run this once in the terminal and once as a Node run configuration in the IDE.\n# In the IDE, set the Node interpreter on the npm configuration that launches Vite.\n# Launch the dev script and verify its terminal shows the expected interpreter."
                                         }
                                     ],
                                     "pitfalls": [
@@ -298,7 +476,7 @@
                                         "Installing with a mix of npm, pnpm and yarn in one project, which leaves conflicting lock files."
                                     ],
                                     "exercise": {
-                                        "prompt": "Check your Node version and decide whether it meets what Vite 8 requires.",
+                                        "prompt": "1. Check your Node version and decide whether it meets what Vite 8 requires.\n2. Compare the Node executable used by your terminal and your IDE. If they differ, identify which one is used by the dev script.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "",
                                         "hints": ["Run node --version.", "Node 18 is too old."]
                                     },
@@ -319,6 +497,19 @@
                                             "url": "https://vite.dev/guide/",
                                             "license": "MIT"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Evidence for runtime selection",
+                                            "description": "Check the executable in the context where the failure occurs.",
+                                            "columns": ["Where", "Check", "Compare with"],
+                                            "rows": [
+                                                ["Terminal", "process.execPath", "Selected project Node"],
+                                                ["IDE", "Run configuration interpreter", "Terminal path"],
+                                                ["CI", "Setup step and node --version", "Vite engines range"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -327,12 +518,32 @@
                                     "basic": true,
                                     "title": "Running the React TypeScript Template",
                                     "parentId": "1.1.2.1",
-                                    "explanation": "**create-vite** writes a small, working project from a template. The **react-ts** template gives you React with TypeScript.\n\n- By default the current template lints with Oxlint and installs TypeScript 7.\n- This tutorial adds the **--eslint** flag, which sets up ESLint and TypeScript 6.0 instead.\n- The **--** in the command tells npm to pass the remaining options to create-vite rather than read them itself.",
+                                    "explanation": "**create-vite** writes a small, working project from a template. The **react-ts** template gives you React with TypeScript.\n\n- By default the current template lints with Oxlint and installs TypeScript 7.\n- This tutorial adds the **--eslint** flag, which sets up ESLint and TypeScript 6.0 instead.\n- The **--** in the command tells npm to pass the remaining options to create-vite rather than read them itself.\n\n**Separate scaffolding from reproducibility.** A template generates a starting manifest, source tree and tool configuration. Using a floating create command is convenient for exploration. For a lab used by several developers, save the generated files and lockfile so everyone starts with the same dependency graph. Record the template and major versions in your notes. Initial defaults can change, including build scripts and TypeScript configuration names.\n\nBefore replacing the first screen, build and run the starter as a control. Then make the smallest TSX edit that exercises your goal and repeat. If the untouched starter fails, investigate the shell, runtime or package install. If the regenerated app works but the real project fails, compare scripts and config before replacing dependencies wholesale. This order makes it clear which change introduced the failure and leaves the original reproducer intact.",
                                     "codeExamples": [
                                         {
                                             "title": "Create and install",
                                             "language": "bash",
                                             "code": "npm create vite@latest my-app -- --template react-ts --eslint\ncd my-app\nnpm install"
+                                        },
+                                        {
+                                            "title": "Scaffold a React and TypeScript project",
+                                            "language": "bash",
+                                            "code": "npm create vite@latest notes -- --template react-ts\ncd notes\nnpm install"
+                                        },
+                                        {
+                                            "title": "Inspect both dependency groups in the generated manifest",
+                                            "language": "bash",
+                                            "code": "npm pkg get dependencies devDependencies\nnpm ls --depth=0"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Identify the app dependencies",
+                                            "language": "bash",
+                                            "code": "# Run in the generated notes project after npm install.\nnpm pkg get dependencies\n# A React TypeScript starter lists react and react-dom in the app dependency group.\n# Read the actual manifest for the installed template versions."
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check the starter and the first edit",
+                                            "language": "bash",
+                                            "code": "npm ci\nnpm run build\n# Edit src/App.tsx so its <h1> contains Notes, then save.\nnpm run build\nnpm run preview\n# Open the URL printed by preview and find the Notes heading."
                                         }
                                     ],
                                     "pitfalls": [
@@ -340,7 +551,7 @@
                                         "Starting a new app with Create React App, which is deprecated."
                                     ],
                                     "exercise": {
-                                        "prompt": "Create a project named notes with this template and open its package.json. Which packages are under dependencies?",
+                                        "prompt": "1. Create a project named notes with this template and open its package.json. Which packages are under dependencies?\n2. Use the clean starter as a control. Build once, replace its first heading with Notes, and build again using the same lockfile.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "",
                                         "hints": [
                                             "Only the libraries the running app needs are there.",
@@ -359,6 +570,19 @@
                                             "url": "https://typescript-eslint.io/getting-started/",
                                             "license": "MIT"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Files that make a starter reproducible",
+                                            "description": "The generated project records choices made at scaffold time.",
+                                            "columns": ["File", "What it pins or describes", "When to inspect"],
+                                            "rows": [
+                                                ["package.json", "Scripts and version ranges", "Before the first build"],
+                                                ["package-lock.json", "Resolved dependency graph", "When reproducing an install"],
+                                                ["src/App.tsx", "Initial component", "When verifying the first edit"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -367,12 +591,32 @@
                                     "basic": true,
                                     "title": "Starting the Dev Server",
                                     "parentId": "1.1.2.1",
-                                    "explanation": "The **dev script** starts Vite. It prints a local address, by default http://localhost:5173, and keeps running while you edit.\n\n- Press h then Enter in that terminal for a list of shortcuts.\n- Press Ctrl+C to stop it.\n\nThe server listens only on your own machine. Add **--host** to reach it from a phone on the same network.",
+                                    "explanation": "The **dev script** starts Vite. It prints a local address, by default http://localhost:5173, and keeps running while you edit.\n\n- Press h then Enter in that terminal for a list of shortcuts.\n- Press Ctrl+C to stop it.\n\nThe server listens only on your own machine. Add **--host** to reach it from a phone on the same network.\n\n**Debug the address before debugging React.** The terminal reports the address where the dev server actually bound. If a requested port is busy, the server can pick another port unless strict port checking is enabled. An IDE debugger attached to the original port may then show an unrelated app or a connection error. Pair the debugger's target with a strict server port so a collision becomes an actionable startup failure.\n\nWhen a heading edit appears stale, confirm that the Network panel's page origin matches the terminal. In Sources, inspect the served module URL and confirm that it comes from the folder you edited. Distinguish a dev server that watches source modules from preview, which serves a build artifact. To test a preview change, build again. To test live edits, point the browser and debugger at the development origin.",
                                     "codeExamples": [
                                         {
                                             "title": "Start the server",
                                             "language": "bash",
                                             "code": "npm run dev\n\n# Also reachable from other devices on your network\nnpm run dev -- --host"
+                                        },
+                                        {
+                                            "title": "Reserve the debugger port for this server",
+                                            "language": "bash",
+                                            "code": "npm run dev -- --port 5173 --strictPort"
+                                        },
+                                        {
+                                            "title": "Confirm the dev server responds before opening the debugger",
+                                            "language": "bash",
+                                            "code": "curl --fail --silent http://localhost:5173/\n# The response is the starter HTML. Look for its module entry script."
+                                        },
+                                        {
+                                            "title": "Solution 1 — Observe the heading edit in development",
+                                            "language": "bash",
+                                            "code": "npm run dev -- --port 5173 --strictPort\n# Open the Local URL in the terminal.\n# Change the <h1> in src/App.tsx and save.\n# Observe the heading update. In Network, check whether a new document was requested."
+                                        },
+                                        {
+                                            "title": "Solution 2 — Reproduce a port collision safely",
+                                            "language": "bash",
+                                            "code": "# Leave the first dev server running. From another terminal in the same project:\nnpm run dev -- --port 5173 --strictPort\n# The second start reports that the port is already in use and exits.\n# Attach to the first server only if it is the intended app."
                                         }
                                     ],
                                     "pitfalls": [
@@ -380,7 +624,7 @@
                                         "Leaving --host on in an untrusted network, which exposes your dev server."
                                     ],
                                     "exercise": {
-                                        "prompt": "Start the dev server, change the heading in App.tsx and watch the page update without a reload.",
+                                        "prompt": "1. Start the dev server, change the heading in App.tsx and watch the page update without a reload.\n2. Try opening a second dev server on the same port with strictPort enabled. Identify the output that explains why a debugger could attach to the wrong process.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "",
                                         "hints": ["Keep the terminal open beside the browser."]
                                     },
@@ -390,6 +634,19 @@
                                             "name": "Getting Started (Vite docs)",
                                             "url": "https://vite.dev/guide/",
                                             "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Server, URL and source of truth",
+                                            "description": "Follow the terminal address before inspecting a component.",
+                                            "columns": ["Mode", "Served input", "When edits appear"],
+                                            "rows": [
+                                                ["Dev server", "Source module graph", "On a supported refresh or reload"],
+                                                ["Preview", "Built dist files", "After rebuilding"],
+                                                ["Debugger", "Configured browser URL", "When that origin serves the edited app"]
+                                            ]
                                         }
                                     ]
                                 }
@@ -407,7 +664,7 @@
                                     "basic": true,
                                     "title": "index.html and main.tsx",
                                     "parentId": "1.1.2.2",
-                                    "explanation": "In a Vite app, **index.html** sits at the project root and is the entry point. It holds:\n\n- an empty element with the id root\n- a module script that loads src/main.tsx\n\n**main.tsx** then does three things:\n\n1. Finds that element.\n2. Creates a **React root** in it.\n3. Renders the top component.\n\nThe ! after getElementById is a **non-null assertion**. The function returns HTMLElement or null, and you are telling TypeScript the element exists.",
+                                    "explanation": "In a Vite app, **index.html** sits at the project root and is the entry point. It holds:\n\n- an empty element with the id root\n- a module script that loads src/main.tsx\n\n**main.tsx** then does three things:\n\n1. Finds that element.\n2. Creates a **React root** in it.\n3. Renders the top component.\n\nThe ! after getElementById is a **non-null assertion**. The function returns HTMLElement or null, and you are telling TypeScript the element exists.\n\n**Treat the mount element as a runtime precondition.** The HTML entry and client script agree on the root identifier. This is a contract across two file formats. A non-null assertion satisfies the checker without proving that the script was included in the intended document. A guard reports the missing element where it occurs. Run the guarded entry under the actual host when integrating a widget because the host template, script order and mount identifier can differ from the standalone preview.\n\nEach root owns the descendants it renders. Multiple roots can coexist if each container has its own mount lifecycle. A root mounted to an empty container is an appropriate starting point for a client-rendered widget. Markup rendered from the same React component tree on a server has a different contract handled by hydration. If HTML is supplied by a CMS in the container, decide whether it should be replaced or owned outside React before attaching a root.",
                                     "codeExamples": [
                                         {
                                             "title": "index.html",
@@ -418,6 +675,21 @@
                                             "title": "src/main.tsx",
                                             "language": "tsx",
                                             "code": "// File: src/App.tsx\nexport default function App() {\n    return <h1>My app</h1>;\n}\n\n// File: src/main.tsx\nimport { StrictMode } from \"react\";\nimport { createRoot } from \"react-dom/client\";\nimport App from \"./App.tsx\";\n\ncreateRoot(document.getElementById(\"root\")!).render(\n    <StrictMode>\n        <App />\n    </StrictMode>,\n);"
+                                        },
+                                        {
+                                            "title": "Mount only inside the documented host element",
+                                            "language": "tsx",
+                                            "code": "import { createRoot } from \"react-dom/client\";\n\nconst container = document.getElementById(\"status-widget\");\nif (!(container instanceof HTMLElement)) {\n    throw new Error('Host document must contain #status-widget');\n}\n\ncreateRoot(container).render(<p>Inventory available</p>);"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Report a missing root at startup",
+                                            "language": "tsx",
+                                            "code": "import { createRoot } from \"react-dom/client\";\n\nconst mount = document.getElementById(\"root\");\nif (!mount) {\n    throw new Error(\"React startup failed: index.html is missing #root\");\n}\n\ncreateRoot(mount).render(<h1>Notes</h1>);"
+                                        },
+                                        {
+                                            "title": "Solution 2 — Unmount the widget from a shared host",
+                                            "language": "tsx",
+                                            "code": "import { createRoot } from \"react-dom/client\";\n\nexport function mountStatus(container: HTMLElement) {\n    const root = createRoot(container);\n    root.render(<output>Ready</output>);\n    return () => root.unmount();\n}\n\n// Call mountStatus with a host-owned element. After calling the returned\n// function, React removes its output. The host still owns the container."
                                         }
                                     ],
                                     "pitfalls": [
@@ -425,7 +697,7 @@
                                         "Putting app markup inside #root. React replaces it on the first render."
                                     ],
                                     "exercise": {
-                                        "prompt": "Change main.tsx so that a missing root element throws a clear error instead of relying on !.",
+                                        "prompt": "1. Change main.tsx so that a missing root element throws a clear error instead of relying on !.\n2. Create a function that mounts a component into an element received from its caller. Return a cleanup function and verify the source DOM node still exists after cleanup.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "const container = document.getElementById(\"root\");\n// Throw if null, then create the root",
                                         "hints": ["After an if that throws, TypeScript knows the value is not null."]
                                     },
@@ -441,6 +713,14 @@
                                             "url": "https://vite.dev/guide/",
                                             "license": "MIT"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "The client mount contract",
+                                            "description": "The entry script checks for the host container before creating a root. A missing element produces an explicit startup error.",
+                                            "definition": "flowchart TD\n A[\"HTML loads client entry\"] --> B{\"Mount element exists?\"}\n B -->|\"yes\"| C[\"Create React root\"]\n B -->|\"no\"| D[\"Report missing container\"]\n C --> E[\"Render component tree\"]"
+                                        }
                                     ]
                                 },
                                 {
@@ -449,12 +729,32 @@
                                     "basic": true,
                                     "title": "package.json Scripts",
                                     "parentId": "1.1.2.2",
-                                    "explanation": "**package.json** lists the project's packages and its scripts.\n\n- **Scripts** are named commands you run with npm run.\n- Inside a script, tools installed in the project are on the path, so you write vite rather than a long path.\n- The template's build script runs the type checker first and bundles only if it succeeds.\n- **dependencies** are libraries the app uses when it runs.\n- **devDependencies** are tools used to develop and build it.",
+                                    "explanation": "**package.json** lists the project's packages and its scripts.\n\n- **Scripts** are named commands you run with npm run.\n- Inside a script, tools installed in the project are on the path, so you write vite rather than a long path.\n- The template's build script runs the type checker first and bundles only if it succeeds.\n- **dependencies** are libraries the app uses when it runs.\n- **devDependencies** are tools used to develop and build it.\n\n**Assign one check to each script.** A dedicated typecheck script gives CI an exact failure signal for the TypeScript project. Workspaces with a single application configuration can use tsc with the project path and noEmit. A solution config with project references may need tsc in build mode so the compiler actually visits its app and tooling projects. Inspect the files graph before choosing the command. Running a check against an empty root config can return successfully while leaving the TSX source entirely unchecked.\n\nTo verify the check's coverage, make a temporary mistake at a typed component call site. Run the typecheck and note the filename, line and exit status. Revert the temporary edit and check again. This two-way probe catches scripts that appear to pass because they check the wrong project. Keep editor diagnostics, application build output and npm script failures distinguishable in CI output. The first command that failed is often more useful than its final wrapper message.",
                                     "codeExamples": [
                                         {
                                             "title": "Scripts from the template",
                                             "language": "json",
                                             "code": "{\n    \"scripts\": {\n        \"dev\": \"vite\",\n        \"build\": \"tsc -b && vite build\",\n        \"lint\": \"eslint .\",\n        \"preview\": \"vite preview\"\n    }\n}"
+                                        },
+                                        {
+                                            "title": "Inspect the scripts before invoking them",
+                                            "language": "bash",
+                                            "code": "npm pkg get scripts.dev scripts.build scripts.typecheck"
+                                        },
+                                        {
+                                            "title": "Inspect a project-reference check",
+                                            "language": "bash",
+                                            "code": "npx tsc -b --verbose\n# Read the listed tsconfig files and confirm the React app config is included."
+                                        },
+                                        {
+                                            "title": "Solution 1 — Add a no-emit check for the application config",
+                                            "language": "bash",
+                                            "code": "npm pkg set 'scripts.typecheck=tsc --noEmit -p tsconfig.app.json'\nnpm run typecheck\n# Use the real app configuration's filename if the project differs.\n# For a project-reference solution, use its checked-in build-mode configuration."
+                                        },
+                                        {
+                                            "title": "Solution 2 — Probe the app diagnostic from the script",
+                                            "language": "bash",
+                                            "code": "# In App.tsx, define: function Count({ n }: { n: number }) { return <p>{n}</p>; }\n# Temporarily include <Count n=\"three\" /> in its returned JSX.\nnpm run typecheck\n# Expect a diagnostic that string cannot be assigned to number.\n# Change the call to <Count n={3} /> and verify the same script succeeds.\nnpm run typecheck"
                                         }
                                     ],
                                     "pitfalls": [
@@ -462,7 +762,7 @@
                                         "Deleting package-lock.json to fix a problem. It records the exact versions; commit it."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a script called typecheck that only checks types.",
+                                        "prompt": "1. Add a script called typecheck that only checks types.\n2. Verify that the typecheck reaches App.tsx by adding a temporary invalid prop to a typed local component. Remove the diagnostic and confirm the same command succeeds.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "",
                                         "hints": ["It is the first half of the build script.", "Run it with npm run typecheck."]
                                     },
@@ -478,6 +778,19 @@
                                             "url": "https://vite.dev/guide/",
                                             "license": "MIT"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Script signals",
+                                            "description": "Check the script body and project path before interpreting an exit code.",
+                                            "columns": ["Script", "Useful signal", "Artifact"],
+                                            "rows": [
+                                                ["dev", "Development server URL", "Served modules"],
+                                                ["typecheck", "Compiler diagnostics", "No application bundle"],
+                                                ["build", "Build and configured checks", "Production output"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -486,12 +799,32 @@
                                     "basic": true,
                                     "title": "Where Source Code Lives",
                                     "parentId": "1.1.2.2",
-                                    "explanation": "Your code goes in **src**:\n\n- main.tsx starts the app.\n- App.tsx is the top component.\n- CSS files sit beside what they style.\n\nAs the app grows, many teams group files by **feature**, such as src/cart and src/profile, so related code changes together.\n\nWhere a file lives decides how it is treated:\n\n- Files you import from src, including images, are processed by Vite and get hashed names.\n- Files in **public** are copied as they are and referred to by a root path such as /favicon.svg.",
+                                    "explanation": "Your code goes in **src**:\n\n- main.tsx starts the app.\n- App.tsx is the top component.\n- CSS files sit beside what they style.\n\nAs the app grows, many teams group files by **feature**, such as src/cart and src/profile, so related code changes together.\n\nWhere a file lives decides how it is treated:\n\n- Files you import from src, including images, are processed by Vite and get hashed names.\n- Files in **public** are copied as they are and referred to by a root path such as /favicon.svg.\n\n**Choose the folder from the file's consumer.** A React component and its component-specific styles belong in the module graph, so their imports identify which feature owns them. A shared icon used only by one feature can live beside that feature until another caller needs the same value. A public file consumed by a crawler or an external integration can need an agreed URL independent of how source files move.\n\nUse clean builds to verify the distinction. Rename the imported logo on a branch and rebuild. Expect the build to catch an unresolved source import. Rename a public file and check the requesting URL in the browser or an HTTP check, because a string path can escape module graph validation. When moving files between feature directories, move their adjacent tests and data fixtures together. Keep application source out of public: it is meant to import and transform the module rather than expose the raw working file at a public address.",
                                     "codeExamples": [
                                         {
                                             "title": "Two ways to use an image",
                                             "language": "tsx",
                                             "code": "import heroUrl from \"./assets/hero.png\";\n\nexport function Hero() {\n    return (\n        <>\n            <img src={heroUrl} alt=\"Mountains\" />\n            <img src=\"/favicon.svg\" alt=\"\" />\n        </>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Keep an illustration beside its consumer",
+                                            "language": "tsx",
+                                            "code": "import overviewImage from \"./overview.svg\";\n\nexport function Welcome() {\n    return <img src={overviewImage} alt=\"Inventory workflow overview\" />;\n}"
+                                        },
+                                        {
+                                            "title": "Check a stable public resource in preview",
+                                            "language": "bash",
+                                            "code": "# Run from the app with public/robots.txt present.\nnpm run build\nnode --input-type=module -e 'import { existsSync } from \"node:fs\"; if (!existsSync(\"dist/robots.txt\")) throw new Error(\"robots.txt missing\");'"
+                                        },
+                                        {
+                                            "title": "Solution 1 — Consume the logo and keep the crawler filename",
+                                            "language": "tsx",
+                                            "code": "import logo from \"./logo.svg\"; // Place logo.svg under src beside Header.tsx.\n\nexport function Header() {\n    return <img src={logo} alt=\"Notes\" />;\n}\n\n// Put robots.txt in public/robots.txt to keep the URL /robots.txt at the domain root."
+                                        },
+                                        {
+                                            "title": "Solution 2 — Link a public file using the configured base",
+                                            "language": "tsx",
+                                            "code": "import mark from \"./header-mark.svg\";\n\nexport function HelpLink() {\n    return (\n        <header>\n            <img src={mark} alt=\"Notes\" />\n            <a href={`${import.meta.env.BASE_URL}files/guide.txt`}>Read the format guide</a>\n        </header>\n    );\n}\n\n// Build catches a missing header-mark.svg import. Request the public guide in\n// preview to verify the response and its file contents."
                                         }
                                     ],
                                     "pitfalls": [
@@ -499,7 +832,7 @@
                                         "Putting files that should be cache-busted in public."
                                     ],
                                     "exercise": {
-                                        "prompt": "You have a robots.txt and a logo used by the header component. Where does each belong?",
+                                        "prompt": "1. You have a robots.txt and a logo used by the header component. Where does each belong?\n2. Place a bundled header image beside its consumer and a stable format guide at public/files/guide.txt. For each, explain which check will detect a missing resource.\n\nReference solutions in exercise order: Examples 4 and 5.",
                                         "starterCode": "",
                                         "hints": ["One must keep its exact name.", "The other is imported by code."]
                                     },
@@ -509,6 +842,19 @@
                                             "name": "Static Asset Handling (Vite docs)",
                                             "url": "https://vite.dev/guide/assets",
                                             "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Choose an asset location",
+                                            "description": "The intended consumer determines the name and validation path.",
+                                            "columns": ["Asset", "Location", "Check"],
+                                            "rows": [
+                                                ["Header logo", "Beside component under src", "Import resolves in the build"],
+                                                ["Crawler policy", "public/robots.txt", "Fetch expected content"],
+                                                ["Stable guide URL", "public/files/guide.txt", "Preview link resolves under base"]
+                                            ]
                                         }
                                     ]
                                 }
