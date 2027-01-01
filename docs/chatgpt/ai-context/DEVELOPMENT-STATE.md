@@ -98,6 +98,8 @@ Keep knowledge separate from runtime files; do not duplicate existing guides. Us
 - `test:e2e`: `playwright test`
 - `test:e2e:install`: `playwright install chromium`
 - `test:watch`: `vitest`
+- `tutorial`: `node scripts/tutorial.mjs`
+- `tutorial:test`: `node --test scripts/tutorial.test.mjs`
 - `typecheck`: `tsc -b`
 - `typecheck:tests`: `tsc -p tsconfig.test.json`
 - `validate:content`: `node scripts/validate-content.cjs && node scripts/check-refs.mjs`
