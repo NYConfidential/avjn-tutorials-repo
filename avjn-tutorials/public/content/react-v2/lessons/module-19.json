@@ -1,0 +1,643 @@
+{
+    "id": "19",
+    "level": "module",
+    "title": "TypeScript Control Flow and Domain Modeling",
+    "parentId": null,
+    "introduction": "Model an import job as a finite state machine. Decode untrusted events, use control-flow evidence to narrow them, and separate exhaustive handling of known variants from the runtime rejection of illegal transitions.",
+    "children": [
+        {
+            "id": "19.1",
+            "level": "lesson",
+            "title": "Establish Local Type Evidence",
+            "parentId": "19",
+            "introduction": "Follow actual control flow and design guards with meaningful false cases or fail-fast behavior.",
+            "children": [
+                {
+                    "id": "19.1.1",
+                    "level": "topic",
+                    "title": "Narrowing, Predicates and Assertions",
+                    "parentId": "19.1",
+                    "introduction": "Derive safe operations from conditions, guard contracts and assertions. Apply runtime fixtures to validate both outcomes.",
+                    "children": [
+                        {
+                            "id": "19.1.1.1",
+                            "level": "section",
+                            "title": "Evidence at the point of use",
+                            "parentId": "19.1.1",
+                            "children": [
+                                {
+                                    "id": "19.1.1.1.1",
+                                    "level": "subsection",
+                                    "title": "Follow evidence along control-flow paths",
+                                    "parentId": "19.1.1.1",
+                                    "explanation": "Control-flow analysis describes how the checker refines a value at a particular location in a program. Start with the declared type of a parameter. An equality test, a recognized property check, a return, or an assignment can give the checker more precise information along a path. Each use is checked against the information available where that use occurs. The variable's public declaration remains the contract that future assignments and callers must satisfy.\n\nThe first example normalizes an input that can be a number or text. After the number branch returns, the string operation is safe. An early return documents why the remaining operation has its required input. Build these paths by asking which variants can reach a particular statement. In the second example, a deliberately incomplete narrowing leaves the declared input with multiple possibilities. The equality against a known literal gives the narrower branch specific evidence; the remaining branch still has more than one case to account for.\n\nAn assignment can supply a new fact or invalidate an earlier fact. The third example first reads a union and then assigns a different member, which changes the available operations. Narrowings involving object properties can also be undermined by mutation through another reference. An apparently safe static narrowing does not guarantee a value stays constant while another component or asynchronous task changes shared state. Capture a checked value in a local constant if your code needs the value observed at a specific phase.\n\n**Read the guard in JavaScript terms.** typeof null yields object, so a check for an object property on unknown should also exclude null before using in or destructuring. A truthiness check includes several falsy non-null values. Use equality or typeof for distinctions such as zero versus undefined. An in test asks whether the property exists through the prototype chain. With union members whose properties are optional, both branches may still contain a member for which either presence state is possible.\n\nA managed import service may receive a job key as a number from an existing adapter and a string from the new API. Normalize into one form at the adapter. Making all downstream helpers branch on the mixed input repeats policy and creates room for conflicting treatment of empty strings. Write positive and negative fixtures for the normalization, then allow consumers to operate on the normalized representation. A concise local guard can be enough where only one caller consumes the refinement.\n\nWhen the inferred type surprises you, build a minimal control-flow example and check the expression whose type seems wrong. Compare before and after the last assignment, and simplify boolean conditions into named checks to see where evidence is carried. If reorganizing into a closure, check whether the compiler preserves the narrowing for that capture and whether runtime mutation is still possible. Capturing the value in a separate constant often clarifies both aspects.\n\nA discriminant can be reused through a locally named condition when the compiler can connect that condition to the unchanged candidate. For example, a constant recording whether a record is running can carry a refinement into a later branch. A mutable boolean reused for other purposes makes that connection unreliable, and a large expression involving unrelated flags makes its meaning hard to verify. If the guard simultaneously reads state and permissions, split the state selection from the permission check. That structure makes it easier to return a precise failure and see exactly which facts the next statement can use. A check occurring after a return is unreachable, which is a logic problem even if other compiler settings allow unreachable code.\n\nConsider reachability as a design tool. A function that exits as soon as a known rejection is discovered leaves later statements with more focused assumptions and smaller inputs. Use explicit failure outputs when callers must report how a request was handled. Return a validated object when the successful path should carry an invariant into other parts of the system. Review a suspicious assertion by asking which runtime branch establishes its promise and whether that branch dominates all uses of the asserted value.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Use a guard clause to narrow input",
+                                            "language": "typescript",
+                                            "code": "function label(input: number | string): string {\n    if (typeof input === \"number\") return `batch-${input}`;\n    return input.trim().toLowerCase();\n}\nconsole.log(label(8), label(\" Nightly \"));",
+                                            "expectedOutput": "batch-8 nightly",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Keep evidence for the other cases",
+                                            "language": "typescript",
+                                            "code": "type Command = \"hold\" | \"release\" | number;\nfunction summarize(command: Command): string {\n    if (command === \"hold\") return \"paused\";\n    if (command === \"release\") return \"released\";\n    return `priority-${command.toFixed(0)}`;\n}\nconsole.log(summarize(\"hold\"), summarize(5));",
+                                            "expectedOutput": "paused priority-5",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Observe a new type after assignment",
+                                            "language": "typescript",
+                                            "code": "function update(input: string | number): string {\n    if (typeof input === \"number\") {\n        const before = input.toFixed(0);\n        input = \"queued\";\n        return before + \":\" + input.toUpperCase();\n    }\n    return input.trim();\n}\nconsole.log(update(4), update(\" online \"));",
+                                            "expectedOutput": "4:QUEUED online",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Solution 1 — Normalize three input forms",
+                                            "language": "typescript",
+                                            "code": "// The guard preserves every valid primitive and each path performs only operations legal for its narrowed type.\nfunction normalize(value: string | number | null): string {\n    if (value === null) return \"missing\";\n    if (typeof value === \"number\") return String(value);\n    return value.trim() || \"missing\";\n}\nconsole.log(normalize(0), normalize(\"  \"), normalize(\" Q \"));",
+                                            "expectedOutput": "0 missing Q",
+                                            "linkAfter": 8
+                                        },
+                                        {
+                                            "title": "Solution 2 — Capture the observed job label",
+                                            "language": "typescript",
+                                            "code": "// The closure captures the checked snapshot instead of looking up a mutable object property later.\nfunction reader(task: { label?: string }): () => string {\n    const label = task.label;\n    if (label === undefined) return () => \"missing\";\n    return () => label.toUpperCase();\n}\nconst task = { label: \"queued\" };\nconst render = reader(task);\ntask.label = \"done\";\nconsole.log(render());",
+                                            "expectedOutput": "QUEUED",
+                                            "linkAfter": 8
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "An object guard on unknown must handle null before property access.",
+                                        "A narrowed property can change through an alias. Capture the checked value when consistency across callbacks matters."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Normalize a source identifier that can be a string, number or null. Preserve a numeric zero and map only null or an all-space string to an explicit fallback.\n2. Write a function that returns a delayed callback printing the current validated label. Mutate the original object's label after creating the callback and show the captured value is stable.",
+                                        "starterCode": "// Exercise 1\nfunction normalize(value: string | number | null): string { /* implement */ }\n\n// Exercise 2\nfunction reader(task: { label?: string }): () => string { /* implement */ }",
+                                        "hints": [
+                                            "1. Test null first, then use typeof for the two accepted representations.",
+                                            "2. Read the property into a local constant before narrowing and creating a closure."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript Handbook — Narrowing",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+                                            "license": "CC BY 3.0"
+                                        },
+                                        {
+                                            "name": "TypeScript Handbook — Everyday Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html",
+                                            "license": "CC BY 3.0"
+                                        },
+                                        {
+                                            "name": "ECMAScript Language Specification",
+                                            "url": "https://tc39.es/ecma262/",
+                                            "license": "Ecma International copyright and software license"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Reachable types after a guard clause",
+                                            "description": "Only non-null text and numeric forms continue beyond the absence guard.",
+                                            "definition": "flowchart TD\n    Entry[\"String, number or null\"] --> Missing{\"Null?\"}\n    Missing -->|Yes| Reject[\"Return missing\"]\n    Missing -->|No| Kind{\"Number?\"}\n    Kind -->|Yes| Numeric[\"Format number\"]\n    Kind -->|No| Text[\"Normalize string\"]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "19.1.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Infer and write truthful type predicates",
+                                    "parentId": "19.1.1.1",
+                                    "explanation": "A predicate connects a boolean result to the type of an input. Calling isJob(value) can narrow an unknown to Job in the true branch when the signature protects that contract. The false branch can also exclude the claimed type when the prior type permits that inference. For this reason a predicate is stronger than a condition that merely checks whether a value meets one useful business rule.\n\nSince TypeScript 5.5, the checker can infer certain predicates. Typical qualifying functions have no explicit return annotation, a single return without implicit returns, do not mutate the parameter, and return a boolean expression tied to a refinement of that parameter. An expression such as value !== undefined can give a filter operation an output type with absence removed. The first example keeps numeric zero because it specifies the checked sentinel directly. An explicit boolean annotation keeps a boolean contract without exporting the inferred narrowing.\n\nA poorly typed predicate claims more information than its body establishes. A function declared as input is number whose body checks for a positive number will classify zero in the false branch even though zero is a number. A caller beginning with string or number can incorrectly see only string in the false branch. Use a boolean for policy tests on already typed numbers, or return an explicitly documented refined type after validation. In the second example, a numeric guard and an eligibility predicate serve separate purposes. This also keeps test failures attributable to either parsing or business classification.\n\nThe third example validates an object with a fixed tag and required string. A type predicate around such a check can simplify a pipeline that only needs accepted values. If callers need to see whether rejection came from a missing tag, an unsupported variant or an invalid field, return a decode result instead. A predicate is a useful starting point when acceptance is binary and losing failure details is intended. Do not rely on an annotation to make the checks complete.\n\nGuard composition has useful properties. A small helper can check whether a value is a non-null object before a second check reads its candidate fields. The second helper decides whether it wants to recognize structurally compatible objects or only object literals built by a data adapter. In the former case inherited fields can qualify if using in. In the latter case check ownership, consider enumerability as appropriate for the wire contract, and reconstruct the relevant data. This is particularly important when user-defined getters or proxies are possible in the source.\n\n**Review both directions.** For a finite input union, build one positively recognized fixture for each expected variant and one false fixture for each other variant. Include boundary cases within the claimed type, such as zero or an empty string. If the guard rejects any true member of the claimed type, decide whether that is acceptable with a more precise value model or whether a boolean policy would better communicate the contract. Test the caller's else branch as carefully as its true branch.\n\nA filter typically allocates a new array and keeps references to the same objects. Refining that array statically does not protect its contents if another actor holds writable aliases. When validating inbound objects, create new owned records before asynchronous work if you require stable properties. Decide also whether to reject unsupported fields or project them away. A predicate that accepts a structural subset can legitimately allow extra properties, but a schema that promises exact wire shape needs an explicit extra-key policy. Add a fixture with extra fields to document the choice. For a large collection, preserve context such as the failed index if the consumer needs to correct individual records rather than merely displaying an accepted count.\n\nA handwritten predicate can be necessary when the compiler cannot express a proof after several helpers or when the type has been intentionally designed around a runtime validator. Keep such a predicate small and unit sized even in production and align it with the schema used to construct the domain object. If a new required field is added, update the predicate and representative fixtures in the same change.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Infer a predicate that retains zero",
+                                            "language": "typescript",
+                                            "code": "const amounts: (number | undefined)[] = [0, undefined, 6];\nconst known = amounts.filter((amount) => amount !== undefined);\nconst total = known.reduce((sum, amount) => sum + amount, 0);\nconsole.log(known.length, total);",
+                                            "expectedOutput": "2 6",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Keep business eligibility separate from shape",
+                                            "language": "typescript",
+                                            "code": "function isNumber(value: string | number): value is number {\n    return typeof value === \"number\";\n}\nfunction isEligible(amount: number): boolean { return amount > 0; }\nfunction report(value: string | number): string {\n    if (!isNumber(value)) return value.toUpperCase();\n    return isEligible(value) ? \"eligible\" : \"ineligible number\";\n}\nconsole.log(report(0), report(\"open\"));",
+                                            "expectedOutput": "ineligible number OPEN",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Recognize a complete job request",
+                                            "language": "typescript",
+                                            "code": "type Request = { kind: \"start\"; job: string };\nfunction isRequest(value: unknown): value is Request {\n    return typeof value === \"object\" && value !== null && \"kind\" in value &&\n        value.kind === \"start\" && \"job\" in value && typeof value.job === \"string\";\n}\nconst incoming: unknown[] = [{ kind: \"start\", job: \"J3\" }, { kind: \"start\", job: 3 }, null];\nconsole.log(incoming.filter(isRequest).map((job) => job.job).join(\",\"));",
+                                            "expectedOutput": "J3",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Solution 1 — Infer the string subset",
+                                            "language": "typescript",
+                                            "code": "// The exact shape guard accepts all text even when a later business rule might reject an empty label.\nconst values: (string | number | undefined)[] = [\"\", \"ready\", 0, undefined];\nconst labels: string[] = values.filter((value) => typeof value === \"string\");\nconsole.log(JSON.stringify(labels));",
+                                            "expectedOutput": "[\"\",\"ready\"]",
+                                            "linkAfter": 8
+                                        },
+                                        {
+                                            "title": "Solution 2 — Separate command shape and policy",
+                                            "language": "typescript",
+                                            "code": "// An empty string is structurally valid but may be rejected later by the policy.\ntype Command = { kind: \"run\"; name: string };\nfunction isCommand(value: unknown): value is Command {\n    return typeof value === \"object\" && value !== null && \"kind\" in value &&\n        value.kind === \"run\" && \"name\" in value && typeof value.name === \"string\";\n}\nfor (const value of [{ kind: \"run\", name: \"\" }, { kind: \"run\", name: 3 }, { kind: \"run\", name: \"a\" }]) {\n    console.log(!isCommand(value) ? \"shape\" : value.name.trim() ? \"accepted\" : \"policy\");\n}",
+                                            "expectedOutput": "policy\nshape\naccepted",
+                                            "linkAfter": 8
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A true branch that looks correct is insufficient for a type predicate. Check what callers infer from false.",
+                                        "Filtering by truthiness discards numeric zero. Match the actual absence marker in mixed data."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Filter a set of workflow labels to retain every string, including an empty string. Preserve the output as a string array checked by the compiler.\n2. Keep explicit detection of command objects and separate the nonempty-name policy. Include an empty-name command and an invalid numeric-name command.",
+                                        "starterCode": "// Exercise 1\nconst values: (string | number | undefined)[] = [\"\", \"ready\", 0, undefined];\n\n// Exercise 2\ntype Command = { kind: \"run\"; name: string };",
+                                        "hints": [
+                                            "1. Choose a typeof predicate and use the provided numeric and undefined fixtures.",
+                                            "2. The predicate claims any string name. Track acceptance as a second function or condition."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript Handbook — Narrowing",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+                                            "license": "CC BY 3.0"
+                                        },
+                                        {
+                                            "name": "TypeScript 5.5 Release Notes",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-5.html",
+                                            "license": "CC BY 3.0"
+                                        },
+                                        {
+                                            "name": "TypeScript Handbook — Object Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/objects.html",
+                                            "license": "CC BY 3.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Guard contracts",
+                                            "description": "Select a contract that matches the meaning callers need.",
+                                            "columns": ["Return", "Meaning", "Use"],
+                                            "rows": [
+                                                ["boolean", "Policy or decision only", "Eligibility check"],
+                                                ["value is T", "True and false refine a prior type", "Structural recognition"],
+                                                ["Decode result", "Accepted value or explicit failure", "Report failures"]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "19.1.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Use assertion signatures for fail-fast checks",
+                                    "parentId": "19.1.1.1",
+                                    "explanation": "An assertion signature tells the checker that normal completion of a function implies a fact about a parameter or a condition. A function can assert that value is a particular type, or that a condition holds. The body supplies the runtime reason for that assertion, usually by throwing if validation fails. The two parts work together: checking verifies how callers use the successful result, and the runtime assertion detects unsatisfied assumptions.\n\nThe first example uses an assertion signature to require a string. It succeeds for any string and throws a TypeError for a number. The call site can use text operations after the assertion because any normal return implies the check succeeded. The repeated example prints the type error class rather than a complete stack, which makes the fixture useful across runtime patch versions. In an application, use a named error or a stable diagnostic code if a consumer needs to distinguish categories of invalid input.\n\nThe second example uses asserts condition to preserve information from a condition at the call site. A constraint such as typeof value === \"number\" maps directly to narrowing. A passing boolean statement can add other facts about the program even when TypeScript cannot model all arithmetic implications. A check for Number.isSafeInteger still matters at runtime, even if TypeScript continues to describe the value as number. Use a distinct result type or a branded factory if later call sites need a nominal proof of a numeric invariant.\n\nAn assertion signature resembles a guard with an early failure, and the callee owns that failure path. A reusable boundary that handles many invalid user inputs may benefit from returning typed failures so that clients can surface recovery information without exceptions. Assertions suit internal assumptions and startup settings where proceeding would be invalid and error recovery happens at a known higher layer. The third example checks a startup job configuration and shows the difference between optional raw input and validated settings used during execution.\n\nThe compiler does not prove the body enforces the signature. A function named assertJob with an empty or incomplete body can hide the same unsound assumption as a type assertion. During review, identify every normal return and show why each one implies the promised invariant. Prefer function declarations or explicitly typed callable names for assertion helpers so the call target provides the required explicit annotation to the checker. Verify that a thrown assertion travels to a boundary that can handle it or stop the process.\n\n**Choose failure semantics at the boundary.**\n- A missing internal configuration value, where continuing could act on the wrong job, fits a fail-fast assertion.\n- An uploaded record with a known invalid field fits a typed failure entry when the batch should keep classifying other records.\n- A simple local branch can express a transient decision whose proof needs to stay in one function.\n\nA common failure mode is catching an assertion immediately and then continuing with the original value. The catch path lacks the fact promised on normal completion, and sometimes it hides an operational issue that should have been visible. Put the catch around the part of the workflow capable of recovering, such as the top-level command handler or an adapter translating errors to a failed-job record. A stable category plus carefully selected context is more actionable than a generic assertion message repeated for every invalid record. When you add a startup assertion, test the failing invocation from the normal entry point and capture the status returned to its runner. The local class or message verifies one part of behavior; the entry status determines whether an orchestrator sees an operational failure.\n\nNon-null assertions and type assertions are compile-time syntax with no validation. An assertion function is an actual call whose body can enforce the intended rule. Keep a negative fixture that calls your assertion with bad input and verifies the failure class or reason. Add a static fixture showing consumers can operate on the asserted type only after validation. Together these fixtures distinguish an assertion that improves runtime behavior from annotations that merely make an error disappear.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Narrow a value with a checked assertion",
+                                            "language": "typescript",
+                                            "code": "function assertText(value: unknown): asserts value is string {\n    if (typeof value !== \"string\") throw new TypeError(\"expected text\");\n}\nfor (const candidate of [\"job\", 2]) {\n    try {\n        assertText(candidate);\n        console.log(candidate.toUpperCase());\n    } catch (error) {\n        if (!(error instanceof TypeError)) throw error;\n        console.log(error.name);\n    }\n}",
+                                            "expectedOutput": "JOB\nTypeError",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Assert a condition at a call site",
+                                            "language": "typescript",
+                                            "code": "function check(condition: unknown, message: string): asserts condition {\n    if (!condition) throw new Error(message);\n}\nfunction portLabel(value: unknown): string {\n    check(typeof value === \"number\" && Number.isSafeInteger(value), \"invalid port\");\n    return value.toFixed(0);\n}\nconsole.log(portLabel(4200));",
+                                            "expectedOutput": "4200",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Enforce startup configuration",
+                                            "language": "typescript",
+                                            "code": "type Config = { job: string };\nfunction requireConfig(input: unknown): asserts input is Config {\n    if (typeof input !== \"object\" || input === null || !(\"job\" in input) ||\n        typeof input.job !== \"string\" || input.job.trim() === \"\") throw new Error(\"missing job\");\n}\nconst settings: unknown = { job: \"nightly\" };\nrequireConfig(settings);\nconsole.log(settings.job.toUpperCase());",
+                                            "expectedOutput": "NIGHTLY",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Solution 1 — Guard an internal job-name assumption",
+                                            "language": "typescript",
+                                            "code": "// The assertion throws at the invalid boundary rather than allowing a later string operation to fail.\nfunction assertName(input: unknown): asserts input is string {\n    if (typeof input !== \"string\") throw new TypeError(\"missing name\");\n}\nfor (const input of [\"ARCHIVE\", undefined]) {\n    try { assertName(input); console.log(input.toLowerCase()); }\n    catch (error) { if (!(error instanceof TypeError)) throw error; console.log(error.message); }\n}",
+                                            "expectedOutput": "archive\nmissing name",
+                                            "linkAfter": 8
+                                        },
+                                        {
+                                            "title": "Solution 2 — Require a first list element",
+                                            "language": "typescript",
+                                            "code": "// A checked length allows the first index to be accessed through a tuple contract for this dense list.\nfunction assertNonempty<T>(items: readonly T[]): asserts items is readonly [T, ...T[]] {\n    if (items.length === 0 || !Object.hasOwn(items, 0)) throw new RangeError(\"empty list\");\n}\nfor (const items of [[7], []] as readonly (readonly number[])[]) {\n    try { assertNonempty(items); console.log(items[0].toFixed(0)); }\n    catch (error) { if (!(error instanceof RangeError)) throw error; console.log(error.message); }\n}",
+                                            "expectedOutput": "7\nempty list",
+                                            "linkAfter": 8
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "Every successful return of an assertion helper must establish its promise.",
+                                        "When a bad payload is an expected business outcome, use a recoverable result if callers need to handle it explicitly."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Assert that an unknown input consists of a string. Confirm the caller can call toLowerCase and that an absent input fails with a typed exception.\n2. Write an assertion signature for a nonempty readonly list and print its first value. Include an empty case so the failure is reproducible.",
+                                        "starterCode": "// Exercise 1\nfunction assertName(input: unknown): asserts input is string { /* implement */ }\n\n// Exercise 2\nfunction assertNonempty<T>(items: readonly T[]): asserts items is readonly [T, ...T[]] { /* implement */ }",
+                                        "hints": [
+                                            "1. Reject actual non-string input before returning from a function declaration with asserts.",
+                                            "2. Assert a readonly tuple with a first element and arbitrary remaining values."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript Handbook — Narrowing",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+                                            "license": "CC BY 3.0"
+                                        },
+                                        {
+                                            "name": "TypeScript Handbook — Everyday Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html",
+                                            "license": "CC BY 3.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Assertion control flow",
+                                            "description": "The successful path gains the promised refinement, while invalid input leaves by an exception.",
+                                            "definition": "flowchart TD\n    Value[\"Candidate value\"] --> Guard{\"Invariant holds?\"}\n    Guard -->|Yes| Continue[\"Return with refined value\"]\n    Guard -->|No| Error[\"Throw validation error\"]"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "goal": "Follow actual control flow and design guards with meaningful false cases or fail-fast behavior."
+        },
+        {
+            "id": "19.2",
+            "level": "lesson",
+            "title": "Model a Closed Job Workflow",
+            "parentId": "19",
+            "introduction": "Define state and event variants, validate their identities and apply only legal transitions.",
+            "children": [
+                {
+                    "id": "19.2.1",
+                    "level": "topic",
+                    "title": "Domain Variants and State Machines",
+                    "parentId": "19.2",
+                    "introduction": "Build an import state-machine pipeline that separates checked variants, domain rejections and external decoding.",
+                    "children": [
+                        {
+                            "id": "19.2.1.1",
+                            "level": "section",
+                            "title": "Domain modeling and event handling",
+                            "parentId": "19.2.1",
+                            "children": [
+                                {
+                                    "id": "19.2.1.1.1",
+                                    "level": "subsection",
+                                    "title": "Discriminants and exhaustive handling",
+                                    "parentId": "19.2.1.1",
+                                    "explanation": "A discriminated union represents cases that share a property with distinct literal values. Each member can carry fields that exist only for that case. A queued job has an ID and an attempt count, a running job can have a worker ID, and a completed job may have an output location. A single object with a broad state string and many optional fields allows combinations the project cannot actually handle. Model those cases as whole objects once their operational meaning is known.\n\nCheck the discriminator to obtain the associated fields. The first example prints each job case with a field appropriate to it. The absence of output on a queued job follows from the shape. A new variant should force an audit of operations that need to handle it. Include a default calling a helper whose argument must be never. In a closed union, a correctly exhaustive switch reduces the remaining value to never. Introducing a member without handling it leaves a concrete type in that branch, so the checker reports the omission.\n\nThe second example models a result union with a boolean discriminator. An ok result carries a record count; an error result carries a reason. Align the discriminator with each related field and avoid writing an object with an ambiguous boolean value at a construction site. Return literal object cases from branches or give the function an explicit union return type so the checker knows the intended contract. This is more informative than returning undefined when callers must distinguish an empty successful import from an error.\n\nThe third example demonstrates that exhausting a modeled union still needs a concrete runtime error behavior if an untrusted value reaches the function. A default helper can throw with diagnostic context. Boundary validation remains the right place to accept a new message version or preserve an unknown event for later recovery. Treat a protocol's version and a domain state's tag as separate, even if they happen to use similarly named values. A parser can map an old wire shape to a current domain variant without changing the domain operations that consume it.\n\n**Extend a union intentionally.** Add one variant with a testable purpose, such as a canceled job with a reason. Check every dispatcher that previously assumed three cases. Decide whether a particular consumer must handle it explicitly or can legitimately use generic behavior for an open extension point. For a closed business workflow, use exhaustive handling where dropping a case would create lost jobs or inconsistent reports. For an extensible display adapter, a documented generic fallback can be appropriate after a concrete decoder has determined which values belong in the model.\n\nNarrowing can survive destructuring in cases where the compiler can track an immutable correlation between a discriminator and its properties. Still, keeping the checked object whole often makes assignments and mutations easier to audit. Avoid splitting correlated values into separate mutable variables when each is expected to change in concert. Passing a job and a discriminator independently also allows callers to accidentally pair values from separate objects. Keeping the union intact preserves that relationship in the API boundary.\n\nA useful output model distinguishes the event which caused a change from the state after the change. A job started event can contain the assigned worker, while the persisted state may include when the worker was assigned and whether the lease has expired. Avoid treating the presence of an event tag as evidence that all current state fields are available. In a transition handler, take the validated event and the prior state explicitly. If you choose to record a snapshot alongside the event, document how it is produced, and make the decoder or storage boundary responsible for checking that source. Naming this distinction prevents a renderer or reducer from applying one union's exhaustiveness assumptions to a different object.\n\nReview fixtures for each existing variant and a deliberately unknown tag. The known variants establish behavior of the exhaustive renderer or handler. The unknown fixture belongs in the decoder that forms the union. This separation lets a new TypeScript member trigger every closed consumer while still giving a stable runtime policy for newer producers.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Render the fields available in each state",
+                                            "language": "typescript",
+                                            "code": "type Job = { kind: \"queued\"; id: string } | { kind: \"running\"; worker: string } | { kind: \"done\"; output: string };\nfunction assertNever(value: never): never { throw new Error(`Unexpected state: ${String(value)}`); }\nfunction show(job: Job): string {\n    switch (job.kind) {\n        case \"queued\": return `queued:${job.id}`;\n        case \"running\": return `running:${job.worker}`;\n        case \"done\": return `done:${job.output}`;\n        default: return assertNever(job);\n    }\n}\nconsole.log(show({ kind: \"running\", worker: \"W2\" }));",
+                                            "expectedOutput": "running:W2",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Distinguish empty success from failure",
+                                            "language": "typescript",
+                                            "code": "type Report = { ok: true; rows: number } | { ok: false; reason: string };\nfunction render(report: Report): string {\n    return report.ok ? `imported ${report.rows}` : report.reason;\n}\nconsole.log(render({ ok: true, rows: 0 }));\nconsole.log(render({ ok: false, reason: \"invalid input\" }));",
+                                            "expectedOutput": "imported 0\ninvalid input",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Reject unknown wire tags before dispatch",
+                                            "language": "typescript",
+                                            "code": "type Event = { kind: \"start\" } | { kind: \"cancel\" };\nfunction read(input: unknown): Event | undefined {\n    if (input === \"start\") return { kind: \"start\" };\n    if (input === \"cancel\") return { kind: \"cancel\" };\n    return undefined;\n}\nconsole.log(read(\"start\")?.kind, read(\"pause\")?.kind ?? \"unknown tag\");",
+                                            "expectedOutput": "start unknown tag",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Solution 1 — Render all job states",
+                                            "language": "typescript",
+                                            "code": "// A new unhandled variant fails checking at the assignment after the switch.\ntype Job = { kind: \"queued\" } | { kind: \"complete\"; count: number } | { kind: \"canceled\"; reason: string };\nfunction show(job: Job): string {\n    switch (job.kind) {\n        case \"queued\": return \"queued\";\n        case \"complete\": return `complete:${job.count}`;\n        case \"canceled\": return `canceled:${job.reason}`;\n    }\n    const impossible: never = job;\n    throw new Error(String(impossible));\n}\nconsole.log(show({ kind: \"queued\" }), show({ kind: \"complete\", count: 0 }), show({ kind: \"canceled\", reason: \"manual\" }));",
+                                            "expectedOutput": "queued complete:0 canceled:manual",
+                                            "linkAfter": 8
+                                        },
+                                        {
+                                            "title": "Solution 2 — Read fields shared by selected cases",
+                                            "language": "typescript",
+                                            "code": "// A shared field can be read after removing the variant that does not carry it.\ntype Upload = { status: \"accepted\"; id: string } | { status: \"duplicate\"; id: string } | { status: \"rejected\"; message: string };\nfunction describe(value: Upload): string {\n    if (value.status === \"rejected\") return value.message;\n    return `${value.status}:${value.id}`;\n}\nconsole.log(describe({ status: \"duplicate\", id: \"J2\" }), describe({ status: \"rejected\", message: \"bad payload\" }));",
+                                            "expectedOutput": "duplicate:J2 bad payload",
+                                            "linkAfter": 8
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A discriminant is useful when each case's fields remain associated with that case.",
+                                        "An exhaustive switch over a typed union assumes the value belongs to the union. Check data before constructing it."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Render a job union with queued, completed and canceled cases. Require a reason in canceled and use a never assignment to catch any missing case.\n2. Build an upload result with accepted, rejected and duplicate cases. Emit a message that uses the reference only for accepted or duplicate results.",
+                                        "starterCode": "// Exercise 1\ntype Job = /* define each case */;\n\n// Exercise 2\ntype Upload = /* write discriminated union */;",
+                                        "hints": [
+                                            "1. Handle each tag with its own fields. Put the never check after the switch returns from all cases.",
+                                            "2. Give both successful and duplicate variants id fields; group the two paths only where their fields match."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript Handbook — Narrowing",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+                                            "license": "CC BY 3.0"
+                                        },
+                                        {
+                                            "name": "TypeScript Handbook — Everyday Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html",
+                                            "license": "CC BY 3.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "State shapes and data",
+                                            "description": "Each discriminated branch carries just the facts valid in that state.",
+                                            "columns": ["Tag", "Required data", "Typical behavior"],
+                                            "rows": [
+                                                ["queued", "Job reference", "Display wait state"],
+                                                ["running", "Worker reference", "Display ownership"],
+                                                ["done", "Output reference", "Expose result"]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "19.2.1.1.2",
+                                    "level": "subsection",
+                                    "title": "Use validated brands for distinct identifiers",
+                                    "parentId": "19.2.1.1",
+                                    "explanation": "Structural typing makes types with the same primitive representation interchangeable. A raw job ID and a raw worker ID might both be strings. Passing them in the wrong order can survive checking until the backend reports a missing entity. A branded type can add a compile-time distinction while preserving a string's runtime representation. Use an unexported unique symbol key for the brand and restrict brand construction to a small boundary that enforces the agreed invariant.\n\nThe first example returns a branded job ID only after validating its prefix and shape. The checked constructor still contains a type assertion because JavaScript returns a string and the checker does not infer the structural brand from a regular expression. That assertion is defensible when the factory is the sole authorized constructor and its behavior has independent fixtures. The brand protects callers inside the program from accidental substitution. It does not attach an own key to the string or prove trust across a wire.\n\nThe second example puts two brands side by side. The named checker-negative call sits in a function the runtime does not execute. TypeScript must reject the wrong kind of ID, while the runtime example passes both correctly established values. Use this pattern to distinguish compile-time interoperability from runtime parsing. For a real identity system, a format check does not prove a job exists or that its caller can access it. Those are separate lookups and authorization decisions based on live state.\n\nThe third example round-trips branded data through text and decodes the value again. Serialization omits type information, so the receiver reconstructs the proof according to its own model. An object wrapper tagged with a kind can carry a runtime discriminator if external consumers need to identify the form explicitly. Decide whether the domain benefits from a lightweight compile-time marker or a concrete tagged representation. Brands are helpful for checked library boundaries and wrappers are often clearer at interoperability boundaries.\n\n**Limit the spread of assertions.** Expose a parse function or result-returning factory, and let the consumer operate on the validated type. Avoid exporting a helper that casts arbitrary strings without a channel for failure. For related identifiers with overlapping formats, decide whether the input includes enough context to distinguish the kinds. If it does not, the brand proves only that an explicit interpretation was chosen. Validate against a registry or an authoritative server response if the ID classification itself must come from external truth.\n\nA brand is erased like the other type-only parts of these examples. The key declared as a unique symbol can name the type component without allocating a runtime symbol when it is an ambient declaration. The runtime value still supports normal string operations and any transformation returns an ordinary string unless you deliberately validate the result and reapply the brand. A changed prefix or normalization policy should live in the factory and be represented in fixtures, not spread among assertions after string concatenation.\n\nGeneric data structures often expose the brand through their accepted key or value type. A Map keyed by JobId prevents a WorkerId at lookup sites when the reference is correctly typed. A cast to Map<string, unknown> may silently discard that constraint and should be examined during review. External batch data often arrives as arrays containing string keys; validate each key before it enters the typed index. For lookup failure, return an explicit missing result or retain Map's undefined result as appropriate. A validated ID format never guarantees that a key exists in a particular snapshot. Test both a valid missing ID and an invalid input string so that these two rejection paths remain distinguishable.\n\nUse branded values where mixing concepts would cause a genuine defect and ordinary naming or separate object properties is insufficient. For common local strings, leaning on compact names and a small function scope often gives enough clarity. For a public job API receiving queue, job, worker and tenant IDs, a brand can make the wrong assignment fail early and document precisely which boundary supplied each value.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Validate and brand a job identifier",
+                                            "language": "typescript",
+                                            "code": "declare const jobBrand: unique symbol;\ntype JobId = string & { readonly [jobBrand]: \"JobId\" };\nfunction parseJobId(value: unknown): JobId | undefined {\n    return typeof value === \"string\" && /^J-[1-9][0-9]*$/.test(value) ? value as JobId : undefined;\n}\nconsole.log(parseJobId(\"J-72\"), parseJobId(\"W-72\"));",
+                                            "expectedOutput": "J-72 undefined",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Reject swapped identifier kinds during checking",
+                                            "language": "typescript",
+                                            "code": "declare const jobBrand: unique symbol;\ndeclare const workerBrand: unique symbol;\ntype JobId = string & { readonly [jobBrand]: true };\ntype WorkerId = string & { readonly [workerBrand]: true };\nfunction job(value: string): JobId {\n    if (!/^J-[1-9][0-9]*$/.test(value)) throw new Error(\"job id\");\n    return value as JobId;\n}\nfunction worker(value: string): WorkerId {\n    if (!/^W-[1-9][0-9]*$/.test(value)) throw new Error(\"worker id\");\n    return value as WorkerId;\n}\nfunction claim(id: JobId, owner: WorkerId): string { return `${id}:${owner}`; }\nfunction negative(): void {\n    // @ts-expect-error A worker cannot identify a job.\n    claim(worker(\"W-1\"), job(\"J-2\"));\n}\nconsole.log(claim(job(\"J-2\"), worker(\"W-1\")));",
+                                            "expectedOutput": "J-2:W-1",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Re-establish proof after transmission",
+                                            "language": "typescript",
+                                            "code": "declare const labelBrand: unique symbol;\ntype Label = string & { readonly [labelBrand]: true };\nfunction readLabel(input: unknown): Label | undefined {\n    return typeof input === \"string\" && /^[a-z]{3}$/.test(input) ? input as Label : undefined;\n}\nconst original = readLabel(\"ops\");\nconst delivered: unknown = JSON.parse(JSON.stringify(original));\nconst label = readLabel(delivered);\nconsole.log(label ?? \"invalid\");",
+                                            "expectedOutput": "ops",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Solution 1 — Brand a validated queue name",
+                                            "language": "typescript",
+                                            "code": "// The constructor creates compile-time evidence only after an observable check.\ndeclare const queueBrand: unique symbol;\ntype Queue = string & { readonly [queueBrand]: true };\nfunction readQueue(input: unknown): Queue | undefined {\n    return typeof input === \"string\" && /^q-[a-z]+$/.test(input) ? input as Queue : undefined;\n}\nconsole.log(readQueue(\"q-import\"), readQueue(\"q-IMPORT\") ?? \"invalid\");",
+                                            "expectedOutput": "q-import invalid",
+                                            "linkAfter": 8
+                                        },
+                                        {
+                                            "title": "Solution 2 — Decode a tagged ticket identifier",
+                                            "language": "typescript",
+                                            "code": "// The receiving code checks what exists on the wire and constructs a new domain proof.\ndeclare const ticketBrand: unique symbol;\ntype Ticket = string & { readonly [ticketBrand]: true };\nfunction parseTicket(value: unknown): Ticket | undefined {\n    if (typeof value !== \"object\" || value === null || !(\"kind\" in value) || value.kind !== \"ticket\" ||\n        !(\"id\" in value) || typeof value.id !== \"string\" || !/^T-[1-9][0-9]*$/.test(value.id)) return undefined;\n    return value.id as Ticket;\n}\nconst valid: unknown = JSON.parse('{\"kind\":\"ticket\",\"id\":\"T-42\"}');\nconst invalid: unknown = JSON.parse('{\"kind\":\"ticket\",\"id\":\"W-42\"}');\nconsole.log(parseTicket(valid), parseTicket(invalid) ?? \"invalid\");",
+                                            "expectedOutput": "T-42 invalid",
+                                            "linkAfter": 8
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A branded string parsed from JSON is an ordinary received string until the current boundary validates it.",
+                                        "Keep a brand assertion near a real validator. A public arbitrary cast bypasses the discipline of brand construction."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Create and validate a branded queue name. It starts with q- followed by lowercase letters. Demonstrate one valid value and an uppercase failure.\n2. Carry a tagged ticket identifier through JSON when the receiver needs both kind and value. Validate tag and value before rebuilding a branded ticket ID.",
+                                        "starterCode": "// Exercise 1\ndeclare const queueBrand: unique symbol;\n\n// Exercise 2\ndeclare const ticketBrand: unique symbol;",
+                                        "hints": [
+                                            "1. Keep the symbol as a type-only naming key and wrap the only brand assertion in the parser.",
+                                            "2. The wire tag is an actual property. The brand key exists only in the compiler contract."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript Handbook — Everyday Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html",
+                                            "license": "CC BY 3.0"
+                                        },
+                                        {
+                                            "name": "TypeScript Handbook — Narrowing",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+                                            "license": "CC BY 3.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Identity contract options",
+                                            "description": "Choose the representation according to whether consumers need runtime tag information.",
+                                            "columns": ["Shape", "Runtime value", "Validation"],
+                                            "rows": [
+                                                ["Plain ID", "String", "Boundary policy only"],
+                                                ["Branded ID", "String", "Validated factory"],
+                                                ["Tagged ID", "Object with kind and ID", "Decode both properties"]
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "19.2.1.1.3",
+                                    "level": "subsection",
+                                    "title": "Represent transitions, terminal states and conflicts",
+                                    "parentId": "19.2.1.1",
+                                    "explanation": "A finite state machine models how a job moves in response to events. Describing the valid state shapes is only the first part. Define transition rules that state which events may act on a given state and what new facts need to be recorded. A start event about a queued job may claim an assigned worker. The same event for a completed job is an illegal transition even though both the event and the current state are individually valid domain data.\n\nStart with a transition table. Each row names a current state, an event, and a result. Mark unlisted combinations as rejected explicitly and include a stable failure reason where a caller needs to diagnose a conflict. Decide terminality and idempotency as policy. Repeating finish after an earlier success can be a conflict or an acknowledged duplicate depending on event identity and persistence. The first example implements a small path with queued, running and done states and classifies an early finish as illegal.\n\nThe second example treats cancellation as a terminal state and shows how to police the difference between a rejected event and a duplicate. It accepts the same operation identifier from a repeated client request only after the prior cancellation is known. A different cancellation identifier reports a conflict. In a distributed implementation, the policy needs atomic persistence. Two workers reading the same row may both calculate legal transitions, but a versioned write or transaction decides which state update actually succeeds. You can keep the pure function separate and apply its result only after checking the expected version.\n\nThe third example applies an event to a particular state while checking a job reference. Identity checks matter even when the event's shape is valid and its action is legal. Events can be delayed, retried or delivered to the wrong aggregate. Keep correlation evidence when reporting rejections. Avoid conflating unsupported payloads, wrong job, illegal state transitions, and handler faults. Each class has a different owner and usually a different retry strategy.\n\n**Build a deterministic state fixture.** Start with a queued state and an immutable sequence of known events. Feed them one at a time to the transition function. For accepted results, advance using the returned new state. For a rejected result, verify that the old state stayed intact and record the reason. A crash while computing a transition is separate from domain rejection, and persisted state should only change after the validated update is accepted by its owner.\n\nUse an explicit decision table to cover known state and event combinations. A complete cross product may be small enough to list for a simple job. Larger workflows often group rules by phase and use fixture builders that create only legal state shapes. Add representative cases where same-shaped events are rejected for order or identity. If a state receives a new event kind, the type-aware dispatcher and the transition table can be reviewed together.\n\nWhen state needs to survive process restart, distinguish fields used for pure decisions from the representation used in storage. A lease may be a timestamp in persisted data, while the reducer should receive a clock value as part of its input so a fixture can drive the expiration boundary deterministically. Compare the same state at a moment just before expiration, exactly at expiration and just after it, using the policy's inclusive or exclusive rule. A reducer that reads a global clock internally creates hidden inputs and makes replay less reliable. Record the effective input time with decisions that depend on it, so post-incident reconstruction can reach the same result from the same evidence.\n\nConsider how an operation recovers following a storage error. A function that performs writes internally may expose half-applied transitions to callers. Keep computation of the next state separate from persistence and side-effect scheduling wherever possible. Versioned updates, transactional outboxes or other persistence patterns can be selected according to the storage technology. The important property for this exercise is that rejected transitions create no new state, and applying an accepted result remains the caller's controlled decision.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Advance a queue through legal transitions",
+                                            "language": "typescript",
+                                            "code": "type State = { kind: \"queued\" } | { kind: \"running\"; worker: string } | { kind: \"done\"; rows: number };\ntype Event = { kind: \"start\"; worker: string } | { kind: \"finish\"; rows: number };\ntype Outcome = { ok: true; state: State } | { ok: false; code: \"illegal\" };\nfunction advance(state: State, event: Event): Outcome {\n    if (state.kind === \"queued\" && event.kind === \"start\") return { ok: true, state: { kind: \"running\", worker: event.worker } };\n    if (state.kind === \"running\" && event.kind === \"finish\") return { ok: true, state: { kind: \"done\", rows: event.rows } };\n    return { ok: false, code: \"illegal\" };\n}\nconst queued: State = { kind: \"queued\" };\nconst early = advance(queued, { kind: \"finish\", rows: 0 });\nconsole.log(early.ok ? early.state.kind : early.code);\nconst started = advance(queued, { kind: \"start\", worker: \"W1\" });\nif (started.ok) {\n    const finished = advance(started.state, { kind: \"finish\", rows: 0 });\n    if (finished.ok) console.log(finished.state.kind);\n}",
+                                            "expectedOutput": "illegal\ndone",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Acknowledge only a known cancellation retry",
+                                            "language": "typescript",
+                                            "code": "type State = { kind: \"queued\" } | { kind: \"canceled\"; operation: string };\ntype Result = { status: \"applied\" | \"duplicate\"; state: State } | { status: \"conflict\" };\nfunction cancel(state: State, operation: string): Result {\n    if (state.kind === \"queued\") return { status: \"applied\", state: { kind: \"canceled\", operation } };\n    return state.operation === operation ? { status: \"duplicate\", state } : { status: \"conflict\" };\n}\nconst state: State = { kind: \"canceled\", operation: \"OP1\" };\nconsole.log(cancel(state, \"OP1\").status, cancel(state, \"OP2\").status);",
+                                            "expectedOutput": "duplicate conflict",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Check event correlation before state rules",
+                                            "language": "typescript",
+                                            "code": "type State = { id: string; kind: \"queued\" | \"done\" };\nfunction finish(state: State, event: { id: string }): string {\n    if (event.id !== state.id) return \"wrong-job\";\n    if (state.kind !== \"queued\") return \"illegal\";\n    return \"applied\";\n}\nconsole.log(finish({ id: \"J1\", kind: \"queued\" }, { id: \"J2\" }));\nconsole.log(finish({ id: \"J1\", kind: \"done\" }, { id: \"J1\" }));",
+                                            "expectedOutput": "wrong-job\nillegal",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Solution 1 — Enforce a bounded retry transition",
+                                            "language": "typescript",
+                                            "code": "// The decision validates phase and limit and leaves the caller's old job unchanged.\ntype Job = { kind: \"failed\" | \"queued\"; attempt: number };\ntype Decision = { ok: true; next: Job } | { ok: false; reason: \"wrong-phase\" | \"limit\" };\nfunction retry(job: Job): Decision {\n    if (job.kind !== \"failed\") return { ok: false, reason: \"wrong-phase\" };\n    if (job.attempt >= 3) return { ok: false, reason: \"limit\" };\n    return { ok: true, next: { kind: \"queued\", attempt: job.attempt + 1 } };\n}\nfor (const job of [{ kind: \"failed\", attempt: 2 }, { kind: \"failed\", attempt: 3 }, { kind: \"queued\", attempt: 1 }] as const) {\n    const decision = retry(job);\n    console.log(decision.ok ? `queued:${decision.next.attempt}` : decision.reason);\n}",
+                                            "expectedOutput": "queued:3\nlimit\nwrong-phase",
+                                            "linkAfter": 8
+                                        },
+                                        {
+                                            "title": "Solution 2 — Classify a versioned cancellation",
+                                            "language": "typescript",
+                                            "code": "// The pure version check models conflicts explicitly; storage must still enforce the condition on write.\ntype Job = Readonly<{ kind: \"queued\" | \"canceled\"; version: number }>;\nfunction cancel(job: Job, expected: number): Job | \"stale\" | \"terminal\" {\n    if (job.version !== expected) return \"stale\";\n    if (job.kind === \"canceled\") return \"terminal\";\n    return { kind: \"canceled\", version: job.version + 1 };\n}\nconst queued: Job = { kind: \"queued\", version: 2 };\nconsole.log(cancel(queued, 1));\nconsole.log(JSON.stringify(cancel(queued, 2)));\nconsole.log(cancel({ kind: \"canceled\", version: 3 }, 3), queued.kind);",
+                                            "expectedOutput": "stale\n{\"kind\":\"canceled\",\"version\":3}\nterminal queued",
+                                            "linkAfter": 8
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "State and event can both be well typed while their combination is illegal. Validate the transition itself.",
+                                        "A pure transition decision cannot establish that a concurrent persisted update won. Perform atomic version-aware persistence."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Model retry for a failed job with an attempt limit. Return a queued state with an incremented attempt when eligible, or a stable rejection reason.\n2. Require an expected version for a proposed job cancellation. Distinguish stale requests from already-terminal state and leave existing state unchanged when rejecting either.",
+                                        "starterCode": "// Exercise 1\ntype Job = { kind: \"failed\" | \"queued\"; attempt: number };\n\n// Exercise 2\ntype Job = Readonly<{ kind: \"queued\" | \"canceled\"; version: number }>;",
+                                        "hints": [
+                                            "1. Check the current state before checking attempts, and return a new object.",
+                                            "2. Check the version first to avoid treating the client's stale state as current."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript Handbook — Narrowing",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+                                            "license": "CC BY 3.0"
+                                        },
+                                        {
+                                            "name": "TypeScript Handbook — Everyday Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html",
+                                            "license": "CC BY 3.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Import job states",
+                                            "description": "Start claims a queued job, finish completes a running job, and cancel reaches a terminal state from either active state.",
+                                            "definition": "stateDiagram-v2\n    [*] --> Queued\n    Queued --> Running: start\n    Running --> Done: finish\n    Queued --> Canceled: cancel\n    Running --> Canceled: cancel"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "id": "19.2.1.1.4",
+                                    "level": "subsection",
+                                    "title": "Decode unknown events and execute an auditable workflow",
+                                    "parentId": "19.2.1.1",
+                                    "explanation": "A queue consuming JSON has two boundary concerns. The message must be valid text for JSON parsing, then its value must match a supported job event. The two checks produce different errors and often have different remediation paths. Syntax failure can signal corruption or a non-JSON producer. A recognized object with an unknown tag can be a deployment compatibility problem. A supported tag missing one field points to a producer or translation contract that needs repair.\n\nDecode to ordinary domain data before computing a transition. The first example reads a wire message, identifies its tag and extracts a worker field for a start event. The allow-listed alternatives are produced as actual objects. The returned rejection reason describes the first classification failure, which is often sufficient for operational dashboards. If a customer needs all validation errors in one response, select a decoder structure that can accumulate errors deliberately, while still bounding what is reported for each request.\n\nThe next example normalizes absence using explicit instructions. An omitted reason during a cancellation means the default applies. A reason of null communicates a deliberate suppression in this particular contract. An empty string is rejected because it cannot serve as a useful human reason. This demonstrates why a decoder should document the meaning of each accepted representation. For a new wire version, a discriminant such as version can decide which adapter applies, while preserving the same domain event type for the reducer.\n\nThe third example applies a compact event list after recognizing it from raw JSON values. It prints a stable explanation for invalid input and for legal data arriving in an illegal phase. Treat these outcomes separately in logging. If the pipeline receives repeated delivery under at-least-once semantics, mark duplicates with a stable operation identity when that behavior is required. Never label every illegal transition as a duplicate, since a stale or corrupt producer may be visible primarily through those rejections.\n\n**Walk through the sequence before changing it.**\n1. Start from the initial job state.\n2. Decode each raw input and record syntax, shape or unsupported-kind failures.\n3. Compute acceptance using the current state and decoded event.\n4. Advance state only for accepted events and retain record-level rejection evidence.\n5. At the storage boundary, validate the aggregate version and associate the accepted update with its event identity.\n\nFor investigation, build a compact fixture list with a malformed payload, a known tag with wrong field type, an unknown tag, a valid event out of order, a valid start, and a valid finish. Record the final state and relevant intermediate outcomes. When the same job is re-run, compare acceptance and rejection categories before comparing error message wording. Stable codes make changes easier to audit and can support a remediation route suited to each type of producer error.\n\nA versioned rollout can intentionally allow a new payload form alongside the existing form. To verify compatibility, keep captured, sanitized fixtures for both versions and map them to the same normalized event where their semantics match. Run old events through the updated consumer before enabling a new producer. If a new producer can emit an event with no safe legacy meaning, use the compatibility policy to prevent it from reaching older consumers or provide bounded retention for reprocessing. Count decisions by version and reason so a shape mismatch remains visible even when the decoder supports several formats. A successful load test with current payloads does not demonstrate that a legacy replay will decode correctly. Verify the representative payload history separately.\n\nA decoder typed unknown can be called directly with values other than parsed JSON, including null and arrays. Name and test the actual input boundary. If you accept just text, the parser defines the set of values that reach shape checks. If you accept arbitrary JavaScript objects too, decide whether getters, inherited fields and other exotic object behavior are supported. Convert to owned data when you need immutable evidence across asynchronous steps. The state machine should retain only normalized fields that its policy actually uses.",
+                                    "codeExamples": [
+                                        {
+                                            "title": "Classify syntax, shape and tag separately",
+                                            "language": "typescript",
+                                            "code": "type Event = { kind: \"start\"; worker: string } | { kind: \"finish\" };\ntype Read = { ok: true; event: Event } | { ok: false; reason: \"syntax\" | \"shape\" | \"kind\" };\nfunction read(text: string): Read {\n    let value: unknown;\n    try { value = JSON.parse(text); } catch { return { ok: false, reason: \"syntax\" }; }\n    if (typeof value !== \"object\" || value === null || !(\"kind\" in value)) return { ok: false, reason: \"shape\" };\n    if (value.kind === \"finish\") return { ok: true, event: { kind: \"finish\" } };\n    if (value.kind !== \"start\") return { ok: false, reason: \"kind\" };\n    if (!(\"worker\" in value) || typeof value.worker !== \"string\" || !value.worker.trim()) return { ok: false, reason: \"shape\" };\n    return { ok: true, event: { kind: \"start\", worker: value.worker.trim() } };\n}\nfor (const text of [\"{\", '{\"kind\":\"pause\"}', '{\"kind\":\"start\",\"worker\":2}', '{\"kind\":\"start\",\"worker\":\"W1\"}']) {\n    const result = read(text);\n    console.log(result.ok ? result.event.kind : result.reason);\n}",
+                                            "expectedOutput": "syntax\nkind\nshape\nstart",
+                                            "linkAfter": 2
+                                        },
+                                        {
+                                            "title": "Normalize optional reason into explicit intent",
+                                            "language": "typescript",
+                                            "code": "type Reason = { kind: \"default\" } | { kind: \"suppressed\" } | { kind: \"custom\"; text: string };\nfunction readReason(input: { reason?: unknown }): Reason | undefined {\n    if (!Object.hasOwn(input, \"reason\")) return { kind: \"default\" };\n    const value = input.reason;\n    if (value === null) return { kind: \"suppressed\" };\n    return typeof value === \"string\" && value.trim() ? { kind: \"custom\", text: value.trim() } : undefined;\n}\nfor (const value of [{}, { reason: null }, { reason: \"\" }, { reason: \" manual \" }]) {\n    console.log(readReason(value)?.kind ?? \"invalid\");\n}",
+                                            "expectedOutput": "default\nsuppressed\ninvalid\ncustom",
+                                            "linkAfter": 3
+                                        },
+                                        {
+                                            "title": "Apply decoded events in arrival order",
+                                            "language": "typescript",
+                                            "code": "type State = \"queued\" | \"running\" | \"done\";\ntype Event = \"start\" | \"finish\";\nfunction decode(raw: unknown): Event | undefined {\n    return raw === \"start\" || raw === \"finish\" ? raw : undefined;\n}\nfunction next(state: State, event: Event): State | undefined {\n    if (state === \"queued\" && event === \"start\") return \"running\";\n    if (state === \"running\" && event === \"finish\") return \"done\";\n    return undefined;\n}\nlet state: State = \"queued\";\nfor (const raw of [\"finish\", \"pause\", \"start\", \"finish\", \"start\"]) {\n    const event = decode(raw);\n    if (event === undefined) { console.log(\"invalid\"); continue; }\n    const advanced = next(state, event);\n    if (advanced === undefined) { console.log(\"illegal\"); continue; }\n    state = advanced;\n    console.log(state);\n}",
+                                            "expectedOutput": "illegal\ninvalid\nrunning\ndone\nillegal",
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Solution 1 — Decode and run an upload sequence",
+                                            "language": "typescript",
+                                            "code": "// Valid messages and legal ordering are two checks, and rejected events leave the state available to later inputs.\ntype Event = \"begin\" | \"commit\";\ntype State = \"new\" | \"open\" | \"committed\";\ntype Decoded = { ok: true; event: Event } | { ok: false; code: \"syntax\" | \"kind\" };\nfunction decode(text: string): Decoded {\n    let value: unknown;\n    try { value = JSON.parse(text); } catch { return { ok: false, code: \"syntax\" }; }\n    return value === \"begin\" || value === \"commit\" ? { ok: true, event: value } : { ok: false, code: \"kind\" };\n}\nfunction advance(state: State, event: Event): State | undefined {\n    if (state === \"new\" && event === \"begin\") return \"open\";\n    if (state === \"open\" && event === \"commit\") return \"committed\";\n    return undefined;\n}\nlet state: State = \"new\";\nfor (const text of ['\"commit\"', \"{\", '\"rollback\"', '\"begin\"', '\"commit\"']) {\n    const result = decode(text);\n    if (!result.ok) { console.log(result.code); continue; }\n    const next = advance(state, result.event);\n    if (!next) { console.log(\"illegal\"); continue; }\n    state = next;\n}\nconsole.log(state);",
+                                            "expectedOutput": "illegal\nsyntax\nkind\ncommitted",
+                                            "linkAfter": 8
+                                        },
+                                        {
+                                            "title": "Solution 2 — Read retry intent and delay",
+                                            "language": "typescript",
+                                            "code": "// The normalized type preserves an owned optional delay while preventing ambiguous or invalid values.\ntype Retry = { kind: \"retry\"; job: string; delayMs?: number };\nfunction read(input: unknown): Retry | undefined {\n    if (typeof input !== \"object\" || input === null || !(\"kind\" in input) || input.kind !== \"retry\" ||\n        !(\"job\" in input) || typeof input.job !== \"string\" || !input.job.trim()) return undefined;\n    const job = input.job.trim();\n    if (!Object.hasOwn(input, \"delayMs\")) return { kind: \"retry\", job };\n    if (!(\"delayMs\" in input) || typeof input.delayMs !== \"number\" || !Number.isSafeInteger(input.delayMs) ||\n        input.delayMs < 0) return undefined;\n    return { kind: \"retry\", job, delayMs: input.delayMs };\n}\nfor (const value of [{ kind: \"retry\", job: \"J2\", delayMs: 0 }, { kind: \"retry\", job: \"J2\" },\n    { kind: \"retry\", job: \"J2\", delayMs: null }, { kind: \"pause\", job: \"J2\" }]) {\n    const result = read(value);\n    console.log(result ? result.delayMs ?? \"default\" : \"invalid\");\n}",
+                                            "expectedOutput": "0\ndefault\ninvalid\ninvalid",
+                                            "linkAfter": 8
+                                        }
+                                    ],
+                                    "pitfalls": [
+                                        "A runtime event can be structurally valid and still arrive at an illegal time. Record decode and transition rejections separately.",
+                                        "Optional wire fields may have multiple meanings. Normalize them into explicit domain decisions before any state update."
+                                    ],
+                                    "exercise": {
+                                        "prompt": "1. Build a small upload runner supporting begin and commit. Decode JSON text and discriminate syntax failure, unsupported kind and out-of-order commit. Confirm the final state after an accepted transaction.\n2. Define a typed retry event with a nonempty job reference and an optional numeric delay. Preserve zero delay, reject explicit null and reject unrelated tags.",
+                                        "starterCode": "// Exercise 1\ntype State = \"new\" | \"open\" | \"committed\";\n\n// Exercise 2\ntype Retry = { kind: \"retry\"; job: string; delayMs?: number };",
+                                        "hints": [
+                                            "1. Use a closed Event union at the handoff from the decoder, and apply only named state transitions.",
+                                            "2. Validate ownership and the retrieved value independently. Use branching to omit the optional field when it was absent."
+                                        ]
+                                    },
+                                    "quiz": [],
+                                    "sources": [
+                                        {
+                                            "name": "TypeScript Handbook — Narrowing",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+                                            "license": "CC BY 3.0"
+                                        },
+                                        {
+                                            "name": "TypeScript Handbook — Everyday Types",
+                                            "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html",
+                                            "license": "CC BY 3.0"
+                                        },
+                                        {
+                                            "name": "ECMAScript Language Specification",
+                                            "url": "https://tc39.es/ecma262/",
+                                            "license": "Ecma International copyright and software license"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "chart",
+                                            "title": "Illustrative import fixture outcomes",
+                                            "description": "A six-input fixture has one syntax, shape, tag and transition rejection plus two accepted updates.",
+                                            "chart": "bar",
+                                            "dataKind": "illustrative",
+                                            "categories": ["Syntax", "Shape", "Unknown tag", "Illegal transition", "Accepted"],
+                                            "yAxis": {
+                                                "label": "Fixtures"
+                                            },
+                                            "series": [
+                                                {
+                                                    "name": "Fixtures",
+                                                    "values": [1, 1, 1, 1, 2]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "goal": "Define state and event variants, validate their identities and apply only legal transitions."
+        }
+    ]
+}
