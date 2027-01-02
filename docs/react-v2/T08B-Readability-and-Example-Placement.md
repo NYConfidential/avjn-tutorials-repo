@@ -1,0 +1,7 @@
+# T08B — React TypeScript readability and example placement
+
+Dev baseline `b1bf7614b775b67e37cbc28f860d79ab3ac35612`. This work applies the [approved formatting standard](../../avjn-tutorials/docs/CONTENT-GUIDE.md#subsection-formatting) and addresses the T08E findings in the [T06 acceptance report](T06-Final-Acceptance-Report.md#deferred-findings).
+
+## Checkpoints
+
+- M01–M04: 276 subsections. Assigned explicit worked-example placements, added final reference-solution rows, and verified that original example payloads and exercise content were preserved.
