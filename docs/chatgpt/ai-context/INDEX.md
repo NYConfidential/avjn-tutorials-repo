@@ -34,7 +34,7 @@ For the full project instructions, see [PROJECT-INSTRUCTIONS.md](PROJECT-INSTRUC
 
 Manual review baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e`.
 
-**Semantic review required** — 42 changed input(s) since the manual baseline. Generated facts are current, but architectural/contract prose is not certified.
+**Semantic review required** — 46 changed input(s) since the manual baseline. Generated facts are current, but architectural/contract prose is not certified.
 
 - `.github/workflows/ai-context.yml` — `29ce66bfb3025f9b24b0fff0e25f097645e37fbe`
 - `.github/workflows/deploy.yml` — `63983b8dae5f08d8d4539e2cee11a72db9015c2d`
@@ -50,6 +50,10 @@ Manual review baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e`.
 - `avjn-tutorials/src/features/bookmark/BookmarkLine.tsx` — `a7fe2ccda3db8eb8bd57c267ee0d82568b082b91`
 - `avjn-tutorials/src/features/code/CodePanel.tsx` — `da9462c9135416581babcb9ced1c345c159e7c69`
 - `avjn-tutorials/src/features/code/useShowBox.ts` — `d2f8ee1abfda1800e37141cc21e41eaee044bc3f`
+- `avjn-tutorials/src/features/discuss/DiscussWithClaude.tsx` — `0eb63ca4e5670b2c48d35afa82f450f748332881`
+- `avjn-tutorials/src/features/discuss/ai.ts` — `693e1f13c3017cc9ea09f2b61e1bc97426b15291`
+- `avjn-tutorials/src/features/discuss/discuss.css` — `74005957cff24580cf128043aaa5e96d4bab079d`
+- `avjn-tutorials/src/features/discuss/prompts.ts` — `02b8caf1fb546d757a1e1aba1dd1180ef560e54c`
 - `avjn-tutorials/src/features/home/HomePage.tsx` — `416aa181cc1f8d730bc46a13aca3e6b60a6ab660`
 - `avjn-tutorials/src/features/home/home.css` — `787f425b080f61199306e62055202bf28a46b997`
 - `avjn-tutorials/src/features/home/useTutorialList.ts` — `9808d6e2cfe59bc837594b4b7b851acf704743f7`

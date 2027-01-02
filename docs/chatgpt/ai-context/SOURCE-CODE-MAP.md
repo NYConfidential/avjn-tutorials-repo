@@ -43,7 +43,7 @@ Counts exclude colocated test/spec files. Each directory is grouped at its liste
 | `avjn-tutorials/src/features/code/` | 13 |
 | `avjn-tutorials/src/features/content/` | 4 |
 | `avjn-tutorials/src/features/curriculum/` | 12 |
-| `avjn-tutorials/src/features/discuss/` | 4 |
+| `avjn-tutorials/src/features/discuss/` | 5 |
 | `avjn-tutorials/src/features/home/` | 4 |
 | `avjn-tutorials/src/features/layout/` | 4 |
 | `avjn-tutorials/src/features/lessons/` | 25 |
