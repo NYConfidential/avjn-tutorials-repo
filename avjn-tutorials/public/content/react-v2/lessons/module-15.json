@@ -653,17 +653,37 @@
                                     "level": "subsection",
                                     "title": "Mixing Both with allowJs",
                                     "parentId": "15.2.1.1",
-                                    "explanation": "TypeScript can compile a project that **mixes** JavaScript and TypeScript, so a migration does not need a freeze or a long-lived branch.\n\n- **allowJs** lets .ts files import .js files and includes them in the build.\n- **checkJs** additionally type-checks those JavaScript files, using what can be inferred and any JSDoc annotations.\n- A single file can opt in with // @ts-check or out with // @ts-nocheck.\n\nThe usual order is:\n\n1. Add tsconfig with allowJs and get the build passing unchanged.\n2. Let the bundler handle .ts alongside .js.\n3. Add type checking to CI (tsc --noEmit if the bundler does the transpiling, since Vite strips types without checking them).\n4. Convert file by file. Rename to .tsx if the file contains JSX.\n\nChoose the **order of files** on purpose. Converting leaf modules first (utilities, types, API clients) means that the files importing them get real types immediately. Converting the top first leaves them full of any from untyped imports.\n\nAlso look at change frequency: a file edited every week repays typing sooner than one untouched for years.\n\n**TypeScript 6** changed defaults that matter here:\n\n- strict is now true when you do not set it.\n- types defaults to an empty list, so global @types packages such as node or jest are no longer picked up unless you list them.\n- baseUrl, the node10 module resolution and target es5 are deprecated.\n\nA legacy tsconfig copied from an old project may therefore fail before any of your code is checked. Set strict explicitly to false at the start if you want a gradual path, and say so in a comment.\n\nAvoid two traps:\n\n- Renaming everything at once and silencing errors with any produces a codebase that claims to be typed and is not, which is worse than JavaScript because people trust it.\n- Mixing renames with logic changes destroys blame history and makes review impossible, so keep a conversion commit mechanical: rename, add types, no behaviour change.\n\nTrack **progress** with something cheap: the number of .js files and the number of explicit any or ts-expect-error comments, reported in CI so that they can only go down.",
+                                    "explanation": "TypeScript can compile a project that **mixes** JavaScript and TypeScript, so a migration does not need a freeze or a long-lived branch.\n\n- **allowJs** lets .ts files import .js files and includes them in the build.\n- **checkJs** additionally type-checks those JavaScript files, using what can be inferred and any JSDoc annotations.\n- A single file can opt in with // @ts-check or out with // @ts-nocheck.\n\nThe usual order is:\n\n1. Add tsconfig with allowJs and get the build passing unchanged.\n2. Let the bundler handle .ts alongside .js.\n3. Add type checking to CI (tsc --noEmit if the bundler does the transpiling, since Vite strips types without checking them).\n4. Convert file by file. Rename to .tsx if the file contains JSX.\n\nChoose the **order of files** on purpose. Converting leaf modules first (utilities, types, API clients) means that the files importing them get real types immediately. Converting the top first leaves them full of any from untyped imports.\n\nAlso look at change frequency: a file edited every week repays typing sooner than one untouched for years.\n\n**TypeScript 6** changed defaults that matter here:\n\n- strict is now true when you do not set it.\n- types defaults to an empty list, so global @types packages such as node or jest are no longer picked up unless you list them.\n- baseUrl, the node10 module resolution and target es5 are deprecated.\n\nA legacy tsconfig copied from an old project may therefore fail before any of your code is checked. Set strict explicitly to false at the start if you want a gradual path, and say so in a comment.\n\nAvoid two traps:\n\n- Renaming everything at once and silencing errors with any produces a codebase that claims to be typed and is not, which is worse than JavaScript because people trust it.\n- Mixing renames with logic changes destroys blame history and makes review impossible, so keep a conversion commit mechanical: rename, add types, no behaviour change.\n\nTrack **progress** with something cheap: the number of .js files and the number of explicit any or ts-expect-error comments, reported in CI so that they can only go down.\n\n**Protect the existing entry points during migration**\nStart by recording what Vite, Jest and imports actually resolve. An extension rename can break a test mock or an explicit extension even if TypeScript accepts it. Convert a leaf with a real consumer and run the unchanged checks against both stages. Add the typecheck in CI as a separately named check so a migration error has a clear owner. Ensure new strict files cannot import untyped values without an adapter contract.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "A starting tsconfig for a mixed codebase",
                                             "language": "json",
-                                            "code": "{\n    \"compilerOptions\": {\n        \"target\": \"es2022\",\n        \"module\": \"esnext\",\n        \"moduleResolution\": \"bundler\",\n        \"jsx\": \"react-jsx\",\n        \"noEmit\": true,\n        \"allowJs\": true,\n        \"checkJs\": false,\n        \"strict\": false,\n        \"types\": [\"vite/client\"]\n    },\n    \"include\": [\"src\"]\n}"
+                                            "code": "{\n    \"compilerOptions\": {\n        \"target\": \"es2022\",\n        \"module\": \"esnext\",\n        \"moduleResolution\": \"bundler\",\n        \"jsx\": \"react-jsx\",\n        \"noEmit\": true,\n        \"allowJs\": true,\n        \"checkJs\": false,\n        \"strict\": false,\n        \"types\": [\"vite/client\"]\n    },\n    \"include\": [\"src\"]\n}",
+                                            "linkAfter": 4
                                         },
                                         {
                                             "title": "Opting one JavaScript file in with JSDoc",
                                             "language": "js",
-                                            "code": "// @ts-check\n\n/**\n * @param {number} cents\n * @param {string} [currency]\n */\nexport function formatPrice(cents, currency = \"USD\") {\n    return new Intl.NumberFormat(\"en-US\", {\n        style: \"currency\",\n        currency,\n    }).format(cents / 100);\n}"
+                                            "code": "// @ts-check\n\n/**\n * @param {number} cents\n * @param {string} [currency]\n */\nexport function formatPrice(cents, currency = \"USD\") {\n    return new Intl.NumberFormat(\"en-US\", {\n        style: \"currency\",\n        currency,\n    }).format(cents / 100);\n}",
+                                            "linkAfter": 6
+                                        },
+                                        {
+                                            "title": "Gate converted files with an explicit strict fixture",
+                                            "language": "json",
+                                            "code": "{\n    \"extends\": \"./tsconfig.json\",\n    \"compilerOptions\": { \"noEmit\": true, \"strict\": true },\n    \"files\": [\"src/api/typed-orders.ts\"],\n    \"include\": []\n}",
+                                            "linkAfter": 13
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "export const pulls = [\n    \"Baseline Vite and Jest with the existing source and add a mixed allowJs config.\",\n    \"Type one imported leaf utility and verify its JavaScript and TypeScript callers.\",\n    \"Add one typed API adapter with runtime validation before exposing shared types.\",\n    \"Make CI run the typecheck on every pull request and record migration diagnostics.\",\n    \"Convert one consuming feature under strict configuration and repeat by dependency direction.\",\n] as const;",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "export const apiAcceptance = {\n    leaf: \"src/api/orders\",\n    checks: [\"Vite resolves the existing entry\", \"Jest resolves both mocks and runtime imports\",\n        \"Valid fixtures preserve the current response contract\", \"Malformed input reaches the adapter's documented fallback\"],\n} as const;",
+                                            "linkAfter": 14
                                         }
                                     ],
                                     "pitfalls": [
@@ -673,11 +693,12 @@
                                         "Changing behaviour in the same commit as the rename."
                                     ],
                                     "exercise": {
-                                        "prompt": "Plan the first five pull requests for moving a 300-file JavaScript React app to TypeScript without stopping feature work.",
+                                        "prompt": "1. Plan the first five pull requests for moving a 300-file JavaScript React app to TypeScript without stopping feature work.\n\n2. Pick a first API leaf and name the checks needed to prove JavaScript and TypeScript callers still agree.",
                                         "starterCode": "// Facts: Vite build, Jest tests, no type check in CI,\n// src/api and src/utils are imported almost everywhere.\n\n// PR 1:\n// PR 2:\n// PR 3:\n// PR 4:\n// PR 5:",
                                         "hints": [
                                             "The first PR should change no source file.",
-                                            "Make CI check types early, then convert the most imported code."
+                                            "Make CI check types early, then convert the most imported code.",
+                                            "Include module resolution, export shape and a runtime fixture."
                                         ]
                                     },
                                     "quiz": [],
@@ -699,17 +720,37 @@
                                     "level": "subsection",
                                     "title": "Tightening Strictness Step by Step",
                                     "parentId": "15.2.1.1",
-                                    "explanation": "**strict** is a family of options, and turning all of it on over a large JavaScript-shaped codebase can report thousands of errors at once. Turning members on one at a time keeps each change reviewable. The main ones are:\n\n- **noImplicitAny** (a parameter with no type is an error instead of any)\n- **strictNullChecks** (null and undefined are their own types)\n- strictFunctionTypes (function parameters checked properly)\n- useUnknownInCatchVariables and strictPropertyInitialization\n\nBeyond strict there are options such as noUncheckedIndexedAccess and exactOptionalPropertyTypes that are stricter still and worth adopting later.\n\nA practical order is:\n\n1. noImplicitAny\n2. strictNullChecks\n3. the remaining members\n4. the extras\n\nnoImplicitAny gives the types that strictNullChecks needs to reason about. strictNullChecks is the most valuable and the most work, because it finds real missing-value bugs.\n\nBecause strict is now the default in TypeScript 6, a gradual plan means writing \"strict\": false and then enabling single options, ending by deleting them all in favour of strict.\n\nFlags apply to the **whole program**, so to stage by folder you need another tool. Two common ones:\n\n- **Project references**, where each package has its own tsconfig and can be strict on its own.\n- A second config, **tsconfig.strict.json**, whose include list only the cleaned folders, checked in CI, and grows until it covers everything.\n\nNote that the second approach also checks files imported by those folders, so start from leaf modules.\n\nTo enable a flag everywhere at once without fixing every error, mark existing ones with **// @ts-expect-error** and a ticket.\n\nPrefer it to @ts-ignore, because it fails when the error disappears, so dead suppressions cannot linger. A count in CI stops new ones.\n\n**Fix properly** where it matters. The non-null assertion ! silences the compiler without adding a check, so a migration that sprinkles ! is only moving the crash.\n\nNarrow with a condition, give a sensible default, or change the type so the impossible state cannot be represented.\n\nAnnounce each step to the team and merge quickly. A long-lived strictness branch conflicts with every other change.",
+                                    "explanation": "**strict** is a family of options, and turning all of it on over a large JavaScript-shaped codebase can report thousands of errors at once. Turning members on one at a time keeps each change reviewable. The main ones are:\n\n- **noImplicitAny** (a parameter with no type is an error instead of any)\n- **strictNullChecks** (null and undefined are their own types)\n- strictFunctionTypes (function parameters checked properly)\n- useUnknownInCatchVariables and strictPropertyInitialization\n\nBeyond strict there are options such as noUncheckedIndexedAccess and exactOptionalPropertyTypes that are stricter still and worth adopting later.\n\nA practical order is:\n\n1. noImplicitAny\n2. strictNullChecks\n3. the remaining members\n4. the extras\n\nnoImplicitAny gives the types that strictNullChecks needs to reason about. strictNullChecks is the most valuable and the most work, because it finds real missing-value bugs.\n\nBecause strict is now the default in TypeScript 6, a gradual plan means writing \"strict\": false and then enabling single options, ending by deleting them all in favour of strict.\n\nFlags apply to the **whole program**, so to stage by folder you need another tool. Two common ones:\n\n- **Project references**, where each package has its own tsconfig and can be strict on its own.\n- A second config, **tsconfig.strict.json**, whose include list only the cleaned folders, checked in CI, and grows until it covers everything.\n\nNote that the second approach also checks files imported by those folders, so start from leaf modules.\n\nTo enable a flag everywhere at once without fixing every error, mark existing ones with **// @ts-expect-error** and a ticket.\n\nPrefer it to @ts-ignore, because it fails when the error disappears, so dead suppressions cannot linger. A count in CI stops new ones.\n\n**Fix properly** where it matters. The non-null assertion ! silences the compiler without adding a check, so a migration that sprinkles ! is only moving the crash.\n\nNarrow with a condition, give a sensible default, or change the type so the impossible state cannot be represented.\n\nAnnounce each step to the team and merge quickly. A long-lived strictness branch conflicts with every other change.\n\n**Name the distinct outcomes before narrowing**\nMap.get may miss the order and its optional lines may be absent for a different reason. Choose whether the caller should distinguish unknown order from an order with no loaded lines. A default of zero is acceptable only if the contract treats absence of lines as empty. A union helps the UI avoid showing an unknown order as paid in full. Test both unsuccessful inputs before adding the successful calculation.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "What strictNullChecks finds",
                                             "language": "ts",
-                                            "code": "type User = { id: string; email?: string };\n\nexport function domain(users: User[], id: string): string {\n    const user = users.find((u) => u.id === id);\n\n    // Both of these were silent without strictNullChecks\n    if (!user?.email) {\n        return \"unknown\";\n    }\n    return user.email.split(\"@\")[1] ?? \"unknown\";\n}"
+                                            "code": "type User = { id: string; email?: string };\n\nexport function domain(users: User[], id: string): string {\n    const user = users.find((u) => u.id === id);\n\n    // Both of these were silent without strictNullChecks\n    if (!user?.email) {\n        return \"unknown\";\n    }\n    return user.email.split(\"@\")[1] ?? \"unknown\";\n}",
+                                            "linkAfter": 6
                                         },
                                         {
                                             "title": "A temporary, self-expiring suppression",
                                             "language": "ts",
-                                            "code": "export function total(rows: { amount: number }[]) {\n    return rows.reduce((sum, row) => sum + row.amount, 0);\n}\n\n// @ts-expect-error TICKET-412: this caller still passes strings\ntotal([{ amount: \"3\" }]);"
+                                            "code": "export function total(rows: { amount: number }[]) {\n    return rows.reduce((sum, row) => sum + row.amount, 0);\n}\n\n// @ts-expect-error TICKET-412: this caller still passes strings\ntotal([{ amount: \"3\" }]);",
+                                            "linkAfter": 12
+                                        },
+                                        {
+                                            "title": "Represent the missing-order outcome explicitly",
+                                            "language": "typescript",
+                                            "code": "type Total = { kind: \"unknown-order\" } | { kind: \"amount\"; cents: number };\nexport function summarize(total: Total) {\n    return total.kind === \"amount\" ? total.cents + \" cents\" : \"Order unavailable\";\n}",
+                                            "linkAfter": 16
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "// total.ts. The legacy contract treats absent lines as an empty cart.\ntype Order = { lines?: { price: number; qty: number }[] };\nexport function orderTotal(orders: Map<string, Order>, id: string) {\n    const order = orders.get(id);\n    if (!order) return { kind: \"unknown-order\" } as const;\n    const amount = (order.lines ?? []).reduce((sum, line) => sum + line.price * line.qty, 0);\n    return { kind: \"amount\", amount } as const;\n}\n// strictNullChecks reports possibly undefined order and possibly undefined lines in the starter.",
+                                            "linkAfter": 17
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "import { orderTotal } from \"./total\";\nconst orders = new Map([[\"none\", {}], [\"items\", { lines: [{ price: 25, qty: 2 }] }]]);\nif (orderTotal(orders, \"missing\").kind !== \"unknown-order\") throw Error(\"Missing order collapsed into zero\");\nconst empty = orderTotal(orders, \"none\");\nconst items = orderTotal(orders, \"items\");\nif (empty.kind !== \"amount\" || empty.amount !== 0) throw Error(\"Empty order total\");\nif (items.kind !== \"amount\" || items.amount !== 50) throw Error(\"Loaded order total\");",
+                                            "linkAfter": 17
                                         }
                                     ],
                                     "pitfalls": [
@@ -718,11 +759,12 @@
                                         "Enabling strict in one huge branch that nobody can review or merge."
                                     ],
                                     "exercise": {
-                                        "prompt": "This function compiles with strictNullChecks off. Turn it on in your head, list the errors, and fix them without using the ! operator.",
+                                        "prompt": "1. This function compiles with strictNullChecks off. Turn it on in your head, list the errors, and fix them without using the ! operator.\n\n2. Verify missing order, missing lines and a populated order as three distinct inputs.",
                                         "starterCode": "type Order = { lines?: { price: number; qty: number }[] };\n\nexport function orderTotal(orders: Map<string, Order>, id: string) {\n    const order = orders.get(id);\n    return order.lines.reduce((s, l) => s + l.price * l.qty, 0);\n}",
                                         "hints": [
                                             "Map.get can return undefined.",
-                                            "Decide what a missing order and missing lines should mean."
+                                            "Decide what a missing order and missing lines should mean.",
+                                            "Check that the unknown-order result is distinct from an empty total."
                                         ]
                                     },
                                     "quiz": [],
@@ -744,17 +786,37 @@
                                     "level": "subsection",
                                     "title": "Validating Untyped Boundaries",
                                     "parentId": "15.2.1.1",
-                                    "explanation": "**Types are erased** at run time. An annotation on a fetch result is a promise you make to the compiler, not a check.\n\nresponse.json() returns any, so const user: User = await response.json() compiles even if the server sends an error page, renamed fields or a string where you expect a number. The failure then appears far away, inside some component.\n\nDuring a migration this matters doubly: typing the inside of an app while trusting its edges gives confidence that is not earned. The **edges** are:\n\n- network responses\n- localStorage and URL parameters\n- postMessage and environment variables\n- form data and untyped third-party scripts\n\nTreat data from them as **unknown** and prove its shape at the boundary, once. After that the rest of the app can rely on the type.\n\nA hand-written **type guard** works for small shapes, but the compiler does not check that the guard matches the type, so the two drift.\n\nA schema library such as **Zod** describes the shape once and derives the type from it with z.infer, so they cannot disagree. parse throws on bad data and safeParse returns a result you can branch on.\n\nGenerating types from an OpenAPI or GraphQL schema is another good source, but generated types are still unchecked at run time unless the code validates too.\n\nDecide what **failure** means:\n\n- For an optional preference in storage, falling back to a default is right.\n- For a payment response, fail loudly, log which field was wrong and which release is running, and show an error state.\n- Unknown extra fields are normally fine to ignore, so that the server can add fields without breaking old clients.\n\nZod objects strip unknown keys by default.\n\nThere is a **cost**: schema code adds bytes and parsing time, which can matter for very large payloads. Validate at trust boundaries, not between your own functions.\n\nIntroduce validation gradually:\n\n1. Wrap the fetch helper so it takes a schema.\n2. Convert the riskiest endpoints first.\n3. At the start log failures without throwing.\n\nThat way you learn how often the real data disagrees with your type before users are affected.",
+                                    "explanation": "**Types are erased** at run time. An annotation on a fetch result is a promise you make to the compiler, not a check.\n\nresponse.json() returns any, so const user: User = await response.json() compiles even if the server sends an error page, renamed fields or a string where you expect a number. The failure then appears far away, inside some component.\n\nDuring a migration this matters doubly: typing the inside of an app while trusting its edges gives confidence that is not earned. The **edges** are:\n\n- network responses\n- localStorage and URL parameters\n- postMessage and environment variables\n- form data and untyped third-party scripts\n\nTreat data from them as **unknown** and prove its shape at the boundary, once. After that the rest of the app can rely on the type.\n\nA hand-written **type guard** works for small shapes, but the compiler does not check that the guard matches the type, so the two drift.\n\nA schema library such as **Zod** describes the shape once and derives the type from it with z.infer, so they cannot disagree. parse throws on bad data and safeParse returns a result you can branch on.\n\nGenerating types from an OpenAPI or GraphQL schema is another good source, but generated types are still unchecked at run time unless the code validates too.\n\nDecide what **failure** means:\n\n- For an optional preference in storage, falling back to a default is right.\n- For a payment response, fail loudly, log which field was wrong and which release is running, and show an error state.\n- Unknown extra fields are normally fine to ignore, so that the server can add fields without breaking old clients.\n\nZod objects strip unknown keys by default.\n\nThere is a **cost**: schema code adds bytes and parsing time, which can matter for very large payloads. Validate at trust boundaries, not between your own functions.\n\nIntroduce validation gradually:\n\n1. Wrap the fetch helper so it takes a schema.\n2. Convert the riskiest endpoints first.\n3. At the start log failures without throwing.\n\nThat way you learn how often the real data disagrees with your type before users are affected.\n\n**Decide whether a failure is safe to degrade**\nA failed fetch and an invalid flag record both prevent applying the intended remote state. The component can retain approved defaults, but operational telemetry should record a sanitized reason. Validate every record before replacing the current typed snapshot. If one record is bad, a partial merge can expose contradictory settings unless the product explicitly allows that behavior. Keep decoding separate from network transport so failures can be exercised with small fixtures.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "One schema, one type, checked at the edge",
                                             "language": "ts",
-                                            "code": "import * as z from \"zod\";\n\nconst User = z.object({\n    id: z.string(),\n    name: z.string(),\n    seats: z.number().int().nonnegative(),\n});\n\nexport type User = z.infer<typeof User>;\n\nexport async function loadUser(id: string): Promise<User> {\n    const response = await fetch(`/api/users/${encodeURIComponent(id)}`);\n    if (!response.ok) {\n        throw new Error(`User ${id}: HTTP ${response.status}`);\n    }\n    const data: unknown = await response.json();\n    return User.parse(data);\n}"
+                                            "code": "import * as z from \"zod\";\n\nconst User = z.object({\n    id: z.string(),\n    name: z.string(),\n    seats: z.number().int().nonnegative(),\n});\n\nexport type User = z.infer<typeof User>;\n\nexport async function loadUser(id: string): Promise<User> {\n    const response = await fetch(`/api/users/${encodeURIComponent(id)}`);\n    if (!response.ok) {\n        throw new Error(`User ${id}: HTTP ${response.status}`);\n    }\n    const data: unknown = await response.json();\n    return User.parse(data);\n}",
+                                            "linkAfter": 7
                                         },
                                         {
                                             "title": "Safe fallback for stored settings",
                                             "language": "ts",
-                                            "code": "import * as z from \"zod\";\n\nconst Settings = z.object({ theme: z.enum([\"light\", \"dark\"]) });\n\nexport function readSettings(): z.infer<typeof Settings> {\n    try {\n        const raw: unknown = JSON.parse(\n            localStorage.getItem(\"settings\") ?? \"null\",\n        );\n        const result = Settings.safeParse(raw);\n        if (result.success) {\n            return result.data;\n        }\n    } catch {\n        // Corrupt JSON: fall through to the default\n    }\n    return { theme: \"light\" };\n}"
+                                            "code": "import * as z from \"zod\";\n\nconst Settings = z.object({ theme: z.enum([\"light\", \"dark\"]) });\n\nexport function readSettings(): z.infer<typeof Settings> {\n    try {\n        const raw: unknown = JSON.parse(\n            localStorage.getItem(\"settings\") ?? \"null\",\n        );\n        const result = Settings.safeParse(raw);\n        if (result.success) {\n            return result.data;\n        }\n    } catch {\n        // Corrupt JSON: fall through to the default\n    }\n    return { theme: \"light\" };\n}",
+                                            "linkAfter": 10
+                                        },
+                                        {
+                                            "title": "Return a presentation-safe reason for known invalid data",
+                                            "language": "typescript",
+                                            "code": "type FlagFailure = \"network\" | \"invalid-payload\";\nexport function flagStatus(reason: FlagFailure) {\n    return reason === \"network\" ? \"Settings unavailable\" : \"Using default settings\";\n}",
+                                            "linkAfter": 16
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "// flags.ts\nexport type Flag = { name: string; enabled: boolean };\nexport function decodeFlags(input: unknown): Flag[] | null {\n    if (!Array.isArray(input)) return null;\n    const result: Flag[] = [];\n    for (const item of input as unknown[]) {\n        if (typeof item !== \"object\" || item === null || !(\"name\" in item) || !(\"enabled\" in item)\n            || typeof item.name !== \"string\" || typeof item.enabled !== \"boolean\") return null;\n        result.push({ name: item.name, enabled: item.enabled });\n    }\n    return result;\n}\nexport async function loadFlags(defaults: readonly Flag[]): Promise<readonly Flag[]> {\n    try {\n        const response = await fetch(\"/api/flags\");\n        if (!response.ok) return defaults;\n        return decodeFlags(await response.json()) ?? defaults;\n    } catch { return defaults; }\n}",
+                                            "linkAfter": 17
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "import { decodeFlags } from \"./flags\";\nif (decodeFlags([{ name: \"experiment\", enabled: \"false\" }]) !== null) throw new Error(\"Invalid boolean accepted\");\nif (decodeFlags([{ name: \"experiment\", enabled: false }])?.[0]?.enabled !== false) throw new Error(\"Valid boolean rejected\");\n// Present the approved default affordances when the response is invalid.",
+                                            "linkAfter": 17
                                         }
                                     ],
                                     "pitfalls": [
@@ -763,11 +825,12 @@
                                         "Maintaining a type and a hand-written guard separately until they disagree."
                                     ],
                                     "exercise": {
-                                        "prompt": "Replace the cast with a real check and decide what the user sees when the check fails.",
+                                        "prompt": "1. Replace the cast with a real check and decide what the user sees when the check fails.\n\n2. Verify that a string-valued enabled field does not become a true flag.",
                                         "starterCode": "type Flag = { name: string; enabled: boolean };\n\nexport async function loadFlags() {\n    const response = await fetch(\"/api/flags\");\n    return (await response.json()) as Flag[];\n}",
                                         "hints": [
                                             "Read the body as unknown.",
-                                            "A missing flag list should probably not break the app."
+                                            "A missing flag list should probably not break the app.",
+                                            "Treat the complete incoming payload as unknown."
                                         ]
                                     },
                                     "quiz": [],
@@ -801,7 +864,7 @@
                                     "level": "subsection",
                                     "title": "Reading Upgrade Guides and Codemods",
                                     "parentId": "15.2.2.1",
-                                    "explanation": "A **major version** is allowed to break things, so the upgrade starts with reading, not installing. Read the official upgrade guide and changelog for every major you are crossing, not just the last. Note:\n\n- what is removed and what behaves differently\n- what the types changed\n- which tools must move with it: the JSX transform, the type packages, the test libraries, the framework\n\nUpgrade in **stages**. For React 19 the guide recommends first moving to **18.3**, which behaves like 18.2 but warns about APIs that 19 removes.\n\nRun the app and tests on it, fix every warning, and only then change the major. The new JSX transform is required.\n\n**Codemods** are programs that rewrite source code.\n\n- React publishes them: npx codemod@latest react/19/migration-recipe runs several at once, including replacing ReactDOM.render, string refs and react-dom/test-utils act.\n- TypeScript changes are separate: npx types-react-codemod@latest preset-19 ./src fixes things such as useRef without an argument and the removed global JSX namespace.\n\nTreat codemod output as a junior developer's pull request. Run it on a clean branch, commit only its result, then fix the remainder by hand in later commits, so a reviewer can tell machine from human changes.\n\nA codemod **matches patterns**: code that reaches an API through an alias, a re-export or a string will be missed, and it cannot judge behaviour. Run the formatter afterwards, then the type check, tests and a build.\n\nPlan the **risk**:\n\n- Upgrade one app or package at a time if you have several.\n- Remember that React must be a single copy in one bundle, since two copies break Hooks and context.\n- Ship behind your normal release process and watch error rates.\n- Keep the change easy to revert: an upgrade that also refactors features cannot be rolled back cleanly.\n\n**Budget** honestly. Most of the effort is usually not your code but the dependencies and tests.\n\nDo a short spike first: bump the version on a throwaway branch, run everything, and count the failures. That number turns a guess into an estimate.",
+                                    "explanation": "A **major version** is allowed to break things, so the upgrade starts with reading, not installing. Read the official upgrade guide and changelog for every major you are crossing, not just the last. Note:\n\n- what is removed and what behaves differently\n- what the types changed\n- which tools must move with it: the JSX transform, the type packages, the test libraries, the framework\n\nUpgrade in **stages**. For React 19 the guide recommends first moving to **18.3**, which behaves like 18.2 but warns about APIs that 19 removes.\n\nRun the app and tests on it, fix every warning, and only then change the major. The new JSX transform is required.\n\n**Codemods** are programs that rewrite source code.\n\n- React publishes them: npx codemod@latest react/19/migration-recipe runs several at once, including replacing ReactDOM.render, string refs and react-dom/test-utils act.\n- TypeScript changes are separate: npx types-react-codemod@latest preset-19 ./src fixes things such as useRef without an argument and the removed global JSX namespace.\n\nTreat codemod output as a junior developer's pull request. Run it on a clean branch, commit only its result, then fix the remainder by hand in later commits, so a reviewer can tell machine from human changes.\n\nA codemod **matches patterns**: code that reaches an API through an alias, a re-export or a string will be missed, and it cannot judge behaviour. Run the formatter afterwards, then the type check, tests and a build.\n\nPlan the **risk**:\n\n- Upgrade one app or package at a time if you have several.\n- Remember that React must be a single copy in one bundle, since two copies break Hooks and context.\n- Ship behind your normal release process and watch error rates.\n- Keep the change easy to revert: an upgrade that also refactors features cannot be rolled back cleanly.\n\n**Budget** honestly. Most of the effort is usually not your code but the dependencies and tests.\n\nDo a short spike first: bump the version on a throwaway branch, run everything, and count the failures. That number turns a guess into an estimate.\n\n**Keep the upgrade reversible at the artifact level**\nCode and lockfile changes move together. Record the last known working release and the exact artifact it used. Dependencies can change despite an identical package manifest when the lockfile is not pinned. Avoid coupling an incompatible server or data change to the React version switch. That allows a rollback to the previous static assets without needing to reverse a persisted schema change.\n\n**Separate codemod review from validation of changed behavior**\nMake the automatic rewrite its own reviewable commit. Search for imports and aliases the transform cannot recognize, including wrappers that hide removed APIs. Run the compiler and production build under the intended React and type package versions. Then check representative error and hydration paths. A passing typecheck can still leave a release blocked by a dependency that calls a removed API when a rarely used screen mounts.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "declarations": [
                                         {
                                             "type": "useRef",
@@ -814,7 +877,32 @@
                                         {
                                             "title": "A repeatable upgrade branch",
                                             "language": "bash",
-                                            "code": "# 1. See the warnings first\nnpm install --save-exact react@18.3 react-dom@18.3\nnpm test\n\n# 2. Rewrite mechanical cases, one commit for the codemod alone\nnpx codemod@latest react/19/migration-recipe\nnpx types-react-codemod@latest preset-19 ./src\n\n# 3. Move to the new major, runtime and types together\nnpm install --save-exact react@^19.0.0 react-dom@^19.0.0\nnpm install --save-exact @types/react@^19.0.0 @types/react-dom@^19.0.0\n\n# 4. Verify\nnpx tsc --noEmit && npm test && npm run build"
+                                            "code": "# 1. See the warnings first\nnpm install --save-exact react@18.3 react-dom@18.3\nnpm test\n\n# 2. Rewrite mechanical cases, one commit for the codemod alone\nnpx codemod@latest react/19/migration-recipe\nnpx types-react-codemod@latest preset-19 ./src\n\n# 3. Move to the new major, runtime and types together\nnpm install --save-exact react@^19.0.0 react-dom@^19.0.0\nnpm install --save-exact @types/react@^19.0.0 @types/react-dom@^19.0.0\n\n# 4. Verify\nnpx tsc --noEmit && npm test && npm run build",
+                                            "linkAfter": 8
+                                        },
+                                        {
+                                            "title": "Record the rollback identity with the upgrade evidence",
+                                            "language": "typescript",
+                                            "code": "export const upgradeGate = {\n    oldRelease: \"react-18 baseline artifact digest\",\n    requiredEvidence: [\"hydrate a representative server page\", \"submit one critical form\", \"verify dependency peer ranges\"],\n    rollback: \"Redeploy the retained bundle and manifest for the previous release\",\n} as const;",
+                                            "linkAfter": 13
+                                        },
+                                        {
+                                            "title": "Inspect dependency and removed-API indicators locally",
+                                            "language": "bash",
+                                            "code": "npm ls react react-dom @types/react\nrg 'ReactDOM.(render|hydrate)|findDOMNode|childContextTypes' src\nnpm run typecheck\nnpm run build",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "export const reactUpgrade = [\n    \"Retain the React 18.2 artifact and lockfile with a tested rollback command.\",\n    \"Upgrade to React 18.3 and resolve deprecation and dependency warnings.\",\n    \"Run the approved codemod in one commit, then repair aliases and unhandled cases separately.\",\n    \"Pin React 19, react-dom and matching types, verify the JSX transform and run build and critical route checks.\",\n    \"Roll back by serving the previous asset manifest and bundle when the canary fails.\",\n] as const;",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "export const mixedVersion = {\n    case: \"Cached HTML uses the current asset hash after rollback\",\n    verify: \"Both old and new manifests resolve the assets used by supported open tabs\",\n    mitigation: \"Keep artifacts immutable and retain lazy chunks through their cache lifetime\",\n} as const;",
+                                            "linkAfter": 15
                                         }
                                     ],
                                     "pitfalls": [
@@ -824,9 +912,13 @@
                                         "Upgrading react without react-dom and the @types packages."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write the checklist for upgrading a production app from React 18.2 to 19, including how you would roll it back.",
+                                        "prompt": "1. Write the checklist for upgrading a production app from React 18.2 to 19, including how you would roll it back.\n\n2. Identify a scenario in which rollback restores the previous artifact but customers still see a mixed version.",
                                         "starterCode": "// Before:\n// Stage 1:\n// Stage 2:\n// Verify:\n// Rollback:",
-                                        "hints": ["18.3 is a stage of its own.", "Name what you would watch after release."]
+                                        "hints": [
+                                            "18.3 is a stage of its own.",
+                                            "Name what you would watch after release.",
+                                            "Consider HTML caching and lazy chunks fetched by older open tabs."
+                                        ]
                                     },
                                     "quiz": [],
                                     "sources": [
@@ -842,7 +934,7 @@
                                     "level": "subsection",
                                     "title": "StrictMode as an Early Warning",
                                     "parentId": "15.2.2.1",
-                                    "explanation": "**StrictMode** is a development-only component that makes hidden problems visible:\n\n- It renders components twice.\n- It runs Effects with an extra setup, cleanup and setup cycle.\n- In React 19 it also attaches, detaches and reattaches ref callbacks.\n- In React 19, useMemo and useCallback reuse the first render's result during the second.\n- It warns about deprecated APIs such as UNSAFE_ lifecycles.\n\nNone of this happens in production.\n\nEach check imitates something React may really do.\n\n- **Double rendering** finds impure render functions: pushing into an outer array, incrementing a module counter, mutating props. React may call render more than once, or discard a render, in concurrent features.\n- The **double Effect** finds missing cleanup: React may hide a subtree and show it again with Activity, preserving state but destroying and recreating Effects.\n\nCode that survives StrictMode is far more likely to survive those.\n\nThat is why StrictMode is a cheap **upgrade tool**. Turn it on before a migration and fix what appears while you are still on the old version.\n\nIn a legacy app, adopt it **gradually**. StrictMode can wrap any subtree, so wrap one feature, fix it, then widen.\n\nBe aware that a wrapped subtree only gets the checks for itself, and the parent keeps running once, so a bug that depends on the whole tree may wait until the root is wrapped.\n\nCommon findings and their real fixes:\n\n- A duplicated POST on mount means the request belongs in an event handler, or needs to be idempotent.\n- A subscription that doubles messages needs a cleanup.\n- An analytics event sent twice in development is normally acceptable, since production mounts once, but should not be worked around with a ref flag.\n\nGuarding with a useRef **\"already ran\" flag** is the usual wrong fix: it hides the missing cleanup, and the bug returns when the component is really remounted.\n\nStrictMode is not a linter or a test. It only checks code that actually runs, so exercise the screens, and run tests with it enabled so that they see the same behaviour.",
+                                    "explanation": "**StrictMode** is a development-only component that makes hidden problems visible:\n\n- It renders components twice.\n- It runs Effects with an extra setup, cleanup and setup cycle.\n- In React 19 it also attaches, detaches and reattaches ref callbacks.\n- In React 19, useMemo and useCallback reuse the first render's result during the second.\n- It warns about deprecated APIs such as UNSAFE_ lifecycles.\n\nNone of this happens in production.\n\nEach check imitates something React may really do.\n\n- **Double rendering** finds impure render functions: pushing into an outer array, incrementing a module counter, mutating props. React may call render more than once, or discard a render, in concurrent features.\n- The **double Effect** finds missing cleanup: React may hide a subtree and show it again with Activity, preserving state but destroying and recreating Effects.\n\nCode that survives StrictMode is far more likely to survive those.\n\nThat is why StrictMode is a cheap **upgrade tool**. Turn it on before a migration and fix what appears while you are still on the old version.\n\nIn a legacy app, adopt it **gradually**. StrictMode can wrap any subtree, so wrap one feature, fix it, then widen.\n\nBe aware that a wrapped subtree only gets the checks for itself, and the parent keeps running once, so a bug that depends on the whole tree may wait until the root is wrapped.\n\nCommon findings and their real fixes:\n\n- A duplicated POST on mount means the request belongs in an event handler, or needs to be idempotent.\n- A subscription that doubles messages needs a cleanup.\n- An analytics event sent twice in development is normally acceptable, since production mounts once, but should not be worked around with a ref flag.\n\nGuarding with a useRef **\"already ran\" flag** is the usual wrong fix: it hides the missing cleanup, and the bug returns when the component is really remounted.\n\nStrictMode is not a linter or a test. It only checks code that actually runs, so exercise the screens, and run tests with it enabled so that they see the same behaviour.\n\n**Move recording to the event that owns it**\nA tag rendering twice should produce the same output from its label. A module array shared by all copies leaks ordering into the title and grows even for a render React discards. If the requirement is to record a user click, use the event handler. If the requirement is to show available labels, pass the labels from their state owner and join them during render. This keeps rendering free of hidden cross-component dependencies.\n\n**Test inputs and outputs rather than render schedules**\nStrictMode can reveal the bug in development, but a test that requires React to render exactly twice will be fragile. Verify that two tag instances with the same input both display the expected title and that rerendering one never alters the other. Test any analytics or other deliberate mutations behind the user event that owns them. This supports future heuristics that may skip or replay render calls.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "declarations": [
                                         {
                                             "type": "StrictMode",
@@ -855,7 +947,32 @@
                                         {
                                             "title": "Adopting StrictMode one subtree at a time",
                                             "language": "tsx",
-                                            "code": "import { StrictMode, useEffect, useState } from \"react\";\n\nfunction Clock() {\n    const [now, setNow] = useState(() => new Date());\n\n    useEffect(() => {\n        const id = setInterval(() => setNow(new Date()), 1000);\n        // Without this, StrictMode leaves two intervals running\n        return () => clearInterval(id);\n    }, []);\n\n    return <time>{now.toLocaleTimeString()}</time>;\n}\n\nexport function App() {\n    return (\n        <>\n            <header>Legacy area, not yet checked</header>\n            <StrictMode>\n                <Clock />\n            </StrictMode>\n        </>\n    );\n}"
+                                            "code": "import { StrictMode, useEffect, useState } from \"react\";\n\nfunction Clock() {\n    const [now, setNow] = useState(() => new Date());\n\n    useEffect(() => {\n        const id = setInterval(() => setNow(new Date()), 1000);\n        // Without this, StrictMode leaves two intervals running\n        return () => clearInterval(id);\n    }, []);\n\n    return <time>{now.toLocaleTimeString()}</time>;\n}\n\nexport function App() {\n    return (\n        <>\n            <header>Legacy area, not yet checked</header>\n            <StrictMode>\n                <Clock />\n            </StrictMode>\n        </>\n    );\n}",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Derive a tooltip from explicit inputs",
+                                            "language": "tsx",
+                                            "code": "export function Tags({ labels }: { labels: readonly string[] }) {\n    return <span title={labels.join(\", \")}>{labels.length} tags</span>;\n}",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Keep analytics in the event handler",
+                                            "language": "tsx",
+                                            "code": "export function TagAction({ label, report }: { label: string; report: (label: string) => void }) {\n    return <button type=\"button\" onClick={() => report(label)}>{label}</button>;\n}",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "// Tag.tsx\nexport function Tag({ label }: { label: string }) {\n    // The old module-scope array was mutated on each render, including replayed renders.\n    return <span title={label}>{label}</span>;\n}",
+                                            "linkAfter": 16
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "tsx",
+                                            "code": "import { StrictMode } from \"react\";\nimport { render, screen } from \"@testing-library/react\";\nimport { expect, test } from \"vitest\";\nimport { Tag } from \"./Tag\";\ntest(\"keeps each tooltip stable under rerender\", () => {\n    const fixture = <StrictMode><Tag label=\"a\" /><Tag label=\"b\" /></StrictMode>;\n    const view = render(fixture);\n    view.rerender(<StrictMode><Tag label=\"a\" /><Tag label=\"b\" /></StrictMode>);\n    expect(screen.getByText(\"a\").title).toBe(\"a\");\n    expect(screen.getByText(\"b\").title).toBe(\"b\");\n});",
+                                            "linkAfter": 16
                                         }
                                     ],
                                     "pitfalls": [
@@ -864,11 +981,12 @@
                                         "Assuming StrictMode warnings cover code paths that were never opened."
                                     ],
                                     "exercise": {
-                                        "prompt": "Explain why this component logs a growing list in development, then fix the impurity.",
+                                        "prompt": "1. Explain why this component logs a growing list in development, then fix the impurity.\n\n2. Render and rerender two tags in StrictMode and verify no title gains a second copy of its label.",
                                         "starterCode": "const seen: string[] = [];\n\nexport function Tag({ label }: { label: string }) {\n    seen.push(label);\n    return <span title={seen.join(\", \")}>{label}</span>;\n}",
                                         "hints": [
                                             "Rendering must not change anything outside itself.",
-                                            "Derive what you need from props or a list passed in."
+                                            "Derive what you need from props or a list passed in.",
+                                            "Assert only the observable tooltip values."
                                         ]
                                     },
                                     "quiz": [],
@@ -885,17 +1003,37 @@
                                     "level": "subsection",
                                     "title": "Handling Lagging Dependencies",
                                     "parentId": "15.2.2.1",
-                                    "explanation": "The hardest part of an upgrade is often a **package you do not control**.\n\nIts peerDependencies name an older React, npm refuses to install, or it installs and then fails at run time because it used something that was removed, such as findDOMNode or legacy context.\n\nFirst find out which problem you have:\n\n- npm ls react shows who depends on which copy.\n- npm explain react-dom shows why.\n\nA peer range that is merely **out of date** is different from code that really does not work. Check the repository for a newer release, an open issue or a release candidate.\n\nThen pick the **least risky option**:\n\n1. **Upgrade** the package if it supports the new version.\n2. If only the declared range is stale and tests pass, **override** it: npm's overrides field in package.json forces a version for a nested dependency, and it is explicit and reviewable.\n3. If the code is broken and the fix is small, **patch** it with a tool such as patch-package, or fork, with a ticket to drop the patch.\n4. If the library is abandoned, **replace** it, preferably behind your own small wrapper component so that the change is confined to one file.\n\n--legacy-peer-deps also gets you past the error, but it disables peer checking for the whole install, so later real conflicts slip through; avoid making it permanent.\n\n**Wrappers** are also prevention. A date picker used directly in sixty files makes every library decision expensive. Importing it through your own DatePicker means one place to adapt.\n\nKnow what an override does not do. It changes **resolution, not behaviour**, so the package may still break in rarely used paths. Write a test or a manual check for every feature that depends on it.\n\nCommunicate the state. List **blockers** with an owner and a decision date: wait until this date, then replace.\n\nOtherwise \"waiting for the library\" can stall an upgrade for a year, and the longer you wait the more majors you must cross.\n\nBefore adding any new dependency, look at its release history and how quickly it followed the last major.",
+                                    "explanation": "The hardest part of an upgrade is often a **package you do not control**.\n\nIts peerDependencies name an older React, npm refuses to install, or it installs and then fails at run time because it used something that was removed, such as findDOMNode or legacy context.\n\nFirst find out which problem you have:\n\n- npm ls react shows who depends on which copy.\n- npm explain react-dom shows why.\n\nA peer range that is merely **out of date** is different from code that really does not work. Check the repository for a newer release, an open issue or a release candidate.\n\nThen pick the **least risky option**:\n\n1. **Upgrade** the package if it supports the new version.\n2. If only the declared range is stale and tests pass, **override** it: npm's overrides field in package.json forces a version for a nested dependency, and it is explicit and reviewable.\n3. If the code is broken and the fix is small, **patch** it with a tool such as patch-package, or fork, with a ticket to drop the patch.\n4. If the library is abandoned, **replace** it, preferably behind your own small wrapper component so that the change is confined to one file.\n\n--legacy-peer-deps also gets you past the error, but it disables peer checking for the whole install, so later real conflicts slip through; avoid making it permanent.\n\n**Wrappers** are also prevention. A date picker used directly in sixty files makes every library decision expensive. Importing it through your own DatePicker means one place to adapt.\n\nKnow what an override does not do. It changes **resolution, not behaviour**, so the package may still break in rarely used paths. Write a test or a manual check for every feature that depends on it.\n\nCommunicate the state. List **blockers** with an owner and a decision date: wait until this date, then replace.\n\nOtherwise \"waiting for the library\" can stall an upgrade for a year, and the longer you wait the more majors you must cross.\n\nBefore adding any new dependency, look at its release history and how quickly it followed the last major.\n\n**Choose a replacement based on the behavior that actually broke**\nThe table uses a removed API during column resizing, so changing its declared peer range does not restore that behavior. Inventory which screens use resizing, keyboard navigation, selection and edits. A replacement adapter can preserve the current table’s column and row contract while moving screens incrementally. If a maintained compatible release exists, a full migration may be unnecessary. Otherwise compare a narrowly owned fork against adopting a maintained library and retiring the old dependency.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "An explicit, reviewable override",
                                             "language": "json",
-                                            "code": "{\n    \"dependencies\": {\n        \"react\": \"^19.0.0\",\n        \"react-dom\": \"^19.0.0\",\n        \"old-datepicker\": \"4.2.0\"\n    },\n    \"overrides\": {\n        \"old-datepicker\": {\n            \"react\": \"$react\",\n            \"react-dom\": \"$react-dom\"\n        }\n    }\n}"
+                                            "code": "{\n    \"dependencies\": {\n        \"react\": \"^19.0.0\",\n        \"react-dom\": \"^19.0.0\",\n        \"old-datepicker\": \"4.2.0\"\n    },\n    \"overrides\": {\n        \"old-datepicker\": {\n            \"react\": \"$react\",\n            \"react-dom\": \"$react-dom\"\n        }\n    }\n}",
+                                            "linkAfter": 8
                                         },
                                         {
                                             "title": "Confining a risky library to one file",
                                             "language": "tsx",
-                                            "code": "type Props = {\n    value: string;\n    onChange: (isoDate: string) => void;\n    label: string;\n};\n\n// The only file that knows which date picker the app uses\nexport function DatePicker({ value, onChange, label }: Props) {\n    return (\n        <label>\n            {label}\n            <input\n                type=\"date\"\n                value={value}\n                onChange={(e) => onChange(e.target.value)}\n            />\n        </label>\n    );\n}"
+                                            "code": "type Props = {\n    value: string;\n    onChange: (isoDate: string) => void;\n    label: string;\n};\n\n// The only file that knows which date picker the app uses\nexport function DatePicker({ value, onChange, label }: Props) {\n    return (\n        <label>\n            {label}\n            <input\n                type=\"date\"\n                value={value}\n                onChange={(e) => onChange(e.target.value)}\n            />\n        </label>\n    );\n}",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Capture the table behaviors the adapter promises",
+                                            "language": "typescript",
+                                            "code": "export interface TableAdapter<Row> {\n    rows: readonly Row[];\n    rowId: (row: Row) => string;\n    onColumnWidth: (columnId: string, width: number) => void;\n}",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "export const choices = [\n    [\"Stay on React 18 temporarily\", \"Fast but postpones the upgrade and leaves the abandoned package\"],\n    [\"Fork and replace findDOMNode with explicit refs\", \"Short bridge if the resize path is localized; team owns fixes\"],\n    [\"Wrap and replace the table\", \"Higher initial effort; retire the unsupported runtime dependency incrementally\"],\n] as const;\nexport const decision = \"Pilot a maintained replacement behind an adapter, with checkout-independent screens first and a named migration owner.\";",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "export const pilot = {\n    screen: \"Read-only inventory table with resizable columns\",\n    checks: [\"Dragging the resize handle changes only its column width\",\n        \"Keyboard resize has an equivalent action and focus remains visible\",\n        \"Sorting and row identity match the previous screen\"],\n} as const;",
+                                            "linkAfter": 15
                                         }
                                     ],
                                     "pitfalls": [
@@ -904,11 +1042,12 @@
                                         "Keeping an unowned fork or patch with no plan to remove it."
                                     ],
                                     "exercise": {
-                                        "prompt": "An abandoned table library blocks your React 19 upgrade. Write the options, their cost and your choice.",
+                                        "prompt": "1. An abandoned table library blocks your React 19 upgrade. Write the options, their cost and your choice.\n\n2. Select the first migration screen and specify a resize and keyboard regression check.",
                                         "starterCode": "// Used in 14 screens. Uses findDOMNode for column resizing.\n// Option 1:\n// Option 2:\n// Option 3:\n// Decision, owner, date:",
                                         "hints": [
                                             "findDOMNode is removed, so an override alone cannot work.",
-                                            "Think about a wrapper so screens migrate one at a time."
+                                            "Think about a wrapper so screens migrate one at a time.",
+                                            "Prioritize a small table that still exercises the broken resize path."
                                         ]
                                     },
                                     "quiz": [],
@@ -942,7 +1081,7 @@
                                     "level": "subsection",
                                     "title": "Adding React to an Existing Site",
                                     "parentId": "15.2.3.1",
-                                    "explanation": "React does not have to own the **whole page**. The documentation describes two ways into an existing site:\n\n- **An entire subroute**, such as example.com/app/: build that part with a framework, set the base path, and have the server or proxy send those requests to it.\n- **Part of an existing page**: set up a module build (Vite has integrations for server frameworks such as Rails, Django and Laravel), then call createRoot on an empty element inside the server-rendered markup. Do not clear the rest of the document.\n\nA page can hold **several roots**. That suits islands of interactivity, but each root is a separate tree.\n\nContext does not cross between them, and state shared by two islands needs something outside React, such as a small store read with useSyncExternalStore, or the URL.\n\n**Lifecycle** is where integrations fail. If the host page removes the container (a jQuery replaceWith, a Turbo navigation, a CMS preview), React does not notice: Effects keep running and memory leaks.\n\nCall **root.unmount()** from the same hook that removes the node. Calling createRoot twice on one node warns; keep the root object and call render again to update it.\n\n**Data** passes in through data attributes or a JSON script tag rendered by the server. Treat both as untrusted input, escape them on the server, and validate them. Callbacks out to the old code can be plain functions or DOM events.\n\nAlso manage **CSS**: global legacy styles leak into React markup and the reverse, so scope new styles with modules or a prefix.\n\nWatch bundle size, since shipping React for one dropdown rarely pays off.\n\nAnd choose the **first island** by value and isolation: a search box or a filter panel with few dependencies on the surrounding page, not the header that everything touches.\n\nThe end state can be a framework that owns the page, reached route by route. It is fine to stop at islands if the rest of the site is mostly content, and a senior answer says so instead of assuming every site should become a single-page app.",
+                                    "explanation": "React does not have to own the **whole page**. The documentation describes two ways into an existing site:\n\n- **An entire subroute**, such as example.com/app/: build that part with a framework, set the base path, and have the server or proxy send those requests to it.\n- **Part of an existing page**: set up a module build (Vite has integrations for server frameworks such as Rails, Django and Laravel), then call createRoot on an empty element inside the server-rendered markup. Do not clear the rest of the document.\n\nA page can hold **several roots**. That suits islands of interactivity, but each root is a separate tree.\n\nContext does not cross between them, and state shared by two islands needs something outside React, such as a small store read with useSyncExternalStore, or the URL.\n\n**Lifecycle** is where integrations fail. If the host page removes the container (a jQuery replaceWith, a Turbo navigation, a CMS preview), React does not notice: Effects keep running and memory leaks.\n\nCall **root.unmount()** from the same hook that removes the node. Calling createRoot twice on one node warns; keep the root object and call render again to update it.\n\n**Data** passes in through data attributes or a JSON script tag rendered by the server. Treat both as untrusted input, escape them on the server, and validate them. Callbacks out to the old code can be plain functions or DOM events.\n\nAlso manage **CSS**: global legacy styles leak into React markup and the reverse, so scope new styles with modules or a prefix.\n\nWatch bundle size, since shipping React for one dropdown rarely pays off.\n\nAnd choose the **first island** by value and isolation: a search box or a filter panel with few dependencies on the surrounding page, not the header that everything touches.\n\nThe end state can be a framework that owns the page, reached route by route. It is fine to stop at islands if the rest of the site is mostly content, and a senior answer says so instead of assuming every site should become a single-page app.\n\n**Create one store outside both React roots**\nEach root has its own context and lifecycle. Create the cart store where both mounting functions can import the same module instance or receive the same object from the host. Publish a primitive count, then notify subscribers after each write. Use an explicit external API for adding items instead of allowing islands to mutate the count directly. Confirm both roots unsubscribe when the host replaces their containers, without destroying the shared store prematurely.\n\n**Handle mounting independently from data ownership**\nThe host page may replace one island while leaving the other alive. Unmount the outgoing root before removing its DOM node and create a new root only for a new container. The cart store lives for the page session and the next island immediately reads the current snapshot. Test a mount, a shared update and a single-root unmount to reveal duplicate subscriptions or stale views.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "declarations": [
                                         {
                                             "type": "createRoot",
@@ -955,7 +1094,32 @@
                                         {
                                             "title": "Mounting and unmounting an island",
                                             "language": "tsx",
-                                            "code": "import { useState } from \"react\";\nimport { createRoot } from \"react-dom/client\";\n\nfunction Filters({ initial }: { initial: string }) {\n    const [query, setQuery] = useState(initial);\n    return (\n        <input\n            aria-label=\"Filter\"\n            value={query}\n            onChange={(e) => setQuery(e.target.value)}\n        />\n    );\n}\n\nexport function mountFilters(node: HTMLElement) {\n    const root = createRoot(node);\n    root.render(<Filters initial={node.dataset.query ?? \"\"} />);\n    // The host page calls this before it removes the node\n    return () => root.unmount();\n}"
+                                            "code": "import { useState } from \"react\";\nimport { createRoot } from \"react-dom/client\";\n\nfunction Filters({ initial }: { initial: string }) {\n    const [query, setQuery] = useState(initial);\n    return (\n        <input\n            aria-label=\"Filter\"\n            value={query}\n            onChange={(e) => setQuery(e.target.value)}\n        />\n    );\n}\n\nexport function mountFilters(node: HTMLElement) {\n    const root = createRoot(node);\n    root.render(<Filters initial={node.dataset.query ?? \"\"} />);\n    // The host page calls this before it removes the node\n    return () => root.unmount();\n}",
+                                            "linkAfter": 6
+                                        },
+                                        {
+                                            "title": "Subscribe from either root to one primitive snapshot",
+                                            "language": "typescript",
+                                            "code": "import { useSyncExternalStore } from \"react\";\ntype Cart = { subscribe: (cb: () => void) => () => void; getSnapshot: () => number };\nexport function useCartCount(cart: Cart) {\n    return useSyncExternalStore(cart.subscribe, cart.getSnapshot);\n}",
+                                            "linkAfter": 12
+                                        },
+                                        {
+                                            "title": "Keep one root handle per mounted container",
+                                            "language": "typescript",
+                                            "code": "import { createRoot } from \"react-dom/client\";\nimport type { ReactNode } from \"react\";\nexport function mountIsland(container: HTMLElement, content: ReactNode) {\n    const root = createRoot(container);\n    root.render(content);\n    return () => root.unmount();\n}",
+                                            "linkAfter": 13
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "// cart.ts\nexport function createCart() {\n    let count = 0;\n    const listeners = new Set<() => void>();\n    return {\n        getSnapshot: () => count,\n        add() { count += 1; listeners.forEach((notify) => notify()); },\n        subscribe(notify: () => void) { listeners.add(notify); return () => { listeners.delete(notify); }; },\n    };\n}\nexport const cart = createCart();",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "import { createCart } from \"./cart\";\nconst cart = createCart();\nlet first = 0;\nlet second = 0;\nconst off = cart.subscribe(() => first++);\ncart.subscribe(() => second++);\ncart.add();\noff();\ncart.add();\nif (first !== 1 || second !== 2 || cart.getSnapshot() !== 2) throw Error(\"Cart subscriber leak\");",
+                                            "linkAfter": 14
                                         }
                                     ],
                                     "pitfalls": [
@@ -964,11 +1128,12 @@
                                         "Injecting server data into a script tag without escaping it."
                                     ],
                                     "exercise": {
-                                        "prompt": "Two islands, a cart button and a product list, must show the same cart count. Sketch the shared store.",
+                                        "prompt": "1. Two islands, a cart button and a product list, must show the same cart count. Sketch the shared store.\n\n2. Subscribe two listeners, remove one and verify only the remaining root sees the second cart change.",
                                         "starterCode": "type Listener = () => void;\n\nexport const cart = {\n    count: 0,\n    listeners: new Set<Listener>(),\n    // add, subscribe, getSnapshot\n};",
                                         "hints": [
                                             "useSyncExternalStore needs subscribe and getSnapshot.",
-                                            "The store lives in a module that both islands import."
+                                            "The store lives in a module that both islands import.",
+                                            "Keep listener call counts separate from the stored count."
                                         ]
                                     },
                                     "quiz": [],
@@ -985,7 +1150,7 @@
                                     "level": "subsection",
                                     "title": "Rolling Out React Compiler",
                                     "parentId": "15.2.3.1",
-                                    "explanation": "**React Compiler** is a build-time tool that adds memoization for you. It is stable since version 1.0 and supports React 17, 18 and 19, with extra configuration for versions below 19.\n\nIn Vite with @vitejs/plugin-react 6 or later, you add @rolldown/plugin-babel with reactCompilerPreset. Frameworks have their own switch.\n\nRolling it out is mostly about **risk**, because it relies on your code following the Rules of React. Code that may behave differently once memoized:\n\n- mutates props or state\n- reads refs during render\n- relies on a value being recomputed every time\n\nSo start with the **lint rules**: the eslint-plugin-react-hooks recommended presets include the compiler's diagnostics. Where a rule reports a problem, the compiler skips that function and still optimizes the rest, so you do not need a clean codebase to begin.\n\nThe documentation describes three **rollout strategies**:\n\n- **Directory-based:** use Babel overrides to compile only some folders and widen over time.\n- **Opt-in:** set compilationMode to 'annotation' and add \"use memo\" to chosen components and Hooks; you must remember to annotate new ones.\n- **Runtime gating:** the gating option wraps compiled code in a check against your feature flag function, so both versions ship and you can switch users, or turn it off, without a deploy.\n\nGating costs bundle size, so remove it once you are confident.\n\n**Measure** instead of assuming. The React DevTools profiler marks compiled components with a Memo badge. Record interaction timings before and after on real screens. Build time also rises, because Babel runs again over your source.\n\nKeep existing **useMemo** and useCallback at first. They still work, and removing them can change how often an Effect that depends on them fires.\n\nRemove them later, deliberately, with tests. Test behaviour, not render counts, since counts will change.\n\nPick a first area that has good tests and low blast radius. Watch error rates and, if something is odd, add \"use no memo\" to the suspect component to confirm the diagnosis, then find the rule violation and fix it.",
+                                    "explanation": "**React Compiler** is a build-time tool that adds memoization for you. It is stable since version 1.0 and supports React 17, 18 and 19, with extra configuration for versions below 19.\n\nIn Vite with @vitejs/plugin-react 6 or later, you add @rolldown/plugin-babel with reactCompilerPreset. Frameworks have their own switch.\n\nRolling it out is mostly about **risk**, because it relies on your code following the Rules of React. Code that may behave differently once memoized:\n\n- mutates props or state\n- reads refs during render\n- relies on a value being recomputed every time\n\nSo start with the **lint rules**: the eslint-plugin-react-hooks recommended presets include the compiler's diagnostics. Where a rule reports a problem, the compiler skips that function and still optimizes the rest, so you do not need a clean codebase to begin.\n\nThe documentation describes three **rollout strategies**:\n\n- **Directory-based:** use Babel overrides to compile only some folders and widen over time.\n- **Opt-in:** set compilationMode to 'annotation' and add \"use memo\" to chosen components and Hooks; you must remember to annotate new ones.\n- **Runtime gating:** the gating option wraps compiled code in a check against your feature flag function, so both versions ship and you can switch users, or turn it off, without a deploy.\n\nGating costs bundle size, so remove it once you are confident.\n\n**Measure** instead of assuming. The React DevTools profiler marks compiled components with a Memo badge. Record interaction timings before and after on real screens. Build time also rises, because Babel runs again over your source.\n\nKeep existing **useMemo** and useCallback at first. They still work, and removing them can change how often an Effect that depends on them fires.\n\nRemove them later, deliberately, with tests. Test behaviour, not render counts, since counts will change.\n\nPick a first area that has good tests and low blast radius. Watch error rates and, if something is odd, add \"use no memo\" to the suspect component to confirm the diagnosis, then find the rule violation and fix it.\n\n**Gate cohorts on behavior and latency together**\nA compiler rollout should include one established task path with good automated behavior checks and a traceable latency baseline. Use production-equivalent builds with identical fixtures and dependency versions. Compare the compiled candidate to an ordinary build and report latency distribution and error rates rather than counting renders alone. Treat a regression on a low-coverage screen as a scope decision. Keep that screen out until its behavioral expectations can be exercised.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "declarations": [
                                         {
                                             "type": "useCallback",
@@ -1004,12 +1169,32 @@
                                         {
                                             "title": "Opt-in mode with a runtime gate",
                                             "language": "ts",
-                                            "code": "// Options passed to babel-plugin-react-compiler\nexport const compilerOptions = {\n    compilationMode: \"annotation\",\n    gating: {\n        source: \"@/flags/compiler\",\n        importSpecifierName: \"isCompilerEnabled\",\n    },\n} as const;"
+                                            "code": "// Options passed to babel-plugin-react-compiler\nexport const compilerOptions = {\n    compilationMode: \"annotation\",\n    gating: {\n        source: \"@/flags/compiler\",\n        importSpecifierName: \"isCompilerEnabled\",\n    },\n} as const;",
+                                            "linkAfter": 6
                                         },
                                         {
                                             "title": "One component opted in",
                                             "language": "tsx",
-                                            "code": "export function PriceList({ prices }: { prices: number[] }) {\n    \"use memo\";\n\n    const sorted = prices.toSorted((a, b) => a - b);\n    return (\n        <ul>\n            {sorted.map((price, index) => (\n                <li key={`${price}-${index}`}>{price}</li>\n            ))}\n        </ul>\n    );\n}"
+                                            "code": "export function PriceList({ prices }: { prices: number[] }) {\n    \"use memo\";\n\n    const sorted = prices.toSorted((a, b) => a - b);\n    return (\n        <ul>\n            {sorted.map((price, index) => (\n                <li key={`${price}-${index}`}>{price}</li>\n            ))}\n        </ul>\n    );\n}",
+                                            "linkAfter": 12
+                                        },
+                                        {
+                                            "title": "Define evidence for raising the compiler exposure",
+                                            "language": "typescript",
+                                            "code": "export const compilerGate = {\n    fixture: \"Same account and catalog at the same recorded fixture size\",\n    correctness: [\"supported actions still work\", \"error and loading states remain reachable\"],\n    measures: [\"p75 event-to-commit\", \"compression-adjusted bundle size\", \"build duration\"],\n} as const;",
+                                            "linkAfter": 13
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "export const plan = [\n    \"Week 1: Lint all components, pin toolchain, record a production-like baseline and select one covered screen.\",\n    \"Week 2: Compile the covered screen in annotation mode, compare builds and trace error and latency metrics.\",\n    \"Week 3: Expand to low-risk sibling features only after the week-two gate passes.\",\n] as const;\nexport const rollback = \"Revert the compiler configuration or deploy the last uncompiled artifact. Keep business changes separate.\";",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "export const pauseIf = [\n    \"A covered workflow diverges in compiled output\",\n    \"A comparable latency segment exceeds its agreed budget\",\n    \"There are too few executions to compare the same device and fixture cohorts\",\n    \"A rollback artifact no longer matches the supported deployment manifest\",\n] as const;",
+                                            "linkAfter": 14
                                         }
                                     ],
                                     "pitfalls": [
@@ -1018,11 +1203,12 @@
                                         "Leaving runtime gating in place forever and shipping two versions of every compiled function."
                                     ],
                                     "exercise": {
-                                        "prompt": "Design a three-week rollout for a team with 400 components and uneven test coverage. State how you would back out.",
+                                        "prompt": "1. Design a three-week rollout for a team with 400 components and uneven test coverage. State how you would back out.\n\n2. Choose the conditions for pausing the rollout at the end of week two.",
                                         "starterCode": "// Week 1:\n// Week 2:\n// Week 3:\n// Back-out plan:\n// What we measure:",
                                         "hints": [
                                             "Lint first, then one directory.",
-                                            "A gate or a config change should be enough to back out."
+                                            "A gate or a config change should be enough to back out.",
+                                            "Use regression evidence and minimum observation volume rather than a fixed date alone."
                                         ]
                                     },
                                     "quiz": [],
@@ -1044,17 +1230,37 @@
                                     "level": "subsection",
                                     "title": "Compiler Directives and Lint Rules",
                                     "parentId": "15.2.3.1",
-                                    "explanation": "Two **directives** control the compiler from inside the code:\n\n- **\"use memo\"** asks it to compile a function.\n- **\"use no memo\"** tells it to leave one alone.\n\nA directive must be the first statement in the function body, or at the very top of a file, before any import, to apply to the whole module. A function directive overrides a module directive.\n\nWhat they mean depends on **compilationMode**:\n\n- In infer (the default) the compiler decides and directives override it.\n- In annotation only \"use memo\" functions are compiled.\n- In all, \"use no memo\" excludes functions.\n\nThey are plain strings, so a typo is silently ignored.\n\n\"use no memo\" is an **escape hatch**, not a fix. Treat each one like a suppression: a comment saying why, and an issue to remove it.\n\nIt is useful to confirm that a bug comes from memoization. If behaviour changes with the directive, the component almost certainly breaks a Rule of React or uses a library that hides mutable state.\n\nThe **lint rules** find these problems without building. Examples from the recommended set are:\n\n- **purity** (calling something like Math.random during render)\n- **immutability** (mutating props or state)\n- **refs** (reading or writing ref.current during render)\n- set-state-in-render\n- static-components (declaring a component inside another)\n- preserve-manual-memoization\n\nThe **incompatible-library** rule flags APIs that return functions or objects whose contents change while their identity stays the same, such as the watch function of React Hook Form or useReactTable from TanStack Table. The compiler skips components that use them.\n\nNote what a skipped component means: it still works, but gets no optimization. So a clean lint run is also a performance matter.\n\nIn **CI**, run the lint rules as errors for new code. For an existing backlog, ESLint bulk suppressions record current violations per file and rule in eslint-suppressions.json.\n\nThey fail on new ones and tell you when entries can be pruned. That gives a ratchet without a huge first fix.\n\nFinally, directives belong to build tooling, so a published library compiled ahead of time is not affected by your app's settings.",
+                                    "explanation": "Two **directives** control the compiler from inside the code:\n\n- **\"use memo\"** asks it to compile a function.\n- **\"use no memo\"** tells it to leave one alone.\n\nA directive must be the first statement in the function body, or at the very top of a file, before any import, to apply to the whole module. A function directive overrides a module directive.\n\nWhat they mean depends on **compilationMode**:\n\n- In infer (the default) the compiler decides and directives override it.\n- In annotation only \"use memo\" functions are compiled.\n- In all, \"use no memo\" excludes functions.\n\nThey are plain strings, so a typo is silently ignored.\n\n\"use no memo\" is an **escape hatch**, not a fix. Treat each one like a suppression: a comment saying why, and an issue to remove it.\n\nIt is useful to confirm that a bug comes from memoization. If behaviour changes with the directive, the component almost certainly breaks a Rule of React or uses a library that hides mutable state.\n\nThe **lint rules** find these problems without building. Examples from the recommended set are:\n\n- **purity** (calling something like Math.random during render)\n- **immutability** (mutating props or state)\n- **refs** (reading or writing ref.current during render)\n- set-state-in-render\n- static-components (declaring a component inside another)\n- preserve-manual-memoization\n\nThe **incompatible-library** rule flags APIs that return functions or objects whose contents change while their identity stays the same, such as the watch function of React Hook Form or useReactTable from TanStack Table. The compiler skips components that use them.\n\nNote what a skipped component means: it still works, but gets no optimization. So a clean lint run is also a performance matter.\n\nIn **CI**, run the lint rules as errors for new code. For an existing backlog, ESLint bulk suppressions record current violations per file and rule in eslint-suppressions.json.\n\nThey fail on new ones and tell you when entries can be pruned. That gives a ratchet without a huge first fix.\n\nFinally, directives belong to build tooling, so a published library compiled ahead of time is not affected by your app's settings.\n\n**Protect the caller’s ownership of arrays**\nSorting props in place mutates a reference the parent may reuse for other children. A compiler directive can stop optimization, but it leaves the mutation and its unpredictable order. Accept a readonly array so the direct sort fails at compile time. Then sort a copy in render. Add a fixture that freezes the input and watches the parent’s order as well as the sorted view, which catches mutation even in an ordinary build.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "A documented, temporary opt-out",
                                             "language": "tsx",
-                                            "code": "import { useState } from \"react\";\n\nconst mutableStore = { rows: [] as string[] };\n\nexport function LegacyGrid() {\n    // TICKET-88: mutableStore is changed in place; remove after migration\n    \"use no memo\";\n\n    const [, refresh] = useState(0);\n\n    return (\n        <button\n            onClick={() => {\n                mutableStore.rows.push(\"row\");\n                refresh((n) => n + 1);\n            }}\n        >\n            {mutableStore.rows.length} rows\n        </button>\n    );\n}"
+                                            "code": "import { useState } from \"react\";\n\nconst mutableStore = { rows: [] as string[] };\n\nexport function LegacyGrid() {\n    // TICKET-88: mutableStore is changed in place; remove after migration\n    \"use no memo\";\n\n    const [, refresh] = useState(0);\n\n    return (\n        <button\n            onClick={() => {\n                mutableStore.rows.push(\"row\");\n                refresh((n) => n + 1);\n            }}\n        >\n            {mutableStore.rows.length} rows\n        </button>\n    );\n}",
+                                            "linkAfter": 8
                                         },
                                         {
                                             "title": "A lint ratchet",
                                             "language": "bash",
-                                            "code": "# Record today's violations once\nnpx eslint . --suppress-all\n\n# New violations fail the build from now on\nnpx eslint .\n\n# After fixing some, drop the stale entries\nnpx eslint . --prune-suppressions"
+                                            "code": "# Record today's violations once\nnpx eslint . --suppress-all\n\n# New violations fail the build from now on\nnpx eslint .\n\n# After fixing some, drop the stale entries\nnpx eslint . --prune-suppressions",
+                                            "linkAfter": 13
+                                        },
+                                        {
+                                            "title": "Sort a derived list with a readonly input",
+                                            "language": "typescript",
+                                            "code": "export function sortedNames(names: readonly string[]) {\n    return names.toSorted((a,b) => a.localeCompare(b));\n}\nconst input = Object.freeze([\"Zoe\", \"Ana\"]);\nconsole.assert(sortedNames(input)[0] === \"Ana\" && input[0] === \"Zoe\");",
+                                            "linkAfter": 16
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "export function Greeting({ names }: { names: readonly string[] }) {\n    const ordered = [...names].sort((a, b) => a.localeCompare(b));\n    return <p>{ordered.join(\", \")}</p>;\n}\n// The original sort mutated props. This version needs no directive.",
+                                            "linkAfter": 17
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "tsx",
+                                            "code": "import { render, screen } from \"@testing-library/react\";\nimport { expect, test } from \"vitest\";\nimport { Greeting } from \"./Greeting\";\ntest(\"sorts the view without mutating parents' data\", () => {\n    const input = Object.freeze([\"Zoe\", \"Ana\"]);\n    render(<Greeting names={input} />);\n    expect(screen.getByText(\"Ana, Zoe\")).toBeTruthy();\n    expect(input).toEqual([\"Zoe\", \"Ana\"]);\n});",
+                                            "linkAfter": 17
                                         }
                                     ],
                                     "pitfalls": [
@@ -1063,9 +1269,13 @@
                                         "Turning the compiler lint rules off because they are noisy, and losing both bug and speed information."
                                     ],
                                     "exercise": {
-                                        "prompt": "Find the rule violation here and fix it so that no directive is needed.",
+                                        "prompt": "1. Find the rule violation here and fix it so that no directive is needed.\n\n2. Prove that the input stays unchanged even when sorting succeeds.",
                                         "starterCode": "export function Greeting({ names }: { names: string[] }) {\n    \"use no memo\";\n    names.sort();\n    return <p>{names.join(\", \")}</p>;\n}",
-                                        "hints": ["sort mutates the array it is called on.", "toSorted returns a copy."]
+                                        "hints": [
+                                            "sort mutates the array it is called on.",
+                                            "toSorted returns a copy.",
+                                            "Freeze the fixture and assert both results."
+                                        ]
                                     },
                                     "quiz": [],
                                     "sources": [
@@ -1099,12 +1309,37 @@
                                     "level": "subsection",
                                     "title": "Strangler Migration",
                                     "parentId": "15.2.3.2",
-                                    "explanation": "A rewrite that replaces everything at once is attractive and risky: features keep arriving in the old system, the new one must copy behaviour nobody wrote down, and value appears only at the end, if it appears.\n\nThe **strangler fig** approach, named by Martin Fowler after vines that grow around a tree, grows the new system beside the old one and moves behaviour across piece by piece until the old one can be removed.\n\nThe key is a **seam**: a place where you can route a request to old or new without the user noticing. In front-end work that is often:\n\n- the router or the reverse proxy (route by route)\n- a component boundary (one widget at a time, with adapters for props and events)\n- a data client (one endpoint at a time)\n\nPut the switch in one place and control it with a feature flag so that you can move a percentage of users and switch back quickly.\n\nExpect **temporary code**. Adapters, a shared session, duplicated navigation and two styling systems are the price of coexistence. It looks wasteful, but it buys reduced risk and earlier value. Track it so it gets deleted.\n\nPlan the **shared concerns** first, because they are where coexistence breaks:\n\n- authentication and the URL structure\n- analytics and error reporting\n- design tokens\n- who owns shared state\n\nA full page load between old and new is acceptable for many apps and is far simpler than sharing a runtime.\n\n**Order slices** by value and by learning:\n\n1. Start with a slice that is real but small, to prove the pipeline.\n2. Then take areas that change often, since they gain most.\n3. Leave the stable and rarely used until the end, or forever if they can simply be retired.\n\nA migration is a good time to delete features nobody uses.\n\nDefine **done**. A strangler that stops at 80 per cent leaves two systems to maintain forever, which is worse than either.\n\nMeasure the share of traffic or routes on the new system, give the remainder an owner and a date, and delete the old code as each slice finishes rather than at the end.",
+                                    "explanation": "A rewrite that replaces everything at once is attractive and risky: features keep arriving in the old system, the new one must copy behaviour nobody wrote down, and value appears only at the end, if it appears.\n\nThe **strangler fig** approach, named by Martin Fowler after vines that grow around a tree, grows the new system beside the old one and moves behaviour across piece by piece until the old one can be removed.\n\nThe key is a **seam**: a place where you can route a request to old or new without the user noticing. In front-end work that is often:\n\n- the router or the reverse proxy (route by route)\n- a component boundary (one widget at a time, with adapters for props and events)\n- a data client (one endpoint at a time)\n\nPut the switch in one place and control it with a feature flag so that you can move a percentage of users and switch back quickly.\n\nExpect **temporary code**. Adapters, a shared session, duplicated navigation and two styling systems are the price of coexistence. It looks wasteful, but it buys reduced risk and earlier value. Track it so it gets deleted.\n\nPlan the **shared concerns** first, because they are where coexistence breaks:\n\n- authentication and the URL structure\n- analytics and error reporting\n- design tokens\n- who owns shared state\n\nA full page load between old and new is acceptable for many apps and is far simpler than sharing a runtime.\n\n**Order slices** by value and by learning:\n\n1. Start with a slice that is real but small, to prove the pipeline.\n2. Then take areas that change often, since they gain most.\n3. Leave the stable and rarely used until the end, or forever if they can simply be retired.\n\nA migration is a good time to delete features nobody uses.\n\nDefine **done**. A strangler that stops at 80 per cent leaves two systems to maintain forever, which is worse than either.\n\nMeasure the share of traffic or routes on the new system, give the remainder an owner and a date, and delete the old code as each slice finishes rather than at the end.\n\n**Select a seam that preserves a single public URL**\nA server-side route decision keeps bookmarks, authorization and redirects at one boundary. Default to the legacy view for paths outside the pilot. Preserve the same URL and session checks, and use a sticky cohort so a reload does not unexpectedly switch implementations. Once the new route has reached all supported cohorts and traffic shows no legacy use, remove the old renderer and its flag together. Verify that reverting the flag before removal restores the legacy view.\n\n**Retire the route only when support evidence is complete**\nAn old implementation can still serve bookmarks, long-lived tabs or administrators assigned an exception. Track requests by route and renderer and add a verification employee workflow for each role that can enter the pilot. Define the end of rollback separately from the start of full traffic. A transition that retains two authorization paths permanently grows scope and maintenance cost.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "One switch between old and new",
                                             "language": "ts",
-                                            "code": "type Target = \"legacy\" | \"next\";\n\nconst migrated = [/^\\/settings(\\/|$)/, /^\\/reports(\\/|$)/];\n\nexport function chooseApp(path: string, rollout: number, bucket: number) {\n    const isMigrated = migrated.some((route) => route.test(path));\n    // bucket is 0 to 99 and stable for one user\n    const target: Target =\n        isMigrated && bucket < rollout ? \"next\" : \"legacy\";\n    return target;\n}"
+                                            "code": "type Target = \"legacy\" | \"next\";\n\nconst migrated = [/^\\/settings(\\/|$)/, /^\\/reports(\\/|$)/];\n\nexport function chooseApp(path: string, rollout: number, bucket: number) {\n    const isMigrated = migrated.some((route) => route.test(path));\n    // bucket is 0 to 99 and stable for one user\n    const target: Target =\n        isMigrated && bucket < rollout ? \"next\" : \"legacy\";\n    return target;\n}",
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Select a single owner for the first admin route",
+                                            "language": "typescript",
+                                            "code": "export function adminRoute(path: string, pilotEnabled: boolean) {\n    return path === \"/admin/audit\" && pilotEnabled ? \"react\" : \"legacy\";\n}\nconsole.assert(adminRoute(\"/admin/users\", true) === \"legacy\");",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Record retirement conditions as acceptance inputs",
+                                            "language": "typescript",
+                                            "code": "type Evidence = { legacyHits: number; rolesVerified: boolean; rollbackWindowElapsed: boolean };\nexport function mayRemove(evidence: Evidence) {\n    return evidence.legacyHits === 0 && evidence.rolesVerified && evidence.rollbackWindowElapsed;\n}",
+                                            "linkAfter": 16
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "export const adminMigration = {\n    seam: \"Server route for /admin/audit\",\n    first: \"Read-only audit history; validates navigation, session and asset pipeline without edits\",\n    shared: [\"Route and query parameters\", \"Authorization\", \"Analytics event vocabulary\"],\n    rollback: \"Disable the audited React cohort at the server route\",\n    cleanup: \"Delete old rendering path and flag after role coverage and a documented legacy-free observation window\",\n} as const;",
+                                            "linkAfter": 17
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "export const switchback = [\n    [\"Authorized admin opens supported deep link\", \"Same filter and page in both views\"],\n    [\"Viewer without audit access opens same link\", \"Denied before either view renders\"],\n    [\"Disable the new-view flag\", \"Authorized user still receives the old route with identical access policy\"],\n] as const;",
+                                            "linkAfter": 17
                                         }
                                     ],
                                     "pitfalls": [
@@ -1113,11 +1348,12 @@
                                         "Declaring victory with the last routes still on the old system and no owner."
                                     ],
                                     "exercise": {
-                                        "prompt": "You are moving a server-rendered admin site to React. Name your seam, your first slice and your removal criteria.",
+                                        "prompt": "1. You are moving a server-rendered admin site to React. Name your seam, your first slice and your removal criteria.\n\n2. Define a switchback check that verifies a linked admin URL works for a user who is eligible and fails safely for a user without permission.",
                                         "starterCode": "// Seam:\n// First slice and why:\n// Shared concerns (auth, URL, analytics):\n// Switch back by:\n// Old code deleted when:",
                                         "hints": [
                                             "The reverse proxy is a natural seam.",
-                                            "Pick a slice that few other pages depend on."
+                                            "Pick a slice that few other pages depend on.",
+                                            "Run the original and React renderers through the same upstream authorization policy."
                                         ]
                                     },
                                     "quiz": [],
@@ -1131,6 +1367,14 @@
                                             "name": "Add React to an Existing Project (react.dev)",
                                             "url": "https://react.dev/learn/add-react-to-an-existing-project",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Route seam for an admin migration",
+                                            "description": "Access checks happen before the rollout selects a renderer. The old view can be restored through the same URL.",
+                                            "definition": "flowchart TD\n A[Admin deep link] --> B{Access allowed?}\n B -->|No| C[Deny access]\n B -->|Yes| D{Pilot enabled?}\n D -->|Yes| E[React view]\n D -->|No| F[Legacy view]"
                                         }
                                     ]
                                 }
