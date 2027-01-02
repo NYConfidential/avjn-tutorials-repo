@@ -31,7 +31,7 @@
                                     "level": "subsection",
                                     "title": "Streaming with renderToPipeableStream",
                                     "parentId": "11.1.1.1",
-                                    "explanation": "**renderToPipeableStream** is React's server renderer for Node.js. It returns two functions:\n\n- **pipe**, which writes HTML into a Node writable stream\n- **abort**, which stops server rendering\n\nUnlike renderToString, it understands **Suspense**, so one slow query no longer delays the whole response.\n\nThe idea it is built on is the **shell**: everything outside every Suspense boundary.\n\n1. React calls onShellReady once the shell can be sent.\n2. You set the status code and headers there and call pipe.\n3. Boundaries that are still waiting go out as their fallbacks.\n4. Their content follows later in the same response, with a small inline script that swaps it into place.\n\nNo client bundle is needed for that swap, so content appears even before hydration starts.\n\nEach callback answers a different question:\n\n- **onShellReady** means \"can I start the response?\".\n- **onShellError** means the shell itself failed and nothing was sent, so you can still answer with status 500 and a fallback page.\n- **onAllReady** means every boundary has finished; pipe from there for crawlers or generated files, at the cost of all progressive loading.\n- **onError** receives every server error, recoverable or not, so it is where logging belongs.\n\nThe trade-off is that the status code and headers are **frozen at the first byte**. Anything that must decide a redirect, a 404 or a cookie has to be resolved in the shell.\n\nThat creates real tension: every await you move into the shell improves correctness of the status line and worsens time to first byte.\n\n**Abort** matters in production. Without a timeout, a hung data source keeps the response and its memory open.\n\nCalling abort flushes the remaining fallbacks and leaves those parts to be rendered in the browser.\n\nPass the client entry with bootstrapScripts or bootstrapModules. Give the same identifierPrefix to the server and to hydrateRoot if you use one.\n\nIn a framework you rarely call this function yourself, but its rules explain why the framework behaves as it does when a page is slow or half broken.",
+                                    "explanation": "**renderToPipeableStream** is React's server renderer for Node.js. It returns two functions:\n\n- **pipe**, which writes HTML into a Node writable stream\n- **abort**, which stops server rendering\n\nUnlike renderToString, it understands **Suspense**, so one slow query no longer delays the whole response.\n\nThe idea it is built on is the **shell**: everything outside every Suspense boundary.\n\n1. React calls onShellReady once the shell can be sent.\n2. You set the status code and headers there and call pipe.\n3. Boundaries that are still waiting go out as their fallbacks.\n4. Their content follows later in the same response, with a small inline script that swaps it into place.\n\nNo client bundle is needed for that swap, so content appears even before hydration starts.\n\nEach callback answers a different question:\n\n- **onShellReady** means \"can I start the response?\".\n- **onShellError** means the shell itself failed and nothing was sent, so you can still answer with status 500 and a fallback page.\n- **onAllReady** means every boundary has finished; pipe from there for crawlers or generated files, at the cost of all progressive loading.\n- **onError** receives every server error, recoverable or not, so it is where logging belongs.\n\nThe trade-off is that the status code and headers are **frozen at the first byte**. Anything that must decide a redirect, a 404 or a cookie has to be resolved in the shell.\n\nThat creates real tension: every await you move into the shell improves correctness of the status line and worsens time to first byte.\n\n**Abort** matters in production. Without a timeout, a hung data source keeps the response and its memory open.\n\nCalling abort flushes the remaining fallbacks and leaves those parts to be rendered in the browser.\n\nPass the client entry with bootstrapScripts or bootstrapModules. Give the same identifierPrefix to the server and to hydrateRoot if you use one.\n\nIn a framework you rarely call this function yourself, but its rules explain why the framework behaves as it does when a page is slow or half broken.\n\n**Decide status before streaming the shell**\n\nStart independent or optional work early, but resolve the result that decides whether this URL exists before committing response headers. Put price or stock in the shell only if they are necessary to the first useful product view. In a fixture, record response headers and the first HTML chunks separately, using a delayed recommendations resource and a missing-product path. Choose a fallback with reserved geometry so the independently arriving content does not unnecessarily move nearby controls.",
                                     "declarations": [
                                         {
                                             "type": "renderToPipeableStream",
@@ -51,6 +51,30 @@
                                             "title": "A Node server with a shell, a crawler path and a timeout",
                                             "language": "tsx",
                                             "code": "import { createServer } from \"node:http\";\nimport { Suspense, use } from \"react\";\nimport { renderToPipeableStream } from \"react-dom/server\";\n\nconst reviews = new Promise<string>((resolve) =>\n    setTimeout(() => resolve(\"Great chair\"), 1000),\n);\n\nfunction Reviews() {\n    return <p>{use(reviews)}</p>;\n}\n\nfunction Page() {\n    return (\n        <html lang=\"en\">\n            <body>\n                <h1>Chair</h1>\n                <Suspense fallback={<p>Loading reviews…</p>}>\n                    <Reviews />\n                </Suspense>\n            </body>\n        </html>\n    );\n}\n\ncreateServer((request, response) => {\n    const isBot = /bot|crawler/i.test(\n        request.headers[\"user-agent\"] ?? \"\",\n    );\n    let failed = false;\n\n    const send = () => {\n        response.statusCode = failed ? 500 : 200;\n        response.setHeader(\"content-type\", \"text/html\");\n        pipe(response);\n    };\n\n    const { pipe, abort } = renderToPipeableStream(<Page />, {\n        bootstrapModules: [\"/client.js\"],\n        onShellReady() {\n            if (!isBot) send();\n        },\n        onAllReady() {\n            if (isBot) send();\n        },\n        onShellError() {\n            response.statusCode = 500;\n            response.end(\"<h1>Something went wrong</h1>\");\n        },\n        onError(error) {\n            failed = true;\n            console.error(error);\n        },\n    });\n\n    // Give up on slow data after ten seconds\n    const timer = setTimeout(() => abort(), 10_000);\n    response.on(\"close\", () => clearTimeout(timer));\n}).listen(3000);"
+                                        },
+                                        {
+                                            "title": "Choose required and optional data explicitly",
+                                            "language": "ts",
+                                            "code": "const [product, price] = await Promise.all([lookupProduct(id), lookupPrice(id)]);\nif (!product) return sendNotFound();",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Give optional content a stable fallback",
+                                            "language": "tsx",
+                                            "code": "<Suspense fallback={<div style={{ minHeight: 120 }}>Loading recommendations…</div>}><Recommendations id={id} /></Suspense>",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Resolve existence then stream optional data",
+                                            "language": "tsx",
+                                            "code": "import {Suspense} from \"react\";\nimport {renderToPipeableStream} from \"react-dom/server\";\nimport type {ServerResponse} from \"node:http\";\ntype Product = {name:string; price:string};\nexport async function serve(res:ServerResponse, read:()=>Promise<Product|null>, Recommendations:React.ComponentType) {\n    const product = await read();\n    if (!product) { res.statusCode = 404; res.end(\"Not found\"); return; }\n    let failed = false;\n    const stream = renderToPipeableStream(<><h1>{product.name}</h1><p>{product.price}</p>\n        <Suspense fallback={<p style={{minHeight:120}}>Loading recommendations…</p>}><Recommendations /></Suspense></>, {\n        onError() { failed = true; },\n        onShellReady() { res.statusCode = failed ? 500 : 200; res.setHeader(\"Content-Type\",\"text/html; charset=utf-8\"); stream.pipe(res); },\n        onShellError() { res.statusCode = 500; res.end(\"Rendering failed\"); },\n    });\n    res.once(\"close\", () => { if (!res.writableEnded) stream.abort(); });\n}\n// Stock can join the shell if it controls the initial availability view, or use its own boundary.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check both response paths",
+                                            "language": "text",
+                                            "code": "Delay recommendations by a fixed two seconds and request the existing product with curl -i -N.\nExpect 200 and the product heading before the recommendation content. Check under direct server access to avoid proxy buffering.\nRequest a missing product and expect 404 before any application shell is streamed.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -60,7 +84,7 @@
                                         "Fetching data in an Effect and expecting it in the HTML: Effects do not run on the server, and only Suspense-enabled sources can suspend."
                                     ],
                                     "exercise": {
-                                        "prompt": "A product page awaits price, stock and recommendations before it sends anything. Decide which belong in the shell, add Suspense boundaries for the rest, and choose the status code when the product does not exist.",
+                                        "prompt": "1. A product page awaits price, stock and recommendations before it sends anything. Decide which belong in the shell, add Suspense boundaries for the rest, and choose the status code when the product does not exist.\n\n2. Check status and chunk order using one valid product fixture and one missing-product fixture.",
                                         "starterCode": "import { Suspense } from \"react\";\n\nexport function ProductPage() {\n    return (\n        <Suspense fallback={<p>Loading…</p>}>\n            <h1>Product</h1>\n        </Suspense>\n    );\n}",
                                         "hints": [
                                             "A missing product must be known before the first byte if you want a real 404.",
@@ -79,6 +103,14 @@
                                             "url": "https://react.dev/reference/react-dom/server/renderToPipeableStream#streaming-more-content-as-it-loads",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Response commitment and streamed regions",
+                                            "description": "Product existence determines the status before independent regions stream.",
+                                            "definition": "flowchart TD\n A[Read product] --> B{Does it exist?}\n B -->|No| C[Send 404]\n B -->|Yes| D[Send product shell]\n D --> E[Stream optional regions]"
+                                        }
                                     ]
                                 },
                                 {
@@ -86,7 +118,7 @@
                                     "level": "subsection",
                                     "title": "Web Streams and renderToReadableStream",
                                     "parentId": "11.1.1.1",
-                                    "explanation": "**renderToReadableStream** is the same streaming renderer built on **Web Streams**, the stream type used by browsers, Deno, Bun and edge runtimes.\n\nIts shape follows promises rather than callbacks:\n\n- Awaiting the call resolves when the shell is ready.\n- It gives you a ReadableStream that you can hand straight to a Response.\n- If the shell fails, the promise rejects, so a plain try and catch replaces onShellError.\n\nThe returned stream also has an **allReady** promise. Await it before building the response when you want the complete document, for a crawler or for writing a file. As with the Node API, waiting removes streaming.\n\nErrors inside Suspense boundaries do not reject anything: they reach **onError** only. Keep a flag there if the status must reflect them and you have not sent the response yet.\n\nCancellation uses an **AbortSignal** in the signal option. Aborting flushes the fallbacks that are left and lets the client render those parts.\n\nPassing request.signal is tempting because it stops work when the visitor leaves. Combine it with a timeout so a slow source cannot hold the request open for ever.\n\nWhich one should you use? Both produce the same markup, so **choose by runtime**.\n\n- Since React 19.2 the Web Stream APIs also work in Node.\n- The React team still recommends renderToPipeableStream there: Node streams are faster, and Web Streams do not compress by default.\n- On an edge runtime the Web version is the natural choice.\n\nOne operational detail catches teams out. Streaming only helps if nothing between React and the browser **buffers** the response. Any of these turns a stream back into a single late response:\n\n- a reverse proxy with buffering on\n- a compression layer that waits to fill its window\n- a serverless adapter that collects the body\n\nVerify it with curl and the no buffer option against production, not only on localhost, and watch whether the fallback arrives before the content.",
+                                    "explanation": "**renderToReadableStream** is the same streaming renderer built on **Web Streams**, the stream type used by browsers, Deno, Bun and edge runtimes.\n\nIts shape follows promises rather than callbacks:\n\n- Awaiting the call resolves when the shell is ready.\n- It gives you a ReadableStream that you can hand straight to a Response.\n- If the shell fails, the promise rejects, so a plain try and catch replaces onShellError.\n\nThe returned stream also has an **allReady** promise. Await it before building the response when you want the complete document, for a crawler or for writing a file. As with the Node API, waiting removes streaming.\n\nErrors inside Suspense boundaries do not reject anything: they reach **onError** only. Keep a flag there if the status must reflect them and you have not sent the response yet.\n\nCancellation uses an **AbortSignal** in the signal option. Aborting flushes the fallbacks that are left and lets the client render those parts.\n\nPassing request.signal is tempting because it stops work when the visitor leaves. Combine it with a timeout so a slow source cannot hold the request open for ever.\n\nWhich one should you use? Both produce the same markup, so **choose by runtime**.\n\n- Since React 19.2 the Web Stream APIs also work in Node.\n- The React team still recommends renderToPipeableStream there: Node streams are faster, and Web Streams do not compress by default.\n- On an edge runtime the Web version is the natural choice.\n\nOne operational detail catches teams out. Streaming only helps if nothing between React and the browser **buffers** the response. Any of these turns a stream back into a single late response:\n\n- a reverse proxy with buffering on\n- a compression layer that waits to fill its window\n- a serverless adapter that collects the body\n\nVerify it with curl and the no buffer option against production, not only on localhost, and watch whether the fallback arrives before the content.\n\n**Read status at the correct commitment point**\n\nA streaming response and a complete print response use the same tree but wait at different boundaries. A shell-ready response can have failures later in the stream that cannot affect its headers. A print response can await allReady and check the error signal immediately before constructing its status. A rejected shell should return an explicit failure response in either mode.",
                                     "declarations": [
                                         {
                                             "type": "renderToReadableStream",
@@ -105,6 +137,30 @@
                                             "title": "A fetch-style handler",
                                             "language": "tsx",
                                             "code": "import { Suspense, use } from \"react\";\nimport { renderToReadableStream } from \"react-dom/server\";\n\nconst stock = new Promise<number>((resolve) =>\n    setTimeout(() => resolve(3), 500),\n);\n\nfunction Stock() {\n    return <p>{use(stock)} left</p>;\n}\n\nfunction Page() {\n    return (\n        <html lang=\"en\">\n            <body>\n                <Suspense fallback={<p>Checking stock…</p>}>\n                    <Stock />\n                </Suspense>\n            </body>\n        </html>\n    );\n}\n\nexport async function handle(request: Request): Promise<Response> {\n    let status = 200;\n    try {\n        const stream = await renderToReadableStream(<Page />, {\n            signal: AbortSignal.any([\n                request.signal,\n                AbortSignal.timeout(8000),\n            ]),\n            onError(error) {\n                status = 500;\n                console.error(error);\n            },\n        });\n\n        if (request.headers.get(\"user-agent\")?.includes(\"bot\")) {\n            await stream.allReady;\n        }\n        return new Response(stream, {\n            status,\n            headers: { \"content-type\": \"text/html\" },\n        });\n    } catch {\n        return new Response(\"<h1>Something went wrong</h1>\", {\n            status: 500,\n            headers: { \"content-type\": \"text/html\" },\n        });\n    }\n}"
+                                        },
+                                        {
+                                            "title": "Select mode from parameter presence",
+                                            "language": "ts",
+                                            "code": "const print = (url: URL) => url.searchParams.has(\"print\");\nconsole.assert(print(new URL(\"https://docs.example/a?print\")));",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Use HTML content type in both modes",
+                                            "language": "ts",
+                                            "code": "const documentHeaders = { \"Content-Type\":\"text/html; charset=utf-8\" };",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Wait for allReady before constructing the print response",
+                                            "language": "ts",
+                                            "code": "import type {ReactNode} from \"react\";\nimport {renderToReadableStream} from \"react-dom/server\";\nexport async function serve(request:Request, tree:ReactNode) {\n    let failed = false;\n    try {\n        const body = await renderToReadableStream(tree, {signal:request.signal,onError(){failed=true;}});\n        if (new URL(request.url).searchParams.has(\"print\")) await body.allReady;\n        return new Response(body, {status:failed?500:200, headers:{\"Content-Type\":\"text/html; charset=utf-8\"}});\n    } catch {\n        return new Response(\"Rendering failed\", {status:500});\n    }\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Control the failure timing in a fixture",
+                                            "language": "text",
+                                            "code": "Make a descendant under Suspense fail after the shell becomes available.\nFor normal streaming expect the already-committed status to stay 200. For ?print expect 500 because allReady is awaited.\nIf the shell itself fails before commitment, expect 500 in each mode.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -113,7 +169,7 @@
                                         "Testing streaming only locally, then shipping behind a proxy that buffers the whole body."
                                     ],
                                     "exercise": {
-                                        "prompt": "Turn the handler into one that serves a full static document when the URL has ?print, and streams otherwise. Make sure a failed boundary gives status 500 in the print case.",
+                                        "prompt": "1. Turn the handler into one that serves a full static document when the URL has ?print, and streams otherwise. Make sure a failed boundary gives status 500 in the print case.\n\n2. Show why the same deferred rendering error can produce different HTTP statuses in streaming mode and print mode.",
                                         "starterCode": "export async function handle(request: Request): Promise<Response> {\n    const print = new URL(request.url).searchParams.has(\"print\");\n    return new Response(print ? \"print\" : \"stream\");\n}",
                                         "hints": [
                                             "Read the status after awaiting allReady, not before.",
@@ -139,7 +195,7 @@
                                     "level": "subsection",
                                     "title": "Static Generation with prerender",
                                     "parentId": "11.1.1.1",
-                                    "explanation": "**prerender** from react-dom/static renders a tree for static output. It differs from the streaming renderers in one essential way: it **waits for every Suspense boundary** to finish before its promise resolves.\n\nThat is what you want when the HTML is written once, at build time or during revalidation, and then served many times from a CDN.\n\nIt is also what renderToString cannot do, since renderToString never waits and just emits fallbacks.\n\nThe result has two parts:\n\n- **prelude** is a Web Stream of HTML that you can write to a file.\n- **postponed** is null when the render completed.\n\nOn Node, prerenderToNodeStream does the same with Node streams.\n\nThe component must render the whole document, starting at html. There is no nonce option, because a nonce must be new for each request and a static file cannot provide that.\n\nPassing an **AbortSignal** changes the meaning of the call. When you abort, the prelude contains whatever was ready, with fallbacks in the unfinished boundaries, and postponed describes what is left.\n\n1. Store that JSON next to the HTML.\n2. Later, **resume** continues it as a stream for a particular request.\n3. Or resumeAndPrerender continues it into more static HTML.\n\nThis is **partial prerendering**, available in react-dom since 19.2: a static shell served instantly from the edge, with the personal or fresh parts filled in by the server.\n\nThe design work is choosing what is static. Anything read from a cookie, a header or a rapidly changing table must sit behind a Suspense boundary that is still pending when you abort.\n\nOtherwise it will be frozen into the shell and shown to every visitor. The failure is silent and can leak one user's data to another, so treat the static shell as **public**.\n\nThe cost is operational. You now keep two artifacts that must come from the same build of the same tree; a deployment in between invalidates the postponed state.\n\nFrameworks such as Next.js manage that pairing for you, which is the main reason few applications call these functions directly.",
+                                    "explanation": "**prerender** from react-dom/static renders a tree for static output. It differs from the streaming renderers in one essential way: it **waits for every Suspense boundary** to finish before its promise resolves.\n\nThat is what you want when the HTML is written once, at build time or during revalidation, and then served many times from a CDN.\n\nIt is also what renderToString cannot do, since renderToString never waits and just emits fallbacks.\n\nThe result has two parts:\n\n- **prelude** is a Web Stream of HTML that you can write to a file.\n- **postponed** is null when the render completed.\n\nOn Node, prerenderToNodeStream does the same with Node streams.\n\nThe component must render the whole document, starting at html. There is no nonce option, because a nonce must be new for each request and a static file cannot provide that.\n\nPassing an **AbortSignal** changes the meaning of the call. When you abort, the prelude contains whatever was ready, with fallbacks in the unfinished boundaries, and postponed describes what is left.\n\n1. Store that JSON next to the HTML.\n2. Later, **resume** continues it as a stream for a particular request.\n3. Or resumeAndPrerender continues it into more static HTML.\n\nThis is **partial prerendering**, available in react-dom since 19.2: a static shell served instantly from the edge, with the personal or fresh parts filled in by the server.\n\nThe design work is choosing what is static. Anything read from a cookie, a header or a rapidly changing table must sit behind a Suspense boundary that is still pending when you abort.\n\nOtherwise it will be frozen into the shell and shown to every visitor. The failure is silent and can leak one user's data to another, so treat the static shell as **public**.\n\nThe cost is operational. You now keep two artifacts that must come from the same build of the same tree; a deployment in between invalidates the postponed state.\n\nFrameworks such as Next.js manage that pairing for you, which is the main reason few applications call these functions directly.\n\n**Build stable content and pick an explicit live-data boundary**\n\nReact static prerender can generate complete pages for data resolved at build time. A postponed build segment requires a deliberate framework or resume strategy and a controlled deadline. For a comment count whose value is secondary, a client-backed widget can keep deployment and caching simpler. Compare freshness, error behavior and how many independent server renders are introduced.",
                                     "declarations": [
                                         {
                                             "type": "prerender",
@@ -153,6 +209,30 @@
                                             "title": "Writing a static page",
                                             "language": "ts",
                                             "code": "import { createWriteStream } from \"node:fs\";\nimport { createElement } from \"react\";\nimport { prerenderToNodeStream } from \"react-dom/static\";\n\nfunction About() {\n    return createElement(\n        \"html\",\n        { lang: \"en\" },\n        createElement(\"body\", null, createElement(\"h1\", null, \"About\")),\n    );\n}\n\nasync function build() {\n    const { prelude } = await prerenderToNodeStream(\n        createElement(About),\n        { bootstrapModules: [\"/client.js\"] },\n    );\n    prelude.pipe(createWriteStream(\"dist/about.html\"));\n}\n\nvoid build();"
+                                        },
+                                        {
+                                            "title": "Separate article data and live count contracts",
+                                            "language": "ts",
+                                            "code": "type Article = { slug:string; body:string };\ntype LiveCount = { count:number; observedAt:string };",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Map static routes without embedding fast-changing counts",
+                                            "language": "ts",
+                                            "code": "const requestPaths = (slugs: readonly string[]) => slugs.map(slug => \"/articles/\" + encodeURIComponent(slug));",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Choose complete prerender or explicitly postponed work",
+                                            "language": "text",
+                                            "code": "Build the stable article body with prerender and emit one completed document per slug.\nFor a resume-capable build, put the count under Suspense, leave its data unresolved during static rendering, and abort at a controlled build deadline to produce postponed work.\nPersist the prelude and postponed state and resume the same tree per request with a live count source.\nWithout a supported resume pipeline, use complete static HTML and a client request for the count instead.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Compare first value and update cost",
+                                            "language": "text",
+                                            "code": "Client fetch keeps HTML static and cacheable. It adds a request and displays a placeholder until the client can run.\nRequest-time resume can stream the value before the client fetches it but requires server capacity and careful cache handling.\nMeasure first count display separately from article LCP.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -161,7 +241,7 @@
                                         "Keeping postponed state across a deployment: it no longer matches the tree and resuming it fails."
                                     ],
                                     "exercise": {
-                                        "prompt": "A blog builds 2,000 article pages. The article body is static; the comment count changes every minute. Describe how you would use prerender, what you would abort, and what runs per request.",
+                                        "prompt": "1. A blog builds 2,000 article pages. The article body is static; the comment count changes every minute. Describe how you would use prerender, what you would abort, and what runs per request.\n\n2. Compare a client-backed count and resumed server-rendered count for readers with slow connections.",
                                         "starterCode": "export const staticParts = [\"article body\", \"author\"];\nexport const dynamicParts = [\"comment count\"];",
                                         "hints": [
                                             "Make the comment count suspend on something that never settles during the build.",
@@ -209,7 +289,7 @@
                                     "level": "subsection",
                                     "title": "Suspense Boundaries as Stream Points",
                                     "parentId": "11.1.2.1",
-                                    "explanation": "During a streaming render, each **Suspense boundary** is a point where React may split the HTML.\n\n1. The server first sends the shell with a fallback wherever a child is waiting.\n2. When that child's data arrives, React appends the finished markup later in the stream.\n3. An inline script that follows moves it into the fallback's place.\n\nThe browser can paint the page long before the last byte.\n\nOnly data read from a **Suspense-enabled source** activates a boundary:\n\n- a promise read with use\n- an async Server Component\n- lazy code\n\nA fetch inside useEffect suspends nothing, so the server renders the loading state and stops there.\n\nBoundaries are therefore a **product decision** expressed in code. Each one says \"this part may arrive later, and this is what the page looks like meanwhile\".\n\n- Too few, and a slow recommendation query holds back the headline.\n- Too many, and the page pops in piece by piece, shifting as it goes.\n\nGroup things that should appear together under one boundary, nest boundaries from large layout down to slow detail, and give fallbacks the size of the content they stand in for.\n\n**Nesting** gives an order. An inner boundary cannot be revealed before its parent. Siblings resolve independently, in whatever order their data arrives.\n\nReact 19.2 also **batches reveals** of server-rendered boundaries for a very short time so that several appear together. It stops batching as the page approaches the 2.5 second Largest Contentful Paint threshold.\n\nThe most common performance bug is not in the boundaries at all but in how the promises are created. If a parent awaits one query before it even starts the next, streaming cannot help: the work is **serialized**.\n\nStart independent requests together, pass the promises down, and let each boundary wait on its own.\n\nKeep the promises **stable** too. A promise created during render in a Client Component is new on every attempt and suspends for ever. Create it on the server, in a cache or in a data library.",
+                                    "explanation": "During a streaming render, each **Suspense boundary** is a point where React may split the HTML.\n\n1. The server first sends the shell with a fallback wherever a child is waiting.\n2. When that child's data arrives, React appends the finished markup later in the stream.\n3. An inline script that follows moves it into the fallback's place.\n\nThe browser can paint the page long before the last byte.\n\nOnly data read from a **Suspense-enabled source** activates a boundary:\n\n- a promise read with use\n- an async Server Component\n- lazy code\n\nA fetch inside useEffect suspends nothing, so the server renders the loading state and stops there.\n\nBoundaries are therefore a **product decision** expressed in code. Each one says \"this part may arrive later, and this is what the page looks like meanwhile\".\n\n- Too few, and a slow recommendation query holds back the headline.\n- Too many, and the page pops in piece by piece, shifting as it goes.\n\nGroup things that should appear together under one boundary, nest boundaries from large layout down to slow detail, and give fallbacks the size of the content they stand in for.\n\n**Nesting** gives an order. An inner boundary cannot be revealed before its parent. Siblings resolve independently, in whatever order their data arrives.\n\nReact 19.2 also **batches reveals** of server-rendered boundaries for a very short time so that several appear together. It stops batching as the page approaches the 2.5 second Largest Contentful Paint threshold.\n\nThe most common performance bug is not in the boundaries at all but in how the promises are created. If a parent awaits one query before it even starts the next, streaming cannot help: the work is **serialized**.\n\nStart independent requests together, pass the promises down, and let each boundary wait on its own.\n\nKeep the promises **stable** too. A promise created during render in a Client Component is new on every attempt and suspends for ever. Create it on the server, in a cache or in a data library.\n\n**Group the parts that have a shared reveal condition**\n\nBoundary placement determines which content appears together, and separate boundaries prevent one slow sibling from hiding unrelated content. Map the timing of each resource before placing the boundaries. Prefer stable fallback boxes and labels that describe the missing area. Check a slow or failing counter as well as the usual success case.",
                                     "declarations": [
                                         {
                                             "type": "useEffect",
@@ -229,6 +309,30 @@
                                             "title": "Independent boundaries for independent data",
                                             "language": "tsx",
                                             "code": "import { Suspense, use } from \"react\";\n\ntype Order = { id: string; total: number };\n\nfunction Orders({ orders }: { orders: Promise<Order[]> }) {\n    return (\n        <ul>\n            {use(orders).map((order) => (\n                <li key={order.id}>{order.total}</li>\n            ))}\n        </ul>\n    );\n}\n\nfunction Balance({ balance }: { balance: Promise<number> }) {\n    return <strong>{use(balance)}</strong>;\n}\n\nexport function Account({\n    orders,\n    balance,\n}: {\n    orders: Promise<Order[]>;\n    balance: Promise<number>;\n}) {\n    return (\n        <>\n            <h1>Your account</h1>\n            <Suspense fallback={<strong>…</strong>}>\n                <Balance balance={balance} />\n            </Suspense>\n            <Suspense fallback={<p>Loading orders…</p>}>\n                <Orders orders={orders} />\n            </Suspense>\n        </>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Name each independent fallback",
+                                            "language": "ts",
+                                            "code": "type Region = \"revenue\" | \"orders\" | \"counters\";\nconst fallback: Record<Region,string> = {revenue:\"Loading revenue\", orders:\"Loading orders\", counters:\"Loading counters\"};",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Put related counters in a shared boundary",
+                                            "language": "tsx",
+                                            "code": "<Suspense fallback={<p>Loading counters…</p>}><ActiveCounter /><PendingCounter /></Suspense>",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Render the dashboard with three reveal groups",
+                                            "language": "tsx",
+                                            "code": "import {Suspense, type ReactNode} from \"react\";\ntype Regions = {revenue:ReactNode; rows:ReactNode; active:ReactNode; pending:ReactNode};\nexport function Dashboard({revenue,rows,active,pending}:Regions) {\n    return <><h1>Dashboard</h1>\n        <Suspense fallback={<p>Loading revenue…</p>}>{revenue}</Suspense>\n        <Suspense fallback={<p>Loading orders…</p>}>{rows}</Suspense>\n        <Suspense fallback={<p>Loading counters…</p>}>{active}{pending}</Suspense>\n    </>;\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Trace the shared counters",
+                                            "language": "text",
+                                            "code": "At shell readiness expect the heading and unfinished fallbacks.\nAt 200 ms expect revenue if its resource is ready, even if one counter is still pending.\nThe counter group reveals only when both finish. The table can reveal separately after three seconds.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -238,7 +342,7 @@
                                         "Awaiting requests one after another above the boundaries, which turns parallel work into a waterfall."
                                     ],
                                     "exercise": {
-                                        "prompt": "A dashboard has a header, a revenue chart taking 200 ms, a table taking 3 s and two small counters that should appear together. Draw the Suspense boundaries.",
+                                        "prompt": "1. A dashboard has a header, a revenue chart taking 200 ms, a table taking 3 s and two small counters that should appear together. Draw the Suspense boundaries.\n\n2. Predict which parts appear when one counter is delayed longer than the chart.",
                                         "starterCode": "export function Dashboard() {\n    return (\n        <main>\n            <h1>Dashboard</h1>\n        </main>\n    );\n}",
                                         "hints": [
                                             "Put the two counters under one boundary.",
@@ -269,12 +373,36 @@
                                     "level": "subsection",
                                     "title": "Errors After the Shell Is Sent",
                                     "parentId": "11.1.2.1",
-                                    "explanation": "An error during server rendering is handled differently on each side of the **shell**.\n\n- **Before** the shell is ready, nothing has been sent: onShellError fires, or the renderToReadableStream promise rejects, and you still control the status code and the whole response.\n- **After** the shell, the status line says 200 and it is too late to change it.\n\nFor an error inside a **Suspense boundary**, React does not fail the response:\n\n1. It calls onError, leaves that boundary's fallback in the HTML, and stops rendering that subtree on the server.\n2. When the browser hydrates, React renders the subtree again on the client.\n3. If it works, the user notices nothing; a flaky server dependency or a use of window shows up only in your logs.\n4. If it fails again, the error goes to the closest **error boundary**, which should therefore wrap the Suspense boundary.\n\nThis design turns server rendering failures into degraded pages rather than broken ones, but it hides problems. You will see them in two places:\n\n- **onError** on the server\n- **onRecoverableError** on hydrateRoot in the browser\n\nSend both to monitoring, and alert on the rate, because a page that silently falls back to client rendering has lost the speed you built it for.\n\nIn production the client does not receive the server's error message or stack, to avoid leaking internals. Correlate the two sides with your own identifier or the framework's **error digest**.\n\nStatus codes need deliberate thought. A **soft 404**, meaning a \"not found\" page served with status 200, confuses search engines and caches.\n\nIf a condition must change the status, resolve it before the shell. Frameworks add workarounds for the streamed case, for example Next.js inserts a noindex meta tag. That is not the same as a 404 for an API consumer or an uptime check.\n\nDo the lookup that decides existence in the shell and stream only the details.\n\nAlso remember that **abort** behaves like an error for pending boundaries, so a timeout appears in the same logs.",
+                                    "explanation": "An error during server rendering is handled differently on each side of the **shell**.\n\n- **Before** the shell is ready, nothing has been sent: onShellError fires, or the renderToReadableStream promise rejects, and you still control the status code and the whole response.\n- **After** the shell, the status line says 200 and it is too late to change it.\n\nFor an error inside a **Suspense boundary**, React does not fail the response:\n\n1. It calls onError, leaves that boundary's fallback in the HTML, and stops rendering that subtree on the server.\n2. When the browser hydrates, React renders the subtree again on the client.\n3. If it works, the user notices nothing; a flaky server dependency or a use of window shows up only in your logs.\n4. If it fails again, the error goes to the closest **error boundary**, which should therefore wrap the Suspense boundary.\n\nThis design turns server rendering failures into degraded pages rather than broken ones, but it hides problems. You will see them in two places:\n\n- **onError** on the server\n- **onRecoverableError** on hydrateRoot in the browser\n\nSend both to monitoring, and alert on the rate, because a page that silently falls back to client rendering has lost the speed you built it for.\n\nIn production the client does not receive the server's error message or stack, to avoid leaking internals. Correlate the two sides with your own identifier or the framework's **error digest**.\n\nStatus codes need deliberate thought. A **soft 404**, meaning a \"not found\" page served with status 200, confuses search engines and caches.\n\nIf a condition must change the status, resolve it before the shell. Frameworks add workarounds for the streamed case, for example Next.js inserts a noindex meta tag. That is not the same as a 404 for an API consumer or an uptime check.\n\nDo the lookup that decides existence in the shell and stream only the details.\n\nAlso remember that **abort** behaves like an error for pending boundaries, so a timeout appears in the same logs.\n\n**Distinguish a missing route from an optional widget failure**\n\nThe product requirement should be resolved before starting a streamed application response, because after headers are sent the server cannot change 200 to 404. Reviews can fail without changing the product’s existence status. Assign those outcomes different telemetry categories and make a late failure visible in a bounded product-area recovery UI.",
                                     "codeExamples": [
                                         {
                                             "title": "Catch, degrade and report",
                                             "language": "tsx",
                                             "code": "import { Component, type ReactNode, Suspense, use } from \"react\";\nimport { hydrateRoot } from \"react-dom/client\";\n\nclass Boundary extends Component<\n    { fallback: ReactNode; children: ReactNode },\n    { failed: boolean }\n> {\n    state = { failed: false };\n\n    static getDerivedStateFromError() {\n        return { failed: true };\n    }\n\n    render() {\n        return this.state.failed\n            ? this.props.fallback\n            : this.props.children;\n    }\n}\n\nfunction Reviews({ data }: { data: Promise<string> }) {\n    return <p>{use(data)}</p>;\n}\n\nfunction Page({ data }: { data: Promise<string> }) {\n    return (\n        <Boundary fallback={<p>Reviews are unavailable.</p>}>\n            <Suspense fallback={<p>Loading…</p>}>\n                <Reviews data={data} />\n            </Suspense>\n        </Boundary>\n    );\n}\n\nexport function start(data: Promise<string>) {\n    hydrateRoot(document, <Page data={data} />, {\n        onRecoverableError(error, info) {\n            console.warn(\"recovered\", error, info.componentStack);\n        },\n    });\n}"
+                                        },
+                                        {
+                                            "title": "Map a domain result to a response decision",
+                                            "language": "ts",
+                                            "code": "type Lookup = {kind:\"found\"; name:string} | {kind:\"missing\"};\nconst status = (product:Lookup) => product.kind === \"missing\" ? 404 : 200;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Report a late failure as a separate event",
+                                            "language": "ts",
+                                            "code": "function lateFailure(report:(key:string)=>void) { report(\"product_reviews_render_failed\"); }",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Decide missing state before rendering reviews",
+                                            "language": "tsx",
+                                            "code": "import {Suspense,type ReactNode} from \"react\";\ntype Product = {name:string};\nexport async function response(read:()=>Promise<Product|null>, reviews:(p:Product)=>ReactNode, stream:(tree:ReactNode)=>Promise<Response>) {\n    const product = await read();\n    if (!product) return new Response(\"Product not found\",{status:404});\n    return stream(<><h1>{product.name}</h1><Suspense fallback={<p>Loading reviews…</p>}>{reviews(product)}</Suspense></>);\n}\n// reviews should create a component element; a suitable error boundary owns late recovery.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify outcome by failure phase",
+                                            "language": "text",
+                                            "code": "Missing product: expect 404 before creating the review subtree and record the route lookup outcome.\nFailed reviews after the shell: expect status 200 and the product heading to remain useful. Record the reviews error and observe its recovery UI.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -284,7 +412,7 @@
                                         "Showing raw server error messages to users, which leaks table names and paths."
                                     ],
                                     "exercise": {
-                                        "prompt": "Your product page returns 200 with \"Not found\" for deleted products. Change the render so it returns a real 404 while reviews still stream.",
+                                        "prompt": "1. Your product page returns 200 with \"Not found\" for deleted products. Change the render so it returns a real 404 while reviews still stream.\n\n2. Compare the status, visible content, and telemetry for a missing product and for failed reviews.",
                                         "starterCode": "export async function loadProduct(\n    id: string,\n): Promise<{ name: string } | null> {\n    return id === \"1\" ? { name: \"Chair\" } : null;\n}",
                                         "hints": [
                                             "Await the product before you start rendering.",
@@ -318,7 +446,7 @@
                                     "level": "subsection",
                                     "title": "Selective Hydration",
                                     "parentId": "11.1.2.2",
-                                    "explanation": "**Hydration** attaches React to HTML the server already produced: it renders the components, matches them with the existing DOM and adds event handlers.\n\nBefore React 18 this was one uninterruptible pass that needed all the code and could not start until all the data had arrived. **Suspense boundaries** break it into pieces.\n\nWith **hydrateRoot**, each Suspense boundary can hydrate on its own:\n\n- React hydrates the shell, then works through the boundaries while yielding to the browser, so input stays responsive.\n- A boundary whose code is still downloading, because it contains a lazy component, does not block the others.\n- HTML for a boundary can even arrive after other parts are already interactive.\n\n**Priority** follows the user. If someone clicks inside a boundary that is not hydrated yet, React moves that boundary to the front of the queue.\n\nDo not read this as \"no click is ever lost\". If the code needed to hydrate the target is not there yet, the handler cannot run at that moment.\n\nSo critical actions should still work as plain links or forms, and you should test on a slow device with a throttled network.\n\n**Selective hydration** changes what Suspense boundaries are for. They are not only loading states: they are units of hydration work.\n\nA large page with one root boundary hydrates as one long task. The same page divided into header, content, comments and footer yields between them.\n\nThat can improve Interaction to Next Paint without removing a byte of JavaScript.\n\nIt does not reduce the **total work**. All Client Components are still downloaded and executed.\n\nIf hydration cost is the problem, the bigger levers are:\n\n- sending less client code, with Server Components or splitting\n- rendering fewer nodes\n\nOne subtlety: updating state above a boundary that has not hydrated can force React to abandon the server HTML and show the fallback while it renders on the client.\n\nWrap such updates in **startTransition** so React can keep the existing content while it catches up.",
+                                    "explanation": "**Hydration** attaches React to HTML the server already produced: it renders the components, matches them with the existing DOM and adds event handlers.\n\nBefore React 18 this was one uninterruptible pass that needed all the code and could not start until all the data had arrived. **Suspense boundaries** break it into pieces.\n\nWith **hydrateRoot**, each Suspense boundary can hydrate on its own:\n\n- React hydrates the shell, then works through the boundaries while yielding to the browser, so input stays responsive.\n- A boundary whose code is still downloading, because it contains a lazy component, does not block the others.\n- HTML for a boundary can even arrive after other parts are already interactive.\n\n**Priority** follows the user. If someone clicks inside a boundary that is not hydrated yet, React moves that boundary to the front of the queue.\n\nDo not read this as \"no click is ever lost\". If the code needed to hydrate the target is not there yet, the handler cannot run at that moment.\n\nSo critical actions should still work as plain links or forms, and you should test on a slow device with a throttled network.\n\n**Selective hydration** changes what Suspense boundaries are for. They are not only loading states: they are units of hydration work.\n\nA large page with one root boundary hydrates as one long task. The same page divided into header, content, comments and footer yields between them.\n\nThat can improve Interaction to Next Paint without removing a byte of JavaScript.\n\nIt does not reduce the **total work**. All Client Components are still downloaded and executed.\n\nIf hydration cost is the problem, the bigger levers are:\n\n- sending less client code, with Server Components or splitting\n- rendering fewer nodes\n\nOne subtlety: updating state above a boundary that has not hydrated can force React to abandon the server HTML and show the fallback while it renders on the client.\n\nWrap such updates in **startTransition** so React can keep the existing content while it catches up.\n\n**Design for interaction readiness, not only markup arrival**\n\nHydration connects behaviors to server-rendered HTML. Smaller independent boundaries can let React prioritize work associated with an early interaction. Boundary size, code loading, the amount of JavaScript evaluated during startup, and work scheduled by effects all matter. Capture an interaction while comments and related stories are still loading, and compare main-thread tasks and route readiness.",
                                     "declarations": [
                                         {
                                             "type": "hydrateRoot",
@@ -338,6 +466,30 @@
                                             "title": "Boundaries as hydration units",
                                             "language": "tsx",
                                             "code": "import { lazy, startTransition, Suspense, useState } from \"react\";\n\nconst Comments = lazy(async () => ({\n    default: function Comments() {\n        return <button type=\"button\">Reply</button>;\n    },\n}));\n\nexport function Article() {\n    const [theme, setTheme] = useState(\"light\");\n\n    return (\n        <div className={theme}>\n            <button\n                type=\"button\"\n                onClick={() => startTransition(() => setTheme(\"dark\"))}\n            >\n                Dark\n            </button>\n            <article>Hydrates with the shell.</article>\n            <Suspense fallback={<p>Loading comments…</p>}>\n                <Comments />\n            </Suspense>\n        </div>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Identify critical interaction ownership",
+                                            "language": "ts",
+                                            "code": "const owners = { bookmark: \"article\", reply: \"comments\", openRelated: \"stories\" } as const;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Keep the secondary widgets independent",
+                                            "language": "tsx",
+                                            "code": "<><Article /><Suspense fallback={<p>Loading comments…</p>}><Comments /></Suspense><Suspense fallback={<p>Loading related stories…</p>}><Stories /></Suspense></>",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Place boundaries around independent regions",
+                                            "language": "text",
+                                            "code": "Keep the article and its first-use controls in a small shell area.\nPut comments and related stories in separate Suspense boundaries with reserved fallback space.\nUse separate, deferred client code for each widget if the framework can split them.\nCheck that a missing comments resource does not block the article or the related-story widget.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Measure one controlled click",
+                                            "language": "text",
+                                            "code": "Delay the secondary modules/data, reload a pinned fixture with a cold cache, and click Bookmark as soon as its HTML is visible.\nCompare presentation delay and main-thread tasks for the same click before and after splitting.\nUse the route's own interaction trace as lab evidence; field INP is aggregated from visits.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -347,7 +499,7 @@
                                         "Relying on onClick for essential navigation instead of a real link."
                                     ],
                                     "exercise": {
-                                        "prompt": "A news page has poor Interaction to Next Paint during load. Propose boundaries that let the article become interactive before the comments and the related stories.",
+                                        "prompt": "1. A news page has poor Interaction to Next Paint during load. Propose boundaries that let the article become interactive before the comments and the related stories.\n\n2. Design a local interaction trace that checks a bookmark click during background hydration.",
                                         "starterCode": "export function NewsPage() {\n    return (\n        <main>\n            <h1>Headline</h1>\n        </main>\n    );\n}",
                                         "hints": [
                                             "Make each independent widget its own boundary.",
@@ -366,6 +518,14 @@
                                             "url": "https://react.dev/reference/react-dom/client/hydrateRoot",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Independent hydration regions",
+                                            "description": "Comments and related stories can become ready apart from the article controls.",
+                                            "definition": "flowchart TD\n S[Article shell] --> A[Article controls]\n S --> C[Comments boundary]\n S --> R[Related stories boundary]\n C --> CC[Hydrate comments]\n R --> RR[Hydrate stories]"
+                                        }
                                     ]
                                 },
                                 {
@@ -373,12 +533,36 @@
                                     "level": "subsection",
                                     "title": "Diagnosing Hydration Mismatches",
                                     "parentId": "11.1.2.2",
-                                    "explanation": "**Hydration** assumes the first client render produces exactly what the server produced. When it does not, React reports a **mismatch**.\n\n- In development React 19 prints a diff that shows the differing element.\n- In production it recovers where it can by rendering the nearest Suspense boundary, or the whole root, on the client again, and reports the error to onRecoverableError.\n\nAttribute differences may not be patched at all, so treat every mismatch as a bug rather than a warning.\n\nCauses fall into a few groups:\n\n1. **Branching on the environment** during render: typeof window checks, matchMedia, localStorage.\n2. **Values that differ** between runs or machines: Date.now, Math.random, the server's time zone or locale in date and number formatting.\n3. **Different data**, when the client fetches again instead of using what the server rendered; serialize the server's data into the page or let the framework do it.\n4. **Invalid HTML**, such as a div inside a p or an a inside an a: the browser's parser repairs the markup, so React meets a tree it never produced.\n5. **Outside edits**: browser extensions and third-party scripts that change the DOM before hydration.\n\nDiagnose in that order. Read the component stack, then compare View Source, which is what the server sent, with the live DOM.\n\nReproduce in a clean browser profile to rule out extensions, and set the machine to another time zone and language.\n\nFor a value that must differ, render the same **placeholder** on both sides and fill it in after hydration. Use an Effect, or useSyncExternalStore and its getServerSnapshot argument. React then performs a second pass on the client.\n\n**suppressHydrationWarning** is for one element whose text or attribute cannot match, such as a timestamp. It works one level deep and hides the difference without fixing it.\n\nPutting it high in the tree to silence a warning does nothing for the children that are wrong.",
+                                    "explanation": "**Hydration** assumes the first client render produces exactly what the server produced. When it does not, React reports a **mismatch**.\n\n- In development React 19 prints a diff that shows the differing element.\n- In production it recovers where it can by rendering the nearest Suspense boundary, or the whole root, on the client again, and reports the error to onRecoverableError.\n\nAttribute differences may not be patched at all, so treat every mismatch as a bug rather than a warning.\n\nCauses fall into a few groups:\n\n1. **Branching on the environment** during render: typeof window checks, matchMedia, localStorage.\n2. **Values that differ** between runs or machines: Date.now, Math.random, the server's time zone or locale in date and number formatting.\n3. **Different data**, when the client fetches again instead of using what the server rendered; serialize the server's data into the page or let the framework do it.\n4. **Invalid HTML**, such as a div inside a p or an a inside an a: the browser's parser repairs the markup, so React meets a tree it never produced.\n5. **Outside edits**: browser extensions and third-party scripts that change the DOM before hydration.\n\nDiagnose in that order. Read the component stack, then compare View Source, which is what the server sent, with the live DOM.\n\nReproduce in a clean browser profile to rule out extensions, and set the machine to another time zone and language.\n\nFor a value that must differ, render the same **placeholder** on both sides and fill it in after hydration. Use an Effect, or useSyncExternalStore and its getServerSnapshot argument. React then performs a second pass on the client.\n\n**suppressHydrationWarning** is for one element whose text or attribute cannot match, such as a timestamp. It works one level deep and hides the difference without fixing it.\n\nPutting it high in the tree to silence a warning does nothing for the children that are wrong.\n\n**Keep first-pass inputs identical**\n\nHydration compares server markup with the first client render. A typeof window guard prevents an exception in Node but can still select divergent branches. Resolve a shared value from the request when it belongs in initial HTML or show deterministic first-pass content and read local state after hydration. Test both fresh and previously configured browsers.",
                                     "codeExamples": [
                                         {
                                             "title": "A client-only value without a mismatch",
                                             "language": "tsx",
                                             "code": "import { useSyncExternalStore } from \"react\";\n\nconst subscribe = () => () => {};\n\nexport function LocalTime({ iso }: { iso: string }) {\n    const text = useSyncExternalStore(\n        subscribe,\n        // Client snapshot: the visitor's locale and zone\n        () => new Date(iso).toLocaleString(),\n        // Server snapshot, also used while hydrating\n        () => iso,\n    );\n\n    return <time dateTime={iso}>{text}</time>;\n}"
+                                        },
+                                        {
+                                            "title": "Normalize saved text",
+                                            "language": "ts",
+                                            "code": "const greeting = (name: string | null) => name?.trim() ? \"Hello, \" + name.trim() : \"Hello\";",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Pass a server-known name as an initial prop",
+                                            "language": "tsx",
+                                            "code": "export const title = (initialName: string) => <h1>Hello, {initialName}</h1>;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Read local state only after a matching first pass",
+                                            "language": "tsx",
+                                            "code": "import {useEffect,useState} from \"react\";\nexport function Header() {\n    const [name,setName] = useState(\"\");\n    useEffect(() => {\n        try { setName(localStorage.getItem(\"display-name\")?.trim() ?? \"\"); }\n        catch { setName(\"\"); }\n    }, []);\n    return <h1>{name ? \"Hello, \" + name : \"Hello\"}</h1>;\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Observe all three phases",
+                                            "language": "text",
+                                            "code": "Serve the HTML with heading Hello. Initialize the browser fixture with display-name=Ada.\nHydrate using the same initial empty state. Capture onRecoverableError and expect zero mismatch reports.\nAfter effects flush, expect Hello, Ada.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -388,7 +572,7 @@
                                         "Ignoring mismatches because the page looks right: the recovery throws away server HTML and costs performance."
                                     ],
                                     "exercise": {
-                                        "prompt": "This header crashes on the server and, after a naive guard, mismatches in the browser. Make it render a stable first pass and show the saved name afterwards.",
+                                        "prompt": "1. This header crashes on the server and, after a naive guard, mismatches in the browser. Make it render a stable first pass and show the saved name afterwards.\n\n2. Check server HTML, first hydration output and the post-effect update with a saved preference.",
                                         "starterCode": "export function Header() {\n    const name = localStorage.getItem(\"name\") ?? \"Guest\";\n    return <header>Hello {name}</header>;\n}",
                                         "hints": [
                                             "The server and the first client render must both say the same thing.",
@@ -409,7 +593,7 @@
                                     "level": "subsection",
                                     "title": "Browser-Only Code and IDs",
                                     "parentId": "11.1.2.2",
-                                    "explanation": "Some things only exist in the **browser**: window, storage, viewport size, the visitor's time zone. Server rendering needs an answer for them that does not break hydration.\n\n- Code in **Effects** and event handlers never runs on the server, so it needs no guard.\n- Code at module level or in the render body does run there.\n- A module that touches window when imported must be loaded lazily or only from client code that never renders on the server.\n\nWhen a whole component cannot make sense on the server, React 19.3 offers **browser()** from react-dom.\n\nCalling use(browser()) inside a Suspense boundary suspends during server rendering, so the server writes the fallback, and returns normally in the browser.\n\nIt states the intent directly, needs no flag in state, and may be called conditionally, as use allows. It requires the boundary, and in a Server Components app it belongs in a Client Component.\n\nBefore 19.3, teams threw an error on the server or tracked an isMounted flag.\n\nThe price is the same in every version: that part is missing from the HTML, so it adds nothing for search engines and can shift the layout. Use it for widgets such as maps and editors, not for primary content.\n\n**Identifiers** are the other trap. A counter or random value used for id and htmlFor differs between server and client, partly because hydration order need not match render order.\n\n**useId** derives the value from the component's position in the tree, so both sides agree as long as the trees agree. Use one call as a base and add suffixes for related elements.\n\nIf a page holds several React roots, give each a different **identifierPrefix**, identical on the server call and on hydrateRoot, or their IDs collide.\n\nuseId has limits:\n\n- It is not for list keys or cache keys.\n- It cannot be called in async Server Components.\n- Its text format is an implementation detail that changed in 19.2, so never hard code it in tests or CSS selectors.",
+                                    "explanation": "Some things only exist in the **browser**: window, storage, viewport size, the visitor's time zone. Server rendering needs an answer for them that does not break hydration.\n\n- Code in **Effects** and event handlers never runs on the server, so it needs no guard.\n- Code at module level or in the render body does run there.\n- A module that touches window when imported must be loaded lazily or only from client code that never renders on the server.\n\nWhen a whole component cannot make sense on the server, React 19.3 offers **browser()** from react-dom.\n\nCalling use(browser()) inside a Suspense boundary suspends during server rendering, so the server writes the fallback, and returns normally in the browser.\n\nIt states the intent directly, needs no flag in state, and may be called conditionally, as use allows. It requires the boundary, and in a Server Components app it belongs in a Client Component.\n\nBefore 19.3, teams threw an error on the server or tracked an isMounted flag.\n\nThe price is the same in every version: that part is missing from the HTML, so it adds nothing for search engines and can shift the layout. Use it for widgets such as maps and editors, not for primary content.\n\n**Identifiers** are the other trap. A counter or random value used for id and htmlFor differs between server and client, partly because hydration order need not match render order.\n\n**useId** derives the value from the component's position in the tree, so both sides agree as long as the trees agree. Use one call as a base and add suffixes for related elements.\n\nIf a page holds several React roots, give each a different **identifierPrefix**, identical on the server call and on hydrateRoot, or their IDs collide.\n\nuseId has limits:\n\n- It is not for list keys or cache keys.\n- It cannot be called in async Server Components.\n- Its text format is an implementation detail that changed in 19.2, so never hard code it in tests or CSS selectors.\n\n**Delay browser-only imports past the server render**\n\nA lazy loader runs when React tries to render that lazy component. Merely wrapping it in Suspense can still ask the server to evaluate the import. Gate rendering until the browser has mounted, or use a framework’s explicit client-only dynamic import mechanism. Reserve the same dimensions for the initial HTML, lazy fallback and mounted chart so the rest of the page stays stable.",
                                     "declarations": [
                                         {
                                             "type": "useId",
@@ -429,6 +613,30 @@
                                             "title": "Browser-only map and stable field IDs",
                                             "language": "tsx",
                                             "code": "import { Suspense, use, useId } from \"react\";\nimport { browser } from \"react-dom\";\n\nfunction Map() {\n    use(browser());\n    return <p>Window is {window.innerWidth}px wide</p>;\n}\n\nexport function Delivery() {\n    const id = useId();\n\n    return (\n        <>\n            <label htmlFor={`${id}-street`}>Street</label>\n            <input id={`${id}-street`} aria-describedby={`${id}-help`} />\n            <p id={`${id}-help`}>Include the house number.</p>\n            <Suspense fallback={<p>Map loads in the browser.</p>}>\n                <Map />\n            </Suspense>\n        </>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Define the fallback geometry once",
+                                            "language": "tsx",
+                                            "code": "const height = 240;\nconst placeholder = <div style={{height}} role=\"status\">Loading chart…</div>;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Set readiness after hydration",
+                                            "language": "ts",
+                                            "code": "const [mounted,setMounted] = useState(false);\nuseEffect(() => setMounted(true), []);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Keep the lazy component out of the SSR tree",
+                                            "language": "tsx",
+                                            "code": "import {lazy,Suspense,useEffect,useState} from \"react\";\nconst Chart = lazy(() => import(\"./BrowserChart.js\"));\nexport function ChartSlot() {\n    const [mounted,setMounted] = useState(false);\n    useEffect(() => setMounted(true), []);\n    const fallback = <div style={{height:240}} role=\"status\">Loading chart…</div>;\n    if (!mounted) return fallback;\n    return <Suspense fallback={fallback}><Chart height={240} /></Suspense>;\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check evaluation in the intended runtime",
+                                            "language": "text",
+                                            "code": "In a local SSR fixture, instrument the chart module's top-level initialization.\nRequest raw server HTML and expect the 240px placeholder and zero server-side import evaluations.\nHydrate in the client and verify evaluation occurs only after the mount gate permits rendering the lazy component.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -438,7 +646,7 @@
                                         "Making the main content browser-only, so crawlers and slow devices see an empty page."
                                     ],
                                     "exercise": {
-                                        "prompt": "A chart library reads window when it is imported. Make a chart component that works in a server-rendered app and shows a same-size placeholder in the HTML.",
+                                        "prompt": "1. A chart library reads window when it is imported. Make a chart component that works in a server-rendered app and shows a same-size placeholder in the HTML.\n\n2. Explain how to detect that the chart module was never evaluated by the server.",
                                         "starterCode": "export function Report() {\n    return <h1>Report</h1>;\n}",
                                         "hints": [
                                             "Load the library with lazy so the server never evaluates it.",
