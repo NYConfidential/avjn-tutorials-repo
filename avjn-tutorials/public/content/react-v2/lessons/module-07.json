@@ -3707,14 +3707,14 @@
             "title": "Code Splitting and Suspense",
             "goal": "Load code and data only when needed, with clear fallbacks while they arrive.",
             "parentId": "7",
-            "introduction": "Coming soon",
+            "introduction": "Choose boundaries for code, loading and recovery. Verify the first view stays useful and server rendering produces a client tree that can hydrate.",
             "children": [
                 {
                     "id": "7.4.1",
                     "level": "topic",
                     "title": "Splitting Code",
                     "parentId": "7.4",
-                    "introduction": "Coming soon",
+                    "introduction": "Split at a route or widget users might not open. Decide whether preloading is justified by navigation intent and network cost.",
                     "children": [
                         {
                             "id": "7.4.1.1",
@@ -3727,13 +3727,33 @@
                                     "level": "subsection",
                                     "title": "Dynamic Imports",
                                     "parentId": "7.4.1.1",
-                                    "explanation": "A static import is part of the module graph that is loaded with the importing file.\n\nA **dynamic import()** returns a promise for a module. The bundler (Vite, using Rolldown or Rollup) puts that module, and whatever only it needs, into a separate **chunk** that is downloaded when the call runs.\n\nThe result is fully typed, because TypeScript follows the literal path.\n\nSplitting is decided by the whole graph.\n\n- If anything imported eagerly also imports the module statically, it stays in the main bundle. Barrel files are a frequent way for this to happen by accident.\n- Code shared by several dynamic chunks is moved into a shared chunk.\n\nThe bundler can split only what it can analyse.\n\n- A literal path is best.\n- A template path with a fixed folder and extension, such as `./locales/${lang}.json`, makes a chunk for every matching file, and import.meta.glob does this explicitly.\n- A path held entirely in a variable cannot be resolved at build time.\n\nA dynamic import can **fail**, and you should plan for it. The network drops, or a new deployment removed the hashed files that an open tab still references.\n\n- Keep old assets available for a while if you can.\n- Vite emits a vite:preloadError event you can use to reload once, with a guard against reload loops.\n- Serve index.html with no-cache so a reload picks up the new names.\n- The browser may also remember a failed module load, so retrying the same URL does not always work.\n\nThe cost of splitting is a request and a delay at the moment of use.\n\nWith HTTP/2 and 3 many chunks are reasonably cheap, but each still adds latency, and very small chunks compress worse. Nested dynamic imports can form a waterfall, although Vite preloads a chunk's static dependencies to reduce it.",
+                                    "explanation": "A static import is part of the module graph that is loaded with the importing file.\n\nA **dynamic import()** returns a promise for a module. The bundler (Vite, using Rolldown or Rollup) puts that module, and whatever only it needs, into a separate **chunk** that is downloaded when the call runs.\n\nThe result is fully typed, because TypeScript follows the literal path.\n\nSplitting is decided by the whole graph.\n\n- If anything imported eagerly also imports the module statically, it stays in the main bundle. Barrel files are a frequent way for this to happen by accident.\n- Code shared by several dynamic chunks is moved into a shared chunk.\n\nThe bundler can split only what it can analyse.\n\n- A literal path is best.\n- A template path with a fixed folder and extension, such as `./locales/${lang}.json`, makes a chunk for every matching file, and import.meta.glob does this explicitly.\n- A path held entirely in a variable cannot be resolved at build time.\n\nA dynamic import can **fail**, and you should plan for it. The network drops, or a new deployment removed the hashed files that an open tab still references.\n\n- Keep old assets available for a while if you can.\n- Vite emits a vite:preloadError event you can use to reload once, with a guard against reload loops.\n- Serve index.html with no-cache so a reload picks up the new names.\n- The browser may also remember a failed module load, so retrying the same URL does not always work.\n\nThe cost of splitting is a request and a delay at the moment of use.\n\nWith HTTP/2 and 3 many chunks are reasonably cheap, but each still adds latency, and very small chunks compress worse. Nested dynamic imports can form a waterfall, although Vite preloads a chunk's static dependencies to reduce it.\n\n**Verify the build separates conditional code**\n\nA dynamic import can defer a dependency until a feature requests it. A static import of the same implementation elsewhere can pull it into the initial graph, so inspect the production chunks and actual first-route requests. Handle chunk loading errors independently from failures inside the module's functions.",
                                     "codeExamples": [
                                         {
                                             "title": "Loading code only when it is needed",
                                             "language": "ts",
                                             "code": "const button = document.querySelector(\"button\");\n\nbutton?.addEventListener(\"click\", async () => {\n    try {\n        // A separate chunk, fetched on first click\n        const { toCsv } = await import(\"./csv\");\n        console.log(toCsv([[\"a\", \"b\"]]));\n    } catch {\n        console.error(\"Could not load the export tool\");\n    }\n});",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "History unopened",
+                                            "language": "text",
+                                            "code": "Initial page imports no formatter path. Network trace contains the shell and its static dependencies."
+                                        },
+                                        {
+                                            "title": "History opens",
+                                            "language": "text",
+                                            "code": "Await import(\"./history-format\") before formatting first row. A chunk import rejection yields a feature error."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "export async function loadHistoryFormat(open:boolean){\n    return open ? (await import(\"./history-format\")).formatDate : undefined;\n}\n// history-format.ts exports formatDate; call when opening History."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "A static import in another eager module can pull it into the shared graph. Trace the dependency from the entry and compare the build manifest and first-screen network requests before changing boundaries."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3741,7 +3761,7 @@
                                         "Building the whole path from a variable: the bundler cannot tell which files to include."
                                     ],
                                     "exercise": {
-                                        "prompt": "Load a date formatting module only when the user opens the history view.",
+                                        "prompt": "1. Load a date formatting module only when the user opens the history view.\n\n2. The formatter appears in the first-screen shared chunk. Identify a likely cause and how you would check it.",
                                         "starterCode": "export async function openHistory() {\n    // TODO: import \"./history\" here and call its show function\n}",
                                         "hints": [
                                             "await import(\"./history\") gives the module object.",
@@ -3767,7 +3787,7 @@
                                     "level": "subsection",
                                     "title": "Loading Components with lazy",
                                     "parentId": "7.4.1.1",
-                                    "explanation": "**React.lazy** turns a dynamic import into a component.\n\nIt takes a function returning a promise of a module whose default export is a component.\n\nReact calls it the first time the component is rendered, suspends while it is pending and shows the nearest Suspense fallback.\n\nThe result is **cached** on the lazy object: the function is not called again.\n\n- That includes failure. If the import rejects, React throws that error to the error boundary now and on every later render, so resetting the boundary alone does not retry.\n- Recover by reloading the page, or by creating a new lazy component for the retry.\n\nDeclare lazy components at **module top level**.\n\nCalling lazy inside a component creates a new component type on every render; React then unmounts the old one and mounts the new one, losing state and showing the fallback again.\n\nFor a named export, map it: lazy(() => import(\"./charts\").then((m) => ({ default: m.BarChart }))). Props stay fully typed, and ref passes through as an ordinary prop in React 19.\n\nPair every lazy component with two boundaries: Suspense for the wait and an error boundary for the failure. Place them where a placeholder makes sense, not necessarily directly around the component.\n\nIf the user triggers the first render of a lazy component by changing state, do it in a **Transition**. Otherwise an existing visible region can be replaced by a fallback.\n\nLazy loading has a server rendering side: with streaming SSR, lazy components can render on the server and hydrate later, so it is not only a client feature.\n\nAnd if a data request also starts inside the lazy component, code and data load one after the other. Start the data request where you start the import.",
+                                    "explanation": "**React.lazy** turns a dynamic import into a component.\n\nIt takes a function returning a promise of a module whose default export is a component.\n\nReact calls it the first time the component is rendered, suspends while it is pending and shows the nearest Suspense fallback.\n\nThe result is **cached** on the lazy object: the function is not called again.\n\n- That includes failure. If the import rejects, React throws that error to the error boundary now and on every later render, so resetting the boundary alone does not retry.\n- Recover by reloading the page, or by creating a new lazy component for the retry.\n\nDeclare lazy components at **module top level**.\n\nCalling lazy inside a component creates a new component type on every render; React then unmounts the old one and mounts the new one, losing state and showing the fallback again.\n\nFor a named export, map it: lazy(() => import(\"./charts\").then((m) => ({ default: m.BarChart }))). Props stay fully typed, and ref passes through as an ordinary prop in React 19.\n\nPair every lazy component with two boundaries: Suspense for the wait and an error boundary for the failure. Place them where a placeholder makes sense, not necessarily directly around the component.\n\nIf the user triggers the first render of a lazy component by changing state, do it in a **Transition**. Otherwise an existing visible region can be replaced by a fallback.\n\nLazy loading has a server rendering side: with streaming SSR, lazy components can render on the server and hydrate later, so it is not only a client feature.\n\nAnd if a data request also starts inside the lazy component, code and data load one after the other. Start the data request where you start the import.\n\n**Declare the lazy component once**\n\nPlace lazy at module scope so its component identity and load state survive parent rerenders. Pair it with a Suspense fallback and handle import rejection in the appropriate surrounding error boundary. A default export or adapter is needed based on the module's export form.",
                                     "declarations": [
                                         {
                                             "type": "lazy",
@@ -3788,6 +3808,26 @@
                                             "language": "tsx",
                                             "code": "import { lazy, Suspense, useState } from \"react\";\n\n// Declared once, outside any component\nconst Settings = lazy(() => import(\"./Settings\"));\nconst Chart = lazy(() =>\n    import(\"./charts\").then((m) => ({ default: m.Chart })),\n);\n\nexport default function App() {\n    const [open, setOpen] = useState(false);\n\n    return (\n        <>\n            <button onClick={() => setOpen(true)}>Open</button>\n            {open && (\n                <Suspense fallback={<p>Loading...</p>}>\n                    <Settings />\n                    <Chart title=\"Sales\" />\n                </Suspense>\n            )}\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "A help panel not yet requested",
+                                            "language": "text",
+                                            "code": "The lazy reference exists but React has not tried to render it, so its importer need not run."
+                                        },
+                                        {
+                                            "title": "An open help panel",
+                                            "language": "text",
+                                            "code": "Help suspends on first render. Fallback appears while chunk loads and is replaced by Help once ready."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {lazy,Suspense} from \"react\";\nconst Help=lazy(()=>import(\"./HelpPanel\"));\nexport function HelpRegion({open}:{open:boolean}){return open?<Suspense fallback={<p role=\"status\">Loading help</p>}><Help/></Suspense>:null;}\n// HelpPanel.tsx default-exports the Help component."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Use lazy(() => import(\"./HelpPanel\").then(m=>({default:m.HelpPanel}))). Keep the same declared lazy value at module scope to preserve component identity."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3795,7 +3835,7 @@
                                         "Forgetting an error boundary: a failed chunk download then takes down the tree."
                                     ],
                                     "exercise": {
-                                        "prompt": "Make the Help panel lazy and show \"Loading help\" while it arrives.",
+                                        "prompt": "1. Make the Help panel lazy and show \"Loading help\" while it arrives.\n\n2. The Help module exports a named HelpPanel. How can lazy consume it without changing the module's export?",
                                         "starterCode": "import Help from \"./Help\";\n\nexport function Page({ help }: { help: boolean }) {\n    return <main>{help && <Help />}</main>;\n}",
                                         "hints": ["Replace the static import with lazy.", "Wrap only the panel in Suspense."]
                                     },
@@ -3826,7 +3866,7 @@
                                     "level": "subsection",
                                     "title": "Splitting by Route",
                                     "parentId": "7.4.1.2",
-                                    "explanation": "**Routes** are the natural first place to split:\n\n- A visitor to one page does not need the code of the others.\n- Navigation is a moment when users accept a short wait.\n- The boundaries are already defined.\n\nIt usually gives the largest saving for the least work.\n\nYou can wrap each page in lazy under a shared Suspense boundary. Routers offer something better.\n\nIn React Router's data mode, a route's lazy property imports the route module during navigation, before rendering, so the old page stays visible until the new one is ready and no fallback flashes. Show progress with useNavigation().\n\nWatch for the **code and data waterfall**.\n\n- If the loader lives inside the lazy module, the router must download the code before it can start the request.\n- Keep loaders small and separate, or statically defined on the route while only the component is lazy, so both load in parallel.\n- In React Router's framework mode, and in Next.js, splitting by route happens automatically.\n\nChoose what stays in the main bundle: the shell, the router, shared components and usually the landing page.\n\nLazy loading the screen most users see first only adds a round trip to the most important metric. Splitting very small pages also adds requests for little gain.\n\nMeasure the effect in the build output. A common surprise is that a route chunk is tiny while the main bundle is unchanged, because a shared module imported by the shell pulls in the heavy library anyway. A bundle visualizer shows why each module was included.\n\nPlan for deployments too. Route chunks are fetched late, so a user with an old tab is the one who hits a missing file.\n\nHandle that with an error element that offers a reload, and keep previous assets on the server for a grace period.",
+                                    "explanation": "**Routes** are the natural first place to split:\n\n- A visitor to one page does not need the code of the others.\n- Navigation is a moment when users accept a short wait.\n- The boundaries are already defined.\n\nIt usually gives the largest saving for the least work.\n\nYou can wrap each page in lazy under a shared Suspense boundary. Routers offer something better.\n\nIn React Router's data mode, a route's lazy property imports the route module during navigation, before rendering, so the old page stays visible until the new one is ready and no fallback flashes. Show progress with useNavigation().\n\nWatch for the **code and data waterfall**.\n\n- If the loader lives inside the lazy module, the router must download the code before it can start the request.\n- Keep loaders small and separate, or statically defined on the route while only the component is lazy, so both load in parallel.\n- In React Router's framework mode, and in Next.js, splitting by route happens automatically.\n\nChoose what stays in the main bundle: the shell, the router, shared components and usually the landing page.\n\nLazy loading the screen most users see first only adds a round trip to the most important metric. Splitting very small pages also adds requests for little gain.\n\nMeasure the effect in the build output. A common surprise is that a route chunk is tiny while the main bundle is unchanged, because a shared module imported by the shell pulls in the heavy library anyway. A bundle visualizer shows why each module was included.\n\nPlan for deployments too. Route chunks are fetched late, so a user with an old tab is the one who hits a missing file.\n\nHandle that with an error element that offers a reload, and keep previous assets on the server for a grace period.\n\n**Split implementation only after the router can match**\n\nA lazy route still needs path and placement information for matching. Defer the implementation bundle and any route module exports that the router can read after match. Keep a meaningful pending view for direct navigation, and ensure a static host still serves the entry on reload.",
                                     "declarations": [
                                         {
                                             "type": "lazy",
@@ -3841,6 +3881,26 @@
                                             "language": "tsx",
                                             "code": "import { createBrowserRouter, Link, Outlet } from \"react-router\";\nimport { RouterProvider } from \"react-router/dom\";\n\nfunction Shell() {\n    return (\n        <>\n            <nav>\n                <Link to=\"/\">Home</Link>\n                <Link to=\"/reports\">Reports</Link>\n            </nav>\n            <Outlet />\n        </>\n    );\n}\n\nconst router = createBrowserRouter([\n    {\n        path: \"/\",\n        Component: Shell,\n        children: [\n            { index: true, element: <h1>Home</h1> },\n            {\n                path: \"reports\",\n                lazy: async () => {\n                    const page = await import(\"./Reports\");\n                    return { Component: page.default };\n                },\n            },\n        ],\n    },\n]);\n\nexport default function App() {\n    return <RouterProvider router={router} />;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Admin is absent from startup requests",
+                                            "language": "text",
+                                            "code": "User opens Home; matching and public UI load without the admin route module."
+                                        },
+                                        {
+                                            "title": "Admin entry",
+                                            "language": "text",
+                                            "code": "Navigate /admin → router matches path → imports admin module and waits for it as needed."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "import {createBrowserRouter} from \"react-router\";\nexport const router=createBrowserRouter([{path:\"/admin\",lazy:()=>import(\"./AdminRoute\")}]);\n// AdminRoute.tsx exports the named Component and optional data route handlers."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The router needs to resolve the matching route before deciding which module to load. Keep the relevant path in the eager route definition or use an explicit route-discovery strategy supplied by the framework."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3848,7 +3908,7 @@
                                         "Importing a lazy page's component elsewhere for reuse, which pulls it back into the main bundle."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add an /admin route that is loaded lazily.",
+                                        "prompt": "1. Add an /admin route that is loaded lazily.\n\n2. Why can't a lazy route module supply the path it is needed to match?",
                                         "starterCode": "export const routes = [\n    { path: \"/\", element: <h1>Home</h1> },\n];",
                                         "hints": ["Give the route a lazy function.", "Return an object with Component."]
                                     },
@@ -3871,7 +3931,7 @@
                                     "level": "subsection",
                                     "title": "Splitting Heavy Widgets",
                                     "parentId": "7.4.1.2",
-                                    "explanation": "Besides routes, split things that are large and not always needed:\n\n- a rich text editor\n- a charting library or a map\n- a PDF viewer or a syntax highlighter\n- an admin-only dialog\n\nThese can each be larger than the rest of the application.\n\nFind out what is large before splitting.\n\nThe build output lists chunk sizes with gzip figures, and a bundle visualizer shows which packages fill them. Look past transfer size: parsing and executing JavaScript is often the bigger cost on phones.\n\nSometimes the best fix is not splitting but replacing a heavy dependency, importing a smaller entry point, or removing a duplicate version.\n\nSplit non-component code too.\n\nA library used only when the user presses \"Export\" can be loaded inside the click handler with await import(\"xlsx\"), with a pending state and a catch for failure. That is simpler than a lazy component.\n\nPut the Suspense boundary close to the widget and give the placeholder the same size, so the page does not shift when the real thing arrives. For a modal, render the frame immediately and suspend only its body, so the click gets a visible response.\n\n**Decide when to load.**\n\n- **On interaction** is cheapest in bytes and slowest in feel.\n- **On hover or focus** hides most of the delay.\n- **Near the viewport,** using IntersectionObserver, suits charts far down a page.\n- A widget that is always visible on first paint should usually not be lazy, or should at least be preloaded, because you only add a round trip.\n\nSplitting has diminishing returns. Each boundary is another loading and error state to design and test.\n\nSet a size threshold for when a split is worth it, and let a budget check in CI tell you when a new dependency breaks it.",
+                                    "explanation": "Besides routes, split things that are large and not always needed:\n\n- a rich text editor\n- a charting library or a map\n- a PDF viewer or a syntax highlighter\n- an admin-only dialog\n\nThese can each be larger than the rest of the application.\n\nFind out what is large before splitting.\n\nThe build output lists chunk sizes with gzip figures, and a bundle visualizer shows which packages fill them. Look past transfer size: parsing and executing JavaScript is often the bigger cost on phones.\n\nSometimes the best fix is not splitting but replacing a heavy dependency, importing a smaller entry point, or removing a duplicate version.\n\nSplit non-component code too.\n\nA library used only when the user presses \"Export\" can be loaded inside the click handler with await import(\"xlsx\"), with a pending state and a catch for failure. That is simpler than a lazy component.\n\nPut the Suspense boundary close to the widget and give the placeholder the same size, so the page does not shift when the real thing arrives. For a modal, render the frame immediately and suspend only its body, so the click gets a visible response.\n\n**Decide when to load.**\n\n- **On interaction** is cheapest in bytes and slowest in feel.\n- **On hover or focus** hides most of the delay.\n- **Near the viewport,** using IntersectionObserver, suits charts far down a page.\n- A widget that is always visible on first paint should usually not be lazy, or should at least be preloaded, because you only add a round trip.\n\nSplitting has diminishing returns. Each boundary is another loading and error state to design and test.\n\nSet a size threshold for when a split is worth it, and let a budget check in CI tell you when a new dependency breaks it.\n\n**Split by likelihood, weight and composition**\n\nA large chart behind a tab can be an effective split if users often leave the tab unopened. A small always-visible badge benefits little from another network request. Assess chunks by first-screen transfer and interaction cost, and include a loading boundary close to the widget.",
                                     "declarations": [
                                         {
                                             "type": "lazy",
@@ -3886,6 +3946,26 @@
                                             "language": "tsx",
                                             "code": "import { lazy, Suspense, useState } from \"react\";\n\nconst Editor = lazy(() => import(\"./Editor\"));\n\nexport default function Note() {\n    const [editing, setEditing] = useState(false);\n\n    if (!editing) {\n        return <button onClick={() => setEditing(true)}>Edit</button>;\n    }\n\n    return (\n        <Suspense\n            fallback={\n                <div style={{ height: 300 }}>Loading editor...</div>\n            }\n        >\n            <Editor />\n        </Suspense>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "300 kB chart behind a tab",
+                                            "language": "text",
+                                            "code": "Split the chart implementation; keep its lightweight tab shell and status available."
+                                        },
+                                        {
+                                            "title": "2 kB always-visible badge",
+                                            "language": "text",
+                                            "code": "Keep eager to avoid a new request on the critical path."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Split the chart and keep the badge eager. Verify the chart chunk is absent from an ordinary first load and quantify the delay when first opening the chart tab. Preload based on a genuine intent cue if justified."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The chart chunk becomes part of the practical critical path for most visits. Try eager or route preload strategies and compare initial usable paint and total transfer, retaining any split only when it still improves the important visit paths."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3893,7 +3973,7 @@
                                         "A lazy widget that is always visible on first paint: you only made it slower."
                                     ],
                                     "exercise": {
-                                        "prompt": "Given a dashboard with a 300 kB chart shown under a tab and a 2 kB badge shown always, decide what to split.",
+                                        "prompt": "1. Given a dashboard with a 300 kB chart shown under a tab and a 2 kB badge shown always, decide what to split.\n\n2. The chart becomes the default landing view for most users. How does that change the decision?",
                                         "starterCode": "export const parts = { chartKb: 300, badgeKb: 2 };",
                                         "hints": ["Size and how often it is needed both matter.", "The badge is needed at once."]
                                     },
@@ -3909,6 +3989,19 @@
                                             "url": "https://web.dev/articles/vitals",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Code-split decision for dashboard features",
+                                            "description": "Decide using cost and when users see the feature.",
+                                            "columns": ["Feature", "When used", "Loading choice"],
+                                            "rows": [
+                                                ["Chart", "After opening Reports", "Split unless Reports becomes the default"],
+                                                ["Badge", "Every first screen", "Keep on the initial path"],
+                                                ["Report details", "During likely navigation", "Consider intent-based preload"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -3916,7 +4009,7 @@
                                     "level": "subsection",
                                     "title": "Preloading Before Navigation",
                                     "parentId": "7.4.1.2",
-                                    "explanation": "Lazy loading moves the wait to the moment of the click.\n\nYou can often hide it by starting the download earlier:\n\n- when the pointer enters a link\n- when it receives focus\n- when a touch starts\n- when the browser is idle\n\nKeep the import in one function and use it both for lazy and for preloading.\n\nThe module system fetches and evaluates a module once, so calling the function again is cheap. Note that lazy may still suspend for one tick on first render even when the module is already loaded; inside a Transition this is not visible.\n\nHover gives a few hundred milliseconds of head start on desktop. It does nothing for touch devices, where pointerdown or touchstart gives only a little, and keyboard users need onFocus.\n\nIdle or viewport-based prefetching helps where intent cannot be seen.\n\n**Preload only what is likely.**\n\n- Fetching every chunk in advance undoes the point of splitting and spends mobile data.\n- Respect navigator.connection.saveData where available.\n- Analytics about common paths are a better guide than guesses.\n\nPreload **data** together with code, or the chunk arrives instantly and the page then waits for its request.\n\nWith TanStack Query that is prefetchQuery with the same key and a staleTime, so hovering repeatedly does not refetch. Framework routers often offer this built in, such as prefetch=\"intent\" on a React Router Link in framework mode.\n\nReact also has **resource hints** in react-dom:\n\n- **preload** and **preloadModule** fetch a resource early.\n- **preinit** also executes it.\n- **preconnect** warms up the connection to another origin.\n\nUse them for fonts, critical images and third-party scripts whose URLs you know. For hashed chunk names, the import function is simpler, since the bundler knows the URL and you do not.",
+                                    "explanation": "Lazy loading moves the wait to the moment of the click.\n\nYou can often hide it by starting the download earlier:\n\n- when the pointer enters a link\n- when it receives focus\n- when a touch starts\n- when the browser is idle\n\nKeep the import in one function and use it both for lazy and for preloading.\n\nThe module system fetches and evaluates a module once, so calling the function again is cheap. Note that lazy may still suspend for one tick on first render even when the module is already loaded; inside a Transition this is not visible.\n\nHover gives a few hundred milliseconds of head start on desktop. It does nothing for touch devices, where pointerdown or touchstart gives only a little, and keyboard users need onFocus.\n\nIdle or viewport-based prefetching helps where intent cannot be seen.\n\n**Preload only what is likely.**\n\n- Fetching every chunk in advance undoes the point of splitting and spends mobile data.\n- Respect navigator.connection.saveData where available.\n- Analytics about common paths are a better guide than guesses.\n\nPreload **data** together with code, or the chunk arrives instantly and the page then waits for its request.\n\nWith TanStack Query that is prefetchQuery with the same key and a staleTime, so hovering repeatedly does not refetch. Framework routers often offer this built in, such as prefetch=\"intent\" on a React Router Link in framework mode.\n\nReact also has **resource hints** in react-dom:\n\n- **preload** and **preloadModule** fetch a resource early.\n- **preinit** also executes it.\n- **preconnect** warms up the connection to another origin.\n\nUse them for fonts, critical images and third-party scripts whose URLs you know. For hashed chunk names, the import function is simpler, since the bundler knows the URL and you do not.\n\n**Reuse one importer for preload and rendering**\n\nPreloading on intent reduces the chance that navigation waits. Idle scheduling can still consume a shared connection or outlast the component that scheduled it. Reuse the importer and cancel idle work when appropriate. Treat failed speculative loads as recoverable rather than allowing an unhandled promise rejection.",
                                     "declarations": [
                                         {
                                             "type": "preload",
@@ -3949,6 +4042,26 @@
                                             "language": "tsx",
                                             "code": "import { lazy, Suspense, useState } from \"react\";\n\nconst loadReport = () => import(\"./Report\");\nconst Report = lazy(loadReport);\n\nexport default function App() {\n    const [open, setOpen] = useState(false);\n    const preload = () => void loadReport();\n\n    return (\n        <>\n            <button\n                onPointerEnter={preload}\n                onFocus={preload}\n                onClick={() => setOpen(true)}\n            >\n                Show report\n            </button>\n            {open && (\n                <Suspense fallback={<p>Loading...</p>}>\n                    <Report />\n                </Suspense>\n            )}\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "User intent first",
+                                            "language": "text",
+                                            "code": "Focus on the Reports link starts a preload using the shared importer. Selecting Reports reuses the module load."
+                                        },
+                                        {
+                                            "title": "Idle scheduling",
+                                            "language": "text",
+                                            "code": "Idle callback begins the same load only when supported and if the user has not already triggered it."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "export function scheduleReport(load:()=>Promise<unknown>){\n    if(typeof requestIdleCallback!==\"function\")return()=>{};\n    const id=requestIdleCallback(()=>{void load().catch(()=>{});});\n    return()=>cancelIdleCallback(id);\n}\n// Reuse the import function used by the lazy report route."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Compare route open frequency, saved latency and wasted network bytes on visitors who never open Reports. An intent-driven preload can retain most of the responsiveness benefit with less speculative cost."
                                         }
                                     ],
                                     "pitfalls": [
@@ -3956,7 +4069,7 @@
                                         "Preloading everything at startup, which competes with the content being loaded."
                                     ],
                                     "exercise": {
-                                        "prompt": "Also start loading the report when the browser is idle, where requestIdleCallback exists.",
+                                        "prompt": "1. Also start loading the report when the browser is idle, where requestIdleCallback exists.\n\n2. The connection is constrained and the user rarely opens Reports. What evidence would justify keeping idle preload?",
                                         "starterCode": "export const loadReport = () => import(\"./Report\");",
                                         "hints": ["Check \"requestIdleCallback\" in window.", "Call it inside an Effect."]
                                     },
@@ -3983,7 +4096,7 @@
                     "level": "topic",
                     "title": "Using Suspense",
                     "parentId": "7.4",
-                    "introduction": "Coming soon",
+                    "introduction": "Use Suspense boundaries to establish reveal order and pair them with error boundaries for unsuccessful loads.",
                     "children": [
                         {
                             "id": "7.4.2.1",
@@ -3996,7 +4109,7 @@
                                     "level": "subsection",
                                     "title": "Showing a Fallback",
                                     "parentId": "7.4.2.1",
-                                    "explanation": "A **Suspense** boundary shows its fallback while something below it is not ready:\n\n- a lazy component whose code is loading\n- a component reading a pending promise with use, directly or through a Suspense-enabled library or framework\n\nThe boundary does not fetch anything and cannot see work started in an Effect or event handler.\n\nMechanically, the component signals during rendering that it cannot finish; React shows the closest fallback and tries again when the promise settles. That is why only sources designed for it make a boundary wait. Stylesheets with a precedence, and in React 19.3 fonts or images inside a ViewTransition, can also hold a reveal.\n\nWhat happens to state depends on timing.\n\n- **Suspends before it first appears:** React discards that partial render, so there is no preserved state and no Effects have run.\n- **Visible content suspends again because of an urgent update:** React hides it with the fallback but keeps its state and DOM, cleaning up layout Effects and running them again when it returns.\n- **In a Transition:** the visible content is not hidden at all.\n\nIn React 19, when a component suspends, React commits the fallback right away and then pre-renders the suspended siblings, so that their requests can start too. Do not rely on render order for fetching; start requests explicitly.\n\nReact may also batch reveals that happen close together, which avoids a page that stutters as many boundaries resolve within a few milliseconds.\n\nThe fallback should be light and shaped like the content, to avoid layout shift. A skeleton communicates structure; a spinner is enough for a small area.\n\nAnnounce long waits to assistive technology with a status region.\n\nAnd remember that Suspense covers **waiting** only:\n\n- failure needs an error boundary\n- a request that never settles needs a timeout in the data layer",
+                                    "explanation": "A **Suspense** boundary shows its fallback while something below it is not ready:\n\n- a lazy component whose code is loading\n- a component reading a pending promise with use, directly or through a Suspense-enabled library or framework\n\nThe boundary does not fetch anything and cannot see work started in an Effect or event handler.\n\nMechanically, the component signals during rendering that it cannot finish; React shows the closest fallback and tries again when the promise settles. That is why only sources designed for it make a boundary wait. Stylesheets with a precedence, and in React 19.3 fonts or images inside a ViewTransition, can also hold a reveal.\n\nWhat happens to state depends on timing.\n\n- **Suspends before it first appears:** React discards that partial render, so there is no preserved state and no Effects have run.\n- **Visible content suspends again because of an urgent update:** React hides it with the fallback but keeps its state and DOM, cleaning up layout Effects and running them again when it returns.\n- **In a Transition:** the visible content is not hidden at all.\n\nIn React 19, when a component suspends, React commits the fallback right away and then pre-renders the suspended siblings, so that their requests can start too. Do not rely on render order for fetching; start requests explicitly.\n\nReact may also batch reveals that happen close together, which avoids a page that stutters as many boundaries resolve within a few milliseconds.\n\nThe fallback should be light and shaped like the content, to avoid layout shift. A skeleton communicates structure; a spinner is enough for a small area.\n\nAnnounce long waits to assistive technology with a status region.\n\nAnd remember that Suspense covers **waiting** only:\n\n- failure needs an error boundary\n- a request that never settles needs a timeout in the data layer\n\n**Keep permanent structure outside the suspending region**\n\nThe fallback replaces the children inside its boundary while they are unavailable. Put headings or navigation outside if visitors need them during loading. A small boundary can also preserve layout by matching the dimensions of the expected content. Keep placeholder text distinct from real content.",
                                     "declarations": [
                                         {
                                             "type": "Suspense",
@@ -4011,6 +4124,26 @@
                                             "language": "tsx",
                                             "code": "import { Suspense, use } from \"react\";\n\nconst quote = new Promise<string>((resolve) =>\n    setTimeout(() => resolve(\"Ship small changes.\"), 1000),\n);\n\nfunction Quote() {\n    return <blockquote>{use(quote)}</blockquote>;\n}\n\nexport default function App() {\n    return (\n        <Suspense fallback={<p role=\"status\">Loading quote...</p>}>\n            <Quote />\n        </Suspense>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Immediate header",
+                                            "language": "text",
+                                            "code": "Heading Quotes appears while only the quote text occupies a loading placeholder."
+                                        },
+                                        {
+                                            "title": "Boundary too high",
+                                            "language": "text",
+                                            "code": "Header under the same Suspense region disappears behind fallback when the quote suspends."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {Suspense} from \"react\";\nexport function QuotePage({quote}:{quote:React.ReactNode}){return <main><h1>Daily quote</h1><Suspense fallback={<p role=\"status\">Loading quote…</p>}>{quote}</Suspense></main>;}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Render a static heading such as Daily quote outside Suspense. Put the eventual author inside the loaded region, or load a small independent metadata value when the system guarantees it is available earlier."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4018,7 +4151,7 @@
                                         "Putting the Suspense boundary inside the component that suspends: it must be above it."
                                     ],
                                     "exercise": {
-                                        "prompt": "Show a heading immediately, and only the quote behind the fallback.",
+                                        "prompt": "1. Show a heading immediately, and only the quote behind the fallback.\n\n2. The heading contains the author's name returned by the same promise. How can the page keep a useful heading before that promise resolves?",
                                         "starterCode": "import { Suspense } from \"react\";\n\nexport function Page() {\n    return (\n        <Suspense fallback={<p>Loading...</p>}>\n            <h1>Today</h1>\n            <p>Quote goes here</p>\n        </Suspense>\n    );\n}",
                                         "hints": [
                                             "Move the heading outside the boundary.",
@@ -4044,7 +4177,7 @@
                                     "level": "subsection",
                                     "title": "Nested Suspense Boundaries",
                                     "parentId": "7.4.2.1",
-                                    "explanation": "Boundaries can nest, and each one defines a step in how the page appears. The outer boundary waits for the essential parts; inner boundaries let slower parts fill in later without holding back the rest.\n\nA component suspends to its **nearest boundary**.\n\n- Everything inside one boundary appears together, so group things that look broken without each other, such as a product's title, price and buy button.\n- Separate things that are useful alone, such as reviews below them.\n\nWith several levels, the outer fallback shows until its own content is ready; if the inner content is still pending at that moment, the inner fallback appears inside the revealed layout. If everything is ready at once, the inner fallback never shows.\n\nToo few boundaries make the fastest content wait for the slowest. Too many make the page pop in piece by piece, with layout shifting at each step.\n\nDesign loading states as sequences a designer would draw, not as a property of each component. A good practice is to build the boundaries into layouts, so their skeletons match the real structure.\n\nIn streaming server rendering, boundaries also decide what is sent first:\n\n1. React sends the shell with fallbacks.\n2. It streams each boundary's HTML when it is ready.\n3. It hydrates boundaries independently, giving priority to the one the user is interacting with.\n\nThis **selective hydration** means boundary placement affects interactivity, not only appearance.\n\nNested boundaries do not by themselves speed up requests. If an inner component starts its request only after the outer one resolves, you have a **waterfall** that looks like tidy progressive loading.\n\nStart both requests early, and let the boundaries control only what is shown when. For ordering among sibling boundaries, SuspenseList exists but is not part of the stable API.",
+                                    "explanation": "Boundaries can nest, and each one defines a step in how the page appears. The outer boundary waits for the essential parts; inner boundaries let slower parts fill in later without holding back the rest.\n\nA component suspends to its **nearest boundary**.\n\n- Everything inside one boundary appears together, so group things that look broken without each other, such as a product's title, price and buy button.\n- Separate things that are useful alone, such as reviews below them.\n\nWith several levels, the outer fallback shows until its own content is ready; if the inner content is still pending at that moment, the inner fallback appears inside the revealed layout. If everything is ready at once, the inner fallback never shows.\n\nToo few boundaries make the fastest content wait for the slowest. Too many make the page pop in piece by piece, with layout shifting at each step.\n\nDesign loading states as sequences a designer would draw, not as a property of each component. A good practice is to build the boundaries into layouts, so their skeletons match the real structure.\n\nIn streaming server rendering, boundaries also decide what is sent first:\n\n1. React sends the shell with fallbacks.\n2. It streams each boundary's HTML when it is ready.\n3. It hydrates boundaries independently, giving priority to the one the user is interacting with.\n\nThis **selective hydration** means boundary placement affects interactivity, not only appearance.\n\nNested boundaries do not by themselves speed up requests. If an inner component starts its request only after the outer one resolves, you have a **waterfall** that looks like tidy progressive loading.\n\nStart both requests early, and let the boundaries control only what is shown when. For ordering among sibling boundaries, SuspenseList exists but is not part of the stable API.\n\n**Reveal independent sections independently**\n\nSiblings with separate boundaries can reveal on different schedules. Start the sidebar promise independently of the post's render to prevent a hidden request waterfall. If the sidebar depends on the post result, document that dependency and initialize it at the earliest valid point. Run a fixed-delay fixture to verify reveal order.",
                                     "declarations": [
                                         {
                                             "type": "Suspense",
@@ -4059,6 +4192,26 @@
                                             "language": "tsx",
                                             "code": "import { Suspense, use } from \"react\";\n\nconst wait = <T,>(ms: number, value: T) =>\n    new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));\n\nconst post = wait(500, \"Release notes\");\nconst comments = wait(2000, \"Three comments\");\n\nfunction Post() {\n    return <h1>{use(post)}</h1>;\n}\n\nfunction Comments() {\n    return <p>{use(comments)}</p>;\n}\n\nexport default function App() {\n    return (\n        <Suspense fallback={<p>Loading page...</p>}>\n            <Post />\n            <Suspense fallback={<p>Loading comments...</p>}>\n                <Comments />\n            </Suspense>\n        </Suspense>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Post takes 500ms, sidebar 3s",
+                                            "language": "text",
+                                            "code": "Post reveals at about 500ms; sidebar slot still shows its fallback."
+                                        },
+                                        {
+                                            "title": "One enclosing boundary",
+                                            "language": "text",
+                                            "code": "Under a single reveal boundary the whole grouped region can wait for the slow sidebar."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {Suspense} from \"react\";\nexport function ArticleLayout({post,sidebar}:{post:React.ReactNode;sidebar:React.ReactNode}){return <><main><Suspense fallback={<p>Loading article</p>}>{post}</Suspense></main><aside><Suspense fallback={<p>Loading sidebar</p>}>{sidebar}</Suspense></aside></>;}\n// Supply a sidebar resource whose fixture resolves at 3s."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Inspect request start times and the component that creates the promise. If the two requests only need the route id, create both at navigation or loader time and pass separate results below sibling boundaries."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4066,7 +4219,7 @@
                                         "A spinner for each small widget, which makes the layout jump repeatedly."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a sidebar that loads in 3 seconds without delaying the post.",
+                                        "prompt": "1. Add a sidebar that loads in 3 seconds without delaying the post.\n\n2. A sidebar query silently starts only after post commits. What should you inspect and how do you remove that avoidable dependency?",
                                         "starterCode": "import { Suspense } from \"react\";\n\nexport function Layout() {\n    return (\n        <Suspense fallback={<p>Loading page...</p>}>\n            <main>Post</main>\n        </Suspense>\n    );\n}",
                                         "hints": ["Give the sidebar its own boundary.", "Place it as a sibling of the post."]
                                     },
@@ -4084,7 +4237,7 @@
                                     "level": "subsection",
                                     "title": "Pairing with Error Boundaries",
                                     "parentId": "7.4.2.1",
-                                    "explanation": "Suspense handles waiting. It does not handle failure.\n\nIf a promise read with use rejects, or a chunk fails to load, the error goes to the nearest error boundary, and if there is none, the whole root is unmounted.\n\nSo pair them: **error boundary outside, Suspense inside**.\n\nTogether they cover the three states of async UI, and the component itself describes only the ready one:\n\n- loading\n- failed\n- ready\n\nThe order matters. With Suspense outside, an error fallback would replace content but the arrangement of loading and error regions would no longer match, and a retry would not show the loading state where you expect it.\n\nA retry needs a new promise.\n\n- A rejected promise kept in a cache is thrown again immediately, so remove it in onReset.\n- lazy keeps its failed result as well.\n- With TanStack Query, combine QueryErrorResetBoundary with the error boundary's onReset.\n\nNot every failure should reach the boundary.\n\n- If cached data exists and a background refetch fails, showing the old data with a warning is better than replacing it. **useSuspenseQuery** by default throws only when there is no data to show.\n- An expected outcome such as \"no results\" or \"not found\" can be returned as data.\n\nIt is convenient to create one AsyncBoundary component that composes both, takes a skeleton and an error fallback, and reports with a region name. Teams then add both states or neither.\n\nKeep it configurable, since a sidebar widget and a whole page want different fallbacks.\n\nDo not wrap use itself in try/catch. It suspends by throwing internally, so a catch would intercept the signal. To handle a rejection as a value, attach catch to the promise before passing it in.\n\nAlso cover the third failure, the request that never settles: apply a timeout to fetch, or the skeleton stays forever.",
+                                    "explanation": "Suspense handles waiting. It does not handle failure.\n\nIf a promise read with use rejects, or a chunk fails to load, the error goes to the nearest error boundary, and if there is none, the whole root is unmounted.\n\nSo pair them: **error boundary outside, Suspense inside**.\n\nTogether they cover the three states of async UI, and the component itself describes only the ready one:\n\n- loading\n- failed\n- ready\n\nThe order matters. With Suspense outside, an error fallback would replace content but the arrangement of loading and error regions would no longer match, and a retry would not show the loading state where you expect it.\n\nA retry needs a new promise.\n\n- A rejected promise kept in a cache is thrown again immediately, so remove it in onReset.\n- lazy keeps its failed result as well.\n- With TanStack Query, combine QueryErrorResetBoundary with the error boundary's onReset.\n\nNot every failure should reach the boundary.\n\n- If cached data exists and a background refetch fails, showing the old data with a warning is better than replacing it. **useSuspenseQuery** by default throws only when there is no data to show.\n- An expected outcome such as \"no results\" or \"not found\" can be returned as data.\n\nIt is convenient to create one AsyncBoundary component that composes both, takes a skeleton and an error fallback, and reports with a region name. Teams then add both states or neither.\n\nKeep it configurable, since a sidebar widget and a whole page want different fallbacks.\n\nDo not wrap use itself in try/catch. It suspends by throwing internally, so a catch would intercept the signal. To handle a rejection as a value, attach catch to the promise before passing it in.\n\nAlso cover the third failure, the request that never settles: apply a timeout to fetch, or the skeleton stays forever.\n\n**Reset the recovery region with resource identity**\n\nSuspense handles pending promises, while a surrounding error boundary handles rejected promises during render. A new resource id can justify resetting both the failed UI and the data lookup. Keep existing cached rejected promises from causing an immediate loop on retry by explicitly invalidating when necessary.",
                                     "declarations": [
                                         {
                                             "type": "Suspense",
@@ -4110,6 +4263,26 @@
                                             "language": "tsx",
                                             "code": "import { ErrorBoundary } from \"react-error-boundary\";\nimport { Suspense, use, type ReactNode } from \"react\";\n\nfunction AsyncSection({ children }: { children: ReactNode }) {\n    return (\n        <ErrorBoundary\n            fallback={<p role=\"alert\">Could not load this.</p>}\n        >\n            <Suspense fallback={<p role=\"status\">Loading...</p>}>\n                {children}\n            </Suspense>\n        </ErrorBoundary>\n    );\n}\n\nconst failing = new Promise<string>((_, reject) =>\n    setTimeout(() => reject(new Error(\"offline\")), 1000),\n);\n\nfunction Data() {\n    return <p>{use(failing)}</p>;\n}\n\nexport default function App() {\n    return (\n        <AsyncSection>\n            <Data />\n        </AsyncSection>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Pending result",
+                                            "language": "text",
+                                            "code": "The suspense fallback displays while user 1's promise is unresolved."
+                                        },
+                                        {
+                                            "title": "Rejected result then selection change",
+                                            "language": "text",
+                                            "code": "User 1's error fallback appears. Selecting user 2 changes reset keys, and its distinct resource begins loading."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {Suspense} from \"react\";\nimport {ErrorBoundary} from \"react-error-boundary\";\nexport function AsyncSection({resetKeys,children}:{resetKeys:unknown[];children:React.ReactNode}){return <ErrorBoundary resetKeys={resetKeys} fallback={<p>Could not load.</p>}><Suspense fallback={<p>Loading…</p>}>{children}</Suspense></ErrorBoundary>;}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "A cached rejected promise is still rejected on the new render. Reset or invalidate that resource before resetting the boundary, then render with a fresh promise for the same identity."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4117,7 +4290,7 @@
                                         "Suspense without an error boundary: a rejected request blanks the page."
                                     ],
                                     "exercise": {
-                                        "prompt": "Give AsyncSection a resetKeys prop and pass it to the error boundary.",
+                                        "prompt": "1. Give AsyncSection a resetKeys prop and pass it to the error boundary.\n\n2. Retry uses the same id and promise. Why does resetting the boundary alone fail to recover?",
                                         "starterCode": "import type { ReactNode } from \"react\";\n\ntype Props = { children: ReactNode; resetKeys?: unknown[] };",
                                         "hints": ["Destructure it next to children.", "A changing id is a good reset key."]
                                     },
@@ -4138,6 +4311,14 @@
                                             "url": "https://github.com/bvaughn/react-error-boundary",
                                             "license": "MIT"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Which boundary handles the outcome?",
+                                            "definition": "flowchart TD\nRead[Render resource] --> Pending[Pending promise]\nRead --> Reject[Rejected result]\nRead --> Ready[Fulfilled result]\nPending --> Suspense[Loading fallback]\nReject --> Error[Recovery fallback]\nReady --> Content[Feature content]",
+                                            "description": "Pending, rejected and fulfilled resource states have distinct render paths."
+                                        }
                                     ]
                                 }
                             ]
@@ -4153,7 +4334,7 @@
                                     "level": "subsection",
                                     "title": "Avoiding Fallback Flashes",
                                     "parentId": "7.4.2.2",
-                                    "explanation": "Replacing visible content with a spinner for a fraction of a second is jarring: scroll position and context are lost, and the page seems to flicker.\n\nIf the update that causes the suspension is a **Transition**, React keeps what is already on screen until the new content is ready.\n\nSo wrap navigation-like updates, such as changing a tab, page or selected id, in startTransition.\n\nUse **isPending** to give a subtle hint: a progress bar, a dimmed region or a busy state on the clicked tab.\n\nWithout a hint, a slow Transition looks like a broken click.\n\nSuspense-enabled routers do this for navigation already. useDeferredValue has the same effect for a value you receive.\n\nThe rule has a boundary condition.\n\n- React holds back only content that is already revealed.\n- A new Suspense boundary mounted during the Transition shows its own fallback, so the outer page stays while a new inner section loads progressively.\n\nSometimes you want the fallback, for example when moving from one user's profile to another, where showing the previous person's data would be wrong or confusing. Give the boundary a key based on the user id, so React treats it as new content.\n\nKeeping old content has risks.\n\n- Users may act on stale data, so disable destructive actions while pending or make sure they carry the id they were rendered with.\n- If the request is very slow, consider switching to a skeleton after a while.\n\nFor very fast responses, a spinner that flashes is itself noise. Delaying the pending indicator with a CSS animation delay of around 150 to 300 milliseconds shows nothing for quick loads and feedback for slow ones, without timers in your code.",
+                                    "explanation": "Replacing visible content with a spinner for a fraction of a second is jarring: scroll position and context are lost, and the page seems to flicker.\n\nIf the update that causes the suspension is a **Transition**, React keeps what is already on screen until the new content is ready.\n\nSo wrap navigation-like updates, such as changing a tab, page or selected id, in startTransition.\n\nUse **isPending** to give a subtle hint: a progress bar, a dimmed region or a busy state on the clicked tab.\n\nWithout a hint, a slow Transition looks like a broken click.\n\nSuspense-enabled routers do this for navigation already. useDeferredValue has the same effect for a value you receive.\n\nThe rule has a boundary condition.\n\n- React holds back only content that is already revealed.\n- A new Suspense boundary mounted during the Transition shows its own fallback, so the outer page stays while a new inner section loads progressively.\n\nSometimes you want the fallback, for example when moving from one user's profile to another, where showing the previous person's data would be wrong or confusing. Give the boundary a key based on the user id, so React treats it as new content.\n\nKeeping old content has risks.\n\n- Users may act on stale data, so disable destructive actions while pending or make sure they carry the id they were rendered with.\n- If the request is very slow, consider switching to a skeleton after a while.\n\nFor very fast responses, a spinner that flashes is itself noise. Delaying the pending indicator with a CSS animation delay of around 150 to 300 milliseconds shows nothing for quick loads and feedback for slow ones, without timers in your code.\n\n**Make preserved content visibly transitional**\n\nA transition can keep already revealed content available while the next view is pending. Label the pending selection so users know which view is old and which one is loading. A key change can intentionally treat the new content as a different region. Compare the same uncached transition when testing fallback flashes.",
                                     "declarations": [
                                         {
                                             "type": "Suspense",
@@ -4174,6 +4355,26 @@
                                             "language": "tsx",
                                             "code": "import { Suspense, use, useState, useTransition } from \"react\";\n\nconst cache = new Map<string, Promise<string>>();\n\nfunction load(tab: string) {\n    let promise = cache.get(tab);\n    if (!promise) {\n        promise = new Promise((resolve) =>\n            setTimeout(() => resolve(`${tab} content`), 800),\n        );\n        cache.set(tab, promise);\n    }\n    return promise;\n}\n\nfunction Tab({ name }: { name: string }) {\n    return <p>{use(load(name))}</p>;\n}\n\nexport default function App() {\n    const [tab, setTab] = useState(\"News\");\n    const [isPending, startTransition] = useTransition();\n\n    return (\n        <>\n            {[\"News\", \"Docs\"].map((name) => (\n                <button\n                    key={name}\n                    onClick={() => startTransition(() => setTab(name))}\n                >\n                    {name}\n                </button>\n            ))}\n            <Suspense fallback={<p>Loading...</p>}>\n                <div style={{ opacity: isPending ? 0.5 : 1 }}>\n                    <Tab name={tab} />\n                </div>\n            </Suspense>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "With transition",
+                                            "language": "text",
+                                            "code": "Existing view remains visible during a pending navigation; nearby status announces Loading."
+                                        },
+                                        {
+                                            "title": "Without transition",
+                                            "language": "text",
+                                            "code": "The update suspends and a fallback can replace the existing region immediately."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {useTransition} from \"react\";\nexport function Switch({choose}:{choose:()=>void}){const [pending,start]=useTransition();return <><button onClick={()=>start(choose)}>Switch</button><span role=\"status\">{pending?\"Loading\":\"\"}</span></>;}\n// Using choose as the handler directly makes the update urgent."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The new boundary has no previously revealed content in its own identity. Keep the boundary stable when preserving the same region is intended, or accept fallback for a truly distinct resource."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4181,7 +4382,7 @@
                                         "Keeping old content with no pending hint: users think the click did nothing."
                                     ],
                                     "exercise": {
-                                        "prompt": "Remove startTransition and describe what changes. Then restore it and add text that says \"Loading\" next to the buttons while pending.",
+                                        "prompt": "1. Remove startTransition and describe what changes. Then restore it and add text that says \"Loading\" next to the buttons while pending.\n\n2. A fresh boundary mounts on every panel key change. Why might a fallback appear even with a transition?",
                                         "starterCode": "export const tabs = [\"News\", \"Docs\"];",
                                         "hints": ["isPending is already available.", "role=\"status\" helps screen readers."]
                                     },
@@ -4204,7 +4405,7 @@
                                     "level": "subsection",
                                     "title": "Animating with ViewTransition",
                                     "parentId": "7.4.2.2",
-                                    "explanation": "**ViewTransition**, stable since React 19.3, animates UI changes with the browser's View Transition API.\n\n1. The browser takes a snapshot of the old state.\n2. React updates the DOM.\n3. The browser animates between the two.\n\nSo you do not keep old elements mounted or measure positions yourself.\n\nWrap the part that changes.\n\nIt animates only for updates made in:\n\n- a Transition\n- a Suspense reveal\n- or a deferred value\n\nUrgent updates appear instantly, which is deliberate, since typing should not cross-fade. React calls startViewTransition itself, so do not call it around your state updates.\n\nThe default is a cross-fade.\n\n- The enter, exit, update and share props select other animations through view transition classes, styled in CSS with pseudo-elements such as ::view-transition-old and ::view-transition-new.\n- A **shared element transition** happens when a ViewTransition with a given name unmounts and another with the same name mounts in the same Transition. Names must be unique on the page at any moment.\n- **addTransitionType** records why something changed, such as next or previous, so the same component can slide in either direction.\n- Callbacks such as onEnter allow Web Animations when CSS is not enough.\n\nEnter and exit need ViewTransition to be the part that mounts or unmounts, placed above the DOM nodes; wrapping it in a div that appears or disappears prevents the animation.\n\nIn browsers without support, the update simply happens without animation, so treat it as enhancement.\n\nRespect **prefers-reduced-motion**: React does not disable animations for you, so shorten or remove them in CSS, especially large movements.\n\nCosts to keep in mind:\n\n- Snapshots of large areas use memory.\n- The page does not respond to clicks on the animating layer until it finishes, so keep durations short.\n- Only one view transition runs at a time.",
+                                    "explanation": "**ViewTransition**, stable since React 19.3, animates UI changes with the browser's View Transition API.\n\n1. The browser takes a snapshot of the old state.\n2. React updates the DOM.\n3. The browser animates between the two.\n\nSo you do not keep old elements mounted or measure positions yourself.\n\nWrap the part that changes.\n\nIt animates only for updates made in:\n\n- a Transition\n- a Suspense reveal\n- or a deferred value\n\nUrgent updates appear instantly, which is deliberate, since typing should not cross-fade. React calls startViewTransition itself, so do not call it around your state updates.\n\nThe default is a cross-fade.\n\n- The enter, exit, update and share props select other animations through view transition classes, styled in CSS with pseudo-elements such as ::view-transition-old and ::view-transition-new.\n- A **shared element transition** happens when a ViewTransition with a given name unmounts and another with the same name mounts in the same Transition. Names must be unique on the page at any moment.\n- **addTransitionType** records why something changed, such as next or previous, so the same component can slide in either direction.\n- Callbacks such as onEnter allow Web Animations when CSS is not enough.\n\nEnter and exit need ViewTransition to be the part that mounts or unmounts, placed above the DOM nodes; wrapping it in a div that appears or disappears prevents the animation.\n\nIn browsers without support, the update simply happens without animation, so treat it as enhancement.\n\nRespect **prefers-reduced-motion**: React does not disable animations for you, so shorten or remove them in CSS, especially large movements.\n\nCosts to keep in mind:\n\n- Snapshots of large areas use memory.\n- The page does not respond to clicks on the animating layer until it finishes, so keep durations short.\n- Only one view transition runs at a time.\n\n**Tie animation to the meaningful reveal**\n\nAn animation should stabilize the transition rather than obscure loading and focus. Apply a short entry treatment when the loaded content mounts at the intended boundary. Respect reduced motion and preserve a stable accessible heading. For an experimental React ViewTransition example, pin the channel documented by the lesson before running it.",
                                     "declarations": [
                                         {
                                             "type": "ViewTransition",
@@ -4224,6 +4425,21 @@
                                             "language": "css",
                                             "code": "@media (prefers-reduced-motion: reduce) {\n    ::view-transition-group(*),\n    ::view-transition-old(*),\n    ::view-transition-new(*) {\n        animation: none;\n    }\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Loading and loaded share a region",
+                                            "language": "text",
+                                            "code": "A skeleton occupies the profile region and the mounted profile fades in without moving focus."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "css",
+                                            "code": ".profile-ready { animation: profile-in 180ms ease-out; }\n@keyframes profile-in { from { opacity: 0; } to { opacity: 1; } }\n@media (prefers-reduced-motion: reduce) { .profile-ready { animation: none; } }\n/* Apply profile-ready only to the loaded profile inside its Suspense boundary. */"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Verify whether the focused node survives, and pick a deliberate focus target if it is replaced during explicit navigation. Check reduced motion and keyboard behavior with the same result."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4231,7 +4447,7 @@
                                         "Ignoring prefers-reduced-motion."
                                     ],
                                     "exercise": {
-                                        "prompt": "Animate the step from a loading fallback to the loaded profile.",
+                                        "prompt": "1. Animate the step from a loading fallback to the loaded profile.\n\n2. The animated region contains a focused control from the prior view. What needs to be checked after reveal?",
                                         "starterCode": "import { Suspense } from \"react\";\n\nexport function Profile() {\n    return (\n        <Suspense fallback={<p>Loading...</p>}>\n            <p>Profile</p>\n        </Suspense>\n    );\n}",
                                         "hints": [
                                             "Wrap the Suspense element in ViewTransition.",
@@ -4261,7 +4477,7 @@
                     "level": "topic",
                     "title": "Suspense for Data",
                     "parentId": "7.4",
-                    "introduction": "Coming soon",
+                    "introduction": "Decide where promises are created, cached and invalidated. Begin independent requests before reading them in a suspended subtree.",
                     "children": [
                         {
                             "id": "7.4.3.1",
@@ -4274,7 +4490,7 @@
                                     "level": "subsection",
                                     "title": "Unwrapping Promises with use",
                                     "parentId": "7.4.3.1",
-                                    "explanation": "**use** reads the value of a promise during rendering.\n\n- **Pending:** the component suspends to the nearest Suspense boundary.\n- **Resolved:** you get the value, typed from Promise<T>.\n- **Rejected:** the error is thrown to the nearest error boundary.\n\nUnlike Hooks, use may be called inside conditions, loops and after early returns, although still only from a component or a Hook, not from an event handler or a plain async function. It can also read context, which lets you read a context conditionally.\n\nIt does not **fetch or cache** anything. It only unwraps a promise that someone else created.\n\nThe same promise instance must be passed on every render; React tracks its status on the object. A promise created during rendering is new each time, so the component can never finish with it, and React warns about an uncached promise.\n\nWhere the promise comes from is the design decision.\n\n- A framework or router loader creates it and passes it down.\n- A Server Component can create it and hand it to a client component without awaiting, so the server streams the value when ready. That value must be serializable.\n- An event handler can create one and store it in state inside a Transition.\n- A data library keeps its own cache.\n\nuse cannot be wrapped in try/catch, because suspension works by throwing. For a fallback value instead of an error boundary, chain catch on the promise before passing it.\n\nEven an already resolved ordinary promise may suspend once, because its status cannot be read synchronously. A library can set status and value on the promise, or you can rely on the Transition to hide the single tick.\n\nCompared with useEffect plus state, this removes the loading branches and the race handling from the component, but moves the responsibility for caching and invalidation elsewhere. It does not disappear.",
+                                    "explanation": "**use** reads the value of a promise during rendering.\n\n- **Pending:** the component suspends to the nearest Suspense boundary.\n- **Resolved:** you get the value, typed from Promise<T>.\n- **Rejected:** the error is thrown to the nearest error boundary.\n\nUnlike Hooks, use may be called inside conditions, loops and after early returns, although still only from a component or a Hook, not from an event handler or a plain async function. It can also read context, which lets you read a context conditionally.\n\nIt does not **fetch or cache** anything. It only unwraps a promise that someone else created.\n\nThe same promise instance must be passed on every render; React tracks its status on the object. A promise created during rendering is new each time, so the component can never finish with it, and React warns about an uncached promise.\n\nWhere the promise comes from is the design decision.\n\n- A framework or router loader creates it and passes it down.\n- A Server Component can create it and hand it to a client component without awaiting, so the server streams the value when ready. That value must be serializable.\n- An event handler can create one and store it in state inside a Transition.\n- A data library keeps its own cache.\n\nuse cannot be wrapped in try/catch, because suspension works by throwing. For a fallback value instead of an error boundary, chain catch on the promise before passing it.\n\nEven an already resolved ordinary promise may suspend once, because its status cannot be read synchronously. A library can set status and value on the promise, or you can rely on the Transition to hide the single tick.\n\nCompared with useEffect plus state, this removes the loading branches and the race handling from the component, but moves the responsibility for caching and invalidation elsewhere. It does not disappear.\n\n**Avoid touching resources the current view does not need**\n\nReact's use can read a promise inside a conditional branch, so a hidden component can return before accessing it. That does not stop work if the promise was already created by its owner. Separate the cost of creating the resource from whether the current render suspends on it.",
                                     "declarations": [
                                         {
                                             "type": "use",
@@ -4300,6 +4516,26 @@
                                             "language": "tsx",
                                             "code": "import { Suspense, use, useState } from \"react\";\n\ntype User = { name: string };\n\nfunction Name({ userPromise }: { userPromise: Promise<User> }) {\n    const user = use(userPromise);\n    return <p>{user.name}</p>;\n}\n\nconst userPromise: Promise<User> = new Promise((resolve) =>\n    setTimeout(() => resolve({ name: \"Noor\" }), 700),\n);\n\nexport default function App() {\n    const [show, setShow] = useState(false);\n\n    return (\n        <>\n            <button onClick={() => setShow(true)}>Show</button>\n            {show && (\n                <Suspense fallback={<p>Loading...</p>}>\n                    <Name userPromise={userPromise} />\n                </Suspense>\n            )}\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Hidden branch",
+                                            "language": "text",
+                                            "code": "visible=false returns null before use. No suspense is caused by that branch."
+                                        },
+                                        {
+                                            "title": "Visible branch",
+                                            "language": "text",
+                                            "code": "visible=true calls use(promise). Pending renders fallback; fulfilled text renders Name."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {use} from \"react\";\nexport function Name({visible,promise}:{visible:boolean;promise:Promise<string>}){if(!visible)return null;return <p>{use(promise)}</p>;}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Trace the promise producer. Move creation to the explicit open action, matching loader or preload policy. Avoid creating an uncached promise repeatedly during Name's render."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4307,7 +4543,7 @@
                                         "Wrapping use in try/catch instead of using an error boundary."
                                     ],
                                     "exercise": {
-                                        "prompt": "Change Name so that it reads the promise only when a visible prop is true.",
+                                        "prompt": "1. Change Name so that it reads the promise only when a visible prop is true.\n\n2. The request still starts while Name is hidden. Explain where to adjust creation if it should be genuinely deferred.",
                                         "starterCode": "import { use } from \"react\";\n\nexport function Name({ promise }: { promise: Promise<string> }) {\n    return <p>{use(promise)}</p>;\n}",
                                         "hints": ["use may be called after an if.", "Return early when visible is false."]
                                     },
@@ -4325,7 +4561,7 @@
                                     "level": "subsection",
                                     "title": "Caching Promises Correctly",
                                     "parentId": "7.4.3.1",
-                                    "explanation": "The promise passed to use must be the same object on every render. A component that creates one while rendering gets a new pending promise each time and keeps suspending.\n\nYou cannot repair this with useMemo or useState inside the suspending component.\n\nWhen a component suspends before it has mounted, React throws away its state and memoized values, so the next attempt creates the promise again.\n\nThe cache has to live above the boundary or outside React:\n\n- a module-level map keyed by the request\n- a route loader\n- an event handler that puts the promise in state\n- or a Server Component\n\nA hand-made cache is small to write and hard to get right. It needs:\n\n- a complete key, including every parameter and the user identity\n- removal of rejected entries so a retry can work, but not so eagerly that the rerender refetches and loops\n- invalidation after mutations, expiry for stale data and a size limit\n\nOn a server, a module-level cache is shared between users' requests, which can leak one user's data to another; use a cache scoped to the request, such as React's cache function in Server Components.\n\nThose requirements (deduplication, staleness, background refresh, garbage collection, cancellation) are what **TanStack Query**, SWR, RTK Query and framework data layers provide, which is why most applications should use one instead of writing it.\n\nTo refresh data without flashing the fallback, create the new promise and set it in a Transition: the old content stays until the new value arrives. If you set it urgently, the boundary shows its fallback again.\n\nIn an interview, explain the principle: Suspense needs a resource whose **identity is stable** across retries, so data must be keyed by what was requested, not by who is rendering.",
+                                    "explanation": "The promise passed to use must be the same object on every render. A component that creates one while rendering gets a new pending promise each time and keeps suspending.\n\nYou cannot repair this with useMemo or useState inside the suspending component.\n\nWhen a component suspends before it has mounted, React throws away its state and memoized values, so the next attempt creates the promise again.\n\nThe cache has to live above the boundary or outside React:\n\n- a module-level map keyed by the request\n- a route loader\n- an event handler that puts the promise in state\n- or a Server Component\n\nA hand-made cache is small to write and hard to get right. It needs:\n\n- a complete key, including every parameter and the user identity\n- removal of rejected entries so a retry can work, but not so eagerly that the rerender refetches and loops\n- invalidation after mutations, expiry for stale data and a size limit\n\nOn a server, a module-level cache is shared between users' requests, which can leak one user's data to another; use a cache scoped to the request, such as React's cache function in Server Components.\n\nThose requirements (deduplication, staleness, background refresh, garbage collection, cancellation) are what **TanStack Query**, SWR, RTK Query and framework data layers provide, which is why most applications should use one instead of writing it.\n\nTo refresh data without flashing the fallback, create the new promise and set it in a Transition: the old content stays until the new value arrives. If you set it urgently, the boundary shows its fallback again.\n\nIn an interview, explain the principle: Suspense needs a resource whose **identity is stable** across retries, so data must be keyed by what was requested, not by who is rendering.\n\n**Choose an invalidation rule for resource identity**\n\nA stable promise can be cached per id to avoid restarting work on suspended renders. Invalidate it on a meaningful write, explicit retry after rejection or scope change. A long-lived map also needs memory bounds and account separation. An in-flight lookup may need cancellation in addition to dropping the key.",
                                     "declarations": [
                                         {
                                             "type": "use",
@@ -4351,6 +4587,26 @@
                                             "language": "ts",
                                             "code": "type User = { id: number; name: string };\n\nconst cache = new Map<number, Promise<User>>();\n\nexport function getUser(id: number): Promise<User> {\n    const cached = cache.get(id);\n    if (cached) return cached;\n\n    const promise = fetch(`/api/users/${id}`).then((response) => {\n        if (!response.ok) throw new Error(`HTTP ${response.status}`);\n        return response.json() as Promise<User>;\n    });\n\n    // Forget failures so that a retry asks again\n    promise.catch(() => cache.delete(id));\n    cache.set(id, promise);\n    return promise;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Read twice before settlement",
+                                            "language": "text",
+                                            "code": "Two consumers request id 3 and get the same promise. One operation runs."
+                                        },
+                                        {
+                                            "title": "Invalidate after editing id 3",
+                                            "language": "text",
+                                            "code": "Delete key 3. Next read creates a new promise for the authoritative updated value."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "export function resource<T>(load:(id:string)=>Promise<T>){const cache=new Map<string,Promise<T>>();return {read(id:string){let p=cache.get(id);if(!p){p=load(id);cache.set(id,p);}return p;},invalidate(id:string){cache.delete(id);}};}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Scope the cache per request or include validated identity and authorization scope in the key. Never expose a promise produced for one subject to an unrelated one. Control eviction and keep server authorization independent."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4358,7 +4614,7 @@
                                         "Caching forever: users keep seeing old data after it changes."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add an invalidate(id) function and say when you would call it.",
+                                        "prompt": "1. Add an invalidate(id) function and say when you would call it.\n\n2. The map is on the server and keys only by id. What changes are needed if different accounts can request the same id?",
                                         "starterCode": "const cache = new Map<number, Promise<string>>();\n\nexport function getName(id: number) {\n    return cache.get(id);\n}",
                                         "hints": [
                                             "Delete the entry from the map.",
@@ -4392,7 +4648,7 @@
                                     "level": "subsection",
                                     "title": "useSuspenseQuery",
                                     "parentId": "7.4.3.2",
-                                    "explanation": "TanStack Query's **useSuspenseQuery** combines a cached request with Suspense.\n\n- The component suspends while there is no data.\n- Failures go to an error boundary.\n- So data is always defined in the type, and the component has no loading or error branches.\n\nThe **query key** identifies the cache entry and must include everything the request depends on: ids, filters, page and anything about the user that changes the result.\n\nA missing part means two different requests share one entry and the screen shows the wrong data.\n\nThe queryOptions helper keeps the key and function together, so prefetching and reading cannot drift apart, and it types getQueryData.\n\nSome options of useQuery are absent.\n\n- There is no **enabled**, because a suspense query cannot sit idle without data. For a dependent query, render it in a component that only mounts when the input exists, or rely on two queries in one component running one after the other.\n- There is no **placeholderData**. To keep old data while the key changes, update the key inside a Transition.\n\nErrors are thrown only when there is no data to show. A failed background refetch leaves the cached data on screen and sets error on the result, so check it if users need to know the data may be stale.\n\nStale-while-revalidate still applies.\n\nWith the default staleTime of zero, mounting a component with cached data shows it immediately and refetches in the background. Set a staleTime that matches how often the data changes, particularly after prefetching or server rendering.\n\nCreate the QueryClient once, outside any component that can suspend, or in state above the boundary. On the server create one per request, to avoid sharing data between users.\n\nRetries happen before the error reaches the boundary, so failures appear after a delay.",
+                                    "explanation": "TanStack Query's **useSuspenseQuery** combines a cached request with Suspense.\n\n- The component suspends while there is no data.\n- Failures go to an error boundary.\n- So data is always defined in the type, and the component has no loading or error branches.\n\nThe **query key** identifies the cache entry and must include everything the request depends on: ids, filters, page and anything about the user that changes the result.\n\nA missing part means two different requests share one entry and the screen shows the wrong data.\n\nThe queryOptions helper keeps the key and function together, so prefetching and reading cannot drift apart, and it types getQueryData.\n\nSome options of useQuery are absent.\n\n- There is no **enabled**, because a suspense query cannot sit idle without data. For a dependent query, render it in a component that only mounts when the input exists, or rely on two queries in one component running one after the other.\n- There is no **placeholderData**. To keep old data while the key changes, update the key inside a Transition.\n\nErrors are thrown only when there is no data to show. A failed background refetch leaves the cached data on screen and sets error on the result, so check it if users need to know the data may be stale.\n\nStale-while-revalidate still applies.\n\nWith the default staleTime of zero, mounting a component with cached data shows it immediately and refetches in the background. Set a staleTime that matches how often the data changes, particularly after prefetching or server rendering.\n\nCreate the QueryClient once, outside any component that can suspend, or in state above the boundary. On the server create one per request, to avoid sharing data between users.\n\nRetries happen before the error reaches the boundary, so failures appear after a delay.\n\n**Separate no-data failures from refetch failures**\n\nSuspense can defer the empty view while its first value is pending. A rejected read without usable data should reach an error boundary. A background error after data has been cached can still leave the last usable result. Decide which states get a full fallback and which get inline recovery.",
                                     "declarations": [
                                         {
                                             "type": "useSuspenseQuery",
@@ -4412,6 +4668,26 @@
                                             "language": "tsx",
                                             "code": "import {\n    QueryClient,\n    QueryClientProvider,\n    useSuspenseQuery,\n} from \"@tanstack/react-query\";\nimport { Suspense } from \"react\";\n\ntype Book = { title: string };\n\nasync function fetchBook(id: number): Promise<Book> {\n    const response = await fetch(`/api/books/${id}`);\n    if (!response.ok) throw new Error(`HTTP ${response.status}`);\n    return (await response.json()) as Book;\n}\n\nfunction Title({ id }: { id: number }) {\n    const { data } = useSuspenseQuery({\n        queryKey: [\"book\", id],\n        queryFn: () => fetchBook(id),\n    });\n\n    // data is Book, never undefined\n    return <h1>{data.title}</h1>;\n}\n\nconst client = new QueryClient();\n\nexport default function App() {\n    return (\n        <QueryClientProvider client={client}>\n            <Suspense fallback={<p>Loading...</p>}>\n                <Title id={1} />\n            </Suspense>\n        </QueryClientProvider>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Cold 404",
+                                            "language": "text",
+                                            "code": "No data exists. The boundary displays a safe missing-resource message rather than an indefinite loading placeholder."
+                                        },
+                                        {
+                                            "title": "Failed refetch",
+                                            "language": "text",
+                                            "code": "Cached data remains; the feature can show it with a warning while deciding whether to escalate."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {Suspense} from \"react\";\nimport {ErrorBoundary} from \"react-error-boundary\";\nexport function QueryRegion({children}:{children:React.ReactNode}){return <ErrorBoundary fallbackRender={({error})=><p>{typeof error===\"object\"&&error!==null&&\"status\" in error&&error.status===404?\"Record not found\":\"Could not load the record\"}</p>}><Suspense fallback={<p>Loading…</p>}>{children}</Suspense></ErrorBoundary>;}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Create a test query client or options with retries disabled for the 404 case. Start without data, return a typed missing-resource error, and assert the boundary message."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4419,7 +4695,7 @@
                                         "Creating the QueryClient inside a component that can suspend: the cache is lost and requests repeat."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add an error boundary around the Suspense boundary so that a 404 shows a message.",
+                                        "prompt": "1. Add an error boundary around the Suspense boundary so that a 404 shows a message.\n\n2. The query retries missing rows by default. How can you make a deterministic error-fallback check?",
                                         "starterCode": "import { Suspense } from \"react\";\n\nexport function Frame() {\n    return (\n        <Suspense fallback={<p>Loading...</p>}>\n            <p>Book</p>\n        </Suspense>\n    );\n}",
                                         "hints": [
                                             "Use ErrorBoundary from react-error-boundary.",
@@ -4440,13 +4716,33 @@
                                     "level": "subsection",
                                     "title": "Avoiding Request Waterfalls",
                                     "parentId": "7.4.3.2",
-                                    "explanation": "A **waterfall** is a chain of requests where each starts only after the previous one finishes.\n\nThree 200 millisecond requests then take 600 instead of about 200. On high latency networks this often outweighs any rendering cost.\n\nSuspense makes it easy to create by accident.\n\n- A component suspends at its first useSuspenseQuery, so the second call below it has not even started.\n- A child that fetches does not begin until its parent has data and renders it.\n- A lazy component that fetches after it loads chains code and data.\n- Route nesting does the same across layouts.\n\nFix independent requests by starting them together:\n\n- useSuspenseQueries in one component\n- separate sibling components\n- or, best, prefetching before rendering, in a route loader or an intent handler with prefetchQuery\n\nWithout awaiting everything, you can start all requests in the loader and await only the critical ones, letting the rest stream in behind their own boundaries. In plain code, use Promise.all, or allSettled when partial results are useful.\n\nIn React 19, siblings of a suspended component are rendered again shortly after the fallback commits, so their requests still start, but later than if you had started them explicitly. Do not depend on render order for performance.\n\nA **real dependency**, such as fetching a user and then their team, stays sequential on the client. Remove it at the server with:\n\n- an endpoint or a query that returns both\n- a backend for frontend, or GraphQL\n- Server Components that run the chain next to the database, where each step costs a few milliseconds rather than a network round trip\n\nFind waterfalls in the Network panel: a staircase shape is the signature. Test with added latency, because on a local API they are invisible.",
+                                    "explanation": "A **waterfall** is a chain of requests where each starts only after the previous one finishes.\n\nThree 200 millisecond requests then take 600 instead of about 200. On high latency networks this often outweighs any rendering cost.\n\nSuspense makes it easy to create by accident.\n\n- A component suspends at its first useSuspenseQuery, so the second call below it has not even started.\n- A child that fetches does not begin until its parent has data and renders it.\n- A lazy component that fetches after it loads chains code and data.\n- Route nesting does the same across layouts.\n\nFix independent requests by starting them together:\n\n- useSuspenseQueries in one component\n- separate sibling components\n- or, best, prefetching before rendering, in a route loader or an intent handler with prefetchQuery\n\nWithout awaiting everything, you can start all requests in the loader and await only the critical ones, letting the rest stream in behind their own boundaries. In plain code, use Promise.all, or allSettled when partial results are useful.\n\nIn React 19, siblings of a suspended component are rendered again shortly after the fallback commits, so their requests still start, but later than if you had started them explicitly. Do not depend on render order for performance.\n\nA **real dependency**, such as fetching a user and then their team, stays sequential on the client. Remove it at the server with:\n\n- an endpoint or a query that returns both\n- a backend for frontend, or GraphQL\n- Server Components that run the chain next to the database, where each step costs a few milliseconds rather than a network round trip\n\nFind waterfalls in the Network panel: a staircase shape is the signature. Test with added latency, because on a local API they are invisible.\n\n**Start independent resources from a common owner**\n\nWhen the first Suspense read throws a pending promise, rendering can stop before a later read starts its request. Create both independent resources ahead of the read. A real dependency still requires ordering, so draw the graph before changing where calls start. Check the start traces even if the page reveals together.",
                                     "codeExamples": [
                                         {
                                             "title": "Requests that start together",
                                             "language": "tsx",
                                             "code": "import { useSuspenseQueries } from \"@tanstack/react-query\";\n\nasync function getJson<T>(url: string): Promise<T> {\n    const response = await fetch(url);\n    if (!response.ok) throw new Error(`HTTP ${response.status}`);\n    return (await response.json()) as T;\n}\n\nexport default function Dashboard() {\n    // Both requests start at once\n    const [user, orders] = useSuspenseQueries({\n        queries: [\n            {\n                queryKey: [\"user\"],\n                queryFn: () => getJson<{ name: string }>(\"/api/user\"),\n            },\n            {\n                queryKey: [\"orders\"],\n                queryFn: () => getJson<string[]>(\"/api/orders\"),\n            },\n        ],\n    });\n\n    return (\n        <p>\n            {user.data.name}: {orders.data.length} orders\n        </p>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Sequential fixture",
+                                            "language": "text",
+                                            "code": "Request A 1s, then request B 2s → about 3s elapsed."
+                                        },
+                                        {
+                                            "title": "Parallel fixture",
+                                            "language": "text",
+                                            "code": "Start A and B together → about 2s until both resolve, even if one region can reveal earlier."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Sequential total is 3 seconds. Parallel total is 2 seconds when both start together and no other work dominates. Separate boundaries may reveal the 1-second result earlier."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Start A and B immediately. Start C at 1s, when A arrives; C finishes around 1.5s. The page waits about 2s for all data because B remains on the critical path."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4454,7 +4750,7 @@
                                         "Lazy loading a component that then fetches: code and data load one after the other. Prefetch the data."
                                     ],
                                     "exercise": {
-                                        "prompt": "Two requests take 1 s and 2 s. Say how long the page waits in sequence and in parallel.",
+                                        "prompt": "1. Two requests take 1 s and 2 s. Say how long the page waits in sequence and in parallel.\n\n2. A third dependent request takes 500ms and needs only A. How quickly can all three finish?",
                                         "starterCode": "export const durations = [1, 2];",
                                         "hints": ["In sequence the times add.", "In parallel the longest one decides."]
                                     },
@@ -4470,6 +4766,22 @@
                                             "url": "https://tanstack.com/query/latest/docs/framework/react/guides/suspense",
                                             "license": "MIT"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "chart",
+                                            "chart": "bar",
+                                            "title": "Illustrative time to both results",
+                                            "description": "Results take one and two seconds independently. This chart assumes no added transport or rendering overhead.",
+                                            "dataKind": "illustrative",
+                                            "categories": ["Sequential", "Parallel"],
+                                            "series": [
+                                                {
+                                                    "name": "Seconds",
+                                                    "values": [3, 2]
+                                                }
+                                            ]
+                                        }
                                     ]
                                 }
                             ]
@@ -4481,7 +4793,7 @@
                     "level": "topic",
                     "title": "Rendering on the Server",
                     "parentId": "7.4",
-                    "introduction": "Coming soon",
+                    "introduction": "Compare client, server and static rendering by the user's first visit, then diagnose hydration from identical starting data.",
                     "children": [
                         {
                             "id": "7.4.4.1",
@@ -4494,7 +4806,7 @@
                                     "level": "subsection",
                                     "title": "Client, Server and Static Rendering",
                                     "parentId": "7.4.4.1",
-                                    "explanation": "With **client rendering** the server sends a nearly empty HTML page and JavaScript builds the interface in the browser.\n\nHosting is trivial and there is one environment to reason about, but the user sees nothing meaningful until the code has downloaded and run, and then often waits again for data.\n\n**Server rendering (SSR)** produces HTML for each request, so content appears sooner and crawlers and link previews can read it.\n\nIt needs a server or edge runtime, adds compute cost, and time to first byte now includes your data fetching. Streaming SSR reduces that by sending the shell first and each Suspense boundary as it becomes ready.\n\n**Static rendering (SSG)** produces HTML at build time and serves it from a CDN: very fast and cheap, but as fresh as the last build.\n\nIncremental regeneration, offered by frameworks, rebuilds pages in the background after a period or on demand.\n\nSSR does not make the page **interactive** sooner by itself.\n\nThe browser still downloads the JavaScript and hydrates, and until then buttons may look ready and do nothing. So it improves first paint and LCP, while interactivity depends on how much JavaScript you ship.\n\nChoose per route.\n\n- Marketing and documentation pages suit static output.\n- Product pages that must be current and indexed suit server rendering with caching.\n- A dashboard behind a login often works well as a client rendered app, because search does not matter and data is personal.\n\nCaching deserves care: personalised server-rendered HTML must never be cached publicly, or one user sees another's page. Server code must also avoid module-level mutable state, which is shared between requests.\n\nA Vite application is client rendered by default. Frameworks such as Next.js and React Router provide the other strategies and let you mix them.",
+                                    "explanation": "With **client rendering** the server sends a nearly empty HTML page and JavaScript builds the interface in the browser.\n\nHosting is trivial and there is one environment to reason about, but the user sees nothing meaningful until the code has downloaded and run, and then often waits again for data.\n\n**Server rendering (SSR)** produces HTML for each request, so content appears sooner and crawlers and link previews can read it.\n\nIt needs a server or edge runtime, adds compute cost, and time to first byte now includes your data fetching. Streaming SSR reduces that by sending the shell first and each Suspense boundary as it becomes ready.\n\n**Static rendering (SSG)** produces HTML at build time and serves it from a CDN: very fast and cheap, but as fresh as the last build.\n\nIncremental regeneration, offered by frameworks, rebuilds pages in the background after a period or on demand.\n\nSSR does not make the page **interactive** sooner by itself.\n\nThe browser still downloads the JavaScript and hydrates, and until then buttons may look ready and do nothing. So it improves first paint and LCP, while interactivity depends on how much JavaScript you ship.\n\nChoose per route.\n\n- Marketing and documentation pages suit static output.\n- Product pages that must be current and indexed suit server rendering with caching.\n- A dashboard behind a login often works well as a client rendered app, because search does not matter and data is personal.\n\nCaching deserves care: personalised server-rendered HTML must never be cached publicly, or one user sees another's page. Server code must also avoid module-level mutable state, which is shared between requests.\n\nA Vite application is client rendered by default. Frameworks such as Next.js and React Router provide the other strategies and let you mix them.\n\n**Choose a rendering boundary by content volatility and audience**\n\nStatic rendering suits articles reused across visitors. Personalized or frequently changing content may need server-rendered HTML or client requests keyed by the user. A static shell can still contain client-only interactions. Compare operational costs for build, cache and first-load behavior.",
                                     "declarations": [
                                         {
                                             "type": "Suspense",
@@ -4509,6 +4821,26 @@
                                             "language": "tsx",
                                             "code": "import { renderToReadableStream } from \"react-dom/server\";\n\nfunction Page({ time }: { time: string }) {\n    return (\n        <html lang=\"en\">\n            <body>\n                <h1>Rendered at {time}</h1>\n            </body>\n        </html>\n    );\n}\n\n// Server rendering: HTML is produced for each request\nexport default async function handle(): Promise<Response> {\n    const stream = await renderToReadableStream(\n        <Page time={new Date().toISOString()} />,\n    );\n\n    return new Response(stream, {\n        headers: { \"content-type\": \"text/html\" },\n    });\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Public article",
+                                            "language": "text",
+                                            "code": "Pre-render stable blog content and rebuild on publish."
+                                        },
+                                        {
+                                            "title": "Private management tool",
+                                            "language": "text",
+                                            "code": "Client rendering with a verified backend often suits an authenticated internal workflow. Server rendering can help when first-load HTML matters."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Blog: pre-render public articles. Admin tool: client-rendered shell with authorized API calls. Product page: SSR for highly dynamic public data or pre-rendered content with a live price/availability read, based on freshness and caching needs."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Personal cart status, account pricing or recent orders are subject-specific. Fetch or render them through an authorized private boundary and ensure they do not enter shared cache responses."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4516,7 +4848,7 @@
                                         "Assuming server HTML is interactive by itself: it needs the client code to hydrate."
                                     ],
                                     "exercise": {
-                                        "prompt": "Pick a rendering style for a blog, a private admin tool and a shop's product page, with a reason for each.",
+                                        "prompt": "1. Pick a rendering style for a blog, a private admin tool and a shop's product page, with a reason for each.\n\n2. Which portion of a public shop page might be inappropriate for shared cache even if the product details are static?",
                                         "starterCode": "export const pages = [\"blog post\", \"admin tool\", \"product page\"];",
                                         "hints": ["Ask how often the content changes.", "Ask whether search engines must see it."]
                                     },
@@ -4539,7 +4871,7 @@
                                     "level": "subsection",
                                     "title": "Hydration and Mismatches",
                                     "parentId": "7.4.4.1",
-                                    "explanation": "**Hydration** is React attaching to HTML the server already rendered. It walks the existing DOM, matches it against the client render and wires up state and event handlers instead of creating nodes.\n\nThe first client render must therefore produce the same output as the server did.\n\nA **mismatch** happens when they differ. Typical causes:\n\n- the current time or random values\n- locale and time zone formatting\n- reading window or localStorage during render\n- data that changed between server and client\n- invalid HTML nesting that the browser's parser rewrites, such as a div inside a p\n- browser extensions that modify the page\n\nReact reports the mismatch and recovers by rendering on the client up to the nearest Suspense boundary, which costs time, can flash and can lose focus or input state. Attribute differences may not be patched at all, leaving wrong values in the DOM.\n\nReact 19 prints a diff in development, and onRecoverableError reports it in production.\n\nFix the cause.\n\n- Send the data the server used to the client, so both render from the same snapshot.\n- Format dates with an explicit locale and time zone.\n- Use useId for generated ids rather than counters or Math.random.\n- For browser-only values, render the same placeholder first and update after mounting, or use useSyncExternalStore with getServerSnapshot. In React 19.3, use(browser()) lets a component opt out of server rendering.\n\n**suppressHydrationWarning** silences one element's own text and attributes, not its descendants. It is reasonable for a timestamp and wrong as a way to quiet a real bug.\n\nTheme flashes are a related case: a small inline script that sets a class before the first paint avoids it, since state read after hydration arrives too late.",
+                                    "explanation": "**Hydration** is React attaching to HTML the server already rendered. It walks the existing DOM, matches it against the client render and wires up state and event handlers instead of creating nodes.\n\nThe first client render must therefore produce the same output as the server did.\n\nA **mismatch** happens when they differ. Typical causes:\n\n- the current time or random values\n- locale and time zone formatting\n- reading window or localStorage during render\n- data that changed between server and client\n- invalid HTML nesting that the browser's parser rewrites, such as a div inside a p\n- browser extensions that modify the page\n\nReact reports the mismatch and recovers by rendering on the client up to the nearest Suspense boundary, which costs time, can flash and can lose focus or input state. Attribute differences may not be patched at all, leaving wrong values in the DOM.\n\nReact 19 prints a diff in development, and onRecoverableError reports it in production.\n\nFix the cause.\n\n- Send the data the server used to the client, so both render from the same snapshot.\n- Format dates with an explicit locale and time zone.\n- Use useId for generated ids rather than counters or Math.random.\n- For browser-only values, render the same placeholder first and update after mounting, or use useSyncExternalStore with getServerSnapshot. In React 19.3, use(browser()) lets a component opt out of server rendering.\n\n**suppressHydrationWarning** silences one element's own text and attributes, not its descendants. It is reasonable for a timestamp and wrong as a way to quiet a real bug.\n\nTheme flashes are a related case: a small inline script that sets a class before the first paint avoids it, since state read after hydration arrives too late.\n\n**Make the initial snapshot the same on both sides**\n\nA localStorage read is unavailable during server render and can give the browser a different initial value. Use a default shared between server and first client render or a server-known preference. Reading storage after hydration avoids a mismatch but may produce a visible later theme change.",
                                     "declarations": [
                                         {
                                             "type": "hydrateRoot",
@@ -4554,6 +4886,26 @@
                                             "language": "tsx",
                                             "code": "import { Suspense, use } from \"react\";\nimport { browser } from \"react-dom\";\n\nfunction LocalTime() {\n    // Suspends on the server, renders in the browser\n    use(browser());\n    return <time>{new Date().toLocaleTimeString()}</time>;\n}\n\nexport default function Header() {\n    return (\n        <Suspense fallback={<time>--:--</time>}>\n            <LocalTime />\n        </Suspense>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Mismatch trace",
+                                            "language": "text",
+                                            "code": "Server light → client immediately dark from localStorage → hydration sees different initial attributes."
+                                        },
+                                        {
+                                            "title": "Shared initial state",
+                                            "language": "text",
+                                            "code": "Server light and first client render light → Effect reads dark after hydration → later state update."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {useEffect,useState} from \"react\";\nexport function ThemeFrame({children}:{children:React.ReactNode}){const [theme,set]=useState(\"light\");useEffect(()=>{try{set(localStorage.getItem(\"theme\")===\"dark\"?\"dark\":\"light\");}catch{/* Keep default. */}},[]);return <div data-theme={theme}>{children}</div>;}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Use a server-readable preference such as a validated cookie, set the initial HTML attributes from it and supply the same value for hydration. Align the actual CSS color scheme with that initial choice."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4561,7 +4913,7 @@
                                         "Silencing warnings with suppressHydrationWarning on large parts: it works one level deep and hides real bugs."
                                     ],
                                     "exercise": {
-                                        "prompt": "The theme is read from localStorage during render. Explain the mismatch and fix it.",
+                                        "prompt": "1. The theme is read from localStorage during render. Explain the mismatch and fix it.\n\n2. A product requires the correct theme before first paint. What input could make the server and client agree without a later flash?",
                                         "starterCode": "export function Theme() {\n    return <p>{localStorage.getItem(\"theme\")}</p>;\n}",
                                         "hints": [
                                             "The server has no localStorage.",
@@ -4595,7 +4947,7 @@
                                     "level": "subsection",
                                     "title": "Server Versus Client Components",
                                     "parentId": "7.4.4.2",
-                                    "explanation": "**Server Components** run only on the server, at build time or per request.\n\n- They can be async, read files and databases directly and use large libraries, and none of that code is sent to the browser.\n- They cannot use state, Effects, event handlers or browser APIs, and they do not re-render on the client.\n- Their output is a serialized description of the tree, which the client merges with its own components.\n\nThis differs from **server rendering**.\n\nSSR turns components into HTML once and then ships and hydrates the same components. Server Components are never hydrated; client components can still be server rendered to HTML.\n\n**\"use client\"** at the top of a file marks a boundary in the module graph: that module and everything it imports belong to the client bundle. It is not needed in every client file, only at the entry points.\n\nProps passed from server to client must be **serializable**.\n\n- **Allowed:** primitives, plain objects, arrays, Date, Map, Set, promises and JSX.\n- **Not allowed:** ordinary functions and class instances.\n\nPassing server-rendered elements as children is how you place server content inside an interactive wrapper.\n\n**\"use server\"** does not mark Server Components.\n\nIt marks Server Functions that the client can call, which are public HTTP endpoints in effect. Authenticate, authorize and validate inside each one.\n\nAnything passed to a client component is visible to the user, so send only the needed fields, and use the server-only package to stop secrets being imported into client code.\n\nThe benefits are smaller bundles and data access close to the source. The costs are a second execution environment, serialization limits, framework dependence and new failure modes.\n\nKeep React and the framework patched: serious vulnerabilities in the Server Components protocol were disclosed in late 2025.",
+                                    "explanation": "**Server Components** run only on the server, at build time or per request.\n\n- They can be async, read files and databases directly and use large libraries, and none of that code is sent to the browser.\n- They cannot use state, Effects, event handlers or browser APIs, and they do not re-render on the client.\n- Their output is a serialized description of the tree, which the client merges with its own components.\n\nThis differs from **server rendering**.\n\nSSR turns components into HTML once and then ships and hydrates the same components. Server Components are never hydrated; client components can still be server rendered to HTML.\n\n**\"use client\"** at the top of a file marks a boundary in the module graph: that module and everything it imports belong to the client bundle. It is not needed in every client file, only at the entry points.\n\nProps passed from server to client must be **serializable**.\n\n- **Allowed:** primitives, plain objects, arrays, Date, Map, Set, promises and JSX.\n- **Not allowed:** ordinary functions and class instances.\n\nPassing server-rendered elements as children is how you place server content inside an interactive wrapper.\n\n**\"use server\"** does not mark Server Components.\n\nIt marks Server Functions that the client can call, which are public HTTP endpoints in effect. Authenticate, authorize and validate inside each one.\n\nAnything passed to a client component is visible to the user, so send only the needed fields, and use the server-only package to stop secrets being imported into client code.\n\nThe benefits are smaller bundles and data access close to the source. The costs are a second execution environment, serialization limits, framework dependence and new failure modes.\n\nKeep React and the framework patched: serious vulnerabilities in the Server Components protocol were disclosed in late 2025.\n\n**Keep client surfaces small and data serializable**\n\nIn a framework supporting React Server Components, a server component can load the article and render its text. Put input interaction, browser state and local event handlers in the client comment form. Pass the stable article id and plain values, not the database handle. Verify each mutation through the server's access policy.",
                                     "codeExamples": [
                                         {
                                             "title": "A server page",
@@ -4608,6 +4960,21 @@
                                             "language": "tsx",
                                             "code": "\"use client\";\n\nimport { useState } from \"react\";\n\nexport function LikeButton({ productId }: { productId: number }) {\n    const [liked, setLiked] = useState(false);\n\n    return (\n        <button data-id={productId} onClick={() => setLiked(!liked)}>\n            {liked ? \"Liked\" : \"Like\"}\n        </button>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Server boundary",
+                                            "language": "text",
+                                            "code": "Article page loads and filters a database record, then yields plain public data."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Article retrieval and noninteractive article markup can remain on the server. A comment form needing local interactive state is a client component. Give it the article id and backend submission contract, not the database connection."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Update or compute the count in server data after the authorized submission, then invalidate or refresh an appropriate cache. Local optimistic display can be temporary, but server data confirms the count."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4615,7 +4982,7 @@
                                         "Treating Server Function arguments as trusted: anyone can call them, so validate and authorize."
                                     ],
                                     "exercise": {
-                                        "prompt": "A page shows an article from a database and a comment form. Say which parts are server and which are client components.",
+                                        "prompt": "1. A page shows an article from a database and a comment form. Say which parts are server and which are client components.\n\n2. A comment count should be accurate after submission. Where should the authoritative count be updated and refreshed?",
                                         "starterCode": "export const parts = [\"article text\", \"comment form\", \"data query\"];",
                                         "hints": [
                                             "Anything with state or handlers is client.",
@@ -4646,13 +5013,33 @@
                                     "level": "subsection",
                                     "title": "When to Choose a Framework",
                                     "parentId": "7.4.4.2",
-                                    "explanation": "Server Components need a bundler, a server and a router that understand them, so in practice you get them through a framework. The React documentation recommends starting new applications with one, such as Next.js or React Router in framework mode, with Expo for native apps.\n\nA framework fits when you want server or static rendering, routing, data loading, mutations and code splitting designed to work together, especially for public content where first load and search matter. It removes a large amount of infrastructure you would otherwise write and maintain.\n\nA plain Vite **single-page application** remains a sound choice for:\n\n- internal tools, dashboards and products behind a login\n- teams with a separate backend that only want static hosting\n- widgets embedded in other sites\n\nIt has no server to run, patch or scale, and its mental model is simpler. Add a router with loaders and a data library, or you will rebuild their features by hand.\n\nEvaluate with criteria rather than fashion:\n\n- rendering needs per route\n- where the data and authorization live\n- hosting constraints and portability\n- the team's experience\n- the framework's upgrade history, and how much of it can be used without one vendor's platform\n\nCaching behaviour in particular differs between frameworks and between their major versions, so verify it for the version you adopt.\n\nMigration is possible but not free: routing, data fetching and any code that assumes window exists all change. You can move gradually, starting with the client rendered app inside the framework and converting routes where there is a measured benefit.\n\nA strong senior answer names **what would change the decision**, for example \"if the catalogue must be indexed and load fast on phones, we need server or static rendering; if it is an admin tool, a static SPA is cheaper to operate.\"",
+                                    "explanation": "Server Components need a bundler, a server and a router that understand them, so in practice you get them through a framework. The React documentation recommends starting new applications with one, such as Next.js or React Router in framework mode, with Expo for native apps.\n\nA framework fits when you want server or static rendering, routing, data loading, mutations and code splitting designed to work together, especially for public content where first load and search matter. It removes a large amount of infrastructure you would otherwise write and maintain.\n\nA plain Vite **single-page application** remains a sound choice for:\n\n- internal tools, dashboards and products behind a login\n- teams with a separate backend that only want static hosting\n- widgets embedded in other sites\n\nIt has no server to run, patch or scale, and its mental model is simpler. Add a router with loaders and a data library, or you will rebuild their features by hand.\n\nEvaluate with criteria rather than fashion:\n\n- rendering needs per route\n- where the data and authorization live\n- hosting constraints and portability\n- the team's experience\n- the framework's upgrade history, and how much of it can be used without one vendor's platform\n\nCaching behaviour in particular differs between frameworks and between their major versions, so verify it for the version you adopt.\n\nMigration is possible but not free: routing, data fetching and any code that assumes window exists all change. You can move gradually, starting with the client rendered app inside the framework and converting routes where there is a measured benefit.\n\nA strong senior answer names **what would change the decision**, for example \"if the catalogue must be indexed and load fast on phones, we need server or static rendering; if it is an admin tool, a static SPA is cheaper to operate.\"\n\n**Match framework features to release constraints**\n\nA public site may gain from pre-rendered pages, metadata and route-based splitting. An internal tool may prioritize deployment simplicity and typed API integration. Evaluate ownership of routing, build and rendering boundaries before adding complexity. Include measurement for direct entry and the next navigation in both deployments.",
                                     "codeExamples": [
                                         {
                                             "title": "The starting points",
                                             "language": "bash",
                                             "code": "# A client-rendered single-page app\nnpm create vite@latest my-app -- --template react-ts\n\n# A framework with server rendering: React Router\nnpx create-react-router@latest my-app\n\n# A framework with Server Components: Next.js\nnpx create-next-app@latest my-app",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Docs release model",
+                                            "language": "text",
+                                            "code": "Build static routes on publish, optionally warm search resources based on user intent."
+                                        },
+                                        {
+                                            "title": "Reporting tool release model",
+                                            "language": "text",
+                                            "code": "Client router plus accessible queries and a backend that validates every report request."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "For docs, choose pre-rendered framework routes when content changes on publish and visible metadata matters. Confirm pages are available on direct entry. For the internal tool, use a client app with route data if the supported host serves the shell reliably. Preserve typed server validation for protected reports."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "A measured first-view delay dominated by client bootstrap or a requirement for useful HTML before JavaScript, plus a hosting and caching design that safely supports personalized responses."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4660,7 +5047,7 @@
                                         "Building your own server rendering and data loading on top of Vite when a framework already does it."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write two sentences recommending a setup for a public documentation site and two for an internal reporting tool.",
+                                        "prompt": "1. Write two sentences recommending a setup for a public documentation site and two for an internal reporting tool.\n\n2. What evidence would move the reporting tool toward server rendering?",
                                         "starterCode": "export const projects = [\"public docs\", \"internal reports\"];",
                                         "hints": [
                                             "Public pages benefit from static rendering.",
