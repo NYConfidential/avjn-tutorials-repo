@@ -38,7 +38,7 @@ Manual review baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e`.
 
 - `.github/workflows/ai-context.yml` — `29ce66bfb3025f9b24b0fff0e25f097645e37fbe`
 - `.github/workflows/deploy.yml` — `63983b8dae5f08d8d4539e2cee11a72db9015c2d`
-- `avjn-tutorials/docs/CONTENT-GUIDE.md` — `b16c4ddadcc411ea014c26e5bc2983d9b779d742`
+- `avjn-tutorials/docs/CONTENT-GUIDE.md` — `8eba225c9f7435f4fb741392b870f4224a981bea`
 - `avjn-tutorials/docs/tutorial-development.json` — `b4113c0fdc58f6bfc5e37d66c219df770cbfd474`
 - `avjn-tutorials/docs/tutorial-rules.json` — `a535056ac9267d2977419ec1a486efaa08bdd5c1`
 - `avjn-tutorials/package-lock.json` — `7670d708934c0dc0e17e3ba793dc8eaff732b6be`
