@@ -39,6 +39,7 @@ Start here for any development assignment. Use [INDEX.md](INDEX.md) to select th
 - Include meaningful introductions at module, lesson and topic levels.
 - Prioritize substantive technical depth, practical examples, exercises with complete reference solutions and meaningful diagrams, charts, graphs and comparison tables. Follow assignment-specific quantitative targets; keep instructional examples distinct from exercise solutions and exclude code, exercises, solutions and assessments from instructional word targets where specified. Reuse established example controls and ensure mobile compatibility.
 - Reuse existing application components and content structures.
+- Place instructional example navigation buttons contextually throughout the explanation, immediately after the concepts they demonstrate, using the existing placement contract documented in the tutorial playbook. Do not group all buttons at the end by default. Keep instructional examples distinct from exercise solutions.
 - Avoid unnecessary restructuring, duplication and filler.
 
 ## 5. Repository Registry
