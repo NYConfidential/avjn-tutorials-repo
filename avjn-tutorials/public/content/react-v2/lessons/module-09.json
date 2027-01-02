@@ -1808,13 +1808,37 @@
                                     "level": "subsection",
                                     "title": "import type and Verbatim Syntax",
                                     "parentId": "9.3.1.1",
-                                    "explanation": "Types are erased, so the compiler, or a tool that transpiles one file at a time, must decide which imports disappear.\n\nIn a single file it cannot always know whether an imported name is a type or a value, and guessing wrong either leaves an import of something that does not exist at run time, or removes an import whose side effect you needed.\n\n**import type** and **export type** say it explicitly: this binding exists only for types and is removed. An inline type modifier does the same per name, import { type Props, render } from \"./view\".\n\nThe difference between them matters:\n\n- **import type { A }** removes the whole statement.\n- **import { type A }** removes the binding but keeps import \"./view\", which still loads the module and runs its side effects.\n\n**verbatimModuleSyntax** (5.0) makes this a simple rule:\n\n- imports and exports without type are kept exactly as written\n- anything marked type is dropped\n- importing a type without saying so is an error\n\nIt replaces the older importsNotUsedAsValues and preserveValueImports options. It also forbids writing ES import syntax in a file that will be emitted as CommonJS, so what you write is what runs. It is the setting Vite templates use and the one the TypeScript module guide recommends for apps and libraries.\n\n**isolatedModules** is the related check for single-file transpilers: it reports code whose meaning needs other files, such as re-exporting a type without type. **isolatedDeclarations** (5.5) goes further, requiring explicit types on exports so that any tool can produce .d.ts files without a type checker.\n\nWhy care in a React app?\n\n- A bundler that keeps an import only for a type can pull a large module into a chunk, or create a circular dependency.\n- With \"use client\" or \"use server\" boundaries, a stray value import of a server module into client code is a real leak, while a type import is free.",
+                                    "explanation": "Types are erased, so the compiler, or a tool that transpiles one file at a time, must decide which imports disappear.\n\nIn a single file it cannot always know whether an imported name is a type or a value, and guessing wrong either leaves an import of something that does not exist at run time, or removes an import whose side effect you needed.\n\n**import type** and **export type** say it explicitly: this binding exists only for types and is removed. An inline type modifier does the same per name, import { type Props, render } from \"./view\".\n\nThe difference between them matters:\n\n- **import type { A }** removes the whole statement.\n- **import { type A }** removes the binding but keeps import \"./view\", which still loads the module and runs its side effects.\n\n**verbatimModuleSyntax** (5.0) makes this a simple rule:\n\n- imports and exports without type are kept exactly as written\n- anything marked type is dropped\n- importing a type without saying so is an error\n\nIt replaces the older importsNotUsedAsValues and preserveValueImports options. It also forbids writing ES import syntax in a file that will be emitted as CommonJS, so what you write is what runs. It is the setting Vite templates use and the one the TypeScript module guide recommends for apps and libraries.\n\n**isolatedModules** is the related check for single-file transpilers: it reports code whose meaning needs other files, such as re-exporting a type without type. **isolatedDeclarations** (5.5) goes further, requiring explicit types on exports so that any tool can produce .d.ts files without a type checker.\n\nWhy care in a React app?\n\n- A bundler that keeps an import only for a type can pull a large module into a chunk, or create a circular dependency.\n- With \"use client\" or \"use server\" boundaries, a stray value import of a server module into client code is a real leak, while a type import is free.\n\n**Inspect what the browser actually imports**\n\nSeparate the component’s runtime imports from its model dependencies. A type-only import cannot run a module initializer or bring a server adapter into the browser graph. If a feature needs a runtime effect, import it explicitly from a client-safe module and inspect emitted imports or build output. Confirm the same behavior in the actual transpiler as in the TypeScript checker.",
                                     "codeExamples": [
                                         {
                                             "title": "What stays in the output",
                                             "language": "ts",
                                             "code": "// --- types.ts ---\nexport type User = { id: string };\nexport const defaults = { theme: \"light\" };\n\n// --- view.ts ---\nimport type { User } from \"./types\";\nimport { defaults } from \"./types\";\n\nexport type { User };\n\nexport function describe(user: User) {\n    return `${user.id}:${defaults.theme}`;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Split component and model imports",
+                                            "language": "ts",
+                                            "code": "import { useState } from \"react\";\nimport type { Dispatch, SetStateAction } from \"react\";\nexport function usePage(): [number, Dispatch<SetStateAction<number>>] { return useState(1); }",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Forward a type without a runtime re-export",
+                                            "language": "ts",
+                                            "code": "export type { ComponentProps } from \"react\";",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Erase the dependency on the API module",
+                                            "language": "ts",
+                                            "code": "import type { User } from \"./api.js\";\nexport const userLabel = (user: User) => user.id;\n// No fetchUser import. Check the output for the absence of an import from ./api.js.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Use a type-only re-export",
+                                            "language": "ts",
+                                            "code": "export type { ComponentProps } from \"react\";\n// The emitted module contains no re-export of ComponentProps.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1823,7 +1847,7 @@
                                         "Importing a heavy or server-only module for one type without import type: it can end up in the client bundle."
                                     ],
                                     "exercise": {
-                                        "prompt": "Rewrite the imports so that view.ts loads nothing from api.ts at run time.",
+                                        "prompt": "1. Rewrite the imports so that view.ts loads nothing from api.ts at run time.\n\n2. Write a barrel that exposes React’s ComponentProps type without emitting a runtime re-export.",
                                         "starterCode": "import { User, fetchUser } from \"./api\";\n\nexport function format(user: User) {\n    return user.name;\n}",
                                         "hints": [
                                             "Only User is used, and only as a type.",
@@ -1854,7 +1878,7 @@
                                     "level": "subsection",
                                     "title": "Choosing moduleResolution",
                                     "parentId": "9.3.1.1",
-                                    "explanation": "**moduleResolution** tells the compiler how to find the file behind an import specifier, and it has to match what will actually load your code.\n\nTypeScript does not rewrite paths, so if its model is more lenient than the runtime, a program type checks and then fails to start.\n\nWhich setting to use:\n\n- **Apps built by Vite, webpack or esbuild:** module \"esnext\" (or \"preserve\") with moduleResolution \"bundler\". It reads package.json exports, allows extensionless relative imports and, with allowImportingTsExtensions and noEmit, .ts extensions.\n- **Code that runs in Node without bundling:** module \"nodenext\". ESM relative imports need the file extension, written as .js even though the source is .ts.\n- **Libraries:** module \"node18\" or nodenext, because code that resolves correctly in Node will almost always work in a bundler, but not the reverse.\n\nnode18 and node20 are fixed snapshots of Node behaviour, while nodenext floats with new Node releases.\n\nThe old values are gone or going.\n\n- node (also called node10) is deprecated in TypeScript 6.0 and removed in 7.0. classic is removed.\n- baseUrl is deprecated too, so write paths entries as relative paths.\n\nThese changes mean that an upgrade can surface errors in projects that never chose their settings on purpose.\n\nTesting the published package with a real consumer configuration catches the rest.\n\nRemember that **paths** only affects type checking.\n\n- The bundler or runtime needs the same alias configured, and a published library's emitted code must not contain aliases that consumers cannot resolve.\n- package.json imports, the \"#internal/...\" form, is the standards-based alternative.\n\nTo diagnose a resolution failure, run **tsc --traceResolution** and read which conditions and files were tried. It shows at once whether the compiler followed the exports field the way your runtime does, which is faster than changing options until the error disappears.",
+                                    "explanation": "**moduleResolution** tells the compiler how to find the file behind an import specifier, and it has to match what will actually load your code.\n\nTypeScript does not rewrite paths, so if its model is more lenient than the runtime, a program type checks and then fails to start.\n\nWhich setting to use:\n\n- **Apps built by Vite, webpack or esbuild:** module \"esnext\" (or \"preserve\") with moduleResolution \"bundler\". It reads package.json exports, allows extensionless relative imports and, with allowImportingTsExtensions and noEmit, .ts extensions.\n- **Code that runs in Node without bundling:** module \"nodenext\". ESM relative imports need the file extension, written as .js even though the source is .ts.\n- **Libraries:** module \"node18\" or nodenext, because code that resolves correctly in Node will almost always work in a bundler, but not the reverse.\n\nnode18 and node20 are fixed snapshots of Node behaviour, while nodenext floats with new Node releases.\n\nThe old values are gone or going.\n\n- node (also called node10) is deprecated in TypeScript 6.0 and removed in 7.0. classic is removed.\n- baseUrl is deprecated too, so write paths entries as relative paths.\n\nThese changes mean that an upgrade can surface errors in projects that never chose their settings on purpose.\n\nTesting the published package with a real consumer configuration catches the rest.\n\nRemember that **paths** only affects type checking.\n\n- The bundler or runtime needs the same alias configured, and a published library's emitted code must not contain aliases that consumers cannot resolve.\n- package.json imports, the \"#internal/...\" form, is the standards-based alternative.\n\nTo diagnose a resolution failure, run **tsc --traceResolution** and read which conditions and files were tried. It shows at once whether the compiler followed the exports field the way your runtime does, which is faster than changing options until the error disappears.\n\n**Test the strictest supported consumer**\n\nA bundler may resolve imports that a direct Node ESM consumer cannot. For a shared library with executable JavaScript output, check its published files under the chosen Node runtime. Vite can still use its bundler resolution in the application. Document the package’s exports and Node floor, then compile and run a package consumer separately from the bundled app.",
                                     "codeExamples": [
                                         {
                                             "title": "Bundled app settings",
@@ -1867,6 +1891,24 @@
                                             "language": "json",
                                             "code": "{\n    \"compilerOptions\": {\n        \"module\": \"nodenext\",\n        \"verbatimModuleSyntax\": true,\n        \"outDir\": \"dist\",\n        \"rootDir\": \"src\"\n    }\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Use a runtime-compatible ESM specifier",
+                                            "language": "ts",
+                                            "code": "// index.ts. format.ts emits format.js.\nexport { format } from \"./format.js\";",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Check shared ESM under the Node resolution model",
+                                            "language": "text",
+                                            "code": "// package.json: {\"type\":\"module\"}\n// tsconfig.json:\n{ \"compilerOptions\": { \"module\": \"NodeNext\", \"moduleResolution\": \"NodeNext\", \"declaration\": true } }\n// Write relative specifiers such as ./format.js in TypeScript. The Node check catches missing extensions.\n",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check the built package in both consumers",
+                                            "language": "text",
+                                            "code": "# Run from the library and then from each fixture consumer.\nnpm run build\nnpm pack\n# Install that archive in the Node fixture and run its ESM entry.\nnode consumer.mjs\n# Install the same archive in the Vite fixture and run its build.\nnpm run build\n",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1875,7 +1917,7 @@
                                         "Keeping moduleResolution node with ignoreDeprecations as a plan: it is removed in TypeScript 7."
                                     ],
                                     "exercise": {
-                                        "prompt": "A shared package is used by a Vite app and a Node script. Choose its compiler options and say which problem your choice prevents.",
+                                        "prompt": "1. A shared package is used by a Vite app and a Node script. Choose its compiler options and say which problem your choice prevents.\n\n2. Explain what to check in the direct Node consumer when the Vite build succeeds with an extensionless import.",
                                         "starterCode": "{\n    \"compilerOptions\": {\n        \"module\": \"esnext\",\n        \"moduleResolution\": \"bundler\",\n        \"declaration\": true,\n        \"outDir\": \"dist\"\n    }\n}",
                                         "hints": [
                                             "Think about which consumer is stricter about import paths.",
@@ -1906,7 +1948,7 @@
                                     "level": "subsection",
                                     "title": "ESM and CommonJS Interop",
                                     "parentId": "9.3.1.1",
-                                    "explanation": "ES modules and CommonJS differ in more than syntax.\n\n- **CommonJS** exports one object, module.exports, assembled at run time.\n- **ESM** has static named bindings and a separate default.\n\nInteroperation means guessing how one maps to the other, and different tools have guessed differently.\n\nWhen ESM imports CommonJS in Node:\n\n- The default import is module.exports itself.\n- Named imports work only for names that Node can detect by statically analysing the file, so some packages need import pkg from \"x\" followed by destructuring.\n- Bundlers are more forgiving, which is why code can work in development and fail on a server.\n\nesModuleInterop makes TypeScript emit and type the default import the way Babel does; since TypeScript 6.0 it cannot be turned off, so old import * as express from \"express\" code that called the namespace must become a default import.\n\nIn the other direction, **require(esm)** is recent.\n\n- Node has enabled it by default since 22.12 and 20.19, for graphs with no top-level await. Otherwise it throws ERR_REQUIRE_ASYNC_MODULE and you need import().\n- What require returns is the namespace object, with the default export under .default, unless the module exports a binding named \"module.exports\".\n\nTypeScript models this under module nodenext and node20, not under node16 or node18.\n\nThe traps in practice are **dual packages** and type mismatch.\n\n- A library shipping both formats can be loaded twice, giving two instances of a class, two React contexts or two registries.\n- Its .d.ts files must describe the right format per entry: declare a CommonJS file with export = rather than export default.\n\nTools such as Are the Types Wrong check a package before publishing.\n\nFor new libraries, publishing ESM only is now reasonable if your supported Node versions include require(esm) and you avoid top-level await. State the minimum versions in engines.",
+                                    "explanation": "ES modules and CommonJS differ in more than syntax.\n\n- **CommonJS** exports one object, module.exports, assembled at run time.\n- **ESM** has static named bindings and a separate default.\n\nInteroperation means guessing how one maps to the other, and different tools have guessed differently.\n\nWhen ESM imports CommonJS in Node:\n\n- The default import is module.exports itself.\n- Named imports work only for names that Node can detect by statically analysing the file, so some packages need import pkg from \"x\" followed by destructuring.\n- Bundlers are more forgiving, which is why code can work in development and fail on a server.\n\nesModuleInterop makes TypeScript emit and type the default import the way Babel does; since TypeScript 6.0 it cannot be turned off, so old import * as express from \"express\" code that called the namespace must become a default import.\n\nIn the other direction, **require(esm)** is recent.\n\n- Node has enabled it by default since 22.12 and 20.19, for graphs with no top-level await. Otherwise it throws ERR_REQUIRE_ASYNC_MODULE and you need import().\n- What require returns is the namespace object, with the default export under .default, unless the module exports a binding named \"module.exports\".\n\nTypeScript models this under module nodenext and node20, not under node16 or node18.\n\nThe traps in practice are **dual packages** and type mismatch.\n\n- A library shipping both formats can be loaded twice, giving two instances of a class, two React contexts or two registries.\n- Its .d.ts files must describe the right format per entry: declare a CommonJS file with export = rather than export default.\n\nTools such as Are the Types Wrong check a package before publishing.\n\nFor new libraries, publishing ESM only is now reasonable if your supported Node versions include require(esm) and you avoid top-level await. State the minimum versions in engines.\n\n**Pin the interop contract to the Node floor**\n\nThe CommonJS consumer calls the require result as a function. Verify that shape in the oldest Node version the package supports. Require-to-ESM interop depends on the runtime and the ESM dependency graph must remain synchronous. If older consumers are supported, provide an explicit CommonJS build through conditional exports and test both entry points from the packed archive.",
                                     "codeExamples": [
                                         {
                                             "title": "Loading both ways",
@@ -1921,6 +1963,24 @@
                                             "code": "// --- legacy.cjs ---\nmodule.exports = { greet: (name) => `hi ${name}` };\n\n// --- app.mjs ---\nimport legacy from \"./legacy.cjs\";\n\nconsole.log(legacy.greet(\"Ada\"));",
                                             "expectedOutput": "hi Ada",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Smoke-test the CommonJS package entry",
+                                            "language": "js",
+                                            "code": "// smoke.cjs\nconst assert = require(\"node:assert/strict\");\nconst createClient = require(\"your-lib\");\nassert.equal(typeof createClient, \"function\");",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Expose the synchronous ESM function to supported require clients",
+                                            "language": "ts",
+                                            "code": "function createClient() { return { close() {} }; }\nexport { createClient };\nexport { createClient as \"module.exports\" };",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check the required export and return value",
+                                            "language": "js",
+                                            "code": "// smoke.cjs. Install the packed library and run this on the stated Node floor.\nconst assert = require(\"node:assert/strict\");\nconst createClient = require(\"your-lib\");\nassert.equal(typeof createClient, \"function\");\nconst client = createClient();\nassert.equal(typeof client.close, \"function\");\nclient.close();",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1929,7 +1989,7 @@
                                         "Shipping two copies of a package: identity checks and React context break across them."
                                     ],
                                     "exercise": {
-                                        "prompt": "Your library must keep working for a CommonJS consumer that calls require(\"your-lib\") and expects a function. Show the ESM export that provides it.",
+                                        "prompt": "1. Your library must keep working for a CommonJS consumer that calls require(\"your-lib\") and expects a function. Show the ESM export that provides it.\n\n2. Extend the CommonJS smoke test to verify that the expected client API is returned.",
                                         "starterCode": "export default function createClient() {\n    return {};\n}",
                                         "hints": [
                                             "require returns the namespace object by default.",
@@ -1977,13 +2037,37 @@
                                     "level": "subsection",
                                     "title": "Writing a .d.ts File",
                                     "parentId": "9.3.2.1",
-                                    "explanation": "A **declaration file**, .d.ts, describes JavaScript that exists somewhere else.\n\nIt has no implementation and emits nothing, so it is a promise that nothing verifies. You write one for an untyped dependency, a global injected by a script tag, or a non-code import such as an SVG.\n\nThere are two shapes, and confusing them is the usual mistake.\n\n- **Module** (has a top-level import or export): its declarations are scoped, typically a file next to the .js of the same name.\n- **Global script** (has neither): declarations are visible everywhere, and declare module \"legacy-chart\" { ... } describes a package by name.\n\nAdding a single import to that second kind turns every declaration into module augmentation or local types, and the package silently goes back to having no types.\n\nStart small.\n\n1. declare module \"legacy-chart\"; with no body types everything as any, which unblocks the build.\n2. Then type only what you call.\n\nPrefer unknown for values you will check, avoid Function and object, and mark optional parameters honestly.\n\nFor a library that sets window.analytics, declare an interface for the methods you use and model that it may be missing, since ad blockers remove it.\n\nInclude the file through include or typeRoots, not by importing it.\n\n- A common layout is a types/ folder listed in the tsconfig.\n- Vite projects use vite-env.d.ts, or \"types\": [\"vite/client\"]. Extend ImportMetaEnv there to type your variables.\n\nTest declarations against reality: write a few calls that should work and some that should fail, and re-read the library's source when upgrading. A wrong .d.ts is worse than none, because it hides the failure until run time.\n\nIf you own the JavaScript, consider converting it instead, or generate declarations from JSDoc with allowJs, declaration and emitDeclarationOnly, so that the description cannot drift from the code.",
+                                    "explanation": "A **declaration file**, .d.ts, describes JavaScript that exists somewhere else.\n\nIt has no implementation and emits nothing, so it is a promise that nothing verifies. You write one for an untyped dependency, a global injected by a script tag, or a non-code import such as an SVG.\n\nThere are two shapes, and confusing them is the usual mistake.\n\n- **Module** (has a top-level import or export): its declarations are scoped, typically a file next to the .js of the same name.\n- **Global script** (has neither): declarations are visible everywhere, and declare module \"legacy-chart\" { ... } describes a package by name.\n\nAdding a single import to that second kind turns every declaration into module augmentation or local types, and the package silently goes back to having no types.\n\nStart small.\n\n1. declare module \"legacy-chart\"; with no body types everything as any, which unblocks the build.\n2. Then type only what you call.\n\nPrefer unknown for values you will check, avoid Function and object, and mark optional parameters honestly.\n\nFor a library that sets window.analytics, declare an interface for the methods you use and model that it may be missing, since ad blockers remove it.\n\nInclude the file through include or typeRoots, not by importing it.\n\n- A common layout is a types/ folder listed in the tsconfig.\n- Vite projects use vite-env.d.ts, or \"types\": [\"vite/client\"]. Extend ImportMetaEnv there to type your variables.\n\nTest declarations against reality: write a few calls that should work and some that should fail, and re-read the library's source when upgrading. A wrong .d.ts is worse than none, because it hides the failure until run time.\n\nIf you own the JavaScript, consider converting it instead, or generate declarations from JSDoc with allowJs, declaration and emitDeclarationOnly, so that the description cannot drift from the code.\n\n**Declare only the API verified at runtime**\n\nAn ambient declaration tells the checker how an existing package behaves. It does not implement the package or guarantee that the installed version agrees with the declared signatures. In a React application, test the show and dismiss calls in an integration fixture for that version, and keep the declaration narrow enough that later upgrades reveal changes rather than hiding them behind any.",
                                     "codeExamples": [
                                         {
                                             "title": "Typing an untyped package and a global",
                                             "language": "ts",
                                             "code": "// --- types/legacy-chart.d.ts ---\ndeclare module \"legacy-chart\" {\n    export interface ChartOptions {\n        width: number;\n        height?: number;\n    }\n    export function render(\n        target: HTMLElement,\n        data: number[],\n        options: ChartOptions,\n    ): () => void;\n}\n\n// --- types/globals.d.ts ---\ninterface Window {\n    analytics?: { track(event: string): void };\n}\n\n// --- app.ts ---\nimport { render } from \"legacy-chart\";\n\nexport function mount(target: HTMLElement) {\n    window.analytics?.track(\"chart\");\n    return render(target, [1, 2], { width: 300 });\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Give a toast handle a consumer-facing name",
+                                            "language": "ts",
+                                            "code": "type ToastId = string;\ntype ToastAdapter = { show(message: string): ToastId; dismiss(id: ToastId): void };\nexport type { ToastAdapter };",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Derive the handle from the installed contract",
+                                            "language": "ts",
+                                            "code": "// With toast-lite declared and installed:\nimport type { show } from \"toast-lite\";\nexport type ToastHandle = ReturnType<typeof show>;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Match the two operations in one declaration",
+                                            "language": "ts",
+                                            "code": "// toast-lite.d.ts, with no top-level imports or exports.\ndeclare module \"toast-lite\" {\n    export interface ToastOptions { duration?: number; }\n    export function show(message: string, options?: ToastOptions): string;\n    export function dismiss(id: string): void;\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check both argument paths",
+                                            "language": "ts",
+                                            "code": "import { show, dismiss } from \"toast-lite\";\nconst handle = show(\"Saved\", { duration: 1000 });\ndismiss(handle);\n// @ts-expect-error Toast handles are strings.\nif (false) dismiss(42);",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1992,7 +2076,7 @@
                                         "Writing detailed types from memory: the compiler trusts them and the wrong signature fails in production."
                                     ],
                                     "exercise": {
-                                        "prompt": "Declare a module for an untyped package toast-lite that exports show(message, options) and a dismiss(id) function.",
+                                        "prompt": "1. Declare a module for an untyped package toast-lite that exports show(message, options) and a dismiss(id) function.\n\n2. Write a compile-time check that dismiss accepts the return of show and rejects a number.",
                                         "starterCode": "declare module \"toast-lite\";",
                                         "hints": [
                                             "Give show a return type of the id that dismiss accepts.",
@@ -2018,7 +2102,7 @@
                                     "level": "subsection",
                                     "title": "Using DefinitelyTyped",
                                     "parentId": "9.3.2.1",
-                                    "explanation": "Many libraries ship their own types. The rest may be described by community packages on **DefinitelyTyped**, published as @types/name.\n\nThe compiler finds them when you import the matching package, and, for global ones, when they are listed in types.\n\nVersioning is the part to understand.\n\n- The major and minor version of an @types package follow the library. The patch number counts revisions of the declarations.\n- So keep @types/react 19.2 aligned with React 19.2.\n- When you upgrade a library but not its types, or the reverse, you can compile against functions that do not exist or miss ones that do. Updates to types often trail a library release by days or weeks.\n\nWhere to list them:\n\n- **An application:** devDependencies.\n- **A library** whose public types refer to @types/x: dependencies or peerDependencies.\n\nDuplicate copies of @types/react in one tree cause the baffling error that a type is not assignable to itself; dedupe with your package manager's overrides.\n\n**TypeScript 6.0** changed an important default: types is now empty.\n\n- Global packages such as @types/node are no longer included automatically.\n- List them, for example \"types\": [\"node\", \"vitest/globals\"], or restore the old behaviour with [\"*\"].\n- An error such as Cannot find name 'process' after an upgrade usually means this.\n\nDefinitelyTyped only tests against TypeScript versions from the last two years, and older releases of a package may be needed for an older compiler.\n\nWhen types are wrong, fix them upstream and, until then, patch locally with module augmentation or patch-package and leave a note. Treat third-party types as dependencies that can have bugs, review their diffs in upgrades, and do not assume that a type error after updating is your mistake.\n\nBefore adding a types package, check whether the library now ships its own: a leftover @types package can shadow or conflict with them, and should be removed.",
+                                    "explanation": "Many libraries ship their own types. The rest may be described by community packages on **DefinitelyTyped**, published as @types/name.\n\nThe compiler finds them when you import the matching package, and, for global ones, when they are listed in types.\n\nVersioning is the part to understand.\n\n- The major and minor version of an @types package follow the library. The patch number counts revisions of the declarations.\n- So keep @types/react 19.2 aligned with React 19.2.\n- When you upgrade a library but not its types, or the reverse, you can compile against functions that do not exist or miss ones that do. Updates to types often trail a library release by days or weeks.\n\nWhere to list them:\n\n- **An application:** devDependencies.\n- **A library** whose public types refer to @types/x: dependencies or peerDependencies.\n\nDuplicate copies of @types/react in one tree cause the baffling error that a type is not assignable to itself; dedupe with your package manager's overrides.\n\n**TypeScript 6.0** changed an important default: types is now empty.\n\n- Global packages such as @types/node are no longer included automatically.\n- List them, for example \"types\": [\"node\", \"vitest/globals\"], or restore the old behaviour with [\"*\"].\n- An error such as Cannot find name 'process' after an upgrade usually means this.\n\nDefinitelyTyped only tests against TypeScript versions from the last two years, and older releases of a package may be needed for an older compiler.\n\nWhen types are wrong, fix them upstream and, until then, patch locally with module augmentation or patch-package and leave a note. Treat third-party types as dependencies that can have bugs, review their diffs in upgrades, and do not assume that a type error after updating is your mistake.\n\nBefore adding a types package, check whether the library now ships its own: a leftover @types package can shadow or conflict with them, and should be removed.\n\n**Keep the test runtime out of app globals**\n\nTreat the runner’s globals as capabilities of the test project. When a compiler upgrade or config change removes an implicit global, diagnose which config owns the file before adding types. Check the test project and app project separately. Explicit imports can also keep dependencies obvious and avoid differences between the editor and CLI project selection.",
                                     "codeExamples": [
                                         {
                                             "title": "Aligned versions and explicit globals",
@@ -2031,6 +2115,24 @@
                                             "language": "json",
                                             "code": "{\n    \"compilerOptions\": {\n        \"types\": [\"node\", \"vite/client\"]\n    }\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Use explicit Vitest imports",
+                                            "language": "ts",
+                                            "code": "import { describe, expect, it } from \"vitest\";\ndescribe(\"labels\", () => { it(\"keeps the name\", () => expect(\" Ada \".trim()).toBe(\"Ada\")); });",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Disclose the test-only global types",
+                                            "language": "text",
+                                            "code": "// tsconfig.test.json (Vitest with globals enabled in the runner)\n{ \"extends\": \"./tsconfig.app.json\", \"compilerOptions\": { \"types\": [\"vitest/globals\"] }, \"include\": [\"tests\"] }\n// The compiler did not see the runner's declaration package in this project.\n",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Import capabilities in the test file",
+                                            "language": "ts",
+                                            "code": "import { describe, expect, it } from \"vitest\";\ndescribe(\"public sort\", () => { it(\"sorts\", () => expect([\"b\",\"a\"].sort()).toEqual([\"a\",\"b\"])); });",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -2039,7 +2141,7 @@
                                         "Putting @types for a public type only in devDependencies of a library: consumers cannot resolve it."
                                     ],
                                     "exercise": {
-                                        "prompt": "After an upgrade, tests report Cannot find name 'describe'. Explain the cause and give the smallest tsconfig change.",
+                                        "prompt": "1. After an upgrade, tests report Cannot find name 'describe'. Explain the cause and give the smallest tsconfig change.\n\n2. Show how to use the test runner without adding any new ambient global types to the app config.",
                                         "starterCode": "{\n    \"compilerOptions\": {\n        \"types\": []\n    }\n}",
                                         "hints": [
                                             "The test globals need to be listed.",
@@ -2073,7 +2175,7 @@
                                     "level": "subsection",
                                     "title": "Module Augmentation",
                                     "parentId": "9.3.2.2",
-                                    "explanation": "**Module augmentation** adds declarations to a module that someone else wrote: declare module \"library\" { interface Theme { brand: string } } inside a module file.\n\nIt works because interfaces merge. React's CSSProperties, a router's route map and a styling library's theme are all extended this way.\n\nThe augmenting file must itself be a **module**, with a top-level import or export.\n\n- Without it, you declare a new module of that name, replacing the library's types.\n- An import such as import \"react\"; or export {}; is enough.\n- The augmentation also has to be part of the compilation; a file nobody includes does nothing.\n\nWhat it can and cannot do:\n\n- It can add to existing interfaces and namespaces.\n- It cannot add a new top-level export, nor change the type of an existing property.\n- You cannot augment a type alias, only interfaces, so whether a library exposes an interface decides whether it is extensible at all.\n\nThe effect is **global** to the program.\n\nA CSS custom property added to CSSProperties is allowed on every element in the application, and two packages augmenting the same member with different types conflict.\n\n- Keep augmentations in one well-named file, and keep them small.\n- Do not ship them from a reusable library unless extension is the point, since consumers cannot opt out.\n\nIn React 19 types the JSX namespace lives inside the react module, so adding a custom element means augmenting React.JSX.IntrinsicElements through declare module \"react\", not a global JSX namespace.\n\nBefore augmenting, check whether a generic parameter or a wrapper component would do. A typed wrapper keeps the change local and visible in imports, while an augmentation changes behaviour for code that never mentions it.",
+                                    "explanation": "**Module augmentation** adds declarations to a module that someone else wrote: declare module \"library\" { interface Theme { brand: string } } inside a module file.\n\nIt works because interfaces merge. React's CSSProperties, a router's route map and a styling library's theme are all extended this way.\n\nThe augmenting file must itself be a **module**, with a top-level import or export.\n\n- Without it, you declare a new module of that name, replacing the library's types.\n- An import such as import \"react\"; or export {}; is enough.\n- The augmentation also has to be part of the compilation; a file nobody includes does nothing.\n\nWhat it can and cannot do:\n\n- It can add to existing interfaces and namespaces.\n- It cannot add a new top-level export, nor change the type of an existing property.\n- You cannot augment a type alias, only interfaces, so whether a library exposes an interface decides whether it is extensible at all.\n\nThe effect is **global** to the program.\n\nA CSS custom property added to CSSProperties is allowed on every element in the application, and two packages augmenting the same member with different types conflict.\n\n- Keep augmentations in one well-named file, and keep them small.\n- Do not ship them from a reusable library unless extension is the point, since consumers cannot opt out.\n\nIn React 19 types the JSX namespace lives inside the react module, so adding a custom element means augmenting React.JSX.IntrinsicElements through declare module \"react\", not a global JSX namespace.\n\nBefore augmenting, check whether a generic parameter or a wrapper component would do. A typed wrapper keeps the change local and visible in imports, while an augmentation changes behaviour for code that never mentions it.\n\n**Pair theme augmentation with the runtime provider**\n\nWhen extending an existing library interface, confirm that the module specifier matches the one that declares the interface. Include the augmentation in the same project that checks the provider and its readers. Still supply the value to the actual provider at runtime. Verify the expected namespace before widening types shared by tests, server rendering and the client.",
                                     "declarations": [
                                         {
                                             "type": "CSSProperties",
@@ -2088,6 +2190,30 @@
                                             "language": "tsx",
                                             "code": "import type { DetailedHTMLProps, HTMLAttributes } from \"react\";\n\ndeclare module \"react\" {\n    interface CSSProperties {\n        [variable: `--${string}`]: string | number | undefined;\n    }\n    namespace JSX {\n        interface IntrinsicElements {\n            \"user-card\": DetailedHTMLProps<\n                HTMLAttributes<HTMLElement>,\n                HTMLElement\n            > & { \"user-id\": string };\n        }\n    }\n}\n\nexport function Profile() {\n    return (\n        <div style={{ \"--gap\": \"8px\", gap: \"var(--gap)\" }}>\n            <user-card user-id=\"7\" />\n        </div>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Build the extended theme as a concrete value",
+                                            "language": "ts",
+                                            "code": "// With ui-kit installed and the augmentation included.\nimport type { Theme } from \"ui-kit\";\nexport const theme = { brand: \"indigo\" } satisfies Theme;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Read the declared brand through a typed parameter",
+                                            "language": "ts",
+                                            "code": "import type { Theme } from \"ui-kit\";\nexport const brandLabel = (theme: Theme) => theme.brand.toUpperCase();",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Augment the existing library module",
+                                            "language": "ts",
+                                            "code": "import \"ui-kit\";\ndeclare module \"ui-kit\" {\n    interface Theme { brand: string; }\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Typecheck the runtime theme initialization",
+                                            "language": "ts",
+                                            "code": "import type { Theme } from \"ui-kit\";\nconst ok = { brand: \"indigo\" } satisfies Theme;\n// @ts-expect-error Brand is required by the augmentation.\nconst absent = {} satisfies Theme;\nvoid [ok, absent];",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -2096,7 +2222,7 @@
                                         "Publishing augmentations from a component library: every consumer's types change without them asking."
                                     ],
                                     "exercise": {
-                                        "prompt": "Augment a library's theme interface so that theme.brand is typed, assuming the library exports interface Theme {}.",
+                                        "prompt": "1. Augment a library's theme interface so that theme.brand is typed, assuming the library exports interface Theme {}.\n\n2. Add a negative check that a theme missing brand does not satisfy the augmented interface.",
                                         "starterCode": "import \"ui-kit\";\n\nexport const brand = \"#0057ff\";",
                                         "hints": [
                                             "The file is already a module.",
@@ -2122,7 +2248,7 @@
                                     "level": "subsection",
                                     "title": "Declaration Merging and Global Types",
                                     "parentId": "9.3.2.2",
-                                    "explanation": "**Declaration merging** lets several declarations with one name combine.\n\n- **Interfaces** merge their members, so a later interface Window { x: string } adds x to the built-in one.\n- **Namespaces** merge, also with a function or class.\n- **Type aliases** do not merge: a second type with the same name is an error.\n\nThe rules:\n\n- Non-function members that appear twice must have the same type.\n- Function members of the same name become overloads, and later declarations take precedence in overload order, except that signatures with a single string literal parameter are moved ahead.\n- Classes cannot merge with other classes.\n\nTo add something global from inside a module, wrap it in **declare global { ... }**.\n\nThen decide where it belongs. A global type pollutes every file and hides the dependency; a module export is visible in imports and easy to delete.\n\nUse globals for things that really are global: browser additions, environment variables, injected scripts.\n\nThe risk of open interfaces is that **anyone can change them**.\n\n- If a team member declares interface User { } in a global script, and another file declares it too, they merge and the type silently gains members.\n- In a large app, prefer type aliases for data you own, and use interfaces where extension is wanted.\n\nThe handbook does not rank either; the choice is about whether you want the door open.\n\nMerging also explains strange errors: a library's global declaration and yours with the same name produce Subsequent property declarations must have the same type. The fix is to rename yours or reuse theirs, not to assert.\n\nWhen reviewing, look for declare global in application code and ask who else relies on it, because removing one later breaks files that never imported it.",
+                                    "explanation": "**Declaration merging** lets several declarations with one name combine.\n\n- **Interfaces** merge their members, so a later interface Window { x: string } adds x to the built-in one.\n- **Namespaces** merge, also with a function or class.\n- **Type aliases** do not merge: a second type with the same name is an error.\n\nThe rules:\n\n- Non-function members that appear twice must have the same type.\n- Function members of the same name become overloads, and later declarations take precedence in overload order, except that signatures with a single string literal parameter are moved ahead.\n- Classes cannot merge with other classes.\n\nTo add something global from inside a module, wrap it in **declare global { ... }**.\n\nThen decide where it belongs. A global type pollutes every file and hides the dependency; a module export is visible in imports and easy to delete.\n\nUse globals for things that really are global: browser additions, environment variables, injected scripts.\n\nThe risk of open interfaces is that **anyone can change them**.\n\n- If a team member declares interface User { } in a global script, and another file declares it too, they merge and the type silently gains members.\n- In a large app, prefer type aliases for data you own, and use interfaces where extension is wanted.\n\nThe handbook does not rank either; the choice is about whether you want the door open.\n\nMerging also explains strange errors: a library's global declaration and yours with the same name produce Subsequent property declarations must have the same type. The fix is to rename yours or reuse theirs, not to assert.\n\nWhen reviewing, look for declare global in application code and ask who else relies on it, because removing one later breaks files that never imported it.\n\n**Distinguish a declaration from initialization**\n\nDeclaring a browser global serves the checker. Install the value through the app shell or use a loader-provided prop, and explicitly check where a browser global can be read during server rendering. When a global is optional during hydration or tests, declare the optionality and make fallback behavior part of the supporting code rather than using a non-null assertion.",
                                     "codeExamples": [
                                         {
                                             "title": "Merging interfaces and adding globals",
@@ -2135,6 +2261,24 @@
                                             "language": "ts",
                                             "code": "interface Formatter {\n    format(value: number): string;\n}\ninterface Formatter {\n    format(value: Date): string;\n}\n\nexport function use(formatter: Formatter) {\n    return formatter.format(1) + formatter.format(new Date());\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Normalize an optional build label",
+                                            "language": "ts",
+                                            "code": "function label(source: { readonly __BUILD_ID__?: string }) {\n    return source.__BUILD_ID__ ?? \"development\";\n}\nconsole.assert(label({}) === \"development\");",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Extend Window inside a module",
+                                            "language": "ts",
+                                            "code": "export {};\ndeclare global { interface Window { readonly __BUILD_ID__: string; } }\nexport function buildLabel() { return window.__BUILD_ID__; }",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Guard access before reading",
+                                            "language": "ts",
+                                            "code": "// Include the Window augmentation from Solution 1 in this project.\nconst getBuildId = () => typeof window === \"undefined\" ? \"server\" : window.__BUILD_ID__ ?? \"unknown\";\nexport { getBuildId };",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -2143,7 +2287,7 @@
                                         "Forgetting export {} with declare global: it is only allowed inside a module."
                                     ],
                                     "exercise": {
-                                        "prompt": "Declare window.__BUILD_ID__ as a readonly string from within a module and use it.",
+                                        "prompt": "1. Declare window.__BUILD_ID__ as a readonly string from within a module and use it.\n\n2. Write a helper that safely reports the build ID in a browser and returns a fallback on the server.",
                                         "starterCode": "export function buildLabel() {\n    return `build ${window.__BUILD_ID__}`;\n}",
                                         "hints": [
                                             "Use declare global with interface Window.",
@@ -2164,13 +2308,37 @@
                                     "level": "subsection",
                                     "title": "How JSX Is Type Checked",
                                     "parentId": "9.3.2.2",
-                                    "explanation": "The compiler checks JSX by looking up a **JSX namespace**.\n\nWith the react-jsx transform it is taken from the module react/jsx-runtime, for another jsxImportSource from that package's jsx-runtime, and only if none is found from a global JSX. That is why React 19's types live in React.JSX, and why a global declare namespace JSX in old code no longer has effect.\n\nTwo kinds of tag:\n\n- **Lowercase** is an intrinsic element: its props are looked up in JSX.IntrinsicElements.\n- **Capitalised or dotted** is a value: its first parameter, or props member for class components, gives the attribute types.\n\nSince 5.1 JSX.ElementType decides what may be used as a tag, which is what lets React 19 accept async Server Components and components returning any ReactNode.\n\nThe result of a JSX expression is always **JSX.Element**, a single opaque type.\n\n- You cannot require that children be Tab elements and have it checked.\n- Enforce structure with data props, an array of { title, content }, or with context at run time.\n\nTwo special attributes:\n\n- **key** is consumed by React and never appears in props.\n- **ref** became an ordinary prop for function components in React 19.\n\nThe compiler adds these through two interfaces: IntrinsicAttributes, which holds key, and IntrinsicClassAttributes for ref on classes.\n\nAttribute checking is a mix of rules.\n\n- Extra attributes on a component are errors, but hyphenated names are accepted without checking.\n- A spread is allowed to carry unknown properties.\n- Children are checked against the children prop, so a component without it rejects content between its tags.\n\nUnderstanding these explains most odd errors: \"Type { children: Element } has no properties in common\" means a component was given children it never declared.\n\nWhen a tag fails to check, hover over the component and read its parameter type first. Most surprises are a generic component inferring something unexpected, or a wrapper that forwards ComponentProps of the wrong element.",
+                                    "explanation": "The compiler checks JSX by looking up a **JSX namespace**.\n\nWith the react-jsx transform it is taken from the module react/jsx-runtime, for another jsxImportSource from that package's jsx-runtime, and only if none is found from a global JSX. That is why React 19's types live in React.JSX, and why a global declare namespace JSX in old code no longer has effect.\n\nTwo kinds of tag:\n\n- **Lowercase** is an intrinsic element: its props are looked up in JSX.IntrinsicElements.\n- **Capitalised or dotted** is a value: its first parameter, or props member for class components, gives the attribute types.\n\nSince 5.1 JSX.ElementType decides what may be used as a tag, which is what lets React 19 accept async Server Components and components returning any ReactNode.\n\nThe result of a JSX expression is always **JSX.Element**, a single opaque type.\n\n- You cannot require that children be Tab elements and have it checked.\n- Enforce structure with data props, an array of { title, content }, or with context at run time.\n\nTwo special attributes:\n\n- **key** is consumed by React and never appears in props.\n- **ref** became an ordinary prop for function components in React 19.\n\nThe compiler adds these through two interfaces: IntrinsicAttributes, which holds key, and IntrinsicClassAttributes for ref on classes.\n\nAttribute checking is a mix of rules.\n\n- Extra attributes on a component are errors, but hyphenated names are accepted without checking.\n- A spread is allowed to carry unknown properties.\n- Children are checked against the children prop, so a component without it rejects content between its tags.\n\nUnderstanding these explains most odd errors: \"Type { children: Element } has no properties in common\" means a component was given children it never declared.\n\nWhen a tag fails to check, hover over the component and read its parameter type first. Most surprises are a generic component inferring something unexpected, or a wrapper that forwards ComponentProps of the wrong element.\n\n**Require the label in the data contract**\n\nUse a typed array when the parent needs to own a stable ID, label and panel content. JSX gives the caller useful prop checks at each element’s creation, but an arbitrary children slot cannot enforce that every supplied child represents the same component and required metadata. Keep stable IDs separate from visible titles so translation and renaming do not remount a panel. Accessibility behavior belongs in a complete tabs widget and includes focus movement, selected state, and panel association. This exercise focuses on the input contract.",
                                     "codeExamples": [
                                         {
                                             "title": "What is and is not checked",
                                             "language": "tsx",
                                             "code": "function Title({ text }: { text: string }) {\n    return <h1 data-kind=\"title\">{text}</h1>;\n}\n\nexport const fine = <Title key=\"a\" text=\"Hi\" data-test=\"x\" />;\n\nexport const wrong = (\n    // @ts-expect-error: colour is not a prop of Title\n    <Title text=\"Hi\" colour=\"red\" />\n);\n\nexport const noChildren = (\n    // @ts-expect-error: Title declares no children\n    <Title text=\"Hi\">extra</Title>\n);",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Check the input array before rendering",
+                                            "language": "ts",
+                                            "code": "import type { ReactNode } from \"react\";\ntype Tab = { id: string; title: string; content: ReactNode };\nexport const tabs = [{ id: \"summary\", title: \"Summary\", content: \"Totals\" }] satisfies readonly Tab[];",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Hold active selection by stable ID",
+                                            "language": "ts",
+                                            "code": "type Tab = { id: string; title: string };\nfunction active(tabs: readonly Tab[], id: string) { return tabs.find(tab => tab.id === id) ?? tabs[0]; }\nconsole.assert(active([{id:\"a\",title:\"Renamed\"}], \"a\")?.title === \"Renamed\");",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Model panel metadata as typed data",
+                                            "language": "tsx",
+                                            "code": "import type { ReactNode } from \"react\";\ntype Tab = { id: string; title: string; content: ReactNode };\nexport function Tabs({ tabs }: { tabs: readonly Tab[] }) {\n    return <div>{tabs.map(tab => <section key={tab.id}><h2>{tab.title}</h2>{tab.content}</section>)}</div>;\n}\n// JSX children are opaque element results. The data API requires title on every item.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Use stable identity and check malformed input",
+                                            "language": "tsx",
+                                            "code": "// With Tabs imported from Solution 1:\nconst ok = <Tabs tabs={[{ id: \"a\", title: \"Renamed\", content: \"Totals\" }]} />;\n// @ts-expect-error Missing title is diagnosed at the caller.\nconst bad = <Tabs tabs={[{ id: \"a\", content: \"Totals\" }]} />;\nvoid [ok, bad];",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -2179,7 +2347,7 @@
                                         "Trusting hyphenated attributes: a misspelled data- or aria- name is not reported."
                                     ],
                                     "exercise": {
-                                        "prompt": "Design a Tabs component whose API makes it impossible to pass a tab without a title. Explain why children could not do this.",
+                                        "prompt": "1. Design a Tabs component whose API makes it impossible to pass a tab without a title. Explain why children could not do this.\n\n2. Check the missing-title error at the caller and preserve panel keys when a valid tab changes its title.",
                                         "starterCode": "export function Tabs({ children }: { children: React.ReactNode }) {\n    return <div>{children}</div>;\n}",
                                         "hints": [
                                             "Take a tabs array of objects with title and content.",
@@ -2222,7 +2390,7 @@
                                     "level": "subsection",
                                     "title": "Splitting a Build into Projects",
                                     "parentId": "9.3.3.1",
-                                    "explanation": "**Project references** split one large TypeScript program into several that depend on each other. Each has its own tsconfig with composite: true and lists what it uses under references.\n\nThe benefit is threefold:\n\n- A project is checked against its dependencies' declaration files, so less work is repeated.\n- Only what changed, and what depends on it, is rebuilt.\n- Boundaries become real, since a project cannot import a file it has not declared.\n\n**composite** has requirements.\n\n- declaration is turned on, rootDir defaults to the tsconfig's folder, and every source file must be matched by include or listed in files.\n- declarationMap lets \"go to definition\" jump to the source.\n- A top-level solution tsconfig holds \"files\": [] and a references list, so that building it walks the graph without compiling anything twice.\n\nThe Vite React template already uses the pattern: tsconfig.json references tsconfig.app.json and tsconfig.node.json, so browser code cannot accidentally use Node globals.\n\nThe costs are real.\n\n- Dependents read the built declarations, so fresh checkouts need a build.\n- Every project must emit declarations, which needs types that can be named, and exported types that cannot be named are errors.\n- Splitting too finely adds overhead. The TypeScript performance guide suggests around 5 to 20 projects.\n\nKeeping tests in their own project stops production code from depending on them. References do not bundle or order runtime imports, and they do not replace workspace tooling: in a monorepo, mirror the package dependency graph in references and let the package manager handle installation.\n\nAdopt it gradually: move the most depended-on, most stable code into its own project first, confirm that the build still passes, and measure before splitting further. A cycle between two folders has to be broken before they can become projects, which is often a useful finding in itself.",
+                                    "explanation": "**Project references** split one large TypeScript program into several that depend on each other. Each has its own tsconfig with composite: true and lists what it uses under references.\n\nThe benefit is threefold:\n\n- A project is checked against its dependencies' declaration files, so less work is repeated.\n- Only what changed, and what depends on it, is rebuilt.\n- Boundaries become real, since a project cannot import a file it has not declared.\n\n**composite** has requirements.\n\n- declaration is turned on, rootDir defaults to the tsconfig's folder, and every source file must be matched by include or listed in files.\n- declarationMap lets \"go to definition\" jump to the source.\n- A top-level solution tsconfig holds \"files\": [] and a references list, so that building it walks the graph without compiling anything twice.\n\nThe Vite React template already uses the pattern: tsconfig.json references tsconfig.app.json and tsconfig.node.json, so browser code cannot accidentally use Node globals.\n\nThe costs are real.\n\n- Dependents read the built declarations, so fresh checkouts need a build.\n- Every project must emit declarations, which needs types that can be named, and exported types that cannot be named are errors.\n- Splitting too finely adds overhead. The TypeScript performance guide suggests around 5 to 20 projects.\n\nKeeping tests in their own project stops production code from depending on them. References do not bundle or order runtime imports, and they do not replace workspace tooling: in a monorepo, mirror the package dependency graph in references and let the package manager handle installation.\n\nAdopt it gradually: move the most depended-on, most stable code into its own project first, confirm that the build still passes, and measure before splitting further. A cycle between two folders has to be broken before they can become projects, which is often a useful finding in itself.\n\n**Keep the dependency direction acyclic**\n\nA shared project sits below the React and server projects and defines types usable in both runtimes. References make ownership visible to tsc and let build mode order dependencies. Give each leaf its own source set and compatible declaration emit settings. Check that shared does not inherit browser or Node-only ambient names when it must be consumable from either environment.",
                                     "codeExamples": [
                                         {
                                             "title": "A solution file",
@@ -2235,6 +2403,24 @@
                                             "language": "json",
                                             "code": "{\n    \"compilerOptions\": {\n        \"composite\": true,\n        \"declarationMap\": true,\n        \"outDir\": \"dist\",\n        \"rootDir\": \"src\"\n    },\n    \"include\": [\"src\"],\n    \"references\": [{ \"path\": \"../shared\" }]\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Give the browser leaf only its own capabilities",
+                                            "language": "text",
+                                            "code": "// apps/web/tsconfig.json excerpt. Path is relative to the config file.\n{\n    \"compilerOptions\": { \"composite\": true, \"lib\": [\"ES2022\", \"DOM\"], \"types\": [\"vite/client\"], \"jsx\": \"react-jsx\" },\n    \"references\": [{ \"path\": \"../../packages/shared\" }]\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Reference shared from both leaves",
+                                            "language": "text",
+                                            "code": "// tsconfig.json (root)\n{ \"files\": [], \"references\": [{ \"path\": \"./packages/shared\" }, { \"path\": \"./apps/web\" }, { \"path\": \"./apps/server\" }] }\n// Each leaf uses composite and distinct outDir. Web and server reference ../../packages/shared.\n// Shared uses lib [\"ES2022\"] and types []. Only server uses types [\"node\"].\n",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check a platform-independent boundary",
+                                            "language": "ts",
+                                            "code": "// In a temporary type fixture included by shared:\n// @ts-expect-error Shared models may not rely on the DOM.\nconst path = window.location.pathname;\nvoid path;",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -2243,7 +2429,7 @@
                                         "Leaving files outside include in a composite project: the build reports them."
                                     ],
                                     "exercise": {
-                                        "prompt": "A repository has one tsconfig for web, server and shared code. Sketch the projects and the references between them.",
+                                        "prompt": "1. A repository has one tsconfig for web, server and shared code. Sketch the projects and the references between them.\n\n2. Describe one negative type check that proves browser-only globals do not enter the shared model.",
                                         "starterCode": "{\n    \"compilerOptions\": { \"strict\": true },\n    \"include\": [\"**/*.ts\", \"**/*.tsx\"]\n}",
                                         "hints": ["Three leaf projects and a solution file.", "Give only server the Node types."]
                                     },
@@ -2259,6 +2445,14 @@
                                             "url": "https://github.com/microsoft/TypeScript/wiki/Performance",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "References separate runtime capabilities",
+                                            "description": "Web and server reference shared and retain independent ambient platform types.",
+                                            "definition": "flowchart TD\n A[Solution] --> B[Web project]\n A --> C[Server project]\n B --> D[Shared project]\n C --> D"
+                                        }
                                     ]
                                 },
                                 {
@@ -2266,13 +2460,37 @@
                                     "level": "subsection",
                                     "title": "Incremental and Build Mode",
                                     "parentId": "9.3.3.1",
-                                    "explanation": "**tsc -b**, build mode, is the command that understands references.\n\nIt walks the graph, finds projects that are out of date and builds them in order. Plain tsc checks only one config.\n\nIts flags:\n\n- **--verbose** explains why each project is or is not rebuilt.\n- **--dry** shows what would happen.\n- **--clean** removes outputs.\n- **--force** rebuilds everything.\n\nIn build mode a project with errors does not emit, as if noEmitOnError were set, so a broken dependency stops its dependents.\n\nThe memory behind it is the **.tsbuildinfo** file.\n\n- --incremental writes it so the next compilation re-checks only what could be affected. composite turns it on.\n- Cache it in CI together with the outputs it describes, keyed on the lockfile and compiler version.\n- Restoring the info file without the outputs, or across compiler versions, leads to confusing rebuilds, so test the cache rather than assume it.\n\nStaleness comes from anything outside the compiler's view: outputs checked into git and then updated by a rebase, generated files that change timestamps, or tools that delete outputs but not the info file. --force is the diagnostic when results look impossible.\n\n**TypeScript 7.0** runs the compiler natively.\n\n- tsc -b can build independent projects at the same time (--builders), and each checker may use several workers (--checkers).\n- Both are marked experimental in the 7.0 announcement, and more workers use more memory, which matters on small CI runners.\n- The same release drops the 6.x programmatic API, so tools that embed the compiler may stay on 6 for now.\n\nMeasure your own build before changing anything.\n\nIn CI, decide whether you need emitted files at all. If a bundler produces the JavaScript, the compiler's job is only to check, and the cheapest pipeline that still follows references is the one to keep. Run it as its own job so that a slow check does not hide test results.",
+                                    "explanation": "**tsc -b**, build mode, is the command that understands references.\n\nIt walks the graph, finds projects that are out of date and builds them in order. Plain tsc checks only one config.\n\nIts flags:\n\n- **--verbose** explains why each project is or is not rebuilt.\n- **--dry** shows what would happen.\n- **--clean** removes outputs.\n- **--force** rebuilds everything.\n\nIn build mode a project with errors does not emit, as if noEmitOnError were set, so a broken dependency stops its dependents.\n\nThe memory behind it is the **.tsbuildinfo** file.\n\n- --incremental writes it so the next compilation re-checks only what could be affected. composite turns it on.\n- Cache it in CI together with the outputs it describes, keyed on the lockfile and compiler version.\n- Restoring the info file without the outputs, or across compiler versions, leads to confusing rebuilds, so test the cache rather than assume it.\n\nStaleness comes from anything outside the compiler's view: outputs checked into git and then updated by a rebase, generated files that change timestamps, or tools that delete outputs but not the info file. --force is the diagnostic when results look impossible.\n\n**TypeScript 7.0** runs the compiler natively.\n\n- tsc -b can build independent projects at the same time (--builders), and each checker may use several workers (--checkers).\n- Both are marked experimental in the 7.0 announcement, and more workers use more memory, which matters on small CI runners.\n- The same release drops the 6.x programmatic API, so tools that embed the compiler may stay on 6 for now.\n\nMeasure your own build before changing anything.\n\nIn CI, decide whether you need emitted files at all. If a bundler produces the JavaScript, the compiler's job is only to check, and the cheapest pipeline that still follows references is the one to keep. Run it as its own job so that a slow check does not hide test results.\n\n**Restore outputs alongside build state**\n\nAn incremental cache is a record of a compilation, not proof that its emitted declarations are present. Pair each project’s build info with that project’s declared output directory. Compare a clean job with a restored job on the same branch and lockfile. Track warm and cold timings independently and use verbose build output to check which projects still rebuild.",
                                     "codeExamples": [
                                         {
                                             "title": "Scripts for build mode",
                                             "language": "json",
                                             "code": "{\n    \"scripts\": {\n        \"typecheck\": \"tsc -b\",\n        \"typecheck:why\": \"tsc -b --verbose\",\n        \"clean\": \"tsc -b --clean\"\n    }\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Separate an initial build from a warm check",
+                                            "language": "text",
+                                            "code": "npx tsc -b --verbose\nnpx tsc -b --verbose\n# The second invocation should report up-to-date referenced projects.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Define cache inputs for a referenced project",
+                                            "language": "text",
+                                            "code": "Include: dist/types and the matching .tsbuildinfo file.\nKey: TypeScript version, lockfile, project config and compatible checkout/platform.\nVerify: restore the pair and inspect tsc -b --verbose before running the web build.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Restore build information and output together",
+                                            "language": "text",
+                                            "code": "Cache declaration/output directories and each leaf's matching .tsbuildinfo.\nKey by compatible toolchain and configuration. Collect a cold baseline.\nRestore on an unchanged branch and use tsc -b --verbose to confirm consumers are up to date.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Run a targeted invalidation check",
+                                            "language": "text",
+                                            "code": "1. Run tsc -b --verbose with the restored cache.\n2. Change an exported shared declaration used by web and server.\n3. Run tsc -b --verbose again and confirm the shared output changes and both consumers recheck.\n4. Revert the fixture edit.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -2281,7 +2499,7 @@
                                         "Assuming more --checkers is always faster: memory limits on CI runners can make it slower."
                                     ],
                                     "exercise": {
-                                        "prompt": "A CI job takes 6 minutes to type check an unchanged branch. List what you would cache and how you would confirm the cache is used.",
+                                        "prompt": "1. A CI job takes 6 minutes to type check an unchanged branch. List what you would cache and how you would confirm the cache is used.\n\n2. Describe how to verify that changing the public type in shared invalidates both downstream consumers.",
                                         "starterCode": "steps:\n  - run: npm ci\n  - run: npx tsc -b",
                                         "hints": [
                                             "Cache the .tsbuildinfo files and the declaration outputs together.",
@@ -2320,13 +2538,37 @@
                                     "level": "subsection",
                                     "title": "Measuring Slow Type Checks",
                                     "parentId": "9.3.3.2",
-                                    "explanation": "Slow type checking is a **measurement problem** before it is a typing problem.\n\nStart with **--extendedDiagnostics**.\n\n- It reports files, lines, types, instantiations, memory and the time for parse, bind, check and emit.\n- A file count far above your own source points at configuration.\n- Check time dominating points at types.\n\nFor configuration:\n\n- **--listFilesOnly** shows what is in the program.\n- **--explainFiles** says why each file is there.\n- **--traceResolution** shows how an import was resolved.\n\nTypical findings are a stray include that picks up node_modules or build output, or every global @types package being loaded.\n\nFor types, **--generateTrace** records where the checker spends time.\n\n- Open the trace in the browser's tracing viewer, or use @typescript/analyze-trace.\n- Look for long checkExpression spans and for huge type comparisons.\n- Trace files can contain paths and source code, so handle them accordingly, and check that the compiler version you use supports the flag, since 7.0 is a new implementation.\n\nCompare like with like.\n\n- Delete .tsbuildinfo for a cold measurement, and run more than once.\n- Run tsc alone: if tsc is fast but the build is slow, the problem is elsewhere.\n\nIn the editor, the language server can be traced separately, and its experience often suffers before CI does.\n\nSet a budget. Record check time and instantiation count in CI, and fail or warn when they jump, so that the pull request that added an expensive type is obvious while it is still small.\n\nReport numbers with their conditions: compiler version, machine, cold or warm, and which config. Without those, two people can each be right about different builds.\n\nKeep the command in package.json so that everyone, including CI, measures the same thing.",
+                                    "explanation": "Slow type checking is a **measurement problem** before it is a typing problem.\n\nStart with **--extendedDiagnostics**.\n\n- It reports files, lines, types, instantiations, memory and the time for parse, bind, check and emit.\n- A file count far above your own source points at configuration.\n- Check time dominating points at types.\n\nFor configuration:\n\n- **--listFilesOnly** shows what is in the program.\n- **--explainFiles** says why each file is there.\n- **--traceResolution** shows how an import was resolved.\n\nTypical findings are a stray include that picks up node_modules or build output, or every global @types package being loaded.\n\nFor types, **--generateTrace** records where the checker spends time.\n\n- Open the trace in the browser's tracing viewer, or use @typescript/analyze-trace.\n- Look for long checkExpression spans and for huge type comparisons.\n- Trace files can contain paths and source code, so handle them accordingly, and check that the compiler version you use supports the flag, since 7.0 is a new implementation.\n\nCompare like with like.\n\n- Delete .tsbuildinfo for a cold measurement, and run more than once.\n- Run tsc alone: if tsc is fast but the build is slow, the problem is elsewhere.\n\nIn the editor, the language server can be traced separately, and its experience often suffers before CI does.\n\nSet a budget. Record check time and instantiation count in CI, and fail or warn when they jump, so that the pull request that added an expensive type is obvious while it is still small.\n\nReport numbers with their conditions: compiler version, machine, cold or warm, and which config. Without those, two people can each be right about different builds.\n\nKeep the command in package.json so that everyone, including CI, measures the same thing.\n\n**Identify where type-checking work changed**\n\nPin the same compiler and dependency lockfile when diagnosing a source-level slowdown. Capture repeated timings using a clean build state and look at instantiation counts as well as elapsed time. Once a trace identifies a candidate, reduce the call site and compare the original contract to an equivalent named or simplified type. A lower metric has value only if it preserves the checked behavior consumers rely on.",
                                     "codeExamples": [
                                         {
                                             "title": "A first diagnosis",
                                             "language": "bash",
                                             "code": "npx tsc -p tsconfig.app.json --noEmit --extendedDiagnostics\n\nnpx tsc -p tsconfig.app.json --explainFiles > why.txt\n\nnpx tsc -p tsconfig.app.json --generateTrace trace\nnpx @typescript/analyze-trace trace",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Record a comparable diagnostic pair",
+                                            "language": "text",
+                                            "code": "npx tsc -p tsconfig.app.json --noEmit --extendedDiagnostics\n# Repeat the same invocation on the pinned baseline; compare Instantiations and Check time.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Trace the smallest reproducible project",
+                                            "language": "text",
+                                            "code": "npx tsc -p tsconfig.app.json --noEmit --generateTrace .trace/t04a\n# Inspect type comparisons and correlate type IDs with the generated types.json.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Find the first reproducibly slow revision",
+                                            "language": "text",
+                                            "code": "Pin compiler, dependencies and machine. Repeat cold extendedDiagnostics runs.\nBisect across comparable revisions using both check time and instantiation count.\nGenerate a trace at the first bad revision and reduce the hot call to a fixture.\nRecheck the candidate fix under the same settings.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Compare compiler work under controlled conditions",
+                                            "language": "text",
+                                            "code": "Hardware and cache state can improve wall time even when the compiler performs more work.\nRun both revisions on the same machine with the same compiler and cache policy.\nCompare repeated check times and instantiation counts, and inspect the trace for the hot type.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -2335,7 +2577,7 @@
                                         "Uploading a trace to a public issue without checking it for source and paths."
                                     ],
                                     "exercise": {
-                                        "prompt": "Your check time doubled in one week. Describe the steps you would take to find the commit and the type responsible.",
+                                        "prompt": "1. Your check time doubled in one week. Describe the steps you would take to find the commit and the type responsible.\n\n2. Identify a plausible confounder when a faster machine reports more type instantiations but a shorter wall time.",
                                         "starterCode": "npx tsc --noEmit --extendedDiagnostics",
                                         "hints": [
                                             "Bisect on check time and instantiation count.",
@@ -2361,13 +2603,37 @@
                                     "level": "subsection",
                                     "title": "Fixing Expensive Types",
                                     "parentId": "9.3.3.2",
-                                    "explanation": "Once a trace names the expensive place, the fixes are a short list.\n\n1. Replace long intersections with **interfaces** that extend.\n2. Add **explicit return types** to exported functions that return large inferred types.\n3. **Name** complex conditional types so their results are cached.\n\n**Large unions** are costly, especially when crossed in a template literal type: two unions of 50 strings make 2,500.\n\nModel such data with a base type and extension, or widen to string and validate at run time.\n\nTrim the program.\n\n- Narrow include and set types explicitly.\n- Use **skipLibCheck** if third-party declarations are the cost. It skips all .d.ts, including yours, so it can hide real errors.\n- Split into project references when scale is the issue.\n\nRecursive helpers that walk a large object, such as a path or deep partial over an API schema, are frequent culprits: apply them at the edges, limit depth, or generate the types ahead of time.\n\nSome advice is outdated or oversold. Variance annotations are for rare measured cases. The fastest change is often the dullest: fewer generics in a hot component library, or an explicit type on a huge config object instead of inferring it everywhere.\n\nVerify each change against the same measurement, and keep a change only if the number moves.\n\nTypeScript 7.0 makes checking much faster through native code and parallelism, which lowers the pain but does not remove the cost of a pathological type, and editor memory still follows the size of the program.\n\nFinally, leave a short comment or test beside a type you changed for speed, because the next person will see a plain shape and may well make it clever again. A check-time budget in CI is the backstop that catches it if they do.",
+                                    "explanation": "Once a trace names the expensive place, the fixes are a short list.\n\n1. Replace long intersections with **interfaces** that extend.\n2. Add **explicit return types** to exported functions that return large inferred types.\n3. **Name** complex conditional types so their results are cached.\n\n**Large unions** are costly, especially when crossed in a template literal type: two unions of 50 strings make 2,500.\n\nModel such data with a base type and extension, or widen to string and validate at run time.\n\nTrim the program.\n\n- Narrow include and set types explicitly.\n- Use **skipLibCheck** if third-party declarations are the cost. It skips all .d.ts, including yours, so it can hide real errors.\n- Split into project references when scale is the issue.\n\nRecursive helpers that walk a large object, such as a path or deep partial over an API schema, are frequent culprits: apply them at the edges, limit depth, or generate the types ahead of time.\n\nSome advice is outdated or oversold. Variance annotations are for rare measured cases. The fastest change is often the dullest: fewer generics in a hot component library, or an explicit type on a huge config object instead of inferring it everywhere.\n\nVerify each change against the same measurement, and keep a change only if the number moves.\n\nTypeScript 7.0 makes checking much faster through native code and parallelism, which lowers the pain but does not remove the cost of a pathological type, and editor memory still follows the size of the program.\n\nFinally, leave a short comment or test beside a type you changed for speed, because the next person will see a plain shape and may well make it clever again. A check-time budget in CI is the backstop that catches it if they do.\n\n**Compose checked pieces at runtime**\n\nIf the application only needs paths from known locale and page arguments, keep each finite set independent. The browser ultimately uses a string. A builder can validate the separate inputs statically and compose the string once without requiring the checker to materialize the whole product. Handle navigation data from unknown sources with a runtime parser and record which combinations are supported if the route matrix is sparse.",
                                     "codeExamples": [
                                         {
                                             "title": "Cheaper shapes for the checker",
                                             "language": "ts",
                                             "code": "type Base = { id: string };\ntype Audit = { updatedAt: Date };\n\n// Before: type Row = Base & Audit & { title: string };\nexport interface Row extends Base, Audit {\n    title: string;\n}\n\ntype Status = \"open\" | \"closed\";\n\nexport function toRow(id: string, status: Status): Row {\n    return { id, title: status, updatedAt: new Date() };\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Name the independent domains",
+                                            "language": "ts",
+                                            "code": "type Locale = \"en\" | \"es\";\ntype Page = \"account\" | \"help\";\nexport function href(locale: Locale, page: Page): string { return \"/\" + locale + \"/\" + page; }\nconsole.assert(href(\"en\",\"help\") === \"/en/help\");",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Validate a parsed locale",
+                                            "language": "ts",
+                                            "code": "type Locale = \"en\" | \"es\";\nconst parseLocale = (value: string): Locale | undefined => value === \"en\" || value === \"es\" ? value : undefined;\nconsole.assert(parseLocale(\"xx\") === undefined);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Preserve typo checking without the product",
+                                            "language": "ts",
+                                            "code": "type Locale = \"en\" | \"es\";\ntype Page = \"account\" | \"help\";\nexport function route(locale: Locale, page: Page): string { return \"/\" + locale + \"/\" + page; }",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check the two independent literals",
+                                            "language": "ts",
+                                            "code": "// With route imported from Solution 1:\nconsole.assert(route(\"en\", \"account\") === \"/en/account\");\n// @ts-expect-error Unknown locale.\nroute(\"xx\", \"account\");\n// @ts-expect-error Unknown page.\nroute(\"en\", \"acount\");",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -2376,7 +2642,7 @@
                                         "Applying a deep recursive type to a whole API schema instead of to the few fields that need it."
                                     ],
                                     "exercise": {
-                                        "prompt": "A type Route = `/${Locale}/${Page}` with 40 locales and 300 pages is slow. Propose a cheaper design that still catches typos.",
+                                        "prompt": "1. A type Route = `/${Locale}/${Page}` with 40 locales and 300 pages is slow. Propose a cheaper design that still catches typos.\n\n2. Show separate negative compile checks for an unknown locale and a misspelled page.",
                                         "starterCode": "type Locale = \"en\" | \"de\";\ntype Page = \"home\" | \"about\";\n\nexport type Route = `/${Locale}/${Page}`;",
                                         "hints": [
                                             "The product has 12,000 members.",
