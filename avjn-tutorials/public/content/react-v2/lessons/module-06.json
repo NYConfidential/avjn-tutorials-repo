@@ -3,7 +3,7 @@
     "level": "module",
     "title": "Data and Routing",
     "parentId": null,
-    "introduction": "Coming soon",
+    "introduction": "Follow data from HTTP and the URL into a typed React view. Model request lifecycles, choose a routing and caching owner, and prove that aborts, invalidation and retries leave the view consistent.",
     "children": [
         {
             "id": "6.1",
@@ -11,14 +11,14 @@
             "title": "Fetching Data and Typing Responses",
             "goal": "Request data from a server and check that what arrives matches your types.",
             "parentId": "6",
-            "introduction": "Coming soon",
+            "introduction": "Build a request boundary that checks status, decodes unknown data and publishes only the newest result. Separate transport types from the data your React components consume.",
             "children": [
                 {
                     "id": "6.1.1",
                     "level": "topic",
                     "title": "Making Requests",
                     "parentId": "6.1",
-                    "introduction": "Coming soon",
+                    "introduction": "Track the distinction between receiving headers, consuming a body and committing the result. Put each request at the point that owns its lifetime.",
                     "children": [
                         {
                             "id": "6.1.1.1",
@@ -32,7 +32,7 @@
                                     "basic": true,
                                     "title": "Reading JSON",
                                     "parentId": "6.1.1.1",
-                                    "explanation": "The browser's **fetch** function sends an HTTP request and returns a promise for a **Response**.\n\nThe promise resolves as soon as the status line and headers arrive. The body may still be on its way.\n\n**Reading the body** is a second asynchronous step. response.json() reads the whole body and parses it as JSON.\n\nIt rejects with a SyntaxError if the text is not valid JSON, such as an HTML error page sent by a proxy.\n\nA body **can be read only once**. To log the raw text and parse it too, either:\n\n- read it with text() and call JSON.parse yourself, or\n- call response.clone() before the first read.\n\nIn TypeScript, json() returns Promise<any>, so nothing checks what you do with the result until you give it a type.",
+                                    "explanation": "The browser's **fetch** function sends an HTTP request and returns a promise for a **Response**.\n\nThe promise resolves as soon as the status line and headers arrive. The body may still be on its way.\n\n**Reading the body** is a second asynchronous step. response.json() reads the whole body and parses it as JSON.\n\nIt rejects with a SyntaxError if the text is not valid JSON, such as an HTML error page sent by a proxy.\n\nA body **can be read only once**. To log the raw text and parse it too, either:\n\n- read it with text() and call JSON.parse yourself, or\n- call response.clone() before the first read.\n\nIn TypeScript, json() returns Promise<any>, so nothing checks what you do with the result until you give it a type.\n\n**Treat body consumption as a separate failure boundary**\n\nA request can deliver successful headers and still fail while decoding. Test those phases separately, using a local Response to remove network timing from the decoder test. Record which error reaches the view when HTML arrives from an upstream proxy and avoid treating a status of 200 as proof of valid data.",
                                     "declarations": [
                                         {
                                             "type": "fetch",
@@ -63,6 +63,26 @@
                                             "code": "// new Response stands in for a server, so this runs anywhere.\nconst response = new Response('{\"id\": 7, \"name\": \"Ada\"}', {\n    headers: { \"Content-Type\": \"application/json\" },\n});\n\nconsole.log(response.headers.get(\"Content-Type\")); // Output 1: application/json\nconsole.log(response.bodyUsed); // Output 2: false\n\nconst user: unknown = await response.json();\n\nconsole.log(user); // Output 3: { id: 7, name: 'Ada' }\nconsole.log(response.bodyUsed); // Output 4: true",
                                             "expectedOutput": "application/json\nfalse\n{ id: 7, name: 'Ada' }\ntrue",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "A successful status with a broken body",
+                                            "language": "text",
+                                            "code": "HTTP 200 + text body \"<html>\" → response.ok is true → response.json rejects SyntaxError."
+                                        },
+                                        {
+                                            "title": "Check consumption without network I/O",
+                                            "language": "ts",
+                                            "code": "const response = new Response('{\"title\":\"Ada\"}');\nexport const first: unknown = await response.json();\nexport const used = response.bodyUsed;\n// used is true after reading."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "try { await new Response(\"temporarily unavailable\").json(); }\ncatch (error) { console.log(error instanceof Error ? error.name : \"Unknown\"); }\nexport {};"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Type the save command as Promise<void> and finish after confirming the expected successful status. Let the list operation consume and decode its body, rejecting malformed JSON. Treat empty bytes from the list as a contract failure unless the list API explicitly defines another outcome."
                                         }
                                     ],
                                     "pitfalls": [
@@ -70,7 +90,7 @@
                                         "Calling json() on a 204 No Content response. There is no body to parse, so it throws."
                                     ],
                                     "exercise": {
-                                        "prompt": "Change the body to plain text that is not JSON and catch the error that json() throws. Print its name.",
+                                        "prompt": "1. Change the body to plain text that is not JSON and catch the error that json() throws. Print its name.\n\n2. A 204 endpoint returns no body after saving. Specify an appropriate return type and how the same client should handle a malformed JSON body from a list endpoint.",
                                         "starterCode": "",
                                         "hints": ["The error is a SyntaxError."]
                                     },
@@ -86,6 +106,14 @@
                                             "url": "https://developer.mozilla.org/en-US/docs/Web/API/Response",
                                             "license": "CC BY-SA 2.5"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "HTTP and body checks",
+                                            "definition": "flowchart TD\nRequest[Start request] --> Response[Receive headers]\nResponse --> Status[Check status]\nStatus --> Body[Consume body]\nBody --> Decoder[Validate payload]\nDecoder --> View[Publish typed data]",
+                                            "description": "Status, body consumption and runtime decoding are separate boundaries."
+                                        }
                                     ]
                                 },
                                 {
@@ -94,7 +122,7 @@
                                     "basic": true,
                                     "title": "Checking the Response Status",
                                     "parentId": "6.1.1.1",
-                                    "explanation": "**fetch rejects only when no HTTP response can be obtained:**\n\n- the network is down\n- the host cannot be reached\n- CORS blocks the request\n- you abort it\n\nA 404 or a 500 is a successful exchange as far as fetch is concerned, so the promise resolves.\n\n**You must check the status yourself.**\n\n- response.ok is true for statuses 200 to 299.\n- response.status holds the number when you need to treat cases differently, for example 401 to send the user to login and 404 to show \"not found\".\n\n**Check before you parse.** An error response often has a different body shape, or no JSON at all. Parsing it as your success type produces a confusing failure far from its cause.",
+                                    "explanation": "**fetch rejects only when no HTTP response can be obtained:**\n\n- the network is down\n- the host cannot be reached\n- CORS blocks the request\n- you abort it\n\nA 404 or a 500 is a successful exchange as far as fetch is concerned, so the promise resolves.\n\n**You must check the status yourself.**\n\n- response.ok is true for statuses 200 to 299.\n- response.status holds the number when you need to treat cases differently, for example 401 to send the user to login and 404 to show \"not found\".\n\n**Check before you parse.** An error response often has a different body shape, or no JSON at all. Parsing it as your success type produces a confusing failure far from its cause.\n\n**Map only documented statuses to domain values**\n\nA read can use absence as a domain result without hiding a permission or server failure. Keep the accepted status in the endpoint client and test nearby statuses explicitly. The transport wrapper should still preserve useful status information for retry or support decisions made farther up the stack.",
                                     "declarations": [
                                         {
                                             "type": "Response",
@@ -109,6 +137,26 @@
                                             "code": "async function readName(response: Response): Promise<string> {\n    if (!response.ok) {\n        throw new Error(`HTTP ${response.status}`);\n    }\n\n    const body = (await response.json()) as { name: string };\n    return body.name;\n}\n\nconst found = new Response('{\"name\": \"Ada\"}', { status: 200 });\nconst missing = new Response(\"Not found\", { status: 404 });\n\nconsole.log(await readName(found)); // Output 1: Ada\n\ntry {\n    await readName(missing);\n} catch (error) {\n    console.log((error as Error).message); // Output 2: HTTP 404\n}",
                                             "expectedOutput": "Ada\nHTTP 404",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "A deliberate fallback",
+                                            "language": "text",
+                                            "code": "404 → \"unknown\". The endpoint's contract defines missing profiles. Nothing needs to parse an error document."
+                                        },
+                                        {
+                                            "title": "A failure that should surface",
+                                            "language": "text",
+                                            "code": "403 → throw HTTP 403. If the client returns \"unknown\", it mislabels an authorization failure as a missing profile."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "export async function readName(response: Response): Promise<string> {\n    if (response.status === 404) return \"unknown\";\n    if (!response.ok) throw Error(`HTTP ${response.status}`);\n    const value: unknown = await response.json();\n    if (typeof value !== \"object\" || value === null || !(\"name\" in value) || typeof value.name !== \"string\") throw Error(\"Invalid profile\");\n    return value.name;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The first resolves to unknown. The second rejects with status 403 and the view can show an access error. The final one rejects at payload validation. Do not treat the last two as missing users."
                                         }
                                     ],
                                     "pitfalls": [
@@ -116,7 +164,7 @@
                                         "Reading statusText for logic. It is often empty over HTTP/2; use the status number."
                                     ],
                                     "exercise": {
-                                        "prompt": "Extend readName to return the string \"unknown\" for a 404 and keep throwing for every other failure.",
+                                        "prompt": "1. Extend readName to return the string \"unknown\" for a 404 and keep throwing for every other failure.\n\n2. Set up fixtures for 404, 403 and a successful response with a missing name. What should the view learn from each outcome?",
                                         "starterCode": "",
                                         "hints": ["Test response.status before response.ok."]
                                     },
@@ -140,7 +188,7 @@
                                     "basic": true,
                                     "title": "Sending JSON with POST",
                                     "parentId": "6.1.1.1",
-                                    "explanation": "To send data, pass a second argument to fetch with a **method**, **headers** and a **body**.\n\nThe body is not converted for you: turn your object into text with JSON.stringify and say what it is with the **Content-Type** header. Without the header many servers will not parse the body.\n\nA **POST** usually asks the server to create something or perform an action.\n\nA typical success is 201 Created with the new record in the body, including values only the server knows, such as its ID. Use that returned record instead of guessing.\n\nPOST is **not idempotent**: sending it twice may create two records.\n\n- Disable the submit button while the request is in flight.\n- Ask your API for an idempotency key when a duplicate would be costly, as with payments.",
+                                    "explanation": "To send data, pass a second argument to fetch with a **method**, **headers** and a **body**.\n\nThe body is not converted for you: turn your object into text with JSON.stringify and say what it is with the **Content-Type** header. Without the header many servers will not parse the body.\n\nA **POST** usually asks the server to create something or perform an action.\n\nA typical success is 201 Created with the new record in the body, including values only the server knows, such as its ID. Use that returned record instead of guessing.\n\nPOST is **not idempotent**: sending it twice may create two records.\n\n- Disable the submit button while the request is in flight.\n- Ask your API for an idempotency key when a duplicate would be costly, as with payments.\n\n**Project a write contract explicitly**\n\nSend fields the endpoint allows rather than serializing the whole object. This prevents UI-only values and fields the operation should not edit from leaking into a write. Check the status even when no body is expected. Record the requested method, URL and exact payload independently in the fixture.",
                                     "declarations": [
                                         {
                                             "type": "fetch",
@@ -154,6 +202,26 @@
                                             "title": "Creating a record",
                                             "language": "ts",
                                             "code": "interface NewTask {\n    title: string;\n}\n\ninterface Task extends NewTask {\n    id: number;\n}\n\nexport async function createTask(input: NewTask): Promise<Task> {\n    const response = await fetch(\"/api/tasks\", {\n        method: \"POST\",\n        headers: { \"Content-Type\": \"application/json\" },\n        body: JSON.stringify(input),\n    });\n\n    if (!response.ok) {\n        throw new Error(`Could not create the task (HTTP ${response.status})`);\n    }\n\n    // The reply carries the ID that the server chose.\n    return (await response.json()) as Task;\n}"
+                                        },
+                                        {
+                                            "title": "Project the patch fields",
+                                            "language": "ts",
+                                            "code": "type Task = {id:string; title:string; draft:boolean};\nexport const patchBody = (task: Task) => JSON.stringify({title:task.title});"
+                                        },
+                                        {
+                                            "title": "An id is one segment",
+                                            "language": "text",
+                                            "code": "Task id A/B → encodeURIComponent yields A%2FB → path /api/tasks/A%2FB. A raw slash changes the route shape."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "type Task = {id:string; title:string};\nexport async function updateTask(task: Task): Promise<void> {\n    const response = await fetch(`/api/tasks/${encodeURIComponent(task.id)}`, {method:\"PATCH\",headers:{\"Content-Type\":\"application/json\"},body:JSON.stringify({title:task.title})});\n    if (!response.ok) throw Error(`HTTP ${response.status}`);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Use PATCH /api/tasks/x%2Fy with {\"title\":\"Review\"}. The 204 completes successfully without JSON parsing. The 409 rejects; the caller can ask the user to refresh or reconcile a competing update."
                                         }
                                     ],
                                     "pitfalls": [
@@ -161,7 +229,7 @@
                                         "Setting Content-Type by hand when sending FormData. The browser must add its own boundary."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write updateTask(task) that sends a PATCH to /api/tasks/{id} with only the title in the body.",
+                                        "prompt": "1. Write updateTask(task) that sends a PATCH to /api/tasks/{id} with only the title in the body.\n\n2. For task id x/y and title Review, show the path and body. State what happens if the server responds 204 or 409.",
                                         "starterCode": "",
                                         "hints": ["Build the URL with a template string; the method is \"PATCH\"."]
                                     },
@@ -187,7 +255,7 @@
                                     "level": "subsection",
                                     "title": "Fetching in an Effect",
                                     "parentId": "6.1.1.2",
-                                    "explanation": "An Effect synchronizes a component with something outside React, and a server is outside React.\n\n**Fetch in an Effect** when data must appear because the component is on screen. List every value the request uses as a dependency, so a new userId starts a new request.\n\n- The Effect's function cannot itself be async, because React expects it to return nothing or a cleanup. Define an async function inside, or chain then.\n- Return a cleanup that **aborts** the request. It runs before the next Effect and on unmount.\n- In development, Strict Mode runs an extra setup and cleanup on mount, so a correct Effect survives being started twice.\n\nHand-written Effects have no cache, cannot load before render and repeat requests in every component that needs the data.\n\nFor an application, prefer **route loaders or a data library**. Learn the Effect because it shows what they do for you.\n\nThe dependency list is a **contract**, not a performance setting. An object or function created during render restarts the request on every render.\n\nDepend on primitives such as userId, or create the object inside the Effect. Silencing the linter instead leaves the Effect using values from an old render.\n\n**The trade-off shows up in review.** An Effect starts only after React has committed, so the request cannot begin until the component's code has loaded and rendered.\n\nA page with a profile, then its posts, then their comments, each fetching in its own Effect, pays **three round trips in a row**. On a mobile network that is seconds.\n\nServer rendering also skips Effects, so the HTML arrives without the data.\n\nGood reasons to keep a manual Effect: a small widget with no library, or a subscription such as a WebSocket, where the cleanup that closes the connection is the point.",
+                                    "explanation": "An Effect synchronizes a component with something outside React, and a server is outside React.\n\n**Fetch in an Effect** when data must appear because the component is on screen. List every value the request uses as a dependency, so a new userId starts a new request.\n\n- The Effect's function cannot itself be async, because React expects it to return nothing or a cleanup. Define an async function inside, or chain then.\n- Return a cleanup that **aborts** the request. It runs before the next Effect and on unmount.\n- In development, Strict Mode runs an extra setup and cleanup on mount, so a correct Effect survives being started twice.\n\nHand-written Effects have no cache, cannot load before render and repeat requests in every component that needs the data.\n\nFor an application, prefer **route loaders or a data library**. Learn the Effect because it shows what they do for you.\n\nThe dependency list is a **contract**, not a performance setting. An object or function created during render restarts the request on every render.\n\nDepend on primitives such as userId, or create the object inside the Effect. Silencing the linter instead leaves the Effect using values from an old render.\n\n**The trade-off shows up in review.** An Effect starts only after React has committed, so the request cannot begin until the component's code has loaded and rendered.\n\nA page with a profile, then its posts, then their comments, each fetching in its own Effect, pays **three round trips in a row**. On a mobile network that is seconds.\n\nServer rendering also skips Effects, so the HTML arrives without the data.\n\nGood reasons to keep a manual Effect: a small widget with no library, or a subscription such as a WebSocket, where the cleanup that closes the connection is the point.\n\n**Clear state deliberately when the key changes**\n\nIf the same component renders for a different user, its previous name and error can keep appearing until another request completes. Store a result with the requested id, and clear or label the stale result during the new request. Terminators belonging to the old request must never update the active view.",
                                     "declarations": [
                                         {
                                             "type": "fetch",
@@ -207,6 +275,26 @@
                                             "title": "Loading a user by ID",
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\ninterface User {\n    name: string;\n}\n\nexport function UserName({ userId }: { userId: string }) {\n    const [result, setResult] = useState<{ id: string; name: string } | null>(null);\n\n    useEffect(() => {\n        const controller = new AbortController();\n\n        async function load() {\n            const response = await fetch(`/api/users/${userId}`, { signal: controller.signal });\n            if (!response.ok) {\n                throw new Error(`HTTP ${response.status}`);\n            }\n            const user = (await response.json()) as User;\n            setResult({ id: userId, name: user.name });\n        }\n\n        load().catch((error: unknown) => {\n            if (!controller.signal.aborted) {\n                setResult({ id: userId, name: `Failed: ${String(error)}` });\n            }\n        });\n\n        return () => controller.abort();\n    }, [userId]);\n\n    // A result for an earlier userId counts as still loading.\n    return <p>{result?.id === userId ? result.name : \"Loading…\"}</p>;\n}"
+                                        },
+                                        {
+                                            "title": "Protect a fast navigation",
+                                            "language": "text",
+                                            "code": "A pending → switch to B → abort A → B resolves → A rejects late. Only B may write the displayed name or live alert."
+                                        },
+                                        {
+                                            "title": "Choose the visible state from the key",
+                                            "language": "text",
+                                            "code": "State holds {id:\"a\",name:\"Ada\"}. Current id=b. Render pending until the keyed state for b arrives."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {useEffect,useState} from \"react\";\nexport function Name({id,load}:{id:string;load:(id:string,signal:AbortSignal)=>Promise<string>}) {\n    const [name,setName]=useState(\"\");\n    const [error,setError]=useState(\"\");\n    useEffect(()=>{\n        const controller=new AbortController();\n        setName(\"\"); setError(\"\");\n        void load(id,controller.signal).then(value=>{if(!controller.signal.aborted)setName(value);},()=>{if(!controller.signal.aborted)setError(\"Could not load the user.\");});\n        return ()=>controller.abort();\n    },[id,load]);\n    return error ? <p role=\"alert\">{error}</p> : <p>{name}</p>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Hold A's promise. Rerender with B, resolve B and check the name. Then reject A and verify the name stays visible and no alert appears. The cleanup abort flag prevents the stale rejection from writing. For the first render after a key change, a keyed result avoids a stale paint."
                                         }
                                     ],
                                     "pitfalls": [
@@ -214,7 +302,7 @@
                                         "Leaving the ID out of the dependency array, so the screen keeps showing the first user."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add an error state that is separate from the name, and render it with role=\"alert\".",
+                                        "prompt": "1. Add an error state that is separate from the name, and render it with role=\"alert\".\n\n2. A failed request for A settles after a successful request for B. Specify which UI elements are expected and how to make the check deterministic.",
                                         "starterCode": "",
                                         "hints": ["Store either a name or an error message together with the ID."]
                                     },
@@ -237,12 +325,32 @@
                                     "level": "subsection",
                                     "title": "Fetching on a User Action",
                                     "parentId": "6.1.1.2",
-                                    "explanation": "Not every request belongs in an Effect. When it happens **because the user did something**, such as pressing \"Export\" or \"Send\", put it in the **event handler**.\n\nThe handler knows what the user did; an Effect only knows that some state changed.\n\nA handler can be async:\n\n1. Set a pending flag before the request.\n2. Send it, and catch errors inside the handler.\n3. Clear the flag in finally, so the button is restored after success and failure alike.\n\nReact's error boundaries do not catch errors thrown in event handlers or async code.\n\nA **common mistake** is to store the intent in state, such as setShouldSend(true), and let an Effect react to it. That adds a render, hides the cause and can send the request again on remount.\n\n**If the component is gone** before the response arrives, React 18 and later ignore the state update without a warning. Nothing breaks, but the work still runs.\n\nFor a command such as an export that is usually right: leaving the page should not cancel it. If the request must survive the tab closing, fetch has a **keepalive** option, limited to a 64 KiB body.\n\nA disabled button is **a courtesy, not a guarantee**: a second click can arrive before the re-render in unusual cases, a second tab has its own state and a retrying proxy knows nothing about your button.\n\nWhere a duplicate matters, create an **idempotency key** once per intent, reuse it on retry, and let the server reject the repeat.\n\nIn React 19, useTransition or a form action can track the pending flag for you and keeps the handler shorter.",
+                                    "explanation": "Not every request belongs in an Effect. When it happens **because the user did something**, such as pressing \"Export\" or \"Send\", put it in the **event handler**.\n\nThe handler knows what the user did; an Effect only knows that some state changed.\n\nA handler can be async:\n\n1. Set a pending flag before the request.\n2. Send it, and catch errors inside the handler.\n3. Clear the flag in finally, so the button is restored after success and failure alike.\n\nReact's error boundaries do not catch errors thrown in event handlers or async code.\n\nA **common mistake** is to store the intent in state, such as setShouldSend(true), and let an Effect react to it. That adds a render, hides the cause and can send the request again on remount.\n\n**If the component is gone** before the response arrives, React 18 and later ignore the state update without a warning. Nothing breaks, but the work still runs.\n\nFor a command such as an export that is usually right: leaving the page should not cancel it. If the request must survive the tab closing, fetch has a **keepalive** option, limited to a 64 KiB body.\n\nA disabled button is **a courtesy, not a guarantee**: a second click can arrive before the re-render in unusual cases, a second tab has its own state and a retrying proxy knows nothing about your button.\n\nWhere a duplicate matters, create an **idempotency key** once per intent, reuse it on retry, and let the server reject the repeat.\n\nIn React 19, useTransition or a form action can track the pending flag for you and keeps the handler shorter.\n\n**Retry the action instead of relaying a flag**\n\nThe same submit function should own the request and pending guard for the original button and retry. Keep the failed input available for a retry and report completion before clearing it. A network failure can occur after a write was accepted, so consider the endpoint's idempotency strategy with the same logical operation.",
                                     "codeExamples": [
                                         {
                                             "title": "Sending from a click",
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\n\nexport function ExportButton({ reportId }: { reportId: string }) {\n    const [isSending, setIsSending] = useState(false);\n    const [message, setMessage] = useState(\"\");\n\n    async function handleClick() {\n        setIsSending(true);\n        setMessage(\"\");\n        try {\n            const response = await fetch(`/api/reports/${reportId}/export`, { method: \"POST\" });\n            setMessage(response.ok ? \"Export started.\" : `Export failed (HTTP ${response.status}).`);\n        } catch {\n            setMessage(\"Could not reach the server.\");\n        } finally {\n            setIsSending(false);\n        }\n    }\n\n    return (\n        <>\n            <button type=\"button\" disabled={isSending} onClick={() => void handleClick()}>\n                {isSending ? \"Exporting…\" : \"Export\"}\n            </button>\n            <p role=\"status\">{message}</p>\n        </>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Shared entry point",
+                                            "language": "text",
+                                            "code": "Click Export → request rejects → Retry appears → Retry calls exportReport with the same input → successful output clears failure."
+                                        },
+                                        {
+                                            "title": "When one callback is already running",
+                                            "language": "text",
+                                            "code": "A second click while pending is ignored or the shared trigger is disabled. This avoids two in-flight calls from the same UI action path."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {useRef,useState} from \"react\";\nexport function Export({send}:{send:()=>Promise<void>}) {\n    const [status,setStatus]=useState<\"ready\" | \"pending\" | \"failed\" | \"done\">(\"ready\");\n    const pending=useRef(false);\n    async function run(){\n        if(pending.current)return;\n        pending.current=true;setStatus(\"pending\");\n        try{await send();setStatus(\"done\");}catch{setStatus(\"failed\");}finally{pending.current=false;}\n    }\n    return <><button disabled={status===\"pending\"} onClick={run}>Export</button>{status===\"failed\"&&<button onClick={run}>Try again</button>}{status===\"done\"&&<p role=\"status\">Export ready</p>}</>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The retry sends the same logical operation id (for example an idempotency key the endpoint supports). The server returns the existing export or status for that key, instead of creating another. Keep the key until the operation is definitively complete or canceled."
                                         }
                                     ],
                                     "pitfalls": [
@@ -250,7 +358,7 @@
                                         "Leaving the button enabled, so a double click sends the request twice."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a \"Try again\" button that appears only after a failure and calls the same function.",
+                                        "prompt": "1. Add a \"Try again\" button that appears only after a failure and calls the same function.\n\n2. The first request times out even though the server has created the export. Describe the client and endpoint conditions for retrying safely.",
                                         "starterCode": "",
                                         "hints": ["Keep a boolean or a status that says the last attempt failed."]
                                     },
@@ -272,7 +380,7 @@
                     "level": "topic",
                     "title": "Typing Responses",
                     "parentId": "6.1",
-                    "introduction": "Coming soon",
+                    "introduction": "Prove the payload shape at runtime before trusting TypeScript's static contract. Choose whether one bad row invalidates the response or yields a partial result.",
                     "children": [
                         {
                             "id": "6.1.2.1",
@@ -285,7 +393,7 @@
                                     "level": "subsection",
                                     "title": "Why Response Types Can Lie",
                                     "parentId": "6.1.2.1",
-                                    "explanation": "TypeScript checks your source code and then **its types are erased**. Nothing of an interface exists at runtime, so it cannot inspect what a server actually sent.\n\nWriting (await response.json()) as User is an **assertion**. You tell the compiler to trust you, and it does.\n\nIf the API renames a field, sends null or returns an error object, the code still compiles and the wrong value flows into your components. The crash appears somewhere else: \"cannot read properties of undefined\" in a child that did nothing wrong.\n\nThe **boundary** of your program is every place data comes in:\n\n- responses\n- local storage\n- URL parameters\n- messages from other windows\n\nTypes describe those values only after something has checked them. An assertion is acceptable when you control both sides and generate the types from one contract, and even then a deployed server can be older or newer than the client.\n\nThe failure is expensive because it is **silent and delayed**. A missing price renders as an empty cell, NaN reaches a total, or an undefined ID becomes \"undefined\" in the next URL. The stack trace then points at the consumer and says nothing about the server.\n\n**Validation at the boundary** turns this into one loud error that names the field and the endpoint.\n\nDeployment order makes this a real risk even in a single repository. A tab left open for a day runs yesterday's client against today's API, and during a rolling release two server versions answer at once.\n\n- Change APIs by adding first and removing later.\n- Make the client tolerant of extra fields.\n\nGenerating types from **OpenAPI or GraphQL** removes hand-written drift, but those types are still erased. They prove that the contract and the code agree, not that the server follows the contract.",
+                                    "explanation": "TypeScript checks your source code and then **its types are erased**. Nothing of an interface exists at runtime, so it cannot inspect what a server actually sent.\n\nWriting (await response.json()) as User is an **assertion**. You tell the compiler to trust you, and it does.\n\nIf the API renames a field, sends null or returns an error object, the code still compiles and the wrong value flows into your components. The crash appears somewhere else: \"cannot read properties of undefined\" in a child that did nothing wrong.\n\nThe **boundary** of your program is every place data comes in:\n\n- responses\n- local storage\n- URL parameters\n- messages from other windows\n\nTypes describe those values only after something has checked them. An assertion is acceptable when you control both sides and generate the types from one contract, and even then a deployed server can be older or newer than the client.\n\nThe failure is expensive because it is **silent and delayed**. A missing price renders as an empty cell, NaN reaches a total, or an undefined ID becomes \"undefined\" in the next URL. The stack trace then points at the consumer and says nothing about the server.\n\n**Validation at the boundary** turns this into one loud error that names the field and the endpoint.\n\nDeployment order makes this a real risk even in a single repository. A tab left open for a day runs yesterday's client against today's API, and during a rolling release two server versions answer at once.\n\n- Change APIs by adding first and removing later.\n- Make the client tolerant of extra fields.\n\nGenerating types from **OpenAPI or GraphQL** removes hand-written drift, but those types are still erased. They prove that the contract and the code agree, not that the server follows the contract.\n\n**Test the validated path as well as the assertion**\n\nAn assertion says what TypeScript should assume. It issues no runtime check. Capture fixtures where the field is absent, has the wrong type or contains a reasonable value, then run each through one decoder. The UI can now distinguish a malformed record from a record with an intentionally empty display name.",
                                     "codeExamples": [
                                         {
                                             "title": "The compiler believes the assertion",
@@ -293,6 +401,26 @@
                                             "code": "interface User {\n    id: number;\n    name: string;\n}\n\n// The server renamed \"name\" to \"fullName\".\nconst response = new Response('{\"id\": 1, \"fullName\": \"Ada\"}');\nconst user = (await response.json()) as User;\n\n// This compiles, although name is not there.\nconsole.log(user.name); // Output 1: undefined\nconsole.log(typeof user.name); // Output 2: undefined",
                                             "expectedOutput": "undefined\nundefined",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "An assertion compiles and fails",
+                                            "language": "ts",
+                                            "code": "type User = {name:string};\nconst user = {name:17} as unknown as User;\ntry { user.name.toUpperCase(); } catch (error) { console.log(error instanceof TypeError); }\n// true"
+                                        },
+                                        {
+                                            "title": "A checked field narrows honestly",
+                                            "language": "ts",
+                                            "code": "export function name(value:unknown):string {\n    if(typeof value===\"object\"&&value!==null&&\"name\" in value&&typeof value.name===\"string\") return value.name;\n    throw Error(\"Missing string name\");\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "type User = {name:string};\nconst raw:unknown={name:17};\nconst user = raw as User;\ntry { console.log(user.name.toUpperCase()); }\ncatch(error) { if (error instanceof Error) console.log(error.name); }\n// TypeError: the runtime value is a number."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Decode name as string or null. In the view use value.name === null to choose a display label, or use value.name ?? \"Unnamed\". Keep other shapes, including a numeric name, outside the accepted schema."
                                         }
                                     ],
                                     "pitfalls": [
@@ -300,7 +428,7 @@
                                         "Assuming a generic such as get<User>(url) validates. A type parameter is erased too."
                                     ],
                                     "exercise": {
-                                        "prompt": "Call user.name.toUpperCase() in the example and note that the compiler accepts it. Then run it and read the error.",
+                                        "prompt": "1. Call user.name.toUpperCase() in the example and note that the compiler accepts it. Then run it and read the error.\n\n2. A new API allows null names. Explain how the endpoint schema and view should change so null is displayed intentionally and a number still fails decoding.",
                                         "starterCode": "",
                                         "hints": ["The message mentions reading properties of undefined."]
                                     },
@@ -323,7 +451,7 @@
                                     "level": "subsection",
                                     "title": "Typing Parsed JSON as unknown",
                                     "parentId": "6.1.2.1",
-                                    "explanation": "json() returns **any**, and any switches type checking off: every property access is allowed and the result spreads to whatever it touches.\n\nGive the value the type **unknown** instead. It says \"I do not know yet\", and the compiler forbids using it until you narrow it.\n\n**Narrowing** means checks the compiler understands:\n\n- typeof\n- Array.isArray\n- the in operator\n- comparison with null\n\nPut those checks in a **type guard**, a function whose return type is value is User. After a true result the compiler treats the value as User.\n\nA guard is still your own promise: if its body forgets a field, the compiler does not notice. That is fine for a small shape. For larger or nested responses a schema library writes the check and the type from one definition.\n\nA wrong type predicate is **as dangerous as an assertion**, and looks safer than it is. Adding a role field to User leaves the old guard compiling and returning true for objects without a role.\n\nTypeScript 5.5 and later can infer predicates for simple functions, such as a filter callback that checks for null, but does not verify the ones you write by hand.\n\n**Watch the edges of the checks:**\n\n- typeof null is \"object\".\n- An array passes the object test.\n- typeof NaN is \"number\", although JSON cannot carry NaN.\n- The in operator also finds inherited properties.\n\nFor data from JSON.parse these rarely matter, but they do for values from postMessage or another library.\n\nA useful rule: type every boundary function as returning unknown, including a helper around localStorage, so callers are forced to validate.\n\nA few hand-written guards cost no bundle size. Once you have a dozen nested ones, a schema library is cheaper to maintain.",
+                                    "explanation": "json() returns **any**, and any switches type checking off: every property access is allowed and the result spreads to whatever it touches.\n\nGive the value the type **unknown** instead. It says \"I do not know yet\", and the compiler forbids using it until you narrow it.\n\n**Narrowing** means checks the compiler understands:\n\n- typeof\n- Array.isArray\n- the in operator\n- comparison with null\n\nPut those checks in a **type guard**, a function whose return type is value is User. After a true result the compiler treats the value as User.\n\nA guard is still your own promise: if its body forgets a field, the compiler does not notice. That is fine for a small shape. For larger or nested responses a schema library writes the check and the type from one definition.\n\nA wrong type predicate is **as dangerous as an assertion**, and looks safer than it is. Adding a role field to User leaves the old guard compiling and returning true for objects without a role.\n\nTypeScript 5.5 and later can infer predicates for simple functions, such as a filter callback that checks for null, but does not verify the ones you write by hand.\n\n**Watch the edges of the checks:**\n\n- typeof null is \"object\".\n- An array passes the object test.\n- typeof NaN is \"number\", although JSON cannot carry NaN.\n- The in operator also finds inherited properties.\n\nFor data from JSON.parse these rarely matter, but they do for values from postMessage or another library.\n\nA useful rule: type every boundary function as returning unknown, including a helper around localStorage, so callers are forced to validate.\n\nA few hand-written guards cost no bundle size. Once you have a dozen nested ones, a schema library is cheaper to maintain.\n\n**Validate the outer and inner shapes**\n\nArray.isArray only checks the container. Apply the element guard to every entry before passing the array to code that expects User. Use fixtures with a wrong id and an entirely missing name. An empty array can be valid without invoking the element guard at all.",
                                     "declarations": [
                                         {
                                             "type": "JSON",
@@ -343,6 +471,26 @@
                                             "code": "interface User {\n    id: number;\n    name: string;\n}\n\nfunction isUser(value: unknown): value is User {\n    return (\n        typeof value === \"object\" &&\n        value !== null &&\n        \"id\" in value &&\n        typeof value.id === \"number\" &&\n        \"name\" in value &&\n        typeof value.name === \"string\"\n    );\n}\n\nfunction greet(data: unknown): string {\n    return isUser(data) ? `Hello, ${data.name}` : \"Unexpected response\";\n}\n\nconsole.log(greet(JSON.parse('{\"id\": 1, \"name\": \"Ada\"}'))); // Output 1: Hello, Ada\nconsole.log(greet(JSON.parse('{\"error\": \"expired\"}'))); // Output 2: Unexpected response\nconsole.log(greet(JSON.parse(\"null\"))); // Output 3: Unexpected response",
                                             "expectedOutput": "Hello, Ada\nUnexpected response\nUnexpected response",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "A mixed payload",
+                                            "language": "text",
+                                            "code": "[{id:1,name:\"Ada\"},{id:\"2\",name:\"Lee\"}] is an array but fails the User[] guard if id is numeric."
+                                        },
+                                        {
+                                            "title": "A legitimate empty payload",
+                                            "language": "text",
+                                            "code": "[] satisfies every(isUser). The UI can choose an empty results state after validating it."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "type User={id:number;name:string};\nfunction isUser(x:unknown):x is User { return typeof x===\"object\"&&x!==null&&\"id\" in x&&typeof x.id===\"number\"&&\"name\" in x&&typeof x.name===\"string\"; }\nexport function isUserList(value:unknown):value is User[]{ return Array.isArray(value)&&value.every(isUser); }"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Check that raw is an object, non-null and has a property named items. Pass raw.items into isUserList. [] passes, null fails Array.isArray. A valid envelope can be mapped to its items once and returned to callers."
                                         }
                                     ],
                                     "pitfalls": [
@@ -350,7 +498,7 @@
                                         "Writing a guard that checks one field and claims the whole type."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write isUserList(value: unknown): value is User[] using isUser.",
+                                        "prompt": "1. Write isUserList(value: unknown): value is User[] using isUser.\n\n2. A service returns {items: []} instead of an array. Write the guard order for the envelope and give the expected result for {items: null}.",
                                         "starterCode": "",
                                         "hints": ["Array.isArray(value) && value.every(isUser)."]
                                     },
@@ -381,7 +529,7 @@
                                     "level": "subsection",
                                     "title": "Zod Schemas for Responses",
                                     "parentId": "6.1.2.2",
-                                    "explanation": "**Zod** is a validation library that describes data as a **schema**, a value that exists at runtime and can check other values.\n\nYou build it from small parts: z.object, z.string, z.number, z.array, z.enum and many more. Install it with npm install zod; the examples use Zod 4.\n\n**parse** returns the value if it matches and throws a **ZodError** if it does not. The error lists every problem with its path, so \"items.3.price: expected number\" tells you exactly what the server got wrong.\n\nBy default z.object **strips unknown keys**, so a server may add fields without breaking you. Use z.strictObject when an extra field should be an error.\n\nValidate where data enters the program and nowhere else: once past the boundary, the types can be trusted.\n\n**Validation has costs:**\n\n- Zod adds to the bundle; zod/mini trades method chaining for smaller output.\n- Parsing tens of thousands of rows on the main thread takes measurable time.\n\nParse once per response, not on every render. For very large lists, consider pagination before you consider skipping checks.\n\nparse also returns a new object, so memoization that relies on identity sees a change each time you parse again.\n\n**Decide how strict to be** from what a failure does to users. A schema that demands an exact enum rejects the whole response the day the server adds a status, an outage for old clients.\n\n- For values that can grow, accept a string and map unknown ones to a fallback, or use catch on that field.\n- For values that drive money or permissions, stay strict and fail loudly.\n\nKeep schemas next to the request code, so a reviewer sees the contract and the call together.",
+                                    "explanation": "**Zod** is a validation library that describes data as a **schema**, a value that exists at runtime and can check other values.\n\nYou build it from small parts: z.object, z.string, z.number, z.array, z.enum and many more. Install it with npm install zod; the examples use Zod 4.\n\n**parse** returns the value if it matches and throws a **ZodError** if it does not. The error lists every problem with its path, so \"items.3.price: expected number\" tells you exactly what the server got wrong.\n\nBy default z.object **strips unknown keys**, so a server may add fields without breaking you. Use z.strictObject when an extra field should be an error.\n\nValidate where data enters the program and nowhere else: once past the boundary, the types can be trusted.\n\n**Validation has costs:**\n\n- Zod adds to the bundle; zod/mini trades method chaining for smaller output.\n- Parsing tens of thousands of rows on the main thread takes measurable time.\n\nParse once per response, not on every render. For very large lists, consider pagination before you consider skipping checks.\n\nparse also returns a new object, so memoization that relies on identity sees a change each time you parse again.\n\n**Decide how strict to be** from what a failure does to users. A schema that demands an exact enum rejects the whole response the day the server adds a status, an outage for old clients.\n\n- For values that can grow, accept a string and map unknown ones to a fallback, or use catch on that field.\n- For values that drive money or permissions, stay strict and fail loudly.\n\nKeep schemas next to the request code, so a reviewer sees the contract and the call together.\n\n**Model missing and invalid values differently**\n\nAn optional description may be omitted. An explicit null is a separate wire value unless the API contract permits it. An enum enforces a closed status set, so catch API additions as contract failures or intentionally decode unknown values into a local fallback. Test the rejected cases before publishing the view.",
                                     "declarations": [
                                         {
                                             "type": "ZodType",
@@ -394,6 +542,26 @@
                                             "title": "A schema for a response",
                                             "language": "ts",
                                             "code": "import { z } from \"zod\";\n\nconst Product = z.object({\n    id: z.number().int(),\n    name: z.string().min(1),\n    price: z.number().nonnegative(),\n    tags: z.array(z.string()),\n});\n\nconst ProductList = z.array(Product);\n\nexport async function loadProducts() {\n    const response = await fetch(\"/api/products\");\n    if (!response.ok) {\n        throw new Error(`HTTP ${response.status}`);\n    }\n\n    // Throws a ZodError when the data does not match.\n    return ProductList.parse(await response.json());\n}"
+                                        },
+                                        {
+                                            "title": "Accept a short draft payload",
+                                            "language": "text",
+                                            "code": "{id:1,title:\"Draft\",status:\"draft\"} → valid. description can be absent."
+                                        },
+                                        {
+                                            "title": "Reject a server spelling change",
+                                            "language": "text",
+                                            "code": "{id:1,title:\"Draft\",status:\"published\"} → invalid against draft/live. A view switch cannot handle published until the contract is revised."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "import {z} from \"zod\";\nexport const Task=z.object({id:z.number(),title:z.string(),description:z.string().optional(),status:z.enum([\"draft\",\"live\"])});\nexport type Task=z.infer<typeof Task>;"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Use description:z.string().nullable().optional() if null is part of the contract. Normalize null and undefined where both mean no description. Keep the closed z.enum unchanged so an unexpected status still fails."
                                         }
                                     ],
                                     "pitfalls": [
@@ -401,7 +569,7 @@
                                         "Using z.number() for a value the API sends as a string. Use z.coerce or transform it."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add an optional description and a status that may only be \"draft\" or \"live\".",
+                                        "prompt": "1. Add an optional description and a status that may only be \"draft\" or \"live\".\n\n2. The back end sometimes sends description:null. Decide how to support it without weakening validation for status. Show a normalization policy for the view.",
                                         "starterCode": "",
                                         "hints": ["z.string().optional() and z.enum([\"draft\", \"live\"])."]
                                     },
@@ -424,7 +592,7 @@
                                     "level": "subsection",
                                     "title": "Inferring Types from Schemas",
                                     "parentId": "6.1.2.2",
-                                    "explanation": "If you write an interface and a schema for the same data, **the two drift apart**.\n\nWrite the schema only and derive the type with **z.infer**. A change to the schema then changes the type, and the compiler shows every place that must follow.\n\nA common convention gives the schema and the type the same name, because TypeScript keeps values and types in separate namespaces. Optional fields, unions, enums and nested objects all carry over.\n\nWhen a schema **transforms** data, input and output differ:\n\n- **z.input** describes what comes from the server.\n- **z.output**, the same as z.infer, is what your code receives.\n\nCompose schemas with extend, pick, omit and partial instead of repeating fields, for example to describe a create request without the ID.\n\nOne source of truth also changes review: **the diff of the schema is the diff of the contract**.\n\nThe cost: the inferred type appears in editor hovers as a long structure, and very large schema graphs slow the type checker. If that happens, split schemas by endpoint.\n\n**Be careful with defaults and transforms:**\n\n- A field with default is optional on input and required on output, so a form that sends data must use the input type.\n- A schema with a transform is one-way: it cannot turn your UI value back into the wire format.\n- Zod 4.1 added **codecs** for conversions that must work both ways.\n\nWhen the backend team owns the contract, reverse the flow: generate types or schemas from their OpenAPI document and do not edit the output by hand.",
+                                    "explanation": "If you write an interface and a schema for the same data, **the two drift apart**.\n\nWrite the schema only and derive the type with **z.infer**. A change to the schema then changes the type, and the compiler shows every place that must follow.\n\nA common convention gives the schema and the type the same name, because TypeScript keeps values and types in separate namespaces. Optional fields, unions, enums and nested objects all carry over.\n\nWhen a schema **transforms** data, input and output differ:\n\n- **z.input** describes what comes from the server.\n- **z.output**, the same as z.infer, is what your code receives.\n\nCompose schemas with extend, pick, omit and partial instead of repeating fields, for example to describe a create request without the ID.\n\nOne source of truth also changes review: **the diff of the schema is the diff of the contract**.\n\nThe cost: the inferred type appears in editor hovers as a long structure, and very large schema graphs slow the type checker. If that happens, split schemas by endpoint.\n\n**Be careful with defaults and transforms:**\n\n- A field with default is optional on input and required on output, so a form that sends data must use the input type.\n- A schema with a transform is one-way: it cannot turn your UI value back into the wire format.\n- Zod 4.1 added **codecs** for conversions that must work both ways.\n\nWhen the backend team owns the contract, reverse the flow: generate types or schemas from their OpenAPI document and do not edit the output by hand.\n\n**Derive patch shape from the canonical schema**\n\nPartial makes fields omissible. Preserve required identity explicitly using a partial mask or by picking the id and reattaching it. Some fields accepted by a read schema should never appear in the edit payload. Decide which are editable before deriving the patch from the wider shape.",
                                     "declarations": [
                                         {
                                             "type": "ZodType",
@@ -437,6 +605,26 @@
                                             "title": "One definition for schema and type",
                                             "language": "ts",
                                             "code": "import { z } from \"zod\";\n\nexport const User = z.object({\n    id: z.number(),\n    name: z.string(),\n    role: z.enum([\"admin\", \"member\"]),\n    nickname: z.string().optional(),\n});\n\n// { id: number; name: string; role: \"admin\" | \"member\"; nickname?: string }\nexport type User = z.infer<typeof User>;\n\nexport const NewUser = User.omit({ id: true });\nexport type NewUser = z.infer<typeof NewUser>;\n\nexport function describe(user: User): string {\n    return `${user.nickname ?? user.name} (${user.role})`;\n}"
+                                        },
+                                        {
+                                            "title": "An id-only patch",
+                                            "language": "text",
+                                            "code": "{id:\"u1\"} → valid by the stated shape. A request handler can independently decide whether empty updates are meaningful."
+                                        },
+                                        {
+                                            "title": "A missing id",
+                                            "language": "text",
+                                            "code": "{name:\"Ada\"} → invalid. Omitted name and provided name:undefined have different JSON transport behavior only before serialization."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "import {z} from \"zod\";\nconst User=z.object({id:z.string(),name:z.string(),email:z.string()});\nexport const UserPatch=User.partial({name:true,email:true});\nexport type UserPatch=z.infer<typeof UserPatch>;"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Derive User.pick({id:true,name:true,email:true}).partial({name:true,email:true}). Decide whether extras should be stripped or rejected explicitly. Check that an input containing verified cannot change that field and that patches without id are rejected."
                                         }
                                     ],
                                     "pitfalls": [
@@ -444,7 +632,7 @@
                                         "Using z.infer for the data before a transform. That is z.input."
                                     ],
                                     "exercise": {
-                                        "prompt": "Make a UserPatch schema for an update in which every field except the ID may be left out.",
+                                        "prompt": "1. Make a UserPatch schema for an update in which every field except the ID may be left out.\n\n2. The server owns email verification status but exposes it in read responses. Show how to stop this field being included in the client edit schema and explain what to test.",
                                         "starterCode": "",
                                         "hints": ["NewUser.partial()."]
                                     },
@@ -467,7 +655,7 @@
                                     "level": "subsection",
                                     "title": "Handling Invalid Responses",
                                     "parentId": "6.1.2.2",
-                                    "explanation": "A response that fails validation is a real outcome, so **decide what the user sees**.\n\n- **parse** throws.\n- **safeParse** returns a result object whose success field tells which of two shapes you have. It is convenient when you handle the failure right there.\n\nThe details are **for developers, not users**. z.prettifyError turns a ZodError into readable lines for your log or error tracker.\n\nThe user gets a short message and a way to carry on. Do not log whole responses that may contain personal data.\n\nIn a **list**, one broken item need not hide the other ninety-nine: validate each item, keep the good ones and report the rest.\n\nDo that only where a partial list is honest. An account balance or a set of permissions should fail as a whole.\n\n**Where to handle the failure** depends on what the screen can still do:\n\n- Throw when nothing useful can be rendered; an error boundary or query library shows the standard error state.\n- Use safeParse when you have a fallback, such as ignoring a corrupted saved preference and using the default.\n\nDo not retry a validation error automatically: the same server will send the same wrong data.\n\n**Make the failure observable.** An error that only reaches the browser console is found by users, not by you.\n\nReport the endpoint, issue paths and application version, and alert on a rising rate, since it often means a backend release broke the contract.\n\nIssue messages and paths can contain user data, so scrub before sending. When you drop bad items from a list, tell the user that some entries could not be shown; a list that silently shrinks leads to wrong decisions.",
+                                    "explanation": "A response that fails validation is a real outcome, so **decide what the user sees**.\n\n- **parse** throws.\n- **safeParse** returns a result object whose success field tells which of two shapes you have. It is convenient when you handle the failure right there.\n\nThe details are **for developers, not users**. z.prettifyError turns a ZodError into readable lines for your log or error tracker.\n\nThe user gets a short message and a way to carry on. Do not log whole responses that may contain personal data.\n\nIn a **list**, one broken item need not hide the other ninety-nine: validate each item, keep the good ones and report the rest.\n\nDo that only where a partial list is honest. An account balance or a set of permissions should fail as a whole.\n\n**Where to handle the failure** depends on what the screen can still do:\n\n- Throw when nothing useful can be rendered; an error boundary or query library shows the standard error state.\n- Use safeParse when you have a fallback, such as ignoring a corrupted saved preference and using the default.\n\nDo not retry a validation error automatically: the same server will send the same wrong data.\n\n**Make the failure observable.** An error that only reaches the browser console is found by users, not by you.\n\nReport the endpoint, issue paths and application version, and alert on a rising rate, since it often means a backend release broke the contract.\n\nIssue messages and paths can contain user data, so scrub before sending. When you drop bad items from a list, tell the user that some entries could not be shown; a list that silently shrinks leads to wrong decisions.\n\n**Make partial success visible**\n\nA reporting list might be useful when some rows fail validation, but partial results need a count and a diagnostic trail. In a billing or entitlement view, reject malformed collections instead if partial coverage would mislead the user. Decide this at the endpoint boundary and communicate the resulting semantics in the view.",
                                     "codeExamples": [
                                         {
                                             "title": "Handling a mismatch",
@@ -475,6 +663,26 @@
                                             "code": "import { z } from \"zod\";\n\nconst User = z.object({ id: z.number(), name: z.string() });\n\nfunction read(data: unknown): string {\n    const result = User.safeParse(data);\n\n    if (!result.success) {\n        const where = result.error.issues.map((issue) => issue.path.join(\".\"));\n        return `Invalid: ${where.join(\", \")}`;\n    }\n\n    return result.data.name;\n}\n\nconsole.log(read({ id: 1, name: \"Ada\" })); // Output 1: Ada\nconsole.log(read({ id: \"1\", name: \"Ada\" })); // Output 2: Invalid: id\nconsole.log(read({})); // Output 3: Invalid: id, name",
                                             "expectedOutput": "Ada\nInvalid: id\nInvalid: id, name",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Keep valid rows without hiding omissions",
+                                            "language": "text",
+                                            "code": "Inputs Ada, malformed record, Lee → valid:[Ada,Lee], rejected:1. The view can show 2 records with one omitted."
+                                        },
+                                        {
+                                            "title": "Avoid a silent empty list",
+                                            "language": "text",
+                                            "code": "If all rows are rejected, do not render the same message as a successful query with no results. Report invalid data."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "import {z} from \"zod\";\nconst User=z.object({id:z.number(),name:z.string()});\ntype User=z.infer<typeof User>;\nexport function readAll(items:unknown[]){\n    const valid:User[]=[];let rejected=0;\n    for(const item of items){const result=User.safeParse(item);if(result.success)valid.push(result.data);else rejected++;}\n    return {valid,rejected};\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The first yields {valid:[], rejected:3} and shows that data could not be read. A successful empty list yields {valid:[], rejected:0} and can show No results. An automated check can assert both the count and the message."
                                         }
                                     ],
                                     "pitfalls": [
@@ -482,7 +690,7 @@
                                         "Falling back to the unvalidated data when validation fails, which defeats the check."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write readAll(items: unknown[]) that returns the valid users and the number of rejected ones.",
+                                        "prompt": "1. Write readAll(items: unknown[]) that returns the valid users and the number of rejected ones.\n\n2. Feed a list of three malformed objects and then a valid empty list. Describe how the results and messages should differ.",
                                         "starterCode": "",
                                         "hints": ["Call safeParse on each item and collect result.data when success is true."]
                                     },
@@ -509,7 +717,7 @@
                     "level": "topic",
                     "title": "Controlling Requests",
                     "parentId": "6.1",
-                    "introduction": "Coming soon",
+                    "introduction": "Thread cancellation through every operation that supports it and guard the publication of every result. Check order with independently controlled requests.",
                     "children": [
                         {
                             "id": "6.1.3.1",
@@ -522,7 +730,7 @@
                                     "level": "subsection",
                                     "title": "Aborting with AbortController",
                                     "parentId": "6.1.3.1",
-                                    "explanation": "A request nobody is waiting for still uses the network and may still overwrite the screen. An **AbortController** cancels it:\n\n1. Pass controller.signal to fetch.\n2. Call controller.abort() when the answer is no longer needed.\n\nThe fetch promise, or a body read in progress, then rejects with a DOMException named **AbortError**.\n\nAn abort is **not a failure to report**. Check signal.aborted or the error's name and return quietly.\n\n- **AbortSignal.timeout(ms)** aborts by itself, with a TimeoutError, because fetch has no timeout option.\n- **AbortSignal.any([a, b])** combines several reasons to stop.\n\nAborting only stops the client from waiting. The server may already have done the work, so it cannot undo a POST.\n\nA controller is **single use**. A reused one cancels the next request before it starts, so create one for each request or Effect run.\n\nThe reason passed to abort becomes the rejection value. abort() gives an AbortError, while abort(\"closed\") rejects with that string, which breaks code that checks error.name. Leave the argument out unless you handle it.\n\nCancellation also has to **reach the rest of the chain**. fetch and response.json() honour the signal, but your loops, timers and libraries do not unless you pass it on. signal.throwIfAborted() between steps is a cheap check.\n\nOn the server, a dropped connection does not stop a database query unless the backend watches for it.\n\nHTTP/2 can cancel one stream cheaply, while on HTTP/1.1 aborting closes the connection. For a search box that is still far cheaper than showing wrong results.",
+                                    "explanation": "A request nobody is waiting for still uses the network and may still overwrite the screen. An **AbortController** cancels it:\n\n1. Pass controller.signal to fetch.\n2. Call controller.abort() when the answer is no longer needed.\n\nThe fetch promise, or a body read in progress, then rejects with a DOMException named **AbortError**.\n\nAn abort is **not a failure to report**. Check signal.aborted or the error's name and return quietly.\n\n- **AbortSignal.timeout(ms)** aborts by itself, with a TimeoutError, because fetch has no timeout option.\n- **AbortSignal.any([a, b])** combines several reasons to stop.\n\nAborting only stops the client from waiting. The server may already have done the work, so it cannot undo a POST.\n\nA controller is **single use**. A reused one cancels the next request before it starts, so create one for each request or Effect run.\n\nThe reason passed to abort becomes the rejection value. abort() gives an AbortError, while abort(\"closed\") rejects with that string, which breaks code that checks error.name. Leave the argument out unless you handle it.\n\nCancellation also has to **reach the rest of the chain**. fetch and response.json() honour the signal, but your loops, timers and libraries do not unless you pass it on. signal.throwIfAborted() between steps is a cheap check.\n\nOn the server, a dropped connection does not stop a database query unless the backend watches for it.\n\nHTTP/2 can cancel one stream cheaply, while on HTTP/1.1 aborting closes the connection. For a search box that is still far cheaper than showing wrong results.\n\n**Inspect the reason from the signal that actually fires**\n\nDifferent cancellation sources may carry different reasons. Combine the user controller and timeout when both apply and preserve the resulting cause in diagnostics. Always identify which one fired before assuming it is safe to retry. Explicit user cancellation should not launch an automatic replacement.",
                                     "declarations": [
                                         {
                                             "type": "AbortController",
@@ -548,6 +756,26 @@
                                             "code": "const controller = new AbortController();\nconst signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]);\n\nfunction slowRequest(signal: AbortSignal): Promise<string> {\n    // Stands in for fetch, which rejects the same way.\n    return new Promise((resolve, reject) => {\n        const timer = setTimeout(() => resolve(\"done\"), 100);\n        signal.addEventListener(\"abort\", () => {\n            clearTimeout(timer);\n            reject(signal.reason);\n        });\n    });\n}\n\nconst request = slowRequest(signal);\ncontroller.abort();\n\ntry {\n    await request;\n} catch (error) {\n    console.log((error as Error).name); // Output 1: AbortError\n    console.log(signal.aborted); // Output 2: true\n}",
                                             "expectedOutput": "AbortError\ntrue",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "A user cancel wins the race",
+                                            "language": "text",
+                                            "code": "controller aborts before the deadline → combined signal carries AbortError (with the default abort reason)."
+                                        },
+                                        {
+                                            "title": "A timeout without external dependencies",
+                                            "language": "ts",
+                                            "code": "const signal=AbortSignal.timeout(10);\nawait new Promise<void>(resolve=>signal.addEventListener(\"abort\",()=>resolve(),{once:true}));\nexport const reason=signal.reason instanceof DOMException ? signal.reason.name : \"Unknown\";"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Remove the controller.abort() call and make the timeout ten milliseconds. If the request is still pending when the timer expires, the TimeoutError reason wins. A request that finishes first produces no error, so use a controlled slow operation to observe it."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The user's abort wins if it happens first. A default AbortController.abort() produces AbortError. Return to idle or show the cancellation state without automatically retrying. A Retry button can start a new controller and deadline if the user asks."
                                         }
                                     ],
                                     "pitfalls": [
@@ -555,7 +783,7 @@
                                         "Showing \"Request failed\" when the user simply moved to another page."
                                     ],
                                     "exercise": {
-                                        "prompt": "Remove the call to abort and lower the timeout to 10. Which error name is printed?",
+                                        "prompt": "1. Remove the call to abort and lower the timeout to 10. Which error name is printed?\n\n2. A user cancels the wait before a request times out. Which error reason should be surfaced, and when would an explicit retry be appropriate?",
                                         "starterCode": "",
                                         "hints": ["A timeout signal uses a different name from a manual abort."]
                                     },
@@ -578,12 +806,32 @@
                                     "level": "subsection",
                                     "title": "Ignoring Outdated Responses",
                                     "parentId": "6.1.3.1",
-                                    "explanation": "Responses **do not arrive in the order** the requests were sent.\n\nType \"re\" and then \"react\" in a search box: if the answer for \"re\" is slower, it arrives last and replaces the right results with old ones. This is a **race condition**, and it rarely shows on a fast development machine.\n\nThe fix is to **accept only the answer to the latest question**.\n\nIn an Effect, a local variable set by the cleanup does it: each run has its own variable, and the cleanup marks the previous run as out of date.\n\n**Aborting** is better when the API supports a signal, because it also saves bandwidth. The flag still helps with work that cannot be cancelled.\n\nOutside Effects, keep a request number in a ref and compare it when each response comes back.\n\nThe bug is **hard to catch** because tests with instant mocks always answer in order. Reproduce it on purpose:\n\n- give the mock for the first query a longer delay than the second, or\n- throttle the network in DevTools and type quickly.\n\nIt also appears without typing, for example when a user clicks between two records and the first is large.\n\n**Each remedy has a place:**\n\n- The cleanup flag is local and works with any promise.\n- AbortController also frees the connection.\n- A query library stores every answer under its own key, so a late response cannot replace what you are looking at.\n\n**Writes need different care.** You cannot ignore your way out of two saves arriving in the wrong order. Serialize them in the client, or send a version number and let the server reject the stale write, often with status 409 or 412.",
+                                    "explanation": "Responses **do not arrive in the order** the requests were sent.\n\nType \"re\" and then \"react\" in a search box: if the answer for \"re\" is slower, it arrives last and replaces the right results with old ones. This is a **race condition**, and it rarely shows on a fast development machine.\n\nThe fix is to **accept only the answer to the latest question**.\n\nIn an Effect, a local variable set by the cleanup does it: each run has its own variable, and the cleanup marks the previous run as out of date.\n\n**Aborting** is better when the API supports a signal, because it also saves bandwidth. The flag still helps with work that cannot be cancelled.\n\nOutside Effects, keep a request number in a ref and compare it when each response comes back.\n\nThe bug is **hard to catch** because tests with instant mocks always answer in order. Reproduce it on purpose:\n\n- give the mock for the first query a longer delay than the second, or\n- throttle the network in DevTools and type quickly.\n\nIt also appears without typing, for example when a user clicks between two records and the first is large.\n\n**Each remedy has a place:**\n\n- The cleanup flag is local and works with any promise.\n- AbortController also frees the connection.\n- A query library stores every answer under its own key, so a late response cannot replace what you are looking at.\n\n**Writes need different care.** You cannot ignore your way out of two saves arriving in the wrong order. Serialize them in the client, or send a version number and let the server reject the stale write, often with status 409 or 412.\n\n**Make publication depend on request identity**\n\nIncrement a request token or key at the moment a request starts. Combine the check with cancellation because a fake client, decoder or already completed stage may still resolve. Show the race by manually resolving promises out of order, which yields a deterministic check without relying on network speed.",
                                     "codeExamples": [
                                         {
                                             "title": "Only the latest answer counts",
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\ndeclare function search(query: string): Promise<string[]>;\n\nexport function Results({ query }: { query: string }) {\n    const [items, setItems] = useState<string[]>([]);\n\n    useEffect(() => {\n        let outdated = false;\n\n        void search(query).then((found) => {\n            if (!outdated) {\n                setItems(found);\n            }\n        });\n\n        return () => {\n            outdated = true;\n        };\n    }, [query]);\n\n    return (\n        <ul>\n            {items.map((item) => (\n                <li key={item}>{item}</li>\n            ))}\n        </ul>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "A late result would overwrite the newest",
+                                            "language": "text",
+                                            "code": "Start \"a\" then \"ab\". If \"ab\" resolves first and \"a\" later, an unguarded setResults publishes stale \"a\" last. The latest id guard drops the first request."
+                                        },
+                                        {
+                                            "title": "An abort is useful even if work cannot stop",
+                                            "language": "text",
+                                            "code": "Ignoring the obsolete value preserves the view. Forwarding the signal can additionally release eligible fetch or stream resources."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "export const fakeSearch = (q:string)=>new Promise<string[]>(resolve=>setTimeout(()=>resolve([q]),q.length===1?80:10));\nlet latest=0;\nexport async function search(q:string,publish:(items:string[])=>void){\n    const id=++latest;const results=await fakeSearch(q);\n    if(id===latest)publish(results);\n}\n// Start 'a' then 'ab'. Remove the guard to let ['a'] publish last."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The spy records only the second search's item array. In a separate test unmount after starting work, then resolve the promise and assert no calls. Invalidate the identity or set a cancellation guard on cleanup."
                                         }
                                     ],
                                     "pitfalls": [
@@ -591,7 +839,7 @@
                                         "Using one flag shared by all requests, for example in module scope."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write a fake search whose delay is longer for shorter queries, and watch the bug with the check removed.",
+                                        "prompt": "1. Write a fake search whose delay is longer for shorter queries, and watch the bug with the check removed.\n\n2. A test resolves the first search after the second, with both promises successfully resolved. Specify the calls the spy should record and a separate unmount check.",
                                         "starterCode": "",
                                         "hints": ["setTimeout with a delay of 1000 / query.length."]
                                     },
@@ -606,6 +854,14 @@
                                             "name": "React: You Might Not Need an Effect",
                                             "url": "https://react.dev/learn/you-might-not-need-an-effect",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Search intent outlives request order",
+                                            "definition": "sequenceDiagram\nparticipant UI as Search view\nparticipant A as Search A\nparticipant B as Search AB\nUI->>A: Start first request\nUI->>B: Start newer request\nB-->>UI: Publish AB result\nA-->>UI: Discard obsolete A result",
+                                            "description": "The newer intent is still authoritative when the older request resolves last."
                                         }
                                     ]
                                 }
@@ -622,12 +878,32 @@
                                     "level": "subsection",
                                     "title": "Debouncing Search Requests",
                                     "parentId": "6.1.3.2",
-                                    "explanation": "A search that runs on every keystroke sends many requests whose answers are thrown away.\n\n**Debouncing** waits until the input has been quiet for a short time, often 250 to 500 milliseconds, and then sends one request.\n\nIn React, **debounce the value, not the input**. The text field updates at once, and a second state follows it after a delay. An Effect starts a timer whenever the value changes, and its cleanup cancels the previous timer.\n\n**useDeferredValue is not a debounce.** It lets React postpone rendering an expensive part of the screen, but adds no delay and does not reduce requests.\n\nDebouncing also does not fix races: two requests can still overlap, so keep cancelling or ignoring the old one.\n\nThe delay is a **product decision** with a cost: it is added to every search. Around 300 milliseconds suits typed search; for a cheap local filter, no delay is better.\n\n**Throttling** sends at most one request per interval and keeps results moving while the user is still typing, which suits a map being dragged.\n\n**Handle the edges:**\n\n- Pressing Enter should search at once.\n- Input methods for Japanese or Chinese fire change events while a word is still being composed, so test with one if you have those users.\n- A minimum length of two or three characters avoids huge result sets, but not for languages where one character is a word.\n\nDebouncing protects a server only from well-behaved clients. Rate limiting on the server is still needed, and a 429 response should slow the client down.",
+                                    "explanation": "A search that runs on every keystroke sends many requests whose answers are thrown away.\n\n**Debouncing** waits until the input has been quiet for a short time, often 250 to 500 milliseconds, and then sends one request.\n\nIn React, **debounce the value, not the input**. The text field updates at once, and a second state follows it after a delay. An Effect starts a timer whenever the value changes, and its cleanup cancels the previous timer.\n\n**useDeferredValue is not a debounce.** It lets React postpone rendering an expensive part of the screen, but adds no delay and does not reduce requests.\n\nDebouncing also does not fix races: two requests can still overlap, so keep cancelling or ignoring the old one.\n\nThe delay is a **product decision** with a cost: it is added to every search. Around 300 milliseconds suits typed search; for a cheap local filter, no delay is better.\n\n**Throttling** sends at most one request per interval and keeps results moving while the user is still typing, which suits a map being dragged.\n\n**Handle the edges:**\n\n- Pressing Enter should search at once.\n- Input methods for Japanese or Chinese fire change events while a word is still being composed, so test with one if you have those users.\n- A minimum length of two or three characters avoids huge result sets, but not for languages where one character is a word.\n\nDebouncing protects a server only from well-behaved clients. Rate limiting on the server is still needed, and a 429 response should slow the client down.\n\n**Cancel pending debounce work when input becomes ineligible**\n\nCheck the trimmed text before scheduling a request, and clear the previous timeout on cleanup. If the user deletes from two characters to one, no old two-character job should fire afterward. Also abort or invalidate any request that already started. Treat the resulting empty suggestion state as idle.",
                                     "codeExamples": [
                                         {
                                             "title": "A debounced value",
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\nfunction useDebounced<T>(value: T, delay: number): T {\n    const [debounced, setDebounced] = useState(value);\n\n    useEffect(() => {\n        const timer = setTimeout(() => setDebounced(value), delay);\n        return () => clearTimeout(timer);\n    }, [value, delay]);\n\n    return debounced;\n}\n\nexport function SearchBox() {\n    const [text, setText] = useState(\"\");\n    const query = useDebounced(text.trim(), 300);\n\n    return (\n        <>\n            <input type=\"search\" aria-label=\"Search\" value={text} onChange={(e) => setText(e.target.value)} />\n            <p>{query ? `Searching for ${query}` : \"Type to search\"}</p>\n        </>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Delete during the delay",
+                                            "language": "text",
+                                            "code": "Input \"ab\" schedules a request. Input changes to \"a\" before 250ms; cleanup clears the pending timer and no request runs."
+                                        },
+                                        {
+                                            "title": "Normalize before checking",
+                                            "language": "text",
+                                            "code": "Two spaces do not satisfy min length after trim. A leading space in \" ab\" does not create a distinct search once normalized."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {useEffect} from \"react\";\nexport function useSearch(q:string,send:(q:string,signal:AbortSignal)=>void){\n    useEffect(()=>{\n        const term=q.trim();if(term.length<2)return;\n        const ctrl=new AbortController();\n        const timer=setTimeout(()=>send(term,ctrl.signal),250);\n        return()=>{clearTimeout(timer);ctrl.abort();};\n    },[q,send]);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Clearing the old timeout has no effect once its callback ran. Aborting the controller still cancels a supported fetch. Also ignore any result published by an operation that bypassed cancellation, and display the idle suggestion state."
                                         }
                                     ],
                                     "pitfalls": [
@@ -635,7 +911,7 @@
                                         "Creating a new debounced function on every render, so its timer is never cancelled."
                                     ],
                                     "exercise": {
-                                        "prompt": "Skip the request when the query is shorter than two characters.",
+                                        "prompt": "1. Skip the request when the query is shorter than two characters.\n\n2. The user types ab, waits until a request starts, then clears the input. Describe which cleanup path is still useful after the timer has fired.",
                                         "starterCode": "",
                                         "hints": ["Check query.length before you start the request."]
                                     },
@@ -658,7 +934,7 @@
                                     "level": "subsection",
                                     "title": "Parallel and Dependent Requests",
                                     "parentId": "6.1.3.2",
-                                    "explanation": "Requests that do not need each other should **run at the same time**.\n\nTwo awaits in a row make the second wait for the first, a **\"waterfall\"** that costs the sum of both delays. Start both and await them with **Promise.all**, which costs about the slower of the two.\n\nSome requests **depend on each other**: you need the user before you can ask for their team. Those run in sequence; if speed matters, consider an endpoint that returns both.\n\nPromise.all rejects as soon as one request fails and does not cancel the others. When each part of a page can succeed on its own, use **Promise.allSettled** and check each status.\n\nComponents can create waterfalls too: a child that fetches only after its parent finished loading waits for no reason.\n\nA promise **starts as soon as it is created**. Creating both and awaiting them one by one is also parallel, but if the second rejects while you still await the first, the rejection is briefly unhandled. Promise.all attaches handlers to all at once, so prefer it.\n\n**Parallel is not free.** Browsers limit HTTP/1.1 connections to about six per origin, and fifty calls, one per row, can swamp a server even over HTTP/2.\n\nThat is the client side of the **N plus 1 problem**: ask for a batch endpoint, or limit concurrency.\n\nAn endpoint that returns both values makes the screen faster, but the API now knows about one screen. A **backend-for-frontend** layer is the usual answer when many screens need their own combinations.",
+                                    "explanation": "Requests that do not need each other should **run at the same time**.\n\nTwo awaits in a row make the second wait for the first, a **\"waterfall\"** that costs the sum of both delays. Start both and await them with **Promise.all**, which costs about the slower of the two.\n\nSome requests **depend on each other**: you need the user before you can ask for their team. Those run in sequence; if speed matters, consider an endpoint that returns both.\n\nPromise.all rejects as soon as one request fails and does not cancel the others. When each part of a page can succeed on its own, use **Promise.allSettled** and check each status.\n\nComponents can create waterfalls too: a child that fetches only after its parent finished loading waits for no reason.\n\nA promise **starts as soon as it is created**. Creating both and awaiting them one by one is also parallel, but if the second rejects while you still await the first, the rejection is briefly unhandled. Promise.all attaches handlers to all at once, so prefer it.\n\n**Parallel is not free.** Browsers limit HTTP/1.1 connections to about six per origin, and fifty calls, one per row, can swamp a server even over HTTP/2.\n\nThat is the client side of the **N plus 1 problem**: ask for a batch endpoint, or limit concurrency.\n\nAn endpoint that returns both values makes the screen faster, but the API now knows about one screen. A **backend-for-frontend** layer is the usual answer when many screens need their own combinations.\n\n**Use the dependency graph to estimate the critical path**\n\nIndependent requests can start together. A query that needs another query's returned id cannot start until that value exists, unless the API contract can accept the earlier key. Compare representative elapsed time and the interval chart or waterfall. Repeating requests can be necessary to separate transport variance from the topology.",
                                     "declarations": [
                                         {
                                             "type": "Promise<T>",
@@ -673,6 +949,26 @@
                                             "code": "function delayed<T>(value: T, ms: number): Promise<T> {\n    return new Promise((resolve) => setTimeout(() => resolve(value), ms));\n}\n\n// The team needs the user's ID, so this one must wait.\nconst user = await delayed({ id: 1, teamId: 9 }, 20);\nconst team = await delayed({ id: user.teamId, name: \"Core\" }, 20);\n\n// These two need nothing from each other.\nconst [projects, alerts] = await Promise.all([delayed([\"api\"], 30), delayed([], 10)]);\n\nconsole.log(team.name, projects.length, alerts.length); // Output 1: Core 1 0\n\nconst results = await Promise.allSettled([delayed(\"ok\", 5), Promise.reject(new Error(\"down\"))]);\nconsole.log(results.map((r) => r.status).join(\", \")); // Output 2: fulfilled, rejected",
                                             "expectedOutput": "Core 1 0\nfulfilled, rejected",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Independent latencies",
+                                            "language": "text",
+                                            "code": "Users 120ms and options 80ms → about 120ms in parallel or 200ms in sequence, ignoring overhead."
+                                        },
+                                        {
+                                            "title": "A real dependency",
+                                            "language": "text",
+                                            "code": "Find team from workspace slug → obtain teamId → fetch team members. Parallel calls would use an unknown key unless another source already supplies it."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "const work=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));\nlet start=performance.now();await work(120);await work(80);\nconsole.log(Math.round(performance.now()-start));\nstart=performance.now();await Promise.all([work(120),work(80)]);\nconsole.log(Math.round(performance.now()-start));\nexport {};\n// Typical local readings are near 200ms then 120ms; timers may run late."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Start both independent reads at 0. They finish around 70 and 90. Start the final request at 90 and finish around 120. Starting the first two in sequence would delay the dependent request until 160 and finish around 190."
                                         }
                                     ],
                                     "pitfalls": [
@@ -680,7 +976,7 @@
                                         "Using Promise.all when one failed widget should not blank the whole page."
                                     ],
                                     "exercise": {
-                                        "prompt": "Time both styles with performance.now() and compare.",
+                                        "prompt": "1. Time both styles with performance.now() and compare.\n\n2. Two independent reads take 70ms and 90ms. A final derived request takes 30ms and depends on both. Sketch the fastest valid schedule and estimate elapsed time.",
                                         "starterCode": "",
                                         "hints": ["Two 200 ms requests take about 400 ms in sequence and 200 ms together."]
                                     },
@@ -690,6 +986,22 @@
                                             "name": "MDN: Promise.all",
                                             "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/all",
                                             "license": "CC BY-SA 2.5"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "chart",
+                                            "chart": "bar",
+                                            "title": "Estimated latency from the same request pair",
+                                            "description": "Illustrative durations in milliseconds for reads of 120 and 80 ms, assuming no overhead.",
+                                            "dataKind": "illustrative",
+                                            "categories": ["Parallel", "Sequential"],
+                                            "series": [
+                                                {
+                                                    "name": "Elapsed milliseconds",
+                                                    "values": [120, 200]
+                                                }
+                                            ]
                                         }
                                     ]
                                 }
@@ -702,7 +1014,7 @@
                     "level": "topic",
                     "title": "Organizing API Code",
                     "parentId": "6.1",
-                    "introduction": "Coming soon",
+                    "introduction": "Keep URL construction, transport checks and decoders at the API boundary. Project the returned data into the UI model before components consume it.",
                     "children": [
                         {
                             "id": "6.1.4.1",
@@ -715,7 +1027,7 @@
                                     "level": "subsection",
                                     "title": "A Typed fetch Wrapper",
                                     "parentId": "6.1.4.1",
-                                    "explanation": "Every request needs the same chores:\n\n- build the URL\n- set headers\n- check the status\n- parse and validate\n\nRepeated in every component, one of them gets forgotten. Put them in **one function** and let the rest of the application call it.\n\n**Make the wrapper earn its type.** get<T>(path): Promise<T> looks typed, but T is whatever the caller claims. Take a **schema** instead: the return type is inferred from it and the data is checked against it.\n\nThrow a **custom error class** that keeps the status, so callers can treat 401 and 404 differently.\n\nKeep the wrapper small. Pass the signal through, and do not add retries or caching that a data library handles better.\n\n**Decide what it does with unusual responses:**\n\n- A 204 has no body, so response.json() throws.\n- A failed request often carries field errors in the application/problem+json format, so read the body into the error.\n- Set Content-Type for JSON bodies, but not for FormData, where the browser must add the multipart boundary.\n\n**Cross-cutting rules** belong here: credentials, a CSRF header, a request ID and a default timeout combined with the caller's signal through AbortSignal.any.\n\nA central 401 handler is tempting. Make sure ten parallel requests with an expired token start one refresh, not ten, by sharing a single promise.\n\nAvoid turning the wrapper into a framework with interceptors and hidden retries. If you need that, use an established client, or a generated one if the API has an OpenAPI description.",
+                                    "explanation": "Every request needs the same chores:\n\n- build the URL\n- set headers\n- check the status\n- parse and validate\n\nRepeated in every component, one of them gets forgotten. Put them in **one function** and let the rest of the application call it.\n\n**Make the wrapper earn its type.** get<T>(path): Promise<T> looks typed, but T is whatever the caller claims. Take a **schema** instead: the return type is inferred from it and the data is checked against it.\n\nThrow a **custom error class** that keeps the status, so callers can treat 401 and 404 differently.\n\nKeep the wrapper small. Pass the signal through, and do not add retries or caching that a data library handles better.\n\n**Decide what it does with unusual responses:**\n\n- A 204 has no body, so response.json() throws.\n- A failed request often carries field errors in the application/problem+json format, so read the body into the error.\n- Set Content-Type for JSON bodies, but not for FormData, where the browser must add the multipart boundary.\n\n**Cross-cutting rules** belong here: credentials, a CSRF header, a request ID and a default timeout combined with the caller's signal through AbortSignal.any.\n\nA central 401 handler is tempting. Make sure ten parallel requests with an expired token start one refresh, not ten, by sharing a single promise.\n\nAvoid turning the wrapper into a framework with interceptors and hidden retries. If you need that, use an established client, or a generated one if the API has an OpenAPI description.\n\n**Share transport while keeping operation-specific encoding**\n\nA generic API wrapper should own common status checks and validation. The post helper can supply method, content type and an explicitly serialized body. A command may use a void response contract instead of a JSON schema when its endpoint returns 204. Keep response checks tied to the particular operation.",
                                     "declarations": [
                                         {
                                             "type": "fetch",
@@ -744,6 +1056,26 @@
                                             "title": "A wrapper that validates",
                                             "language": "ts",
                                             "code": "import { z } from \"zod\";\n\nexport class HttpError extends Error {\n    readonly status: number;\n\n    constructor(status: number) {\n        super(`HTTP ${status}`);\n        this.name = \"HttpError\";\n        this.status = status;\n    }\n}\n\nexport async function api<S extends z.ZodType>(path: string, schema: S, init?: RequestInit): Promise<z.output<S>> {\n    const headers = new Headers(init?.headers);\n    headers.set(\"Accept\", \"application/json\");\n\n    const response = await fetch(`/api${path}`, { ...init, headers });\n\n    if (!response.ok) {\n        throw new HttpError(response.status);\n    }\n\n    return schema.parse(await response.json());\n}\n\nexport const User = z.object({ id: z.number(), name: z.string() });\n\nexport const getUser = (id: number, signal?: AbortSignal) => api(`/users/${id}`, User, { signal });"
+                                        },
+                                        {
+                                            "title": "A typed post payload",
+                                            "language": "text",
+                                            "code": "Send {title:\"Read\"} to /tasks with POST and Content-Type application/json. Decode the returned record before returning it to React."
+                                        },
+                                        {
+                                            "title": "A void command",
+                                            "language": "text",
+                                            "code": "POST /logout → expected 204 → verify status only. Reusing a wrapper that always parses JSON would turn success into a parsing error."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "type Decoder<T> = {parse:(value:unknown)=>T};\nasync function api<T>(path:string,schema:Decoder<T>,init?:RequestInit):Promise<T>{\n    const response=await fetch(path,init);if(!response.ok)throw Error(`HTTP ${response.status}`);\n    const raw:unknown=await response.json();return schema.parse(raw);\n}\nexport function postJson<T>(path:string,body:unknown,schema:Decoder<T>){\n    return api(path,schema,{method:\"POST\",headers:{\"Content-Type\":\"application/json\"},body:JSON.stringify(body)});\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Return 201 plus {id:\"t-1\"} and parse with a decoder requiring a string id. Assert the caller receives t-1 and creates the detail link. Return 201 plus {id:1} to prove the same status does not bypass runtime validation."
                                         }
                                     ],
                                     "pitfalls": [
@@ -751,7 +1083,7 @@
                                         "Catching errors inside the wrapper and returning null, so callers cannot tell why it failed."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add postJson(path, body, schema) on top of api.",
+                                        "prompt": "1. Add postJson(path, body, schema) on top of api.\n\n2. A handler needs to create and then use an assigned id. Describe a fixture that proves the wrapper returns only a decoded record, and another that rejects the wrong id type.",
                                         "starterCode": "",
                                         "hints": ["Set method, the Content-Type header and JSON.stringify(body) in init."]
                                     },
@@ -774,7 +1106,7 @@
                                     "level": "subsection",
                                     "title": "Base URLs from Environment Variables",
                                     "parentId": "6.1.4.1",
-                                    "explanation": "The API address differs between your machine, a test system and production, so it **does not belong in the code**.\n\nVite reads files such as .env, .env.development and .env.production and exposes variables on **import.meta.env**. Only names that start with **VITE_** reach your code.\n\nThe values are **written into the bundle** when you build. Changing a variable on the server afterwards has no effect, and everyone who opens the site can read them.\n\nNever put a secret, such as a private API key, in a VITE_ variable: keep it on a server that makes the call.\n\nDeclare your variables in vite-env.d.ts so TypeScript knows them, and fail early if one is missing. In development, **server.proxy** can forward /api to your backend and avoid CORS.\n\nBuild-time values conflict with a common rule: **build once** and promote the same artifact from test to production. With a baked-in URL, each environment needs its own build. The usual solutions:\n\n- serve the API under the same origin and use relative paths, which also avoids CORS and preflight requests, or\n- load a small configuration file or global written by the server before the app starts.\n\n**Know the URL rules**, because new URL can surprise you:\n\n- A path starting with a slash replaces the base's whole path: base https://example.com/api/v2 and path /users gives https://example.com/users.\n- End the base with a slash and pass the path without one.\n- vite build uses production unless you pass --mode.\n\nThe dev proxy exists only in the dev server, so production needs its own routing, a frequent cause of \"works locally\" bugs.",
+                                    "explanation": "The API address differs between your machine, a test system and production, so it **does not belong in the code**.\n\nVite reads files such as .env, .env.development and .env.production and exposes variables on **import.meta.env**. Only names that start with **VITE_** reach your code.\n\nThe values are **written into the bundle** when you build. Changing a variable on the server afterwards has no effect, and everyone who opens the site can read them.\n\nNever put a secret, such as a private API key, in a VITE_ variable: keep it on a server that makes the call.\n\nDeclare your variables in vite-env.d.ts so TypeScript knows them, and fail early if one is missing. In development, **server.proxy** can forward /api to your backend and avoid CORS.\n\nBuild-time values conflict with a common rule: **build once** and promote the same artifact from test to production. With a baked-in URL, each environment needs its own build. The usual solutions:\n\n- serve the API under the same origin and use relative paths, which also avoids CORS and preflight requests, or\n- load a small configuration file or global written by the server before the app starts.\n\n**Know the URL rules**, because new URL can surprise you:\n\n- A path starting with a slash replaces the base's whole path: base https://example.com/api/v2 and path /users gives https://example.com/users.\n- End the base with a slash and pass the path without one.\n- vite build uses production unless you pass --mode.\n\nThe dev proxy exists only in the dev server, so production needs its own routing, a frequent cause of \"works locally\" bugs.\n\n**Use declarations for autocomplete and runtime checks for configuration**\n\nImportMetaEnv augmentation makes a key visible to TypeScript. It does not create a value in the built bundle or verify its contents. Validate the variable at the boundary and fail startup with a clear configuration error. Avoid putting credentials into any client-visible setting.",
                                     "declarations": [
                                         {
                                             "type": "URL",
@@ -787,6 +1119,26 @@
                                             "title": "Reading the base URL",
                                             "language": "ts",
                                             "code": "// .env.development holds: VITE_API_URL=http://localhost:3000\n/// <reference types=\"vite/client\" />\n\nfunction apiUrl(path: string): string {\n    const base: unknown = import.meta.env.VITE_API_URL;\n\n    if (typeof base !== \"string\" || base === \"\") {\n        throw new Error(\"VITE_API_URL is not set\");\n    }\n\n    return new URL(path, base).toString();\n}\n\nexport const usersUrl = () => apiUrl(\"/users\");"
+                                        },
+                                        {
+                                            "title": "The declaration in an ambient file",
+                                            "language": "ts",
+                                            "code": "interface ImportMetaEnv { readonly VITE_API_URL: string; }\ninterface ImportMeta { readonly env: ImportMetaEnv; }"
+                                        },
+                                        {
+                                            "title": "A missing build-time value",
+                                            "language": "text",
+                                            "code": "TypeScript accepts import.meta.env.VITE_API_URL. Build omits it because the environment didn't provide it. A runtime assertion or build validation catches the missing value."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "/// <reference types=\"vite/client\" />\ninterface ImportMetaEnv { readonly VITE_API_URL: string; }\ninterface ImportMeta { readonly env: ImportMetaEnv; }\n// Put these declarations in src/vite-env.d.ts without top-level imports."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "ts",
+                                            "code": "export function parseApiUrl(raw:unknown):URL {\n    if(typeof raw!==\"string\"||!raw.trim()) throw Error(\"VITE_API_URL is required\");\n    const url = new URL(raw);\n    if(url.protocol!==\"https:\"&&url.protocol!==\"http:\")throw Error(\"VITE_API_URL must use HTTP or HTTPS\");\n    return url;\n}\n// Call once with import.meta.env.VITE_API_URL; the interface alone emits no check."
                                         }
                                     ],
                                     "pitfalls": [
@@ -794,7 +1146,7 @@
                                         "Expecting a new value without rebuilding, or without restarting the dev server."
                                     ],
                                     "exercise": {
-                                        "prompt": "Declare VITE_API_URL as a readonly string by extending ImportMetaEnv.",
+                                        "prompt": "1. Declare VITE_API_URL as a readonly string by extending ImportMetaEnv.\n\n2. Add a browser startup check so a missing URL causes a descriptive failure. Explain what a type-only interface cannot provide.",
                                         "starterCode": "",
                                         "hints": ["Add an interface ImportMetaEnv in vite-env.d.ts."]
                                     },
@@ -820,7 +1172,7 @@
                                     "level": "subsection",
                                     "title": "Separating API and UI Types",
                                     "parentId": "6.1.4.2",
-                                    "explanation": "**The server's shape serves the server**: snake_case names, database flags, fields kept for old clients. If components use it directly, every API change reaches into the whole interface.\n\nDescribe the two separately:\n\n- The **API type**, often a schema, matches the wire.\n- The **UI type** holds what screens need, in the names and forms that suit them.\n- One **mapping function** converts between them, next to the request code.\n\nWhen the API renames a field, you change that function and nothing else.\n\nDo not build this layer out of habit. A small app whose API you own can use one type. Add the mapping when the shapes really differ, several sources feed one screen or the API changes on its own schedule.\n\nA mapper is a **pure function**, so it is cheap to test: one input fixture, one expected object.\n\nIt is also the place to absorb backend oddities, such as null versus a missing field, or an empty string that means \"none\". Convert them once.\n\n**The cost is real.** Every field is written three times, and a forgotten optional field fails quietly.\n\n- Give the mapper an explicit return type, so new required fields are reported.\n- Write a separate function for requests, since create and update payloads rarely mirror the read model.\n\nWith TanStack Query you can cache the wire data and map in **select**, so two screens derive different shapes from one request. Or map inside the query function so the cache holds only UI objects. Pick one convention.",
+                                    "explanation": "**The server's shape serves the server**: snake_case names, database flags, fields kept for old clients. If components use it directly, every API change reaches into the whole interface.\n\nDescribe the two separately:\n\n- The **API type**, often a schema, matches the wire.\n- The **UI type** holds what screens need, in the names and forms that suit them.\n- One **mapping function** converts between them, next to the request code.\n\nWhen the API renames a field, you change that function and nothing else.\n\nDo not build this layer out of habit. A small app whose API you own can use one type. Add the mapping when the shapes really differ, several sources feed one screen or the API changes on its own schedule.\n\nA mapper is a **pure function**, so it is cheap to test: one input fixture, one expected object.\n\nIt is also the place to absorb backend oddities, such as null versus a missing field, or an empty string that means \"none\". Convert them once.\n\n**The cost is real.** Every field is written three times, and a forgotten optional field fails quietly.\n\n- Give the mapper an explicit return type, so new required fields are reported.\n- Write a separate function for requests, since create and update payloads rarely mirror the read model.\n\nWith TanStack Query you can cache the wire data and map in **select**, so two screens derive different shapes from one request. Or map inside the query function so the cache holds only UI objects. Pick one convention.\n\n**Keep read and update projections separate**\n\nDisplay data such as a formatted name or avatar is useful in a view model but may not be writable. Build the update projection from the fields the endpoint owns and retain its wire naming convention. For partial updates distinguish omission from an intentional empty string. Verify the serialized request rather than comparing only the TypeScript type.",
                                     "codeExamples": [
                                         {
                                             "title": "One place that knows the wire format",
@@ -828,6 +1180,26 @@
                                             "code": "interface ApiUser {\n    user_id: number;\n    first_name: string;\n    last_name: string;\n    is_active: 0 | 1;\n}\n\nexport interface User {\n    id: number;\n    fullName: string;\n    active: boolean;\n}\n\nexport function toUser(api: ApiUser): User {\n    return {\n        id: api.user_id,\n        fullName: `${api.first_name} ${api.last_name}`,\n        active: api.is_active === 1,\n    };\n}\n\nconst user = toUser({ user_id: 4, first_name: \"Ada\", last_name: \"Lovelace\", is_active: 1 });\nconsole.log(user); // Output 1: { id: 4, fullName: 'Ada Lovelace', active: true }",
                                             "expectedOutput": "{ id: 4, fullName: 'Ada Lovelace', active: true }",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "One direction projects display data",
+                                            "language": "text",
+                                            "code": "Server {first_name:\"Ada\",last_name:\"Lee\"} → view {firstName:\"Ada\",lastName:\"Lee\",displayName:\"Ada Lee\"}."
+                                        },
+                                        {
+                                            "title": "The return direction omits derived fields",
+                                            "language": "text",
+                                            "code": "Editing the first name to Ava → {first_name:\"Ava\",last_name:\"Lee\"}. displayName is calculated in the view and not sent."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "type User = {firstName:string;lastName:string};\ntype ApiUpdate = {first_name:string;last_name:string};\nexport function toApiUpdate(user: User):ApiUpdate {\n    return {first_name:user.firstName,last_name:user.lastName};\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Given {firstName:undefined,lastName:\"\"}, build {first_name:undefined,last_name:\"\"} and serialize it. The JSON contains only {\"last_name\":\"\"}. The server should distinguish clearing the last name from leaving first name unchanged."
                                         }
                                     ],
                                     "pitfalls": [
@@ -835,7 +1207,7 @@
                                         "Writing a mapper that only copies identical fields, which adds work and no safety."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add toApiUpdate(user) for the opposite direction, sending only first_name and last_name.",
+                                        "prompt": "1. Add toApiUpdate(user) for the opposite direction, sending only first_name and last_name.\n\n2. A PATCH may intentionally clear a last name but accidentally omit undefined firstName. Specify a test case showing how your serializer distinguishes the two.",
                                         "starterCode": "",
                                         "hints": [
                                             "Splitting a full name is unreliable; keep the two names in the UI type if you must edit them."
@@ -860,7 +1232,7 @@
                                     "level": "subsection",
                                     "title": "Converting Dates and IDs",
                                     "parentId": "6.1.4.2",
-                                    "explanation": "**JSON has no date type.** A date arrives as a string such as \"2026-12-22T09:30:00Z\", and an interface that says Date is simply wrong.\n\nConvert at the boundary with z.coerce.date(), or keep the string and call it a string.\n\n- An ISO string with a Z or offset names one instant.\n- One without either is read as local time, which shifts between users.\n\nA **date with no time**, such as a birthday, is not an instant. new Date(\"2026-05-01\") means midnight UTC and shows as 30 April west of Greenwich. Keep such values as strings.\n\n**IDs** deserve care too. A number above 2^53 loses digits when parsed, so large IDs should travel as strings. A **branded type** stops you from passing an order ID where a user ID belongs.\n\n**Time zones** deserve a clear rule:\n\n- An instant, such as when an order was placed, travels as UTC or with an offset and is formatted with Intl.DateTimeFormat.\n- A future local event, such as a meeting at 9:00 in Berlin, needs the local time plus the zone name, because governments change offsets.\n\nThe **Temporal API** models these differences with separate types, but check browser support before relying on it.\n\nConverting to Date also affects **caching and rendering**. TanStack Query keeps unchanged parts by reference only for plain JSON-like values, so Date objects created in the query function look new after every refetch. Converting in select or at display time avoids that.\n\nA date formatted on the server in one zone and in the browser in another causes a hydration mismatch.",
+                                    "explanation": "**JSON has no date type.** A date arrives as a string such as \"2026-12-22T09:30:00Z\", and an interface that says Date is simply wrong.\n\nConvert at the boundary with z.coerce.date(), or keep the string and call it a string.\n\n- An ISO string with a Z or offset names one instant.\n- One without either is read as local time, which shifts between users.\n\nA **date with no time**, such as a birthday, is not an instant. new Date(\"2026-05-01\") means midnight UTC and shows as 30 April west of Greenwich. Keep such values as strings.\n\n**IDs** deserve care too. A number above 2^53 loses digits when parsed, so large IDs should travel as strings. A **branded type** stops you from passing an order ID where a user ID belongs.\n\n**Time zones** deserve a clear rule:\n\n- An instant, such as when an order was placed, travels as UTC or with an offset and is formatted with Intl.DateTimeFormat.\n- A future local event, such as a meeting at 9:00 in Berlin, needs the local time plus the zone name, because governments change offsets.\n\nThe **Temporal API** models these differences with separate types, but check browser support before relying on it.\n\nConverting to Date also affects **caching and rendering**. TanStack Query keeps unchanged parts by reference only for plain JSON-like values, so Date objects created in the query function look new after every refetch. Converting in select or at display time avoids that.\n\nA date formatted on the server in one zone and in the browser in another causes a hydration mismatch.\n\n**Decode identifiers at the boundary that knows the entity**\n\nA branded id prevents accidentally swapping user and order ids in typed code, even though both are strings at runtime. Attach a brand when decoding the source entity, not by casting at every caller. Validate the actual id format or provenance as well if two entity spaces must be distinguished in untrusted data.",
                                     "codeExamples": [
                                         {
                                             "title": "Dates and branded IDs",
@@ -868,6 +1240,26 @@
                                             "code": "import { z } from \"zod\";\n\nconst UserId = z.string().brand<\"UserId\">();\nconst OrderId = z.string().brand<\"OrderId\">();\n\nconst Order = z.object({\n    id: OrderId,\n    userId: UserId,\n    createdAt: z.iso.datetime().transform((text) => new Date(text)),\n});\n\nconst order = Order.parse({ id: \"o-1\", userId: \"9007199254740993\", createdAt: \"2026-12-22T09:30:00Z\" });\n\nconsole.log(order.createdAt.getUTCHours()); // Output 1: 9\nconsole.log(order.userId); // Output 2: 9007199254740993\nconsole.log(Number(order.userId)); // Output 3: 9007199254740992",
                                             "expectedOutput": "9\n9007199254740993\n9007199254740992",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "A typed mismatch",
+                                            "language": "text",
+                                            "code": "loadUser expects UserId. An order decoder returns OrderId. Passing order.id to loadUser is rejected where the function is called."
+                                        },
+                                        {
+                                            "title": "Decode from known source",
+                                            "language": "text",
+                                            "code": "Parse the ID read from a user record with UserId's schema. Once carried through domain types, no extra cast is needed in the route call."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "import {z} from \"zod\";\nconst UserId=z.string().min(1).brand<\"UserId\">();\nconst OrderId=z.string().min(1).brand<\"OrderId\">();\nasync function loadUser(id:z.infer<typeof UserId>){return fetch(`/api/users/${encodeURIComponent(id)}`);}\nconst order={id:OrderId.parse(\"o-1\")};\n// @ts-expect-error different brand\nconst wrong=()=>loadUser(order.id);\nexport const valid=()=>loadUser(UserId.parse(\"u-1\"));"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The brand disappears at runtime. Parsing a nonempty \"o-1\" with the UserId schema creates a valid UserId type unless the schema checks the namespace. If the contract guarantees prefixes, validate /^u-/ at decode. The server still validates ownership and existence."
                                         }
                                     ],
                                     "pitfalls": [
@@ -875,7 +1267,7 @@
                                         "Doing arithmetic on IDs, or parsing large ones into numbers."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write a function loadUser(id: z.infer<typeof UserId>) and try to pass order.id to it.",
+                                        "prompt": "1. Write a function loadUser(id: z.infer<typeof UserId>) and try to pass order.id to it.\n\n2. Both branded schemas currently accept all nonempty strings. Explain why an untrusted route can still supply an order id to a user loader and show one improvement.",
                                         "starterCode": "",
                                         "hints": ["The compiler reports that the two brands do not match."]
                                     },
