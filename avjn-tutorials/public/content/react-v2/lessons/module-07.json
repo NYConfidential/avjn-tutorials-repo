@@ -1382,14 +1382,14 @@
             "title": "Error Boundaries",
             "goal": "Stop one rendering error from taking down the whole app.",
             "parentId": "7",
-            "introduction": "Coming soon",
+            "introduction": "Put recovery boundaries around the UI that can fail independently. Separate expected application states from exceptions and design a useful retry path.",
             "children": [
                 {
                     "id": "7.2.1",
                     "level": "topic",
                     "title": "Catching Render Errors",
                     "parentId": "7.2",
-                    "introduction": "Coming soon",
+                    "introduction": "Recognize error scope and decide when to handle an error locally or let a boundary replace a subtree.",
                     "children": [
                         {
                             "id": "7.2.1.1",
@@ -1402,13 +1402,33 @@
                                     "level": "subsection",
                                     "title": "What Happens Without a Boundary",
                                     "parentId": "7.2.1.1",
-                                    "explanation": "If a component throws while rendering and no **error boundary** is above it, React removes the whole tree of that root from the screen.\n\nThe user is left with a blank page, however small the failing component was.\n\nThis has been the behaviour since React 16 and it is deliberate. The alternative is to leave a half-updated interface in place, which could show one customer's totals next to another's name, or keep a \"Delete\" button wired to the wrong record.\n\nFor many applications showing nothing is safer than showing something wrong. Error boundaries are how you say which regions can fail on their own without compromising the rest.\n\nReact does not swallow the error.\n\nBefore unmounting, React retries the render once synchronously, to rule out errors caused by a concurrent data race.\n\nIn React 19 an uncaught render error is then reported once:\n\n- It goes through the root's **onUncaughtError** option.\n- By default that passes it to window.reportError, so global error handlers and monitoring tools still see it.\n\nReact 18 and earlier rethrew errors and logged them more than once, which matters if you are migrating error reporting.\n\nDevelopment behaves differently in appearance: tools such as the Vite overlay sit on top of the page, so a missing boundary is easy to overlook until production.\n\nOnly the failing React root is affected. A page with several roots, such as widgets embedded in a server-rendered site, keeps the others alive.\n\nIn practice, treat \"no boundary at all\" as a defect.\n\n- Put one near the top as the last resort, with a plain message and a reload action.\n- Make it depend on as little as possible, because a fallback that itself uses the broken theme or translation provider can fail too.\n- Then add boundaries at the points where a partial page is still useful.",
+                                    "explanation": "If a component throws while rendering and no **error boundary** is above it, React removes the whole tree of that root from the screen.\n\nThe user is left with a blank page, however small the failing component was.\n\nThis has been the behaviour since React 16 and it is deliberate. The alternative is to leave a half-updated interface in place, which could show one customer's totals next to another's name, or keep a \"Delete\" button wired to the wrong record.\n\nFor many applications showing nothing is safer than showing something wrong. Error boundaries are how you say which regions can fail on their own without compromising the rest.\n\nReact does not swallow the error.\n\nBefore unmounting, React retries the render once synchronously, to rule out errors caused by a concurrent data race.\n\nIn React 19 an uncaught render error is then reported once:\n\n- It goes through the root's **onUncaughtError** option.\n- By default that passes it to window.reportError, so global error handlers and monitoring tools still see it.\n\nReact 18 and earlier rethrew errors and logged them more than once, which matters if you are migrating error reporting.\n\nDevelopment behaves differently in appearance: tools such as the Vite overlay sit on top of the page, so a missing boundary is easy to overlook until production.\n\nOnly the failing React root is affected. A page with several roots, such as widgets embedded in a server-rendered site, keeps the others alive.\n\nIn practice, treat \"no boundary at all\" as a defect.\n\n- Put one near the top as the last resort, with a plain message and a reload action.\n- Make it depend on as little as possible, because a fallback that itself uses the broken theme or translation provider can fail too.\n- Then add boundaries at the points where a partial page is still useful.\n\n**Model valid absence in props**\n\nA missing optional name can be a normal first paint while identity loads. Render that path explicitly and reserve a boundary for unexpected exceptions. If whitespace should also behave like absence, define the policy at the same boundary and test it separately from missing input.",
                                     "codeExamples": [
                                         {
                                             "title": "One broken component empties the page",
                                             "language": "tsx",
                                             "code": "type User = { name?: { first: string } };\n\nfunction Greeting({ user }: { user: User }) {\n    // The assertion hides that name may be missing\n    return <p>Hello, {user.name!.first}</p>;\n}\n\nexport default function App() {\n    return (\n        <main>\n            <h1>Dashboard</h1>\n            <Greeting user={{}} />\n        </main>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Missing prop",
+                                            "language": "text",
+                                            "code": "Greeting with no name prints Hello, guest."
+                                        },
+                                        {
+                                            "title": "Explicit empty name",
+                                            "language": "text",
+                                            "code": "An empty string is preserved by ??; trim and test for emptiness only if the product defines that as unknown."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "export function Greeting({name}:{name?:string}){return <p>Hello, {name??\"guest\"}</p>;}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The output is Hello, followed by an empty value. For a nonempty-name policy use name?.trim() || \"guest\"."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1416,7 +1436,7 @@
                                         "Using the non-null assertion (!) to quiet the compiler on data that can be missing."
                                     ],
                                     "exercise": {
-                                        "prompt": "Fix Greeting so that a missing name shows \"Hello, guest\" without any assertion.",
+                                        "prompt": "1. Fix Greeting so that a missing name shows \"Hello, guest\" without any assertion.\n\n2. Show the result for name=\"\" under the current solution and change the expression if it should show guest.",
                                         "starterCode": "type User = { name?: { first: string } };\n\nexport function Greeting({ user }: { user: User }) {\n    return <p>Hello, {user.name!.first}</p>;\n}",
                                         "hints": [
                                             "Optional chaining returns undefined when name is missing.",
@@ -1442,7 +1462,7 @@
                                     "level": "subsection",
                                     "title": "Errors Boundaries Catch",
                                     "parentId": "7.2.1.1",
-                                    "explanation": "An **error boundary** is a component that catches errors thrown below it and renders something else.\n\nIt catches errors thrown anywhere in its subtree:\n\n- during rendering\n- in constructors and class lifecycle methods\n- in Effects, including their cleanup\n\nIt also catches several things that do not look like render errors but become them:\n\n- A rejected promise read with use() is thrown when the component renders again.\n- A lazy component whose chunk fails to load throws during rendering.\n- A Suspense data source that fails.\n- An error thrown inside an Action started with the startTransition from useTransition, or a form action.\n\nThe rule that explains all of these is whether React itself is running the code, or can see its result while working on a specific component. If it can, it knows which part of the tree is affected and can replace that part.\n\nThe error goes to the **closest boundary** above the component that threw, not the closest one in the source file.\n\nBecause location in the rendered tree is what counts, a boundary wrapped around {children} catches errors from whatever the parent passes in, while a boundary inside a component never catches that component's own errors.\n\nA boundary also cannot catch errors in its own render or fallback; those travel to the next boundary up.\n\nWhen a boundary catches, everything below it is unmounted and replaced by the fallback, so state inside is lost. Placement therefore decides how much the user loses, not only how much of the page changes.\n\nA boundary around a whole form means typed input disappears when one field's preview fails.\n\nErrors during server rendering are different: boundaries do not render fallbacks there. With streaming, React sends the nearest Suspense fallback instead and retries that content on the client.",
+                                    "explanation": "An **error boundary** is a component that catches errors thrown below it and renders something else.\n\nIt catches errors thrown anywhere in its subtree:\n\n- during rendering\n- in constructors and class lifecycle methods\n- in Effects, including their cleanup\n\nIt also catches several things that do not look like render errors but become them:\n\n- A rejected promise read with use() is thrown when the component renders again.\n- A lazy component whose chunk fails to load throws during rendering.\n- A Suspense data source that fails.\n- An error thrown inside an Action started with the startTransition from useTransition, or a form action.\n\nThe rule that explains all of these is whether React itself is running the code, or can see its result while working on a specific component. If it can, it knows which part of the tree is affected and can replace that part.\n\nThe error goes to the **closest boundary** above the component that threw, not the closest one in the source file.\n\nBecause location in the rendered tree is what counts, a boundary wrapped around {children} catches errors from whatever the parent passes in, while a boundary inside a component never catches that component's own errors.\n\nA boundary also cannot catch errors in its own render or fallback; those travel to the next boundary up.\n\nWhen a boundary catches, everything below it is unmounted and replaced by the fallback, so state inside is lost. Placement therefore decides how much the user loses, not only how much of the page changes.\n\nA boundary around a whole form means typed input disappears when one field's preview fails.\n\nErrors during server rendering are different: boundaries do not render fallbacks there. With streaming, React sends the nearest Suspense fallback instead and retries that content on the client.\n\n**Give independent features separate recovery surfaces**\n\nA sibling boundary can keep its own widget working when a nearby render fails. Group widgets only when their data or interactions make recovery meaningful together. Write a fixture that throws before one widget commits and assert both the fallback and the healthy sibling's state.",
                                     "declarations": [
                                         {
                                             "type": "useTransition",
@@ -1469,6 +1489,26 @@
                                             "language": "tsx",
                                             "code": "import { ErrorBoundary } from \"react-error-boundary\";\nimport { useEffect } from \"react\";\n\nfunction BrokenEffect() {\n    useEffect(() => {\n        throw new Error(\"effect failed\");\n    }, []);\n\n    return <p>Loading chart...</p>;\n}\n\nexport default function App() {\n    return (\n        <main>\n            <h1>Report</h1>\n            <ErrorBoundary fallback={<p>The chart is unavailable.</p>}>\n                <BrokenEffect />\n            </ErrorBoundary>\n            <p>The rest of the report still works.</p>\n        </main>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "One boundary per widget",
+                                            "language": "text",
+                                            "code": "Summary throws → Summary fallback. Timeline still responds."
+                                        },
+                                        {
+                                            "title": "One shared boundary",
+                                            "language": "text",
+                                            "code": "Summary throws → wrapper replaces both regions. Timeline controls are, at least temporarily, gone."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {ErrorBoundary} from \"react-error-boundary\";\nexport function Dashboard({summary,timeline}:{summary:React.ReactNode;timeline:React.ReactNode}){return <><ErrorBoundary fallback={<p>Summary unavailable</p>}>{summary}</ErrorBoundary><ErrorBoundary fallback={<p>Timeline unavailable</p>}>{timeline}</ErrorBoundary></>;}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Use one when either failed piece makes editing unsafe or misleading. Keep outer navigation outside that boundary so users can recover or leave."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1476,7 +1516,7 @@
                                         "Expecting try/catch around <Child /> to work: creating the element does not render it."
                                     ],
                                     "exercise": {
-                                        "prompt": "Wrap each widget so that one failure leaves the other on screen.",
+                                        "prompt": "1. Wrap each widget so that one failure leaves the other on screen.\n\n2. If two widgets represent one ongoing editing session, when might a shared boundary be appropriate?",
                                         "starterCode": "import { ErrorBoundary } from \"react-error-boundary\";\n\nfunction Sales() {\n    return <p>Sales</p>;\n}\nfunction Traffic() {\n    return <p>Traffic</p>;\n}\n\nexport default function App() {\n    return (\n        <ErrorBoundary fallback={<p>Something failed</p>}>\n            <Sales />\n            <Traffic />\n        </ErrorBoundary>\n    );\n}",
                                         "hints": ["Use one boundary per widget.", "Give each its own message."]
                                     },
@@ -1492,6 +1532,14 @@
                                             "url": "https://github.com/bvaughn/react-error-boundary",
                                             "license": "MIT"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Independent widget recovery",
+                                            "definition": "flowchart TD\nShell[Dashboard shell] --> A[Summary boundary]\nShell --> B[Timeline boundary]\nA --> F[Summary fallback]\nB --> T[Interactive timeline]",
+                                            "description": "The healthy timeline remains mounted while the summary boundary presents its fallback."
+                                        }
                                     ]
                                 },
                                 {
@@ -1499,13 +1547,33 @@
                                     "level": "subsection",
                                     "title": "Errors Boundaries Miss",
                                     "parentId": "7.2.1.1",
-                                    "explanation": "Boundaries see only errors that happen while React is doing its work.\n\nThey do **not** catch errors in:\n\n- event handlers\n- callbacks such as setTimeout, promise then handlers or socket listeners\n- server rendering\n- the boundary itself\n\nThe reason follows from the design. When a click handler throws, React is not rendering anything, so no part of the tree is left inconsistent.\n\nThere is nothing to replace: the screen is exactly as before. React reports the error to the browser and carries on.\n\nAn async function makes this even clearer, since by the time it rejects, the call that started it has long returned.\n\nThe practical danger is **silence**. A failed click looks like a button that does nothing, and users click again, sometimes submitting twice.\n\nHandle such errors where they happen with try/catch, and put the outcome in state so the interface shows it. If the failure should take down the region, hand it to a boundary explicitly, for example with **showBoundary** from react-error-boundary.\n\nTwo details catch experienced developers:\n\n- try { save() } catch does not catch a rejection unless save() is awaited.\n- A forEach with an async callback discards the promises entirely. Use for...of or Promise.all.\n\nEnable the typescript-eslint rules no-floating-promises and no-misused-promises to find these mechanically.\n\nAlso add a safety net outside React: window error and **unhandledrejection** listeners, which monitoring SDKs install for you. They are for reporting only, because they cannot tell which part of the interface is affected.\n\n**Actions** are the exception worth naming. An async function passed to the startTransition returned by useTransition is tracked by React, so its errors do reach a boundary.\n\nThe same code called directly from onClick does not.",
+                                    "explanation": "Boundaries see only errors that happen while React is doing its work.\n\nThey do **not** catch errors in:\n\n- event handlers\n- callbacks such as setTimeout, promise then handlers or socket listeners\n- server rendering\n- the boundary itself\n\nThe reason follows from the design. When a click handler throws, React is not rendering anything, so no part of the tree is left inconsistent.\n\nThere is nothing to replace: the screen is exactly as before. React reports the error to the browser and carries on.\n\nAn async function makes this even clearer, since by the time it rejects, the call that started it has long returned.\n\nThe practical danger is **silence**. A failed click looks like a button that does nothing, and users click again, sometimes submitting twice.\n\nHandle such errors where they happen with try/catch, and put the outcome in state so the interface shows it. If the failure should take down the region, hand it to a boundary explicitly, for example with **showBoundary** from react-error-boundary.\n\nTwo details catch experienced developers:\n\n- try { save() } catch does not catch a rejection unless save() is awaited.\n- A forEach with an async callback discards the promises entirely. Use for...of or Promise.all.\n\nEnable the typescript-eslint rules no-floating-promises and no-misused-promises to find these mechanically.\n\nAlso add a safety net outside React: window error and **unhandledrejection** listeners, which monitoring SDKs install for you. They are for reporting only, because they cannot tell which part of the interface is affected.\n\n**Actions** are the exception worth naming. An async function passed to the startTransition returned by useTransition is tracked by React, so its errors do reach a boundary.\n\nThe same code called directly from onClick does not.\n\n**Catch expected rejections where the user can retry**\n\nAn event handler error does not automatically select a React fallback. Catch a rejected save and preserve the edited data plus the action needed to retry. Guard in-flight work so repeated clicks do not send duplicate commands. Hide internal exception details behind a stable message.",
                                     "codeExamples": [
                                         {
                                             "title": "Catching in the handler and showing state",
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\n\nasync function save(): Promise<void> {\n    throw new Error(\"The server said no\");\n}\n\nexport default function SaveButton() {\n    const [message, setMessage] = useState(\"\");\n\n    async function handleClick() {\n        try {\n            await save();\n            setMessage(\"Saved\");\n        } catch (error) {\n            // A catch value is unknown: check before reading it\n            setMessage(\n                error instanceof Error ? error.message : \"Failed\",\n            );\n        }\n    }\n\n    return (\n        <>\n            <button onClick={handleClick}>Save</button>\n            <p role=\"status\">{message}</p>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Rejected save",
+                                            "language": "text",
+                                            "code": "Handler catches error → set failure state → screen shows Retry."
+                                        },
+                                        {
+                                            "title": "Confirmed save",
+                                            "language": "text",
+                                            "code": "Handler clears previous error → awaits write → shows confirmation once accepted."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {useState} from \"react\";\nexport function Save({write}:{write:()=>Promise<void>}){const [state,set]=useState(\"idle\");async function run(){set(\"saving\");try{await write();set(\"saved\");}catch{set(\"failed\");}}return <><button disabled={state===\"saving\"} onClick={run}>{state===\"failed\"?\"Try again\":\"Save\"}</button>{state===\"failed\"&&<p role=\"alert\">Could not save.</p>}</>;}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Route both through one guarded command. Use an in-flight ref set before invoking the request and cleared in finally. A disabled button alone cannot prevent the shortcut from calling the command."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1513,7 +1581,7 @@
                                         "Calling save() without await inside try: the rejection happens after the try block has finished."
                                     ],
                                     "exercise": {
-                                        "prompt": "The handler below ignores failures. Add error handling that shows a message and a way to try again.",
+                                        "prompt": "1. The handler below ignores failures. Add error handling that shows a message and a way to try again.\n\n2. The same handler is called by a keyboard shortcut as well as the button. How can both obey the pending policy?",
                                         "starterCode": "async function remove(id: number): Promise<void> {\n    if (id > 0) throw new Error(\"Not allowed\");\n}\n\nexport function Remove() {\n    return <button onClick={() => remove(1)}>Delete</button>;\n}",
                                         "hints": ["Keep the message in state.", "The same button can serve as the retry."]
                                     },
@@ -1551,7 +1619,7 @@
                                     "level": "subsection",
                                     "title": "A Typed Class Component",
                                     "parentId": "7.2.1.2",
-                                    "explanation": "React has no Hook for catching render errors, so a boundary you write yourself is still a **class component**.\n\nIt is one of the few places where classes remain necessary, and interviewers like to ask why: catching needs a hook into React's rendering of a subtree that function components do not currently expose.\n\nTwo members share the work.\n\n- **static getDerivedStateFromError** runs during the render phase and returns the state that shows the fallback. It must be pure, because React may call render phase code more than once.\n- **componentDidCatch** runs during the commit and is the place for side effects such as logging. Its second argument carries **componentStack**, which shows where in the component tree the error happened, something the JavaScript stack alone does not tell you.\n\nYou can implement only componentDidCatch and call setState there, but then React first has no new UI to show for the error, so the static method is the right way to switch to the fallback.\n\nType the state honestly.\n\nJavaScript can throw any value, including strings, undefined and null, so the caught value is unknown.\n\nKeeping a separate hasError flag, or wrapping the value in an object, avoids confusing \"threw null\" with \"no error\".\n\nA robust boundary needs more than these two methods:\n\n- a way to reset\n- a reset when the relevant data changes\n- a configurable fallback\n- a reporting callback\n\ncomponentDidUpdate can compare reset keys, taking care not to reset in the same update that caught the error. This is the code **react-error-boundary** already provides and tests, so most teams write their own only to avoid a dependency or to build in organisation-specific logging.\n\nOne language detail: with useDefineForClassFields and strict TypeScript, declare the initial state as a class field with a type, and use the override modifier if noImplicitOverride is on.",
+                                    "explanation": "React has no Hook for catching render errors, so a boundary you write yourself is still a **class component**.\n\nIt is one of the few places where classes remain necessary, and interviewers like to ask why: catching needs a hook into React's rendering of a subtree that function components do not currently expose.\n\nTwo members share the work.\n\n- **static getDerivedStateFromError** runs during the render phase and returns the state that shows the fallback. It must be pure, because React may call render phase code more than once.\n- **componentDidCatch** runs during the commit and is the place for side effects such as logging. Its second argument carries **componentStack**, which shows where in the component tree the error happened, something the JavaScript stack alone does not tell you.\n\nYou can implement only componentDidCatch and call setState there, but then React first has no new UI to show for the error, so the static method is the right way to switch to the fallback.\n\nType the state honestly.\n\nJavaScript can throw any value, including strings, undefined and null, so the caught value is unknown.\n\nKeeping a separate hasError flag, or wrapping the value in an object, avoids confusing \"threw null\" with \"no error\".\n\nA robust boundary needs more than these two methods:\n\n- a way to reset\n- a reset when the relevant data changes\n- a configurable fallback\n- a reporting callback\n\ncomponentDidUpdate can compare reset keys, taking care not to reset in the same update that caught the error. This is the code **react-error-boundary** already provides and tests, so most teams write their own only to avoid a dependency or to build in organisation-specific logging.\n\nOne language detail: with useDefineForClassFields and strict TypeScript, declare the initial state as a class field with a type, and use the override modifier if noImplicitOverride is on.\n\n**Use the callback as a reporting contract**\n\nA class boundary's reporting callback receives the original caught value and component information. Treat the value as unknown at an application boundary, even if typical throws are Error instances. Keep reporting failure from obscuring the original recovery UI. Configure the callback when mounting the boundary.",
                                     "declarations": [
                                         {
                                             "type": "Component<P, S>",
@@ -1565,6 +1633,26 @@
                                             "language": "tsx",
                                             "code": "import { Component, type ErrorInfo, type ReactNode } from \"react\";\n\ntype Props = { fallback: ReactNode; children: ReactNode };\ntype State = { failed: boolean };\n\nexport class Boundary extends Component<Props, State> {\n    state: State = { failed: false };\n\n    static getDerivedStateFromError(): State {\n        return { failed: true };\n    }\n\n    componentDidCatch(error: unknown, info: ErrorInfo) {\n        console.error(error, info.componentStack);\n    }\n\n    render() {\n        return this.state.failed\n            ? this.props.fallback\n            : this.props.children;\n    }\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Capture component context",
+                                            "language": "text",
+                                            "code": "componentDidCatch passes error and ErrorInfo from React. Reporter can extract componentStack independently of the error's own stack."
+                                        },
+                                        {
+                                            "title": "Unexpected error value",
+                                            "language": "text",
+                                            "code": "Throwing a string still reaches the callback; normalize before reporting rather than calling error.message unconditionally."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {Component,type ErrorInfo,type ReactNode} from \"react\";\ntype Props={children:ReactNode;onError?:(error:unknown,info:ErrorInfo)=>void};\nexport class Boundary extends Component<Props,{failed:boolean}>{\n    state={failed:false};\n    static getDerivedStateFromError(){return {failed:true};}\n    componentDidCatch(error:unknown,info:ErrorInfo){this.props.onError?.(error,info);}\n    render(){return this.state.failed?<p>Unavailable</p>:this.props.children;}\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Preserve the original fallback and use a reporting adapter that catches or handles its own failure. The reporting path should not throw a second error from componentDidCatch."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1572,7 +1660,7 @@
                                         "Declaring the caught value as Error: code can throw strings, objects or undefined."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add an onError prop of type (error: unknown, info: ErrorInfo) => void and call it from the boundary.",
+                                        "prompt": "1. Add an onError prop of type (error: unknown, info: ErrorInfo) => void and call it from the boundary.\n\n2. A reporter throws when its endpoint is unavailable. Which behavior should the boundary preserve and where should you contain that failure?",
                                         "starterCode": "import { Component, type ReactNode } from \"react\";\n\ntype Props = { fallback: ReactNode; children: ReactNode };\ntype State = { failed: boolean };",
                                         "hints": [
                                             "Call it from componentDidCatch.",
@@ -1593,7 +1681,7 @@
                                     "level": "subsection",
                                     "title": "Rendering a Fallback",
                                     "parentId": "7.2.1.2",
-                                    "explanation": "The **fallback** replaces everything inside the boundary, so it should make sense in that exact spot:\n\n- a short explanation of what is unavailable\n- a way forward where one exists\n\nA full-page illustration inside a sidebar widget is as wrong as a tiny red line replacing the whole application.\n\n**role=\"alert\"** makes screen readers announce the message.\n\nThink about **focus** too: if the user's focused element was inside the failed region, it is removed and focus falls back to the document body.\n\nFor page-level fallbacks, move focus to the heading. Keep the fallback's size close to the original content to avoid layout shift.\n\nA retry clears the error state so the children render again. Passing a render function or component that receives the error and a reset callback keeps the boundary generic.\n\nRetrying helps only if something can differ between attempts.\n\n- A transient network failure may succeed once the failed request is discarded from its cache.\n- A bug that fails on the same props fails again immediately, so offer navigation or a reload as well, and consider hiding retry after repeated failures.\n\nDo not show raw error messages to users.\n\nThey are meaningless to them and can leak server details, identifiers or personal data. Map known error types to friendly text and give unknown ones a generic message with a **correlation id** that support can match to the logged report.\n\nKeep the fallback itself very simple. Code in it that reads data, context or translations can throw, and that error goes to the next boundary, replacing a larger area than the original failure.\n\nIf the fallback needs localisation, make sure the provider sits above the boundary and that there is a hard-coded default.\n\nTest fallbacks deliberately, with a component that throws on demand, because otherwise the first time they render is in production during an incident.",
+                                    "explanation": "The **fallback** replaces everything inside the boundary, so it should make sense in that exact spot:\n\n- a short explanation of what is unavailable\n- a way forward where one exists\n\nA full-page illustration inside a sidebar widget is as wrong as a tiny red line replacing the whole application.\n\n**role=\"alert\"** makes screen readers announce the message.\n\nThink about **focus** too: if the user's focused element was inside the failed region, it is removed and focus falls back to the document body.\n\nFor page-level fallbacks, move focus to the heading. Keep the fallback's size close to the original content to avoid layout shift.\n\nA retry clears the error state so the children render again. Passing a render function or component that receives the error and a reset callback keeps the boundary generic.\n\nRetrying helps only if something can differ between attempts.\n\n- A transient network failure may succeed once the failed request is discarded from its cache.\n- A bug that fails on the same props fails again immediately, so offer navigation or a reload as well, and consider hiding retry after repeated failures.\n\nDo not show raw error messages to users.\n\nThey are meaningless to them and can leak server details, identifiers or personal data. Map known error types to friendly text and give unknown ones a generic message with a **correlation id** that support can match to the logged report.\n\nKeep the fallback itself very simple. Code in it that reads data, context or translations can throw, and that error goes to the next boundary, replacing a larger area than the original failure.\n\nIf the fallback needs localisation, make sure the provider sits above the boundary and that there is a hard-coded default.\n\nTest fallbacks deliberately, with a component that throws on demand, because otherwise the first time they render is in production during an incident.\n\n**Keep development diagnostics deliberate**\n\nA detailed development message can speed investigation. A public fallback should show a safe summary, avoid leaking private URL or backend details and offer recovery. Keep the actual report separate from what the visitor sees. Verify a production build instead of only hiding a node in local CSS.",
                                     "declarations": [
                                         {
                                             "type": "Component<P, S>",
@@ -1607,6 +1695,26 @@
                                             "language": "tsx",
                                             "code": "import { Component, type ReactNode } from \"react\";\n\ntype Props = {\n    fallback: (error: unknown, reset: () => void) => ReactNode;\n    children: ReactNode;\n};\ntype State = { error: unknown; failed: boolean };\n\nexport class Boundary extends Component<Props, State> {\n    state: State = { error: null, failed: false };\n\n    static getDerivedStateFromError(error: unknown): State {\n        return { error, failed: true };\n    }\n\n    reset = () => this.setState({ error: null, failed: false });\n\n    render() {\n        const { error, failed } = this.state;\n        return failed\n            ? this.props.fallback(error, this.reset)\n            : this.props.children;\n    }\n}\n\nfunction Bomb(): never {\n    throw new Error(\"Boom\");\n}\n\nexport default function App() {\n    return (\n        <Boundary\n            fallback={(error, reset) => (\n                <div role=\"alert\">\n                    <p>\n                        {error instanceof Error\n                            ? error.message\n                            : \"Unknown error\"}\n                    </p>\n                    <button onClick={reset}>Try again</button>\n                </div>\n            )}\n        >\n            <Bomb />\n        </Boundary>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Development",
+                                            "language": "text",
+                                            "code": "Show \"Missing record status\" to the engineer exercising a fixture."
+                                        },
+                                        {
+                                            "title": "Production",
+                                            "language": "text",
+                                            "code": "Show \"The panel could not load\"; route exception details to the approved reporter."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "/// <reference types=\"vite/client\" />\nexport function Failure({error}:{error:unknown}){return <p role=\"alert\">{import.meta.env.DEV&&error instanceof Error?error.message:\"The panel could not load.\"}</p>;}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The generic message appears because the narrowing fails. The reporter can normalize the value safely and record approved fields without dumping arbitrary data."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1614,7 +1722,7 @@
                                         "Showing raw error messages to end users: they can leak internal details."
                                     ],
                                     "exercise": {
-                                        "prompt": "Change the fallback so it shows the message only in development, using import.meta.env.DEV.",
+                                        "prompt": "1. Change the fallback so it shows the message only in development, using import.meta.env.DEV.\n\n2. The thrown value is a non-Error object. Which message appears in development and what should the logger do?",
                                         "starterCode": "declare const error: unknown;\n\nexport function Message() {\n    return <p>{String(error)}</p>;\n}",
                                         "hints": [
                                             "import.meta.env.DEV is true under the Vite dev server.",
@@ -1639,7 +1747,7 @@
                     "level": "topic",
                     "title": "Using react-error-boundary",
                     "parentId": "7.2",
-                    "introduction": "Coming soon",
+                    "introduction": "Use an error boundary component to report, reset and retry a limited region without losing the rest of the page.",
                     "children": [
                         {
                             "id": "7.2.2.1",
@@ -1652,7 +1760,7 @@
                                     "level": "subsection",
                                     "title": "The ErrorBoundary Component",
                                     "parentId": "7.2.2.1",
-                                    "explanation": "react-error-boundary provides a tested ErrorBoundary component, so you do not write or maintain the class. It is small, widely used and typed.\n\nYou choose one of three fallback props. The types allow only one of them.\n\n- **fallback** takes a fixed element.\n- **FallbackComponent** takes a component that receives the error and a reset function.\n- **fallbackRender** takes a function, which is convenient when the fallback needs values from the surrounding scope.\n\nThe difference between the last two is the usual one: a component has its own identity and may use Hooks; a render function is just called.\n\n**onError** receives the thrown value and React's error information, including componentStack, and is the place for logging.\n\n**onReset** runs when the boundary resets, with a details object saying whether that came from resetErrorBoundary or from changed resetKeys. onReset is where you clear whatever caused the failure.\n\nThe package is a **client module**.\n\nIn a Server Component environment you can use it through a client file, but functions such as onError and fallbackRender cannot be passed from a server component across the boundary, since functions are not serializable. Wrap your configured boundary in a small \"use client\" component and use that from server files.\n\nFrameworks also have their own conventions, such as error.tsx in Next.js, which are boundaries created for you per route segment.\n\nA good team practice is one wrapper, say AppErrorBoundary, that fixes:\n\n- the fallback design\n- the reporting call\n- the name of the region\n\nCall sites then stay one line, reports are consistent, and changing the monitoring vendor touches one file.\n\nThe library also exports withErrorBoundary, which wraps a component, and useErrorBoundary for forwarding errors. It does not change React's rules: it still catches only what a class boundary catches, so event handler and async errors need explicit forwarding.",
+                                    "explanation": "react-error-boundary provides a tested ErrorBoundary component, so you do not write or maintain the class. It is small, widely used and typed.\n\nYou choose one of three fallback props. The types allow only one of them.\n\n- **fallback** takes a fixed element.\n- **FallbackComponent** takes a component that receives the error and a reset function.\n- **fallbackRender** takes a function, which is convenient when the fallback needs values from the surrounding scope.\n\nThe difference between the last two is the usual one: a component has its own identity and may use Hooks; a render function is just called.\n\n**onError** receives the thrown value and React's error information, including componentStack, and is the place for logging.\n\n**onReset** runs when the boundary resets, with a details object saying whether that came from resetErrorBoundary or from changed resetKeys. onReset is where you clear whatever caused the failure.\n\nThe package is a **client module**.\n\nIn a Server Component environment you can use it through a client file, but functions such as onError and fallbackRender cannot be passed from a server component across the boundary, since functions are not serializable. Wrap your configured boundary in a small \"use client\" component and use that from server files.\n\nFrameworks also have their own conventions, such as error.tsx in Next.js, which are boundaries created for you per route segment.\n\nA good team practice is one wrapper, say AppErrorBoundary, that fixes:\n\n- the fallback design\n- the reporting call\n- the name of the region\n\nCall sites then stay one line, reports are consistent, and changing the monitoring vendor touches one file.\n\nThe library also exports withErrorBoundary, which wraps a component, and useErrorBoundary for forwarding errors. It does not change React's rules: it still catches only what a class boundary catches, so event handler and async errors need explicit forwarding.\n\n**Use a fixed fallback when the error does not shape the UI**\n\nA static fallback element communicates the same response for a whole region. The onError callback can still record errors, and surrounding navigation can offer a way out. Use a function fallback only when the UI needs reset controls or an approved distinction among outcomes.",
                                     "declarations": [
                                         {
                                             "type": "ErrorBoundary",
@@ -1666,6 +1774,26 @@
                                             "language": "tsx",
                                             "code": "import { ErrorBoundary, getErrorMessage } from \"react-error-boundary\";\n\nfunction Profile(): never {\n    throw new Error(\"Profile not found\");\n}\n\nexport default function App() {\n    return (\n        <ErrorBoundary\n            onError={(error, info) =>\n                console.error(error, info.componentStack)\n            }\n            fallbackRender={({ error, resetErrorBoundary }) => (\n                <div role=\"alert\">\n                    <p>{getErrorMessage(error) ?? \"Unknown error\"}</p>\n                    <button onClick={() => resetErrorBoundary()}>\n                        Retry\n                    </button>\n                </div>\n            )}\n        >\n            <Profile />\n        </ErrorBoundary>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Fixed support message",
+                                            "language": "text",
+                                            "code": "Any render failure shows \"Summary unavailable.\" Logger receives the original exception separately."
+                                        },
+                                        {
+                                            "title": "Protected detail summary",
+                                            "language": "text",
+                                            "code": "A generic fallback avoids revealing whether personal records exist in an unexpected error message."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {ErrorBoundary} from \"react-error-boundary\";\nexport function Region({children,log}:{children:React.ReactNode;log:(error:unknown)=>void}){return <ErrorBoundary fallback={<p role=\"alert\">Summary unavailable.</p>} onError={log}>{children}</ErrorBoundary>;}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "A fixed element does not get resetErrorBoundary automatically. Use FallbackComponent/fallbackRender to receive the reset callback, and retry or clear the failing resource before resetting if it would immediately fail again."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1673,7 +1801,7 @@
                                         "Using the library in a Server Component file with function props: it is a client component, and functions cannot cross that line."
                                     ],
                                     "exercise": {
-                                        "prompt": "Replace fallbackRender with a fixed fallback element and keep the logging.",
+                                        "prompt": "1. Replace fallbackRender with a fixed fallback element and keep the logging.\n\n2. Add a Retry button that resets the failing subtree. Why would the static fallback now need more wiring?",
                                         "starterCode": "import { ErrorBoundary } from \"react-error-boundary\";\n\nexport function Safe() {\n    return (\n        <ErrorBoundary fallbackRender={() => <p>Failed</p>}>\n            <p>Content</p>\n        </ErrorBoundary>\n    );\n}",
                                         "hints": ["The prop is called fallback.", "onError works with any of the three."]
                                     },
@@ -1691,7 +1819,7 @@
                                     "level": "subsection",
                                     "title": "Typed Fallback Components",
                                     "parentId": "7.2.2.1",
-                                    "explanation": "A fallback component receives **FallbackProps**: the error and resetErrorBoundary.\n\nImport the type and annotate the parameter so the component can be reused across boundaries.\n\nIn recent major versions error is typed **unknown**, because JavaScript can throw anything. This is the same idea as useUnknownInCatchVariables, which strict mode enables for catch clauses.\n\nNarrow before use:\n\n- **instanceof Error** for ordinary errors\n- the library's getErrorMessage helper for a best-effort string\n- your own classes for anything structured\n\nCustom error classes make fallbacks useful. An HttpError carrying a status lets the fallback distinguish:\n\n- \"not found\" (offer a way back)\n- \"not signed in\" (offer sign-in)\n- \"forbidden\"\n- \"server failed\" (offer retry)\n\nDo the classification where the error is raised, in the data layer, so the UI does not parse message strings.\n\n**instanceof** has limits.\n\n- It can fail across iframes or other realms, and with two copies of a library in the bundle.\n- It also fails for errors that crossed a serialization boundary. Errors from Server Components reach the client with their message removed in production, and only a digest to correlate with server logs.\n\nCheck a stable property such as name or a code when that matters.\n\n**error.cause** is worth using: new Error(\"Could not load invoice\", { cause: original }) keeps the low level failure while adding context, and monitoring tools follow the chain.\n\nKeep presentation and policy separate. The fallback decides what to show; the boundary's onError or the root callbacks report.\n\nA fallback that logs during render reports again on every re-render, including Strict Mode's double render in development.\n\nFinally, avoid assuming the fallback's error is one you recognise. Always keep a generic last branch, because the most important errors are the ones nobody predicted.",
+                                    "explanation": "A fallback component receives **FallbackProps**: the error and resetErrorBoundary.\n\nImport the type and annotate the parameter so the component can be reused across boundaries.\n\nIn recent major versions error is typed **unknown**, because JavaScript can throw anything. This is the same idea as useUnknownInCatchVariables, which strict mode enables for catch clauses.\n\nNarrow before use:\n\n- **instanceof Error** for ordinary errors\n- the library's getErrorMessage helper for a best-effort string\n- your own classes for anything structured\n\nCustom error classes make fallbacks useful. An HttpError carrying a status lets the fallback distinguish:\n\n- \"not found\" (offer a way back)\n- \"not signed in\" (offer sign-in)\n- \"forbidden\"\n- \"server failed\" (offer retry)\n\nDo the classification where the error is raised, in the data layer, so the UI does not parse message strings.\n\n**instanceof** has limits.\n\n- It can fail across iframes or other realms, and with two copies of a library in the bundle.\n- It also fails for errors that crossed a serialization boundary. Errors from Server Components reach the client with their message removed in production, and only a digest to correlate with server logs.\n\nCheck a stable property such as name or a code when that matters.\n\n**error.cause** is worth using: new Error(\"Could not load invoice\", { cause: original }) keeps the low level failure while adding context, and monitoring tools follow the chain.\n\nKeep presentation and policy separate. The fallback decides what to show; the boundary's onError or the root callbacks report.\n\nA fallback that logs during render reports again on every re-render, including Strict Mode's double render in development.\n\nFinally, avoid assuming the fallback's error is one you recognise. Always keep a generic last branch, because the most important errors are the ones nobody predicted.\n\n**Recognize expected authentication state safely**\n\nAn authentication failure can be encoded as a typed API error. Use its stable status rather than matching localized text. The fallback should narrow unknown values and provide a useful sign-in action without displaying sensitive technical details. A generic error still receives a generic fallback.",
                                     "declarations": [
                                         {
                                             "type": "FallbackProps",
@@ -1711,6 +1839,26 @@
                                             "language": "tsx",
                                             "code": "import {\n    ErrorBoundary,\n    type FallbackProps,\n} from \"react-error-boundary\";\n\nclass HttpError extends Error {\n    readonly status: number;\n\n    constructor(status: number) {\n        super(`Request failed with ${status}`);\n        this.status = status;\n    }\n}\n\nfunction Fallback({ error, resetErrorBoundary }: FallbackProps) {\n    if (error instanceof HttpError && error.status === 404) {\n        return <p>That item no longer exists.</p>;\n    }\n\n    return (\n        <div role=\"alert\">\n            <p>Something went wrong.</p>\n            <button onClick={() => resetErrorBoundary()}>Retry</button>\n        </div>\n    );\n}\n\nfunction Item(): never {\n    throw new HttpError(404);\n}\n\nexport default function App() {\n    return (\n        <ErrorBoundary FallbackComponent={Fallback}>\n            <Item />\n        </ErrorBoundary>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Status 401",
+                                            "language": "text",
+                                            "code": "Show Please sign in, with a link to the application's login route."
+                                        },
+                                        {
+                                            "title": "Other values",
+                                            "language": "text",
+                                            "code": "Status 500 or unknown thrown data → show feature-level unavailable message."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "export function Failure({error}:{error:unknown}){const signIn=typeof error===\"object\"&&error!==null&&\"status\" in error&&error.status===401;return signIn?<p>Please sign in. <a href=\"/login\">Sign in</a></p>:<p role=\"alert\">Feature unavailable.</p>;}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "A 403 can mean the session is valid but lacks access. Offer a permission-related message if supported by the domain rather than repeatedly sending the signed-in user through authentication."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1718,7 +1866,7 @@
                                         "Casting with error as Error: a thrown string then renders as an empty message."
                                     ],
                                     "exercise": {
-                                        "prompt": "Extend the fallback to show \"Please sign in\" for status 401.",
+                                        "prompt": "1. Extend the fallback to show \"Please sign in\" for status 401.\n\n2. A 403 error is received after successful sign-in. Why should it get different advice than 401?",
                                         "starterCode": "import type { FallbackProps } from \"react-error-boundary\";\n\nexport function Fallback({ error }: FallbackProps) {\n    return <p>{String(error)}</p>;\n}",
                                         "hints": [
                                             "Narrow with instanceof on your own class.",
@@ -1752,7 +1900,7 @@
                                     "level": "subsection",
                                     "title": "Retry from a Fallback",
                                     "parentId": "7.2.2.2",
-                                    "explanation": "**resetErrorBoundary** clears the boundary's error state so its children render again.\n\nArguments you pass are forwarded to onReset. It is a remount: the children start with fresh state and run their Effects again.\n\nResetting alone is often not enough. If the failure came from something that lives above or outside the boundary, the next render reads the same thing and fails identically.\n\n- **Cached rejected promise:** use() receives the same promise and throws at once.\n- **lazy:** it caches a failed import in the same way, so a chunk error usually needs a new lazy component or a page reload.\n- **TanStack Query:** wrap with QueryErrorResetBoundary and pass its reset to onReset, so errored queries are allowed to fetch again.\n- **State-driven failures:** restore the default filter or selection.\n\nKeep retry under the user's control.\n\nResetting automatically from the fallback can loop, pinning the CPU and hammering a server that is already failing. If automatic retry is wanted, do it in the data layer with a bounded count and exponential backoff with jitter, and let the boundary show only the final failure.\n\nTanStack Query retries queries three times by default on the client, which also explains why an error can take several seconds to reach the boundary.\n\nRetrying a read is safe.\n\nRetrying a write is not automatically safe: a timed-out payment may have succeeded.\n\nOffer retry for mutations only when the request is **idempotent**, for example with an idempotency key, or when you first check the current state.\n\nGive feedback too. If the retry fails quickly the fallback reappears unchanged, and the user thinks the button is broken. A short pending state, or a transition around the reset that keeps the fallback visible with a spinner, makes the attempt visible.",
+                                    "explanation": "**resetErrorBoundary** clears the boundary's error state so its children render again.\n\nArguments you pass are forwarded to onReset. It is a remount: the children start with fresh state and run their Effects again.\n\nResetting alone is often not enough. If the failure came from something that lives above or outside the boundary, the next render reads the same thing and fails identically.\n\n- **Cached rejected promise:** use() receives the same promise and throws at once.\n- **lazy:** it caches a failed import in the same way, so a chunk error usually needs a new lazy component or a page reload.\n- **TanStack Query:** wrap with QueryErrorResetBoundary and pass its reset to onReset, so errored queries are allowed to fetch again.\n- **State-driven failures:** restore the default filter or selection.\n\nKeep retry under the user's control.\n\nResetting automatically from the fallback can loop, pinning the CPU and hammering a server that is already failing. If automatic retry is wanted, do it in the data layer with a bounded count and exponential backoff with jitter, and let the boundary show only the final failure.\n\nTanStack Query retries queries three times by default on the client, which also explains why an error can take several seconds to reach the boundary.\n\nRetrying a read is safe.\n\nRetrying a write is not automatically safe: a timed-out payment may have succeeded.\n\nOffer retry for mutations only when the request is **idempotent**, for example with an idempotency key, or when you first check the current state.\n\nGive feedback too. If the retry fails quickly the fallback reappears unchanged, and the user thinks the button is broken. A short pending state, or a transition around the reset that keeps the fallback visible with a spinner, makes the attempt visible.\n\n**Keep the retry budget above the remounted subtree**\n\nRetry resets the boundary and replaces its children or fallback. A count stored only inside the fallback can be lost each time the fallback unmounts. Keep the budget in a surrounding owner or persistent reset coordinator, and reset it when context legitimately changes.",
                                     "declarations": [
                                         {
                                             "type": "ErrorBoundary",
@@ -1766,6 +1914,26 @@
                                             "language": "tsx",
                                             "code": "import { ErrorBoundary } from \"react-error-boundary\";\nimport { useState } from \"react\";\n\nfunction Results({ page }: { page: number }) {\n    if (page > 3) throw new Error(\"No such page\");\n    return <p>Page {page}</p>;\n}\n\nexport default function App() {\n    const [page, setPage] = useState(4);\n\n    return (\n        <ErrorBoundary\n            onReset={() => setPage(1)}\n            fallbackRender={({ resetErrorBoundary }) => (\n                <button onClick={() => resetErrorBoundary()}>\n                    Back to page 1\n                </button>\n            )}\n        >\n            <Results page={page} />\n        </ErrorBoundary>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "First attempt to recover",
+                                            "language": "text",
+                                            "code": "Outer retry count increments from 0 to 1 and boundary resets. A repeated failure sees count 1."
+                                        },
+                                        {
+                                            "title": "Exhausted budget",
+                                            "language": "text",
+                                            "code": "After two failed retries the fallback offers Contact support and the surrounding UI remains usable."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {useState} from \"react\";\nimport {ErrorBoundary} from \"react-error-boundary\";\nexport function Recover({children}:{children:React.ReactNode}){const [tries,set]=useState(0);return <ErrorBoundary fallbackRender={({resetErrorBoundary})=>tries>=2?<p>Contact support</p>:<button onClick={()=>{set(n=>n+1);resetErrorBoundary();}}>Retry</button>}>{children}</ErrorBoundary>;}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Key the outer recovery owner by the relevant account/resource identity or reset it in the owner when that context changes. The new resource should not inherit failures from another resource."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1773,7 +1941,7 @@
                                         "Calling resetErrorBoundary during rendering of the fallback: it causes an endless loop."
                                     ],
                                     "exercise": {
-                                        "prompt": "Count retries in state and, after two, replace the button with a \"Contact support\" message.",
+                                        "prompt": "1. Count retries in state and, after two, replace the button with a \"Contact support\" message.\n\n2. A different account opens the same widget. Where should its retry budget reset and why?",
                                         "starterCode": "import { ErrorBoundary } from \"react-error-boundary\";\nimport { useState } from \"react\";",
                                         "hints": ["Increase the counter in onReset.", "Read the counter inside fallbackRender."]
                                     },
@@ -1784,6 +1952,19 @@
                                             "url": "https://github.com/bvaughn/react-error-boundary",
                                             "license": "MIT"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Choose fallback actions by recovery outcome",
+                                            "description": "Retry budgets belong outside the replaceable region.",
+                                            "columns": ["Outcome", "Visible action", "Scope"],
+                                            "rows": [
+                                                ["Transient error", "Retry", "Reset resource and boundary"],
+                                                ["Limit reached", "Contact support", "Leave surrounding page usable"],
+                                                ["Selection changes", "Load newly selected data", "Reset keys and retry budget"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -1791,7 +1972,7 @@
                                     "level": "subsection",
                                     "title": "Resetting When Data Changes",
                                     "parentId": "7.2.2.2",
-                                    "explanation": "An error often belongs to particular data: one product id, one search term. When the user moves on, the boundary should recover by itself.\n\nPass those values in **resetKeys**. When any of them changes after an error has been caught, the boundary resets.\n\nThe keys are compared item by item with **Object.is**, so use stable primitives such as ids and strings. An object or array literal is new on every render and counts as a change every time, which can cause a reset and failure loop.\n\nThe comparison happens only while the boundary is in the error state; changing keys during normal operation does nothing to the children.\n\nThe alternative is a **key** prop on the boundary.\n\n- A new key replaces the boundary and its whole subtree whether or not an error happened.\n- That is exactly right when a different record should always start with fresh state, such as an edit form.\n- It is wrong when the child should keep scroll position, filters or cached work across ids.\n\nIn short: resetKeys recovers from failure, key defines identity.\n\nRoute changes are the common case.\n\nA page boundary that stays mounted across navigation keeps showing its error on the next page.\n\nPass the pathname in resetKeys, or key it by the route. Routers with per-route error elements handle this for you.\n\nChoose the keys from what the failing code actually depends on.\n\n- Too few and the user stays stuck.\n- Too many, such as a timestamp or a frequently updating value, and the boundary retries constantly, hiding a real problem and producing duplicate reports.\n\nNote one subtlety when the key and the data travel separately: if the new id arrives before the cache for it is valid, the reset may simply rethrow. Make sure the data layer keys its cache, including cached errors, by the same id.",
+                                    "explanation": "An error often belongs to particular data: one product id, one search term. When the user moves on, the boundary should recover by itself.\n\nPass those values in **resetKeys**. When any of them changes after an error has been caught, the boundary resets.\n\nThe keys are compared item by item with **Object.is**, so use stable primitives such as ids and strings. An object or array literal is new on every render and counts as a change every time, which can cause a reset and failure loop.\n\nThe comparison happens only while the boundary is in the error state; changing keys during normal operation does nothing to the children.\n\nThe alternative is a **key** prop on the boundary.\n\n- A new key replaces the boundary and its whole subtree whether or not an error happened.\n- That is exactly right when a different record should always start with fresh state, such as an edit form.\n- It is wrong when the child should keep scroll position, filters or cached work across ids.\n\nIn short: resetKeys recovers from failure, key defines identity.\n\nRoute changes are the common case.\n\nA page boundary that stays mounted across navigation keeps showing its error on the next page.\n\nPass the pathname in resetKeys, or key it by the route. Routers with per-route error elements handle this for you.\n\nChoose the keys from what the failing code actually depends on.\n\n- Too few and the user stays stuck.\n- Too many, such as a timestamp or a frequently updating value, and the boundary retries constantly, hiding a real problem and producing duplicate reports.\n\nNote one subtlety when the key and the data travel separately: if the new id arrives before the cache for it is valid, the reset may simply rethrow. Make sure the data layer keys its cache, including cached errors, by the same id.\n\n**Use reset keys that actually identify a new attempt**\n\nA change in query or page describes a different data identity and can justify a boundary reset. Use primitives or stable identities, not a new object on each render. That avoids retry loops triggered by view rerenders unrelated to query state. Coordinate resource invalidation separately from boundary reset.",
                                     "declarations": [
                                         {
                                             "type": "ErrorBoundary",
@@ -1805,6 +1986,26 @@
                                             "language": "tsx",
                                             "code": "import { ErrorBoundary } from \"react-error-boundary\";\nimport { useState } from \"react\";\n\nfunction Product({ id }: { id: number }) {\n    if (id === 2) throw new Error(\"Product 2 is broken\");\n    return <p>Product {id}</p>;\n}\n\nexport default function App() {\n    const [id, setId] = useState(1);\n\n    return (\n        <>\n            {[1, 2, 3].map((n) => (\n                <button key={n} onClick={() => setId(n)}>\n                    {n}\n                </button>\n            ))}\n            <ErrorBoundary\n                resetKeys={[id]}\n                fallback={<p role=\"alert\">Cannot show this one.</p>}\n            >\n                <Product id={id} />\n            </ErrorBoundary>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Query change",
+                                            "language": "text",
+                                            "code": "[\"react\",1] → [\"typescript\",1]. A different search gets a new render attempt."
+                                        },
+                                        {
+                                            "title": "Unrelated state change",
+                                            "language": "text",
+                                            "code": "Panel theme toggles while query and page stay stable. The boundary should retain its failure until retry or a meaningful key change."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {ErrorBoundary} from \"react-error-boundary\";\nexport function ResultsRegion({query,page,children}:{query:string;page:number;children:React.ReactNode}){return <ErrorBoundary resetKeys={[query,page]} fallback={<p>Results unavailable</p>}>{children}</ErrorBoundary>;}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The object gains a new identity, which may reset the boundary even when query and page are unchanged. Use the two primitives or one canonical stable query key."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1812,7 +2013,7 @@
                                         "Using key={id} when you wanted to keep the child's state across ids: a new key remounts everything."
                                     ],
                                     "exercise": {
-                                        "prompt": "A search page shows results for query and page. Set resetKeys so that changing either one recovers from an error.",
+                                        "prompt": "1. A search page shows results for query and page. Set resetKeys so that changing either one recovers from an error.\n\n2. Someone uses resetKeys={[{query,page}]}. What happens on a theme rerender, and how do you fix it?",
                                         "starterCode": "import { ErrorBoundary } from \"react-error-boundary\";\n\nexport function Search({ query, page }: { query: string; page: number }) {\n    return (\n        <ErrorBoundary fallback={<p>Search failed</p>}>\n            <p>\n                {query} {page}\n            </p>\n        </ErrorBoundary>\n    );\n}",
                                         "hints": ["resetKeys is an array.", "Both values are primitives, so they compare well."]
                                     },
@@ -1839,7 +2040,7 @@
                     "level": "topic",
                     "title": "Planning for Failure",
                     "parentId": "7.2",
-                    "introduction": "Coming soon",
+                    "introduction": "Localize risky components, make reporting safe and route asynchronous failures to the recovery surface that can actually address them.",
                     "children": [
                         {
                             "id": "7.2.3.1",
@@ -1852,13 +2053,33 @@
                                     "level": "subsection",
                                     "title": "App, Route and Widget Boundaries",
                                     "parentId": "7.2.3.1",
-                                    "explanation": "Boundaries work best in **layers**:\n\n- **Root:** the last resort, with a plain full-page message and a reload action.\n- **Route or page section:** keeps navigation usable when a screen fails.\n- **Independent widgets** such as a chart, a comment list or a recommendation strip: a boundary keeps the rest of the page alive.\n\nThe design question for each spot is: if this fails, can the user still do their job with what remains, and will what remains be **truthful**?\n\nA failed recommendations strip should disappear quietly. A failed price column should not leave an order form that can still be submitted.\n\nSometimes the right boundary is larger than the failing component, because the parts around it are meaningless or dangerous without it.\n\nToo few boundaries turn small bugs into outages. Too many produce a page of scattered error boxes, extra code, and reports that nobody can prioritise.\n\nFollow the structure a designer would recognise: shell, page, independent panel. Boundaries usually line up with Suspense boundaries, since both mark regions that can be in a different state from their neighbours.\n\nIn practice:\n\n- Keep the shell outside the page boundary, so the header and menu survive and the user can leave the broken screen.\n- Reset page boundaries on navigation.\n- Make sure providers that the fallback needs, such as theme and translations, sit above the boundary.\n\nDifferent levels deserve different severity.\n\n- A root boundary firing is an incident and should alert someone.\n- A widget fallback can be a counted warning.\n- Include the boundary's name in the report so dashboards can show which region fails.\n\nFrameworks give you the route level for free (React Router's errorElement or ErrorBoundary, Next.js error.tsx and global-error.tsx). The widget level is still your job.",
+                                    "explanation": "Boundaries work best in **layers**:\n\n- **Root:** the last resort, with a plain full-page message and a reload action.\n- **Route or page section:** keeps navigation usable when a screen fails.\n- **Independent widgets** such as a chart, a comment list or a recommendation strip: a boundary keeps the rest of the page alive.\n\nThe design question for each spot is: if this fails, can the user still do their job with what remains, and will what remains be **truthful**?\n\nA failed recommendations strip should disappear quietly. A failed price column should not leave an order form that can still be submitted.\n\nSometimes the right boundary is larger than the failing component, because the parts around it are meaningless or dangerous without it.\n\nToo few boundaries turn small bugs into outages. Too many produce a page of scattered error boxes, extra code, and reports that nobody can prioritise.\n\nFollow the structure a designer would recognise: shell, page, independent panel. Boundaries usually line up with Suspense boundaries, since both mark regions that can be in a different state from their neighbours.\n\nIn practice:\n\n- Keep the shell outside the page boundary, so the header and menu survive and the user can leave the broken screen.\n- Reset page boundaries on navigation.\n- Make sure providers that the fallback needs, such as theme and translations, sit above the boundary.\n\nDifferent levels deserve different severity.\n\n- A root boundary firing is an incident and should alert someone.\n- A widget fallback can be a counted warning.\n- Include the boundary's name in the report so dashboards can show which region fails.\n\nFrameworks give you the route level for free (React Router's errorElement or ErrorBoundary, Next.js error.tsx and global-error.tsx). The widget level is still your job.\n\n**Place recovery around the smallest usable feature**\n\nMain content and sidebar often have independent usefulness. Keep their boundaries separate when sidebar failure shouldn't block the user's primary task. Test a sidebar throw with a still-active control in the main region. If both depend on a shared invariant, a higher boundary may be more appropriate.",
                                     "codeExamples": [
                                         {
                                             "title": "Layers: app, page and widget",
                                             "language": "tsx",
                                             "code": "import { ErrorBoundary } from \"react-error-boundary\";\nimport { useState, type ReactNode } from \"react\";\n\nfunction Guard(props: { name: string; children: ReactNode }) {\n    return (\n        <ErrorBoundary\n            fallback={<p role=\"alert\">{props.name} failed.</p>}\n        >\n            {props.children}\n        </ErrorBoundary>\n    );\n}\n\nfunction Chart(): never {\n    throw new Error(\"bad data\");\n}\n\nexport default function App() {\n    const [page, setPage] = useState(\"home\");\n\n    return (\n        <Guard name=\"The app\">\n            <nav>\n                <button onClick={() => setPage(\"home\")}>Home</button>\n                <button onClick={() => setPage(\"stats\")}>Stats</button>\n            </nav>\n            <Guard key={page} name=\"This page\">\n                <h1>{page}</h1>\n                {page === \"stats\" && (\n                    <Guard name=\"The chart\">\n                        <Chart />\n                    </Guard>\n                )}\n            </Guard>\n        </Guard>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Sidebar-only failure",
+                                            "language": "text",
+                                            "code": "Failed sidebar shows a fallback while the main article remains available."
+                                        },
+                                        {
+                                            "title": "Page-level failure",
+                                            "language": "text",
+                                            "code": "A failed session or missing route record can remove both regions because they share the same requirement."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {ErrorBoundary} from \"react-error-boundary\";\nexport function Page({sidebar,main}:{sidebar:React.ReactNode;main:React.ReactNode}){return <><aside><ErrorBoundary fallback={<p>Sidebar unavailable</p>}>{sidebar}</ErrorBoundary></aside><main>{main}</main></>;}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Place the essential Back link outside the risky widget or include an equivalent safe action in the fallback. Confirm it remains operable when rendering the sidebar throws."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1866,7 +2087,7 @@
                                         "Forgetting to reset the page boundary on navigation: the error stays visible on the next route."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a boundary around the sidebar so that its failure leaves the main content usable.",
+                                        "prompt": "1. Add a boundary around the sidebar so that its failure leaves the main content usable.\n\n2. The sidebar contains the only navigation back to the list. How can the failure state keep users from being stranded?",
                                         "starterCode": "export default function Layout() {\n    return (\n        <>\n            <aside>Sidebar</aside>\n            <main>Content</main>\n        </>\n    );\n}",
                                         "hints": ["Wrap only the aside content.", "Choose a fallback that fits a narrow column."]
                                     },
@@ -1889,13 +2110,33 @@
                                     "level": "subsection",
                                     "title": "Isolating Risky Components",
                                     "parentId": "7.2.3.1",
-                                    "explanation": "Some components are more likely to fail than others:\n\n- third-party widgets\n- renderers of user-supplied content such as Markdown or rich text\n- charts fed by irregular data\n- plugins and code loaded on demand\n\nGive each its own boundary so a problem stays inside it.\n\nThe common thread is that you do **not control** the input or the code.\n\nA chart library may throw on an empty series or a NaN; one malformed message can break a whole chat list unless each message has its own boundary. For lists of user content, per-item boundaries are worth their small cost.\n\nA small wrapper keeps this consistent:\n\n- the same fallback design\n- the same reporting\n- a label that says which part failed\n- reset keys tied to the input, so fixing the content recovers the preview\n\nIn an editor with a live preview, put the boundary around the preview only and keep the editor outside it, so the user never loses what they typed and can correct the input that broke it.\n\nKnow the limits.\n\n- A boundary does not catch errors in the widget's event handlers, timers or async work.\n- It cannot catch an infinite loop, which freezes the tab before anything can be thrown.\n- It is not a **security sandbox**: third-party script has full access to the page.\n- Untrusted HTML needs sanitizing (for example with DOMPurify), and truly untrusted code belongs in a sandboxed iframe.\n\nA boundary is also not **input validation**.\n\nParse data from APIs, storage and URLs where it enters, with a schema library or type guards, and show a specific message for bad data. That gives a better experience and better reports than a generic render crash several layers away.\n\nThe boundary remains the net for what you did not anticipate.",
+                                    "explanation": "Some components are more likely to fail than others:\n\n- third-party widgets\n- renderers of user-supplied content such as Markdown or rich text\n- charts fed by irregular data\n- plugins and code loaded on demand\n\nGive each its own boundary so a problem stays inside it.\n\nThe common thread is that you do **not control** the input or the code.\n\nA chart library may throw on an empty series or a NaN; one malformed message can break a whole chat list unless each message has its own boundary. For lists of user content, per-item boundaries are worth their small cost.\n\nA small wrapper keeps this consistent:\n\n- the same fallback design\n- the same reporting\n- a label that says which part failed\n- reset keys tied to the input, so fixing the content recovers the preview\n\nIn an editor with a live preview, put the boundary around the preview only and keep the editor outside it, so the user never loses what they typed and can correct the input that broke it.\n\nKnow the limits.\n\n- A boundary does not catch errors in the widget's event handlers, timers or async work.\n- It cannot catch an infinite loop, which freezes the tab before anything can be thrown.\n- It is not a **security sandbox**: third-party script has full access to the page.\n- Untrusted HTML needs sanitizing (for example with DOMPurify), and truly untrusted code belongs in a sandboxed iframe.\n\nA boundary is also not **input validation**.\n\nParse data from APIs, storage and URLs where it enters, with a schema library or type guards, and show a specific message for bad data. That gives a better experience and better reports than a generic render crash several layers away.\n\nThe boundary remains the net for what you did not anticipate.\n\n**Render predictable invalid-input states locally**\n\nInvalid input is a normal occurrence in a JSON preview. Catch only the parse step and distinguish its SyntaxError from a defect elsewhere. Let unrelated errors reach the boundary. Keep invalid text in the editor and point to the field so users can correct it.",
                                     "codeExamples": [
                                         {
                                             "title": "A reusable wrapper for risky parts",
                                             "language": "tsx",
                                             "code": "import { ErrorBoundary } from \"react-error-boundary\";\nimport type { ReactNode } from \"react\";\n\nfunction Isolated(props: { label: string; children: ReactNode }) {\n    return (\n        <ErrorBoundary\n            onError={(error) => console.error(props.label, error)}\n            fallback={<p role=\"alert\">{props.label} is unavailable.</p>}\n        >\n            {props.children}\n        </ErrorBoundary>\n    );\n}\n\nfunction Preview({ json }: { json: string }) {\n    const data: unknown = JSON.parse(json);\n    return <pre>{JSON.stringify(data, null, 2)}</pre>;\n}\n\nexport default function App() {\n    return (\n        <>\n            <textarea defaultValue=\"Notes\" />\n            <Isolated label=\"Preview\">\n                <Preview json=\"{ not valid\" />\n            </Isolated>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Partial edit",
+                                            "language": "text",
+                                            "code": "Input \"{\" → parse fails → show \"Enter valid JSON.\" Editor text remains."
+                                        },
+                                        {
+                                            "title": "Unexpected rendering bug",
+                                            "language": "text",
+                                            "code": "Decoded data passes parsing but a preview formatter throws → recovery boundary replaces the preview."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "export function Preview({text}:{text:string}){let value:unknown;try{value=JSON.parse(text);}catch(error){if(error instanceof SyntaxError)return <p>Enter valid JSON.</p>;throw error;}return <pre>{JSON.stringify(value,null,2)}</pre>;}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "It could classify unrelated failures as user syntax problems. Parse in a narrow try block and then call the formatter so unexpected defects can reach the intended boundary."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1903,7 +2144,7 @@
                                         "Treating a boundary as input validation: it hides the symptom and leaves the bad data."
                                     ],
                                     "exercise": {
-                                        "prompt": "Make Preview handle invalid JSON itself with a friendly message, and keep the boundary for unexpected errors.",
+                                        "prompt": "1. Make Preview handle invalid JSON itself with a friendly message, and keep the boundary for unexpected errors.\n\n2. Why should the try/catch avoid wrapping an arbitrary formatter as well as JSON.parse?",
                                         "starterCode": "export function Preview({ json }: { json: string }) {\n    const data: unknown = JSON.parse(json);\n    return <pre>{JSON.stringify(data, null, 2)}</pre>;\n}",
                                         "hints": [
                                             "JSON.parse throws SyntaxError.",
@@ -1937,7 +2178,7 @@
                                     "level": "subsection",
                                     "title": "Root Error Callbacks",
                                     "parentId": "7.2.3.2",
-                                    "explanation": "createRoot and hydrateRoot accept three callbacks that observe errors across the whole tree:\n\n- **onCaughtError** runs for errors that an error boundary caught.\n- **onUncaughtError** runs for errors that no boundary caught.\n- **onRecoverableError** runs when React recovered by itself, for example after a hydration mismatch or a render that succeeded on retry. Its error may carry the original in error.cause.\n\nEach receives the error and errorInfo with a componentStack; onCaughtError also receives the boundary instance that caught it.\n\nThese are React 19 options (onRecoverableError existed in 18), and they give one central place for reporting without adding logging to every boundary. They do not change what is rendered; boundaries still decide that.\n\nProviding a callback **replaces** the default behaviour, including the console output.\n\nIf you override onUncaughtError and only send to a service, errors vanish from the developer console and from global window listeners, so log them, or call reportError, as well.\n\nAvoid double counting.\n\n- If a boundary's onError and the root's onCaughtError both report, every caught error appears twice.\n- Choose one layer: root callbacks for coverage, boundary callbacks only to add context such as the region name.\n- Monitoring SDKs often provide handler wrappers for these options, and they may also hook window.onerror, so check for duplicates there too.\n\nIn development, **captureOwnerStack()** returns the chain of components that rendered the failing one, which is different from the component stack: owners tell you who created the element and passed its props. It is unavailable in production builds, so call it only behind a development check.\n\nTreat severity by callback:\n\n- Uncaught errors mean a blank screen and deserve alerts.\n- Caught errors mean a fallback was shown.\n- Recoverable errors are quality signals. A rise in hydration errors after a release is worth investigating.",
+                                    "explanation": "createRoot and hydrateRoot accept three callbacks that observe errors across the whole tree:\n\n- **onCaughtError** runs for errors that an error boundary caught.\n- **onUncaughtError** runs for errors that no boundary caught.\n- **onRecoverableError** runs when React recovered by itself, for example after a hydration mismatch or a render that succeeded on retry. Its error may carry the original in error.cause.\n\nEach receives the error and errorInfo with a componentStack; onCaughtError also receives the boundary instance that caught it.\n\nThese are React 19 options (onRecoverableError existed in 18), and they give one central place for reporting without adding logging to every boundary. They do not change what is rendered; boundaries still decide that.\n\nProviding a callback **replaces** the default behaviour, including the console output.\n\nIf you override onUncaughtError and only send to a service, errors vanish from the developer console and from global window listeners, so log them, or call reportError, as well.\n\nAvoid double counting.\n\n- If a boundary's onError and the root's onCaughtError both report, every caught error appears twice.\n- Choose one layer: root callbacks for coverage, boundary callbacks only to add context such as the region name.\n- Monitoring SDKs often provide handler wrappers for these options, and they may also hook window.onerror, so check for duplicates there too.\n\nIn development, **captureOwnerStack()** returns the chain of components that rendered the failing one, which is different from the component stack: owners tell you who created the element and passed its props. It is unavailable in production builds, so call it only behind a development check.\n\nTreat severity by callback:\n\n- Uncaught errors mean a blank screen and deserve alerts.\n- Caught errors mean a fallback was shown.\n- Recoverable errors are quality signals. A rise in hydration errors after a release is worth investigating.\n\n**Record reproducible diagnostics with a data budget**\n\nA timestamp and route can identify what the user was doing. A full URL may contain sensitive query or fragment data. Report a reviewed representation such as origin and pathname or a route template. Clear identifiers and customer input where the path itself may contain sensitive details.",
                                     "declarations": [
                                         {
                                             "type": "RootOptions",
@@ -1952,6 +2193,26 @@
                                             "language": "tsx",
                                             "code": "import { createRoot } from \"react-dom/client\";\n\nfunction report(\n    kind: string,\n    error: unknown,\n    componentStack: string | undefined,\n) {\n    console.log(kind, error, componentStack);\n}\n\nfunction App() {\n    return <h1>Ready</h1>;\n}\n\nconst container = document.getElementById(\"root\");\n\nif (container) {\n    createRoot(container, {\n        onCaughtError: (error, info) =>\n            report(\"caught\", error, info.componentStack),\n        onUncaughtError: (error, info) =>\n            report(\"uncaught\", error, info.componentStack),\n        onRecoverableError: (error, info) =>\n            report(\"recovered\", error, info.componentStack),\n    }).render(<App />);\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Prepare a safe diagnostic",
+                                            "language": "text",
+                                            "code": "URL with a search term → record route template /reports and the event time. Query text stays out."
+                                        },
+                                        {
+                                            "title": "Preserve one correlation context",
+                                            "language": "text",
+                                            "code": "Create one event object per error with message category, safe route and UTC timestamp."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "export function report(error:unknown,url:URL,now=new Date()){\n    return {category:error instanceof Error?error.name:\"UnknownError\",url:url.origin+url.pathname,time:now.toISOString()};\n}\n// Redact dynamic segments if a pathname may contain private identifiers."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Use a reviewed path template such as /users/:id, keep the timestamp and error class, and omit email and the user id. Only include more when the reporting policy explicitly allows it."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1959,7 +2220,7 @@
                                         "Overriding onUncaughtError without reporting: errors then vanish from the console and monitoring."
                                     ],
                                     "exercise": {
-                                        "prompt": "Extend report so that it also records the current URL and time as one object.",
+                                        "prompt": "1. Extend report so that it also records the current URL and time as one object.\n\n2. An error occurs on /users/42?email=ada@example.com. What route data should a privacy-aware report carry?",
                                         "starterCode": "export function report(kind: string, error: unknown) {\n    console.log(kind, error);\n}",
                                         "hints": [
                                             "location.href gives the URL.",
@@ -1985,13 +2246,33 @@
                                     "level": "subsection",
                                     "title": "Sending Errors to a Service",
                                     "parentId": "7.2.3.2",
-                                    "explanation": "Errors in users' browsers are invisible unless the app sends them somewhere.\n\nA monitoring service such as Sentry, or your own endpoint, collects them.\n\nA useful report has:\n\n- the message and stack\n- the component stack\n- the release version, the route and the browser\n- an anonymous user or session id\n- recent actions, often called **breadcrumbs**\n\nProduction code is minified, so upload **source maps** to the service as part of the build and tie them to the release version.\n\nDo not serve them publicly unless you are happy to publish your source. Without matching maps, stacks are nearly useless.\n\n**Privacy** is a design requirement.\n\nError messages, URLs, request bodies and breadcrumbs can all contain tokens, emails or other personal data.\n\n- Scrub on the client before sending, with an allow list of fields where possible.\n- Set retention rules.\n- Session replay tools need masking enabled for inputs.\n\n**Control volume.**\n\n- One render loop or a polling failure can produce thousands of identical events, so deduplicate by fingerprint.\n- Cap the number per session and sample noisy, known errors.\n- Filter out noise from browser extensions.\n- Errors from cross-origin scripts appear as a bare \"Script error.\" unless the script is loaded with crossorigin and served with CORS headers.\n\nFor delivery, navigator.sendBeacon or fetch with keepalive can still send while the page is closing; both have a body limit of about 64 KiB.\n\nReporting must never throw or block the app: wrap it, and do not report failures of the reporter to itself.\n\nFinally, make reports actionable.\n\n- Group by root cause.\n- Alert on new errors and on sudden rate increases after a deployment, not on every event.\n- Give each group an owner.\n\nAn error tracker that nobody reads is the same as none.",
+                                    "explanation": "Errors in users' browsers are invisible unless the app sends them somewhere.\n\nA monitoring service such as Sentry, or your own endpoint, collects them.\n\nA useful report has:\n\n- the message and stack\n- the component stack\n- the release version, the route and the browser\n- an anonymous user or session id\n- recent actions, often called **breadcrumbs**\n\nProduction code is minified, so upload **source maps** to the service as part of the build and tie them to the release version.\n\nDo not serve them publicly unless you are happy to publish your source. Without matching maps, stacks are nearly useless.\n\n**Privacy** is a design requirement.\n\nError messages, URLs, request bodies and breadcrumbs can all contain tokens, emails or other personal data.\n\n- Scrub on the client before sending, with an allow list of fields where possible.\n- Set retention rules.\n- Session replay tools need masking enabled for inputs.\n\n**Control volume.**\n\n- One render loop or a polling failure can produce thousands of identical events, so deduplicate by fingerprint.\n- Cap the number per session and sample noisy, known errors.\n- Filter out noise from browser extensions.\n- Errors from cross-origin scripts appear as a bare \"Script error.\" unless the script is loaded with crossorigin and served with CORS headers.\n\nFor delivery, navigator.sendBeacon or fetch with keepalive can still send while the page is closing; both have a body limit of about 64 KiB.\n\nReporting must never throw or block the app: wrap it, and do not report failures of the reporter to itself.\n\nFinally, make reports actionable.\n\n- Group by root cause.\n- Alert on new errors and on sudden rate increases after a deployment, not on every event.\n- Give each group an owner.\n\nAn error tracker that nobody reads is the same as none.\n\n**Limit attempts independently of reporting outcomes**\n\nA noisy component can repeatedly throw during recovery. Bound outgoing attempts at the reporter, not only successful deliveries. Check the count before scheduling send work and increment synchronously so concurrent failures cannot pass the same budget check. Handle rejected sends locally.",
                                     "codeExamples": [
                                         {
                                             "title": "A small reporter with deduplication",
                                             "language": "ts",
                                             "code": "const sent = new Set<string>();\n\nexport function reportError(\n    error: unknown,\n    componentStack = \"\",\n): void {\n    const problem =\n        error instanceof Error ? error : new Error(String(error));\n    const id = problem.message + componentStack;\n\n    // Send each distinct problem only once\n    if (sent.has(id)) return;\n    sent.add(id);\n\n    const body = JSON.stringify({\n        message: problem.message,\n        stack: problem.stack,\n        componentStack,\n        path: location.pathname,\n    });\n\n    navigator.sendBeacon(\"/api/client-errors\", body);\n}\n\n// Errors React never sees\nwindow.addEventListener(\"unhandledrejection\", (event) =>\n    reportError(event.reason),\n);",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Twenty-one observed errors",
+                                            "language": "text",
+                                            "code": "The first twenty attempt delivery. Event 21 is dropped for this page load."
+                                        },
+                                        {
+                                            "title": "Failed delivery still consumes one slot",
+                                            "language": "text",
+                                            "code": "A transport failure for event 1 does not immediately reopen that slot and allow an infinite loop."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "export function makeReporter(send:(error:unknown)=>Promise<void>){let sent=0;return function report(error:unknown){if(sent>=20)return;sent++;void Promise.resolve().then(()=>send(error)).catch(()=>{});};}\n// Create one reporter at page scope to share the budget."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Each widget owns its own counter. Build one reporter per page runtime (or another explicitly selected ownership boundary) and pass it down. Then all widgets share the same cap."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1999,7 +2280,7 @@
                                         "Reporting from inside the fallback's render: it repeats on every re-render."
                                     ],
                                     "exercise": {
-                                        "prompt": "Cap the reporter at 20 reports per page load.",
+                                        "prompt": "1. Cap the reporter at 20 reports per page load.\n\n2. The reporter is constructed inside every widget. Why would the total exceed 20 and where should construction move?",
                                         "starterCode": "const sent = new Set<string>();\n\nexport function reportError(message: string): void {\n    sent.add(message);\n}",
                                         "hints": [
                                             "The set's size is already the count.",
@@ -2033,7 +2314,7 @@
                                     "level": "subsection",
                                     "title": "Async and Event Handler Errors",
                                     "parentId": "7.2.3.3",
-                                    "explanation": "Code that runs after rendering handles its **own** failures.\n\nIn event handlers and async functions, use try/catch and keep a status in state so the interface can show idle, pending, success and failure.\n\nModel the status as a **discriminated union**.\n\nSeparate isLoading, error and data variables can express impossible combinations, such as loading and failed at once, and someone will eventually forget to reset one of them. With a union, the render code switches on one field and the compiler checks that each case is handled.\n\n**fetch** rejects only when no response arrives (network failure, CORS, abort).\n\n- A 404 or 500 resolves normally, so check response.ok and throw.\n- Parsing can fail too: an HTML error page from a proxy makes response.json() reject.\n- A successful response may still have the wrong shape, so validate it.\n\n**Concurrency** is the part that separates senior answers. Two quick submissions can resolve out of order, and the older result can overwrite the newer.\n\n- Cancel the previous request with **AbortController**, or keep a sequence number and ignore stale results.\n- An aborted fetch rejects with an AbortError, which should not be shown as a failure.\n- AbortSignal.timeout() adds a time limit, which plain fetch does not have in any useful form.\n\nDisable or debounce the trigger while pending, and make writes idempotent on the server, since a disabled button does not protect against retries or multiple tabs.\n\nReact 19 covers common form cases with **Actions** and **useActionState**, which track pending state and run submissions in order.\n\nReturn expected errors such as validation messages as state, and let unexpected ones reach a boundary.\n\nFor server data, TanStack Query or a framework loader already manages status, cancellation, retries and races, which is usually better than rewriting them in each component.",
+                                    "explanation": "Code that runs after rendering handles its **own** failures.\n\nIn event handlers and async functions, use try/catch and keep a status in state so the interface can show idle, pending, success and failure.\n\nModel the status as a **discriminated union**.\n\nSeparate isLoading, error and data variables can express impossible combinations, such as loading and failed at once, and someone will eventually forget to reset one of them. With a union, the render code switches on one field and the compiler checks that each case is handled.\n\n**fetch** rejects only when no response arrives (network failure, CORS, abort).\n\n- A 404 or 500 resolves normally, so check response.ok and throw.\n- Parsing can fail too: an HTML error page from a proxy makes response.json() reject.\n- A successful response may still have the wrong shape, so validate it.\n\n**Concurrency** is the part that separates senior answers. Two quick submissions can resolve out of order, and the older result can overwrite the newer.\n\n- Cancel the previous request with **AbortController**, or keep a sequence number and ignore stale results.\n- An aborted fetch rejects with an AbortError, which should not be shown as a failure.\n- AbortSignal.timeout() adds a time limit, which plain fetch does not have in any useful form.\n\nDisable or debounce the trigger while pending, and make writes idempotent on the server, since a disabled button does not protect against retries or multiple tabs.\n\nReact 19 covers common form cases with **Actions** and **useActionState**, which track pending state and run submissions in order.\n\nReturn expected errors such as validation messages as state, and let unexpected ones reach a boundary.\n\nFor server data, TanStack Query or a framework loader already manages status, cancellation, retries and races, which is usually better than rewriting them in each component.\n\n**Make retry progress a typed state transition**\n\nA retry count describes an attempt in progress, not a promise that the next attempt will succeed. Store it in the busy state and show it only while work is pending. On a final failure, retain enough context for support or manual retry. Pause optional attempts when they no longer match the current input.",
                                     "declarations": [
                                         {
                                             "type": "fetch",
@@ -2064,6 +2345,26 @@
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\n\ntype Status =\n    | { kind: \"idle\" }\n    | { kind: \"busy\" }\n    | { kind: \"done\"; name: string }\n    | { kind: \"failed\"; message: string };\n\nasync function load(): Promise<string> {\n    const response = await fetch(\"/api/me\");\n    if (!response.ok) throw new Error(`HTTP ${response.status}`);\n    return response.text();\n}\n\nexport default function Me() {\n    const [status, setStatus] = useState<Status>({ kind: \"idle\" });\n\n    async function handleClick() {\n        setStatus({ kind: \"busy\" });\n        try {\n            setStatus({ kind: \"done\", name: await load() });\n        } catch (error) {\n            setStatus({ kind: \"failed\", message: String(error) });\n        }\n    }\n\n    return (\n        <>\n            <button\n                onClick={handleClick}\n                disabled={status.kind === \"busy\"}\n            >\n                Who am I?\n            </button>\n            {status.kind === \"done\" && <p>{status.name}</p>}\n            {status.kind === \"failed\" && (\n                <p role=\"alert\">{status.message}</p>\n            )}\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Initial invocation",
+                                            "language": "text",
+                                            "code": "busy with retries=0 → button label Saving…"
+                                        },
+                                        {
+                                            "title": "Second retry",
+                                            "language": "text",
+                                            "code": "busy with retries=2 → button label Retry 2… until that request settles."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "type State={status:\"idle\"} | {status:\"busy\";retries:number} | {status:\"failed\";message:string};\nexport function buttonLabel(state:State){return state.status===\"busy\"?(state.retries?`Retry ${state.retries}…`:\"Saving…\"):\"Save\";}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "No. A count belongs to a logical operation and should reset when the active draft or operation changes. Cancel outstanding retry waits or at least ignore results that no longer belong to the active key."
                                         }
                                     ],
                                     "pitfalls": [
@@ -2071,7 +2372,7 @@
                                         "Keeping isLoading and error as separate booleans that can both be true."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a \"retrying\" count to the busy state and show it on the button.",
+                                        "prompt": "1. Add a \"retrying\" count to the busy state and show it on the button.\n\n2. A retry is canceled because the user edited a new draft. Should its count appear on the new draft's first save?",
                                         "starterCode": "type Status =\n    | { kind: \"idle\" }\n    | { kind: \"busy\" }\n    | { kind: \"failed\"; message: string };",
                                         "hints": [
                                             "Put attempt: number in the busy member.",
@@ -2097,7 +2398,7 @@
                                     "level": "subsection",
                                     "title": "Forwarding Errors to a Boundary",
                                     "parentId": "7.2.3.3",
-                                    "explanation": "Sometimes an async failure should show the boundary's fallback after all, because the region cannot work without the result.\n\nreact-error-boundary provides **useErrorBoundary**: call showBoundary(error) in a catch block and the nearest boundary renders its fallback, with the same reporting and reset behaviour as a render error.\n\nThe underlying technique is simple and worth knowing: store the error in state and throw it during the next render, or throw from a state updater function.\n\nReact then sees an ordinary render error. The library does this for you with correct typing.\n\nReact 19 also has a built-in route.\n\n- An async function passed to the startTransition returned by useTransition is an **Action**, and an error it throws is delivered to the nearest boundary.\n- Form actions behave the same way.\n- This applies to the Hook's function; do not rely on it for a plain handler.\n\nDecide by asking what the user would lose. Forwarding replaces the subtree and discards its state.\n\nIf saving a long form fails, showing a fallback instead of the form destroys the user's work, and that is worse than the original error. Keep the form, show a message near the submit button, and allow another attempt.\n\nForward when the screen is truly unusable:\n\n- the initial data cannot be loaded\n- the session has expired and cannot be renewed\n- an invariant is broken, so continuing could corrupt data\n\nA useful convention is to separate failures:\n\n- **Expected** ones, such as validation errors, conflicts or \"out of stock\", are data: return them and render them.\n- **Unexpected** ones are exceptions: let them reach a boundary and be reported.\n\nMixing the two fills monitoring with noise and hides real defects.\n\nAlso guard against forwarding after the user has moved on. Ignore aborts, and ignore results from requests that are no longer current.",
+                                    "explanation": "Sometimes an async failure should show the boundary's fallback after all, because the region cannot work without the result.\n\nreact-error-boundary provides **useErrorBoundary**: call showBoundary(error) in a catch block and the nearest boundary renders its fallback, with the same reporting and reset behaviour as a render error.\n\nThe underlying technique is simple and worth knowing: store the error in state and throw it during the next render, or throw from a state updater function.\n\nReact then sees an ordinary render error. The library does this for you with correct typing.\n\nReact 19 also has a built-in route.\n\n- An async function passed to the startTransition returned by useTransition is an **Action**, and an error it throws is delivered to the nearest boundary.\n- Form actions behave the same way.\n- This applies to the Hook's function; do not rely on it for a plain handler.\n\nDecide by asking what the user would lose. Forwarding replaces the subtree and discards its state.\n\nIf saving a long form fails, showing a fallback instead of the form destroys the user's work, and that is worse than the original error. Keep the form, show a message near the submit button, and allow another attempt.\n\nForward when the screen is truly unusable:\n\n- the initial data cannot be loaded\n- the session has expired and cannot be renewed\n- an invariant is broken, so continuing could corrupt data\n\nA useful convention is to separate failures:\n\n- **Expected** ones, such as validation errors, conflicts or \"out of stock\", are data: return them and render them.\n- **Unexpected** ones are exceptions: let them reach a boundary and be reported.\n\nMixing the two fills monitoring with noise and hides real defects.\n\nAlso guard against forwarding after the user has moved on. Ignore aborts, and ignore results from requests that are no longer current.\n\n**Route recoverable failures to the owner of the action**\n\nWhen an event handler catches an error, it can expose a retry locally or send exceptional failures to a boundary API. Match a stable typed classification in production when possible. This exercise's message substring is a deliberately narrow rule. Do not assume all thrown values expose a message field.",
                                     "declarations": [
                                         {
                                             "type": "useErrorBoundary",
@@ -2118,6 +2419,26 @@
                                             "language": "tsx",
                                             "code": "import {\n    ErrorBoundary,\n    useErrorBoundary,\n} from \"react-error-boundary\";\nimport { useTransition } from \"react\";\n\nasync function sync(): Promise<void> {\n    throw new Error(\"Sync failed\");\n}\n\nfunction Buttons() {\n    const { showBoundary } = useErrorBoundary();\n    const [isPending, startTransition] = useTransition();\n\n    return (\n        <>\n            <button onClick={() => sync().catch(showBoundary)}>\n                Forward by hand\n            </button>\n            <button\n                disabled={isPending}\n                onClick={() => startTransition(sync)}\n            >\n                Run as an Action\n            </button>\n        </>\n    );\n}\n\nexport default function App() {\n    return (\n        <ErrorBoundary fallback={<p role=\"alert\">Sync failed.</p>}>\n            <Buttons />\n        </ErrorBoundary>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "A recoverable error",
+                                            "language": "text",
+                                            "code": "Error(\"temporary unavailable\") → render local retry message."
+                                        },
+                                        {
+                                            "title": "A fatal error",
+                                            "language": "text",
+                                            "code": "Error(\"fatal invariant\") → call showBoundary so the region gets its fallback."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "export function handle(error:unknown,showBoundary:(error:unknown)=>void,setMessage:(message:string)=>void){\n    if(error instanceof Error&&error.message.includes(\"fatal\"))showBoundary(error);\n    else setMessage(\"Please try again.\");\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "It follows the local path because it is not an Error. Prefer a domain error with an explicit fatal code or class and narrow against that contract; unrelated words in titles then cannot trigger a boundary."
                                         }
                                     ],
                                     "pitfalls": [
@@ -2125,7 +2446,7 @@
                                         "Forwarding every error to a boundary: a minor failed save then removes the whole form."
                                     ],
                                     "exercise": {
-                                        "prompt": "Change the first button so that only errors whose message contains \"fatal\" reach the boundary; show others in state.",
+                                        "prompt": "1. Change the first button so that only errors whose message contains \"fatal\" reach the boundary; show others in state.\n\n2. What does a thrown string \"fatal\" do with the reference solution, and how can a typed policy avoid ambiguous wording?",
                                         "starterCode": "import { useErrorBoundary } from \"react-error-boundary\";\nimport { useState } from \"react\";",
                                         "hints": [
                                             "Check instanceof Error before reading message.",
