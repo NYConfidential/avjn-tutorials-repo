@@ -1611,7 +1611,7 @@
                                     "level": "subsection",
                                     "title": "Structured Client Logging",
                                     "parentId": "13.4.1.1",
-                                    "explanation": "console.log helps the developer at their own desk. In production nobody can see it, so client logging means sending events somewhere you can search them.\n\n**Structured logging** records an event name plus fields, not a sentence.\n\n{ event: \"checkout_failed\", orderId, status: 502, release } can be filtered, counted and alerted on. \"Checkout failed for order 17!\" needs a regular expression and breaks when someone edits the wording.\n\nAttach **common context** once:\n\n- release, environment and route\n- a random session id and the trace id\n- feature flag values\n\n\"Which release and which flag\" is the first question in any incident.\n\nUse **levels** with meaning:\n\n- **Error** means someone should look.\n- **Warning** means a degraded but handled case.\n- **Info** marks business events.\n\nIf every failed request is an error, the level carries nothing.\n\nThe browser adds constraints a server does not have:\n\n- Each log costs the user's bandwidth and your bill, so batch, sample the noisy levels, cap the queue and deduplicate loops, or one rendering bug sends millions of identical events.\n- The page can be closed at any moment: flush when visibilitychange reports hidden, using navigator.sendBeacon or fetch with keepalive, both of which have a small size limit. Do not rely on unload events.\n- The logger must never throw or log its own failures recursively.\n\n**Privacy** is the sharpest edge. URLs carry tokens and emails, form values and error messages carry personal data.\n\nSend an allow list of fields rather than trying to scrub everything, strip query strings, never log credentials, and set retention. Under laws such as the GDPR, logs with identifiers are personal data.\n\nCapture errors from several sources:\n\n- React's createRoot options onUncaughtError and onCaughtError for render errors\n- window error and unhandledrejection for the rest, since error boundaries do not catch event handler or async errors\n\nRemember that the client is **untrusted**: anyone can post to the log endpoint, so rate limit it and never treat its contents as evidence for security decisions.",
+                                    "explanation": "console.log helps the developer at their own desk. In production nobody can see it, so client logging means sending events somewhere you can search them.\n\n**Structured logging** records an event name plus fields, not a sentence.\n\n{ event: \"checkout_failed\", orderId, status: 502, release } can be filtered, counted and alerted on. \"Checkout failed for order 17!\" needs a regular expression and breaks when someone edits the wording.\n\nAttach **common context** once:\n\n- release, environment and route\n- a random session id and the trace id\n- feature flag values\n\n\"Which release and which flag\" is the first question in any incident.\n\nUse **levels** with meaning:\n\n- **Error** means someone should look.\n- **Warning** means a degraded but handled case.\n- **Info** marks business events.\n\nIf every failed request is an error, the level carries nothing.\n\nThe browser adds constraints a server does not have:\n\n- Each log costs the user's bandwidth and your bill, so batch, sample the noisy levels, cap the queue and deduplicate loops, or one rendering bug sends millions of identical events.\n- The page can be closed at any moment: flush when visibilitychange reports hidden, using navigator.sendBeacon or fetch with keepalive, both of which have a small size limit. Do not rely on unload events.\n- The logger must never throw or log its own failures recursively.\n\n**Privacy** is the sharpest edge. URLs carry tokens and emails, form values and error messages carry personal data.\n\nSend an allow list of fields rather than trying to scrub everything, strip query strings, never log credentials, and set retention. Under laws such as the GDPR, logs with identifiers are personal data.\n\nCapture errors from several sources:\n\n- React's createRoot options onUncaughtError and onCaughtError for render errors\n- window error and unhandledrejection for the rest, since error boundaries do not catch event handler or async errors\n\nRemember that the client is **untrusted**: anyone can post to the log endpoint, so rate limit it and never treat its contents as evidence for security decisions.\n\n**Bound the fields before buffering**\nName the event for the decision it supports and use a fixed set of sanitized fields to form its identity. A key that includes a stack or raw message can leak URLs and collapse nothing when every request has a different ID. Use a stable error code and route template. Limit the number of keys separately from the time window so a faulty page cannot keep arbitrary cardinality in memory. Treat a failed transport and a successful queue insertion as different outcomes.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "declarations": [
                                         {
                                             "type": "Error",
@@ -1623,12 +1623,32 @@
                                         {
                                             "title": "A small batching logger",
                                             "language": "ts",
-                                            "code": "type Level = \"info\" | \"warn\" | \"error\";\ntype Fields = Record<string, string | number | boolean>;\n\nconst queue: object[] = [];\nconst context: Fields = { release: \"web@4.2.0\", session: crypto.randomUUID() };\n\nexport function flush() {\n    if (queue.length === 0) return;\n    navigator.sendBeacon(\"/logs\", JSON.stringify(queue.splice(0)));\n}\n\nexport function log(level: Level, event: string, fields: Fields = {}) {\n    // A cap stops a render loop from flooding the backend\n    if (queue.length >= 100) return;\n    queue.push({ ...context, ...fields, level, event, route: location.pathname, at: Date.now() });\n    if (level === \"error\" || queue.length >= 20) flush();\n}\n\ndocument.addEventListener(\"visibilitychange\", () => {\n    if (document.visibilityState === \"hidden\") flush();\n});"
+                                            "code": "type Level = \"info\" | \"warn\" | \"error\";\ntype Fields = Record<string, string | number | boolean>;\n\nconst queue: object[] = [];\nconst context: Fields = { release: \"web@4.2.0\", session: crypto.randomUUID() };\n\nexport function flush() {\n    if (queue.length === 0) return;\n    navigator.sendBeacon(\"/logs\", JSON.stringify(queue.splice(0)));\n}\n\nexport function log(level: Level, event: string, fields: Fields = {}) {\n    // A cap stops a render loop from flooding the backend\n    if (queue.length >= 100) return;\n    queue.push({ ...context, ...fields, level, event, route: location.pathname, at: Date.now() });\n    if (level === \"error\" || queue.length >= 20) flush();\n}\n\ndocument.addEventListener(\"visibilitychange\", () => {\n    if (document.visibilityState === \"hidden\") flush();\n});",
+                                            "linkAfter": 11
                                         },
                                         {
                                             "title": "Reporting errors React would only print",
                                             "language": "tsx",
-                                            "code": "import { createRoot } from \"react-dom/client\";\n\nfunction report(kind: string, error: unknown, componentStack?: string) {\n    navigator.sendBeacon(\"/errors\", JSON.stringify({ kind, message: String(error), componentStack }));\n}\n\ncreateRoot(document.getElementById(\"root\")!, {\n    onUncaughtError: (error, info) => report(\"uncaught\", error, info.componentStack),\n    onCaughtError: (error, info) => report(\"caught\", error, info.componentStack),\n}).render(<h1>Shop</h1>);\n\nwindow.addEventListener(\"unhandledrejection\", (event) => report(\"rejection\", event.reason));"
+                                            "code": "import { createRoot } from \"react-dom/client\";\n\nfunction report(kind: string, error: unknown, componentStack?: string) {\n    navigator.sendBeacon(\"/errors\", JSON.stringify({ kind, message: String(error), componentStack }));\n}\n\ncreateRoot(document.getElementById(\"root\")!, {\n    onUncaughtError: (error, info) => report(\"uncaught\", error, info.componentStack),\n    onCaughtError: (error, info) => report(\"caught\", error, info.componentStack),\n}).render(<h1>Shop</h1>);\n\nwindow.addEventListener(\"unhandledrejection\", (event) => report(\"rejection\", event.reason));",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Select a low-cardinality event identity",
+                                            "language": "typescript",
+                                            "code": "type ErrorEvent = { code: \"network\" | \"decode\"; route: \"/checkout\" | \"/orders\"; release: string };\nexport function errorKey(event: ErrorEvent) {\n    return JSON.stringify([event.code, event.route, event.release]);\n}\nconst input = { code: \"decode\", route: \"/orders\", release: \"r12\", details: \"private\" } as const;\nconsole.assert(!errorKey(input).includes(\"private\"));",
+                                            "linkAfter": 17
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "// batching.ts. Feature-owned logger with a fixed window anchored by the first event.\ntype ErrorCode = \"network\" | \"decode\";\ntype Counted = { code: ErrorCode; count: number };\nexport function createErrorLogger(send: (batch: Counted[]) => void, windowMs = 10_000) {\n    const counts = new Map<ErrorCode, number>();\n    let timer: ReturnType<typeof setTimeout> | undefined;\n    function flush() {\n        if (timer !== undefined) clearTimeout(timer);\n        timer = undefined;\n        const batch = Array.from(counts, ([code, count]) => ({ code, count }));\n        counts.clear();\n        if (batch.length) send(batch);\n    }\n    function log(code: ErrorCode) {\n        counts.set(code, (counts.get(code) ?? 0) + 1);\n        timer ??= setTimeout(flush, windowMs);\n    }\n    return { log, flush };\n}\n// For /errors, inject batch => navigator.sendBeacon(\"/errors\", JSON.stringify(batch)).\n// The caller can flush on pagehide. A delivery retry policy belongs in the transport.",
+                                            "linkAfter": 18
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "import { expect, test, vi } from \"vitest\";\nimport { createErrorLogger } from \"./batching\";\ntest(\"counts repeats within one flush window\", () => {\n    vi.useFakeTimers();\n    try {\n        const send = vi.fn();\n        const logger = createErrorLogger(send);\n        logger.log(\"decode\");\n        vi.advanceTimersByTime(9000);\n        logger.log(\"decode\");\n        vi.advanceTimersByTime(1000);\n        expect(send).toHaveBeenNthCalledWith(1, [{ code: \"decode\", count: 2 }]);\n        logger.log(\"decode\");\n        vi.advanceTimersByTime(10_000);\n        expect(send).toHaveBeenNthCalledWith(2, [{ code: \"decode\", count: 1 }]);\n    } finally {\n        vi.useRealTimers();\n    }\n});",
+                                            "linkAfter": 18
                                         }
                                     ],
                                     "pitfalls": [
@@ -1637,12 +1657,13 @@
                                         "No cap or deduplication: one loop creates a traffic spike and a large bill."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add deduplication that sends one event with a count when the same error repeats within ten seconds.",
+                                        "prompt": "1. Add deduplication that sends one event with a count when the same error repeats within ten seconds.\n\n2. Use fake time to verify that two occurrences within one window send one record with count two. Then verify that a later window starts a fresh count.",
                                         "starterCode": "export function logError(message: string) {\n    navigator.sendBeacon(\"/errors\", message);\n}",
                                         "hints": [
                                             "Key a Map by the message and first stack line.",
                                             "Send after the window closes, or when the page hides.",
-                                            "Bound the size of the Map."
+                                            "Bound the size of the Map.",
+                                            "Advance through the first flush before enqueuing the third occurrence."
                                         ]
                                     },
                                     "quiz": [],
@@ -1669,7 +1690,7 @@
                                     "level": "subsection",
                                     "title": "Tracing from Browser to Server",
                                     "parentId": "13.4.1.1",
-                                    "explanation": "\"The save button is slow\" could be the browser, the network, the gateway, a service or a query. **Distributed tracing** answers which by following one operation across all of them.\n\nA **trace** is a tree of **spans**, each with a name, start, duration and attributes. To join spans from different machines, the context travels with the request.\n\nThe W3C Trace Context standard defines the **traceparent** header:\n\n- a version\n- a 32 hex character trace id\n- a 16 character parent span id\n- flags, including whether the trace is sampled\n\nThe browser creates a span for the fetch, sends the header, and the server continues the same trace.\n\n**OpenTelemetry** is the vendor neutral standard for producing this data. Its server SDKs are mature, but its documentation describes browser instrumentation as experimental and mostly unspecified.\n\nSo expect package changes, weigh bundle size, and consider a vendor SDK that speaks the same headers.\n\nTwo practical traps:\n\n- **Cross-origin requests:** adding a custom header triggers a CORS preflight, and the server must allow traceparent in Access-Control-Allow-Headers. Propagate only to your own origins with an allow list, or you leak ids to third parties and break their requests.\n- **Sampling:** recording every trace is expensive, so decide at the head with a ratio and let services follow the flag, or use tail sampling in a collector to keep the errors and slow traces.\n\n**Context** inside the browser is harder than on a server, because one JavaScript thread interleaves many operations and async context is lost across await without help.\n\nThat is why frontend setups use zone based or manual context. Instrument the few journeys that matter, naming spans after user actions, not components.\n\nPut the **trace id** into client logs and error reports. That single field turns \"a user saw an error at about two\" into the exact server request.\n\nNever export directly to an open collector with secrets in the client, and do not put personal data in span attributes or baggage.",
+                                    "explanation": "\"The save button is slow\" could be the browser, the network, the gateway, a service or a query. **Distributed tracing** answers which by following one operation across all of them.\n\nA **trace** is a tree of **spans**, each with a name, start, duration and attributes. To join spans from different machines, the context travels with the request.\n\nThe W3C Trace Context standard defines the **traceparent** header:\n\n- a version\n- a 32 hex character trace id\n- a 16 character parent span id\n- flags, including whether the trace is sampled\n\nThe browser creates a span for the fetch, sends the header, and the server continues the same trace.\n\n**OpenTelemetry** is the vendor neutral standard for producing this data. Its server SDKs are mature, but its documentation describes browser instrumentation as experimental and mostly unspecified.\n\nSo expect package changes, weigh bundle size, and consider a vendor SDK that speaks the same headers.\n\nTwo practical traps:\n\n- **Cross-origin requests:** adding a custom header triggers a CORS preflight, and the server must allow traceparent in Access-Control-Allow-Headers. Propagate only to your own origins with an allow list, or you leak ids to third parties and break their requests.\n- **Sampling:** recording every trace is expensive, so decide at the head with a ratio and let services follow the flag, or use tail sampling in a collector to keep the errors and slow traces.\n\n**Context** inside the browser is harder than on a server, because one JavaScript thread interleaves many operations and async context is lost across await without help.\n\nThat is why frontend setups use zone based or manual context. Instrument the few journeys that matter, naming spans after user actions, not components.\n\nPut the **trace id** into client logs and error reports. That single field turns \"a user saw an error at about two\" into the exact server request.\n\nNever export directly to an open collector with secrets in the client, and do not put personal data in span attributes or baggage.\n\n**Put the span around the user operation**\nA fetch span records the network portion of a single step. A user operation span should begin before preparation and end when the operation succeeds or fails. Use fixed names such as upload.prepare and upload.commit and include lengths instead of names or contents. End the span in finally so a rejection cannot leave it unfinished. If your tracing provider does not preserve active context across asynchronous calls in the browser, propagate the parent explicitly to any manually created child span.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "declarations": [
                                         {
                                             "type": "Context<T>",
@@ -1687,14 +1708,34 @@
                                         {
                                             "title": "Tracing fetch calls with OpenTelemetry",
                                             "language": "ts",
-                                            "code": "import { OTLPTraceExporter } from \"@opentelemetry/exporter-trace-otlp-http\";\nimport { registerInstrumentations } from \"@opentelemetry/instrumentation\";\nimport { FetchInstrumentation } from \"@opentelemetry/instrumentation-fetch\";\nimport { BatchSpanProcessor, WebTracerProvider } from \"@opentelemetry/sdk-trace-web\";\n\nconst provider = new WebTracerProvider({\n    // The collector endpoint is your own, so no secret ships to the browser\n    spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url: \"/otel/v1/traces\" }))],\n});\nprovider.register();\n\nregisterInstrumentations({\n    instrumentations: [\n        new FetchInstrumentation({\n            // Send trace headers to your API only\n            propagateTraceHeaderCorsUrls: [/^https:\\/\\/api\\.example\\.com\\//],\n        }),\n    ],\n});"
+                                            "code": "import { OTLPTraceExporter } from \"@opentelemetry/exporter-trace-otlp-http\";\nimport { registerInstrumentations } from \"@opentelemetry/instrumentation\";\nimport { FetchInstrumentation } from \"@opentelemetry/instrumentation-fetch\";\nimport { BatchSpanProcessor, WebTracerProvider } from \"@opentelemetry/sdk-trace-web\";\n\nconst provider = new WebTracerProvider({\n    // The collector endpoint is your own, so no secret ships to the browser\n    spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url: \"/otel/v1/traces\" }))],\n});\nprovider.register();\n\nregisterInstrumentations({\n    instrumentations: [\n        new FetchInstrumentation({\n            // Send trace headers to your API only\n            propagateTraceHeaderCorsUrls: [/^https:\\/\\/api\\.example\\.com\\//],\n        }),\n    ],\n});",
+                                            "linkAfter": 9
                                         },
                                         {
                                             "title": "Reading a traceparent header",
                                             "language": "ts",
                                             "code": "const header = \"00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01\";\nconst [version, traceId = \"\", parentId = \"\", flags = \"00\"] = header.split(\"-\");\n\nconsole.log(version, traceId.length, parentId.length);\nconsole.log((parseInt(flags, 16) & 1) === 1 ? \"sampled\" : \"not sampled\");",
                                             "expectedOutput": "00 32 16\nsampled",
-                                            "runnable": true
+                                            "runnable": true,
+                                            "linkAfter": 12
+                                        },
+                                        {
+                                            "title": "Create an explicitly parented child span",
+                                            "language": "typescript",
+                                            "code": "import { ROOT_CONTEXT, trace, type Span } from \"@opentelemetry/api\";\nexport function prepareSpan(parent: Span) {\n    const context = trace.setSpan(ROOT_CONTEXT, parent);\n    return trace.getTracer(\"upload-ui\").startSpan(\"upload.prepare\", {}, context);\n}",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "// observed-upload.ts. Install @opentelemetry/api.\nimport { SpanStatusCode, trace, type Tracer } from \"@opentelemetry/api\";\ntype Send = (file: File) => Promise<void>;\nexport async function observedUpload(\n    file: File,\n    send: Send,\n    tracer: Tracer = trace.getTracer(\"upload-ui\"),\n) {\n    const span = tracer.startSpan(\"upload\");\n    span.setAttribute(\"upload.bytes\", file.size);\n    try {\n        await send(file);\n        span.setAttribute(\"upload.outcome\", \"success\");\n    } catch (error) {\n        span.setAttribute(\"upload.outcome\", \"failure\");\n        span.recordException({ name: \"UploadFailure\", message: \"Upload transport failed\" });\n        span.setStatus({ code: SpanStatusCode.ERROR });\n        throw error;\n    } finally {\n        span.end();\n    }\n}\n// Inject a transport that awaits both the upload and its commit request.",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "import { expect, test, vi } from \"vitest\";\nimport { trace, type Tracer } from \"@opentelemetry/api\";\nimport { observedUpload } from \"./observed-upload\";\ntest.each([false, true])(\"ends the operation span when failure=%s\", async (failure) => {\n    const base = trace.getTracer(\"test\");\n    const span = base.startSpan(\"fixture\");\n    const end = vi.fn();\n    span.end = end;\n    const tracer: Tracer = { startSpan: () => span, startActiveSpan: base.startActiveSpan.bind(base) };\n    const result = observedUpload(new File([\"test\"], \"test.txt\"), async () => {\n        if (failure) throw Error(\"Fixture failed\");\n    }, tracer);\n    if (failure) await expect(result).rejects.toThrow(\"Fixture failed\");\n    else await expect(result).resolves.toBeUndefined();\n    expect(end).toHaveBeenCalledTimes(1);\n});",
+                                            "linkAfter": 15
                                         }
                                     ],
                                     "pitfalls": [
@@ -1703,12 +1744,13 @@
                                         "Exporting every span from every user: cost and noise grow without better answers."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a manual span around a multi step upload, with attributes for size and outcome, recording errors.",
+                                        "prompt": "1. Add a manual span around a multi step upload, with attributes for size and outcome, recording errors.\n\n2. Run both success and rejection against a fake upload transport. Verify that each path ends the operation span exactly once.",
                                         "starterCode": "import { trace } from \"@opentelemetry/api\";\n\nexport async function upload(file: File) {\n    const tracer = trace.getTracer(\"web\");\n    await fetch(\"/upload\", { method: \"POST\", body: file });\n    return tracer;\n}",
                                         "hints": [
                                             "startActiveSpan ends nothing for you: call span.end in finally.",
                                             "recordException and setStatus on failure.",
-                                            "Do not record the file name if it may be personal."
+                                            "Do not record the file name if it may be personal.",
+                                            "Inject a transport and tracer so the observations are independent of an SDK exporter."
                                         ]
                                     },
                                     "quiz": [],
@@ -1735,19 +1777,39 @@
                                     "level": "subsection",
                                     "title": "Real User Monitoring",
                                     "parentId": "13.4.1.1",
-                                    "explanation": "Lab tools such as Lighthouse measure one scripted load on one machine. **Real user monitoring (RUM)** measures what your actual visitors get, on their devices and networks.\n\nYou need both: the lab to debug and prevent regressions, the field to know what is true.\n\nThe **Core Web Vitals** are:\n\n- Largest Contentful Paint for loading (good at 2.5 seconds or less)\n- Interaction to Next Paint for responsiveness (200 ms or less)\n- Cumulative Layout Shift for visual stability (0.1 or less)\n\nThey are judged at the 75th percentile, per device class. Averages hide the slow tail, and mixing phones with desktops hides the phones.\n\nThe **web-vitals** library collects them correctly, which is harder than it looks: CLS and INP can change for as long as the page lives, so a value is final only when the page is hidden.\n\nIts **attribution build** says which element was the LCP, or which interaction was slow and where its time went: input delay, processing or presentation. That turns a number into a fix.\n\n**Single page apps** have a gap. The classic metrics belong to the document load, so client side route changes are not separate pages.\n\nBrowsers have been adding soft navigation detection, which web-vitals can report behind an option in recent Chromium, but support is not universal.\n\nRecord your own timings for key journeys with performance.mark and measure, and tag every sample with route and release.\n\nField data is **noisy and biased**. Not all metrics exist in all browsers, ad blockers drop beacons, and a new marketing campaign can change the audience and therefore the numbers without any code change.\n\nCompare the same segments, look at distributions, and watch a release against its predecessor. Sample if volume is high, but decide per session so that a session's metrics stay together.\n\nAdd **business signals** too: rage clicks, failed submits, abandoned checkouts. A page can meet every vital and still not work.",
+                                    "explanation": "Lab tools such as Lighthouse measure one scripted load on one machine. **Real user monitoring (RUM)** measures what your actual visitors get, on their devices and networks.\n\nYou need both: the lab to debug and prevent regressions, the field to know what is true.\n\nThe **Core Web Vitals** are:\n\n- Largest Contentful Paint for loading (good at 2.5 seconds or less)\n- Interaction to Next Paint for responsiveness (200 ms or less)\n- Cumulative Layout Shift for visual stability (0.1 or less)\n\nThey are judged at the 75th percentile, per device class. Averages hide the slow tail, and mixing phones with desktops hides the phones.\n\nThe **web-vitals** library collects them correctly, which is harder than it looks: CLS and INP can change for as long as the page lives, so a value is final only when the page is hidden.\n\nIts **attribution build** says which element was the LCP, or which interaction was slow and where its time went: input delay, processing or presentation. That turns a number into a fix.\n\n**Single page apps** have a gap. The classic metrics belong to the document load, so client side route changes are not separate pages.\n\nBrowsers have been adding soft navigation detection, which web-vitals can report behind an option in recent Chromium, but support is not universal.\n\nRecord your own timings for key journeys with performance.mark and measure, and tag every sample with route and release.\n\nField data is **noisy and biased**. Not all metrics exist in all browsers, ad blockers drop beacons, and a new marketing campaign can change the audience and therefore the numbers without any code change.\n\nCompare the same segments, look at distributions, and watch a release against its predecessor. Sample if volume is high, but decide per session so that a session's metrics stay together.\n\nAdd **business signals** too: rage clicks, failed submits, abandoned checkouts. A page can meet every vital and still not work.\n\n**Tie latency to a committed search result**\nStarting the timer at the search event includes debounce and scheduling. Ending it in a component effect tied to the committed result includes the data round trip and React’s commit, but does not measure the exact browser presentation timestamp. Give the metric a name that expresses this boundary. Associate a unique local counter with each request so a late result cannot terminate a newer measurement. Compare the same device and route segment across releases and record the sample count alongside the percentile.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "Collecting vitals with attribution",
                                             "language": "ts",
-                                            "code": "import { onCLS, onINP, onLCP, type MetricWithAttribution } from \"web-vitals/attribution\";\n\nfunction send(metric: MetricWithAttribution) {\n    const body = JSON.stringify({\n        name: metric.name,\n        value: metric.value,\n        rating: metric.rating,\n        id: metric.id,\n        route: location.pathname,\n        release: \"web@4.2.0\",\n    });\n    navigator.sendBeacon(\"/rum\", body);\n}\n\nonLCP(send);\nonCLS(send);\nonINP((metric) => {\n    // Which element was slow, for debugging\n    console.log(metric.attribution.interactionTarget);\n    send(metric);\n});"
+                                            "code": "import { onCLS, onINP, onLCP, type MetricWithAttribution } from \"web-vitals/attribution\";\n\nfunction send(metric: MetricWithAttribution) {\n    const body = JSON.stringify({\n        name: metric.name,\n        value: metric.value,\n        rating: metric.rating,\n        id: metric.id,\n        route: location.pathname,\n        release: \"web@4.2.0\",\n    });\n    navigator.sendBeacon(\"/rum\", body);\n}\n\nonLCP(send);\nonCLS(send);\nonINP((metric) => {\n    // Which element was slow, for debugging\n    console.log(metric.attribution.interactionTarget);\n    send(metric);\n});",
+                                            "linkAfter": 7
                                         },
                                         {
                                             "title": "The 75th percentile, not the average",
                                             "language": "ts",
                                             "code": "const samples = [120, 130, 140, 150, 160, 170, 900, 1200];\nconst sorted = [...samples].sort((a, b) => a - b);\n\nconsole.log(sorted[Math.ceil(0.75 * sorted.length) - 1]);\nconsole.log(samples.reduce((a, b) => a + b) / samples.length);",
                                             "expectedOutput": "170\n371.25",
-                                            "runnable": true
+                                            "runnable": true,
+                                            "linkAfter": 12
+                                        },
+                                        {
+                                            "title": "Use nearest rank for a small teaching dataset",
+                                            "language": "typescript",
+                                            "code": "export function p75(samples: readonly number[]): number | undefined {\n    const sorted = [...samples].sort((a, b) => a - b);\n    return sorted[Math.ceil(sorted.length * 0.75) - 1];\n}\nconsole.assert(p75([110, 150, 170, 450]) === 170);\nconsole.assert(p75([]) === undefined);",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "// search-rum.ts. Call start at the input event and commit from the result's React effect.\ntype Sample = { event: \"search_committed\"; elapsedMs: number; route: \"/search\"; release: string };\nexport function trackSearch(release: string, emit: (sample: Sample) => void, now = () => performance.now()) {\n    let sequence = 0;\n    let pending: { id: number; started: number } | undefined;\n    return {\n        start() {\n            pending = { id: ++sequence, started: now() };\n            return pending.id;\n        },\n        commit(id: number) {\n            if (pending?.id !== id) return;\n            const elapsedMs = now() - pending.started;\n            pending = undefined;\n            emit({ event: \"search_committed\", elapsedMs, route: \"/search\", release });\n        },\n    };\n}",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "import { expect, test, vi } from \"vitest\";\nimport { trackSearch } from \"./search-rum\";\ntest(\"emits only the current commit, even when called twice\", () => {\n    let ms = 0;\n    const emit = vi.fn();\n    const tracker = trackSearch(\"r12\", emit, () => ms);\n    const old = tracker.start();\n    ms = 10;\n    const current = tracker.start();\n    ms = 25;\n    tracker.commit(old);\n    tracker.commit(current);\n    tracker.commit(current);\n    expect(emit.mock.calls).toEqual([[{\n        event: \"search_committed\", elapsedMs: 15, route: \"/search\", release: \"r12\",\n    }]]);\n});",
+                                            "linkAfter": 15
                                         }
                                     ],
                                     "pitfalls": [
@@ -1756,12 +1818,13 @@
                                         "Comparing this week with last across a changed audience and blaming the release."
                                     ],
                                     "exercise": {
-                                        "prompt": "Define RUM events for a search journey from keystroke to rendered results, with fields that let you find which release made it slower.",
+                                        "prompt": "1. Define RUM events for a search journey from keystroke to rendered results, with fields that let you find which release made it slower.\n\n2. Verify a fixture in which the first request finishes after the second was started. Report exactly one sample for the current result and leave the query text out of the event.",
                                         "starterCode": "performance.mark(\"search:start\");\n// ... results rendered\nperformance.measure(\"search\", \"search:start\");",
                                         "hints": [
                                             "Mark the end after the results paint.",
                                             "Include route, release and device class.",
-                                            "Report percentiles."
+                                            "Report percentiles.",
+                                            "Keep the active request ID and consume it when the matching result commits."
                                         ]
                                     },
                                     "quiz": [],
@@ -1775,6 +1838,26 @@
                                             "name": "web-vitals library",
                                             "url": "https://github.com/GoogleChrome/web-vitals",
                                             "license": "Apache-2.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "chart",
+                                            "chart": "bar",
+                                            "dataKind": "illustrative",
+                                            "title": "Search latency can diverge across device classes",
+                                            "description": "Synthetic nearest-rank p75 calculation. Mobile samples are 110, 150, 170 and 450 ms. Desktop samples are 60, 75, 90 and 105 ms. These are fixture values.",
+                                            "categories": ["Mobile", "Desktop"],
+                                            "yAxis": {
+                                                "label": "p75 input-to-commit latency",
+                                                "unit": "ms"
+                                            },
+                                            "series": [
+                                                {
+                                                    "name": "Illustrative observations",
+                                                    "values": [170, 90]
+                                                }
+                                            ]
                                         }
                                     ]
                                 }
@@ -1791,17 +1874,37 @@
                                     "level": "subsection",
                                     "title": "Source Maps and Release Tracking",
                                     "parentId": "13.4.1.2",
-                                    "explanation": "A production stack trace reads index-a8f3.js:1:48213. A **source map** translates that position back to your file, line and original name, and without it an error report is nearly useless.\n\nA map contains paths, names and usually the original source. Serving it publicly hands readers your code with comments. That is not a security hole by itself, since the bundle is already public, but many teams prefer not to.\n\nThe common pattern is **hidden source maps**:\n\n1. Generate maps that omit the sourceMappingURL comment.\n2. Upload them to the error tracker during the build.\n3. Delete them before deployment.\n\nCheck your plugin's defaults: the Sentry Vite plugin removes maps it enabled itself, but if you set build.sourcemap yourself they stay in the output unless you configure deletion.\n\nThe map must match the **exact bundle**. Rebuilding the same commit can change positions, so upload the maps from the build you ship.\n\n**Debug IDs**, an identifier injected into both the file and its map, let tools pair them without depending on URLs; the major trackers support them.\n\nA **release identifier**, usually the commit hash, ties everything together. Put it in every error, log and metric. Then you can ask:\n\n- which release introduced an error\n- whether it affects all users or one browser\n- whether the rollback fixed it\n\nRegister the release and deployment time so graphs can show them.\n\nUsers keep **old tabs** open for days, so old bundles keep reporting and old maps must be retained.\n\nThose tabs also request chunks that a new deploy removed, which fails a lazy import: keep previous assets available, and handle the failure by offering a reload.\n\nMake error reports **actionable**:\n\n- Group by cause, not message text containing ids.\n- Keep the component stack and the trail of recent actions.\n- Filter noise from browser extensions and bots.\n- Give each group an owner.\n\nAn error tracker with ten thousand unread groups is a second log nobody reads.",
+                                    "explanation": "A production stack trace reads index-a8f3.js:1:48213. A **source map** translates that position back to your file, line and original name, and without it an error report is nearly useless.\n\nA map contains paths, names and usually the original source. Serving it publicly hands readers your code with comments. That is not a security hole by itself, since the bundle is already public, but many teams prefer not to.\n\nThe common pattern is **hidden source maps**:\n\n1. Generate maps that omit the sourceMappingURL comment.\n2. Upload them to the error tracker during the build.\n3. Delete them before deployment.\n\nCheck your plugin's defaults: the Sentry Vite plugin removes maps it enabled itself, but if you set build.sourcemap yourself they stay in the output unless you configure deletion.\n\nThe map must match the **exact bundle**. Rebuilding the same commit can change positions, so upload the maps from the build you ship.\n\n**Debug IDs**, an identifier injected into both the file and its map, let tools pair them without depending on URLs; the major trackers support them.\n\nA **release identifier**, usually the commit hash, ties everything together. Put it in every error, log and metric. Then you can ask:\n\n- which release introduced an error\n- whether it affects all users or one browser\n- whether the rollback fixed it\n\nRegister the release and deployment time so graphs can show them.\n\nUsers keep **old tabs** open for days, so old bundles keep reporting and old maps must be retained.\n\nThose tabs also request chunks that a new deploy removed, which fails a lazy import: keep previous assets available, and handle the failure by offering a reload.\n\nMake error reports **actionable**:\n\n- Group by cause, not message text containing ids.\n- Keep the component stack and the trail of recent actions.\n- Filter noise from browser extensions and bots.\n- Give each group an owner.\n\nAn error tracker with ten thousand unread groups is a second log nobody reads.\n\n**Preserve artifact identity through deployment**\nBuild the JavaScript and maps together. Upload the private maps from that exact output and send only the matching deployable files to the static host. A later rebuild with the same source commit or a changed compiler environment can produce different offsets. Keep the asset hashes or debug identifier with the release record and retain the older maps while those assets can still be in active tabs. Before publishing, verify that the output directory has neither map files nor source map comments.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "Uploading hidden maps at build time",
                                             "language": "ts",
-                                            "code": "import { sentryVitePlugin } from \"@sentry/vite-plugin\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({\n    // Maps are written, but the bundle does not point to them\n    build: { sourcemap: \"hidden\" },\n    plugins: [\n        sentryVitePlugin({\n            org: \"acme\",\n            project: \"web\",\n            authToken: process.env.SENTRY_AUTH_TOKEN,\n            release: { name: process.env.GIT_SHA },\n            sourcemaps: { filesToDeleteAfterUpload: \"dist/**/*.map\" },\n        }),\n    ],\n});"
+                                            "code": "import { sentryVitePlugin } from \"@sentry/vite-plugin\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({\n    // Maps are written, but the bundle does not point to them\n    build: { sourcemap: \"hidden\" },\n    plugins: [\n        sentryVitePlugin({\n            org: \"acme\",\n            project: \"web\",\n            authToken: process.env.SENTRY_AUTH_TOKEN,\n            release: { name: process.env.GIT_SHA },\n            sourcemaps: { filesToDeleteAfterUpload: \"dist/**/*.map\" },\n        }),\n    ],\n});",
+                                            "linkAfter": 6
                                         },
                                         {
                                             "title": "Recovering from a chunk that no longer exists",
                                             "language": "ts",
-                                            "code": "// Vite fires this when a preload or lazy chunk cannot be fetched\nwindow.addEventListener(\"vite:preloadError\", (event) => {\n    const last = Number(sessionStorage.getItem(\"chunk-reload\") ?? 0);\n    // Reload at most once a minute to avoid a loop\n    if (Date.now() - last < 60_000) return;\n    sessionStorage.setItem(\"chunk-reload\", String(Date.now()));\n    event.preventDefault();\n    location.reload();\n});"
+                                            "code": "// Vite fires this when a preload or lazy chunk cannot be fetched\nwindow.addEventListener(\"vite:preloadError\", (event) => {\n    const last = Number(sessionStorage.getItem(\"chunk-reload\") ?? 0);\n    // Reload at most once a minute to avoid a loop\n    if (Date.now() - last < 60_000) return;\n    sessionStorage.setItem(\"chunk-reload\", String(Date.now()));\n    event.preventDefault();\n    location.reload();\n});",
+                                            "linkAfter": 12
+                                        },
+                                        {
+                                            "title": "Record the JavaScript artifact manifest before maps are removed",
+                                            "language": "bash",
+                                            "code": "# GNU find, sort and sha256sum. Run at the application root.\nfind dist -type f -name '*.js' -print0 | sort -z | xargs -0 -r sha256sum > release-assets.sha256\ntest -s release-assets.sha256",
+                                            "linkAfter": 16
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "bash",
+                                            "code": "#!/usr/bin/env bash\nset -euo pipefail\n: \"${GIT_SHA:?Set the commit release ID}\"\nnpm run typecheck\nnpm exec -- vite build --sourcemap hidden\n# The repository-provided uploader must return nonzero on failure.\n./ci/upload-maps \"$GIT_SHA\" dist\nfind dist -type f -name '*.map' -delete\nif find dist -type f -name '*.map' -print -quit | grep -q .; then exit 1; fi\nif grep -R -l --include='*.js' 'sourceMappingURL=' dist; then exit 1; fi\n./ci/deploy-static \"$GIT_SHA\" dist\n# Adapt the build flag to the invocation your project exposes and set hidden maps in Vite.\n# upload-maps and deploy-static are CI adapter entry points for your chosen providers.",
+                                            "linkAfter": 17
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "bash",
+                                            "code": "# GNU runner. Record this after build and debug-ID injection, before uploading maps.\nfind dist -type f -name '*.js' -print0 | sort -z | xargs -0 -r sha256sum > release-assets.sha256\ntest -s release-assets.sha256\n# Re-run from the same working directory after loading the deployment artifact.\nsha256sum --check release-assets.sha256\nfind dist -type f -name '*.js' -print0 | sort -z | xargs -0 -r sha256sum | diff - release-assets.sha256",
+                                            "linkAfter": 17
                                         }
                                     ],
                                     "pitfalls": [
@@ -1810,12 +1913,13 @@
                                         "Deleting old assets on deploy: open tabs fail on their next lazy route."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write the CI steps that build once, upload maps under the commit hash, verify no .map file remains, then deploy.",
+                                        "prompt": "1. Write the CI steps that build once, upload maps under the commit hash, verify no .map file remains, then deploy.\n\n2. Prove that the exact JavaScript uploaded with the debug files is the JavaScript in the static deploy artifact.",
                                         "starterCode": "npm run build\n# TODO: upload, verify, deploy",
                                         "hints": [
                                             "Use the same GIT_SHA for the build and the release.",
                                             "find dist -name '*.map' should print nothing.",
-                                            "Keep the previous release's assets."
+                                            "Keep the previous release's assets.",
+                                            "Compute the manifest after debug-ID injection and check it from the same working directory before deployment."
                                         ]
                                     },
                                     "quiz": [],
@@ -1842,14 +1946,39 @@
                                     "level": "subsection",
                                     "title": "Alerting Without Noise",
                                     "parentId": "13.4.1.2",
-                                    "explanation": "An **alert** is a request to interrupt a person. If it does not need action now, it should be a ticket or a chart. Teams that page on everything teach people to ignore pages, including the one that matters.\n\nAlert on **symptoms** users feel, not on causes. \"Checkout success fell below target\" is actionable whatever broke; \"CPU at 80 percent\" may mean nothing.\n\nFor front ends, good symptoms are:\n\n- the error free session rate\n- success of key journeys\n- Core Web Vitals percentiles\n- traffic itself, because a blank page sends no errors\n\nA sudden fall in events is one of the most important alerts you can have.\n\nState a **service level indicator** and objective: for example, 99.5 percent of checkout attempts succeed over 30 days. The remaining 0.5 percent is the **error budget**.\n\nAlerting on the **burn rate**, how fast the budget is being spent, catches both a sharp outage and a slow leak.\n\nGoogle's SRE workbook recommends combining a long and a short window, so the alert needs sustained trouble and also stops soon after recovery. A burn rate of 14.4 over one hour spends 2 percent of a 30 day budget.\n\nUse **rates with a minimum volume**, not raw counts. Ten errors is an outage at night and noise at noon; a rate over three requests is meaningless. Compare with the same time last week where traffic is seasonal.\n\n**Client errors** are unusually noisy: extensions, bots, old browsers and flaky networks. Filter them before alerting and alert on new or sharply rising error groups after a release, when the signal is clearest.\n\nEvery alert should name:\n\n- the user impact and the start time\n- the release\n- a dashboard\n- a **runbook** with first steps\n\nReview alerts regularly: if one fired and nobody did anything, change its threshold, downgrade it or delete it. If an incident was found by a customer, add or fix an alert.",
+                                    "explanation": "An **alert** is a request to interrupt a person. If it does not need action now, it should be a ticket or a chart. Teams that page on everything teach people to ignore pages, including the one that matters.\n\nAlert on **symptoms** users feel, not on causes. \"Checkout success fell below target\" is actionable whatever broke; \"CPU at 80 percent\" may mean nothing.\n\nFor front ends, good symptoms are:\n\n- the error free session rate\n- success of key journeys\n- Core Web Vitals percentiles\n- traffic itself, because a blank page sends no errors\n\nA sudden fall in events is one of the most important alerts you can have.\n\nState a **service level indicator** and objective: for example, 99.5 percent of checkout attempts succeed over 30 days. The remaining 0.5 percent is the **error budget**.\n\nAlerting on the **burn rate**, how fast the budget is being spent, catches both a sharp outage and a slow leak.\n\nGoogle's SRE workbook recommends combining a long and a short window, so the alert needs sustained trouble and also stops soon after recovery. A burn rate of 14.4 over one hour spends 2 percent of a 30 day budget.\n\nUse **rates with a minimum volume**, not raw counts. Ten errors is an outage at night and noise at noon; a rate over three requests is meaningless. Compare with the same time last week where traffic is seasonal.\n\n**Client errors** are unusually noisy: extensions, bots, old browsers and flaky networks. Filter them before alerting and alert on new or sharply rising error groups after a release, when the signal is clearest.\n\nEvery alert should name:\n\n- the user impact and the start time\n- the release\n- a dashboard\n- a **runbook** with first steps\n\nReview alerts regularly: if one fired and nobody did anything, change its threshold, downgrade it or delete it. If an incident was found by a customer, add or fix an alert.\n\n**Assign one denominator to both windows**\nMeasure end-to-end login success against eligible attempts. Define which client cancellations and expected invalid credentials are excluded before looking at the results. Keep attempts from the same cohort in both windows so two signals cannot disagree solely because their dimensions differ. A 3 percent failure rate against a 0.5 percent allowance is a burn rate of six. That ratio has meaning only if sufficient traffic reaches the service and telemetry pipeline.\n\n**Separate missing measurements from good measurements**\nZero observed attempts can indicate a broken telemetry endpoint, a bad query filter or genuinely quiet traffic. Emit an independent heartbeat with its own expected volume and record missing-data state in the dashboard. Keep one minimum volume for the end-to-end signal and define an independent availability check when normal traffic falls below it. If the observed journey never started, a ratio of zero cannot establish that the service is healthy.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "Multi-window burn rate",
                                             "language": "ts",
                                             "code": "const slo = 0.995;\n\n// How many times faster than allowed the budget is being spent\nconst burnRate = (failed: number, total: number) => failed / total / (1 - slo);\n\ntype Window = { failed: number; total: number };\n\nexport function shouldPage(hour: Window, fiveMinutes: Window): boolean {\n    if (hour.total < 100) return false;\n    return burnRate(hour.failed, hour.total) > 14.4 && burnRate(fiveMinutes.failed, fiveMinutes.total) > 14.4;\n}\n\nconsole.log(shouldPage({ failed: 90, total: 1000 }, { failed: 10, total: 100 }));\nconsole.log(shouldPage({ failed: 90, total: 1000 }, { failed: 0, total: 100 }));",
                                             "expectedOutput": "true\nfalse",
-                                            "runnable": true
+                                            "runnable": true,
+                                            "linkAfter": 8
+                                        },
+                                        {
+                                            "title": "Calculate a burn rate against the SLO allowance",
+                                            "language": "typescript",
+                                            "code": "export function burnRate(failed: number, attempts: number, objective: number) {\n    if (attempts <= 0 || objective <= 0 || objective >= 1) return null;\n    return failed / attempts / (1 - objective);\n}\nconsole.assert(Math.abs((burnRate(30, 1000, 0.995) ?? 0) - 6) < 0.001);",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Classify low-volume windows before judging the rate",
+                                            "language": "typescript",
+                                            "code": "type Window = { attempts: number; failures: number };\nexport function classify(sample: Window, minimum: number, threshold: number) {\n    if (sample.attempts < minimum) return \"insufficient volume\";\n    return sample.failures / sample.attempts >= threshold ? \"high failure rate\" : \"within threshold\";\n}\nconsole.assert(classify({ attempts: 0, failures: 0 }, 25, 0.03) === \"insufficient volume\");",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "export const loginSignals = {\n    denominator: \"Interactive login attempts after local validation, excluding deliberate cancellation and invalid credentials\",\n    numerator: \"Eligible attempts reaching signed-in state within 10 seconds\",\n    objective: 0.995,\n    intervalDays: 30,\n    page: { long: \"1h\", short: \"5m\", burn: 14.4, minimum: { long: 200, short: 25 } },\n    ticket: { long: \"24h\", short: \"2h\", burn: 3, minimum: { long: 1000, short: 100 } },\n} as const;\n// Page the login owner if both windows exceed the page threshold.\n// Open a ticket if both ticket windows are above threshold and paging is not active.",
+                                            "linkAfter": 16
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "type Sample = { failed: number; total: number };\nfunction shouldPage(short: Sample, long: Sample) {\n    const limit = 14.4 * 0.005;\n    return short.total >= 25 && long.total >= 200\n        && short.failed / short.total >= limit && long.failed / long.total >= limit;\n}\nconsole.assert(!shouldPage({ failed: 4, total: 25 }, { failed: 8, total: 1000 }));\nconsole.assert(shouldPage({ failed: 4, total: 25 }, { failed: 100, total: 1000 }));",
+                                            "linkAfter": 16
                                         }
                                     ],
                                     "pitfalls": [
@@ -1858,12 +1987,13 @@
                                         "Keeping alerts that are routinely acknowledged and ignored: real pages are ignored with them."
                                     ],
                                     "exercise": {
-                                        "prompt": "Define an SLI, SLO and two alerts (page and ticket) for a login flow.",
+                                        "prompt": "1. Define an SLI, SLO and two alerts (page and ticket) for a login flow.\n\n2. Evaluate the page policy against a short-window spike with a normal long window and a sustained outage where both windows exceed the threshold.",
                                         "starterCode": "// SLI: successful logins / attempted logins\n// SLO: ...",
                                         "hints": [
                                             "Decide whether wrong passwords count as failures.",
                                             "Use a longer window and lower burn rate for the ticket.",
-                                            "Add a traffic drop alert."
+                                            "Add a traffic drop alert.",
+                                            "Check the two windows with an AND condition and give each a minimum sample size."
                                         ]
                                     },
                                     "quiz": [],
@@ -1902,12 +2032,37 @@
                                     "level": "subsection",
                                     "title": "Feature Flags",
                                     "parentId": "13.4.2.1",
-                                    "explanation": "A **feature flag** is a runtime decision about which code path runs. It separates deploying code from releasing a feature.\n\nSo unfinished work can merge to main dark, and a release becomes a configuration change that can be reversed in seconds.\n\nFlags have different purposes and lifetimes, and mixing them causes trouble:\n\n- A **release** flag hides unfinished work and should die within weeks.\n- An **experiment** flag assigns cohorts for measurement.\n- An **operational** flag, or kill switch, turns off a costly or risky feature.\n- A **permission** flag encodes entitlements and may live forever.\n\nGive each an owner and, for short lived ones, a removal date.\n\nA client flag is **not access control**. The bundle contains the hidden feature and anyone can force the value, so the server must enforce what a user may do. Unreleased names in a bundle also leak plans.\n\n**Evaluation** needs care. The app may render before flags arrive, so choose a safe default, which should be the old behaviour, and decide whether to wait, show a placeholder or render the default.\n\nChanging from default to real value causes flicker and can remount subtrees.\n\nServer rendering should evaluate on the server and pass the same values to the client. Keep a value stable for a session or a journey, so checkout does not change shape halfway.\n\n**OpenFeature** is a vendor neutral API with a React SDK:\n\n- A provider plugs in your flag service.\n- Hooks such as useBooleanFlagValue read values with a required default.\n- A test provider sets values in tests.\n\nEach flag **doubles the paths** through a piece of code. You cannot test all combinations, so test the current production set and the intended next one, keep flags independent, and branch in one place rather than scattering checks.\n\n**Stale flags** are real risk: an old one flipped by accident runs code nobody has exercised for a year. Delete the flag and the losing branch together.",
+                                    "explanation": "A **feature flag** is a runtime decision about which code path runs. It separates deploying code from releasing a feature.\n\nSo unfinished work can merge to main dark, and a release becomes a configuration change that can be reversed in seconds.\n\nFlags have different purposes and lifetimes, and mixing them causes trouble:\n\n- A **release** flag hides unfinished work and should die within weeks.\n- An **experiment** flag assigns cohorts for measurement.\n- An **operational** flag, or kill switch, turns off a costly or risky feature.\n- A **permission** flag encodes entitlements and may live forever.\n\nGive each an owner and, for short lived ones, a removal date.\n\nA client flag is **not access control**. The bundle contains the hidden feature and anyone can force the value, so the server must enforce what a user may do. Unreleased names in a bundle also leak plans.\n\n**Evaluation** needs care. The app may render before flags arrive, so choose a safe default, which should be the old behaviour, and decide whether to wait, show a placeholder or render the default.\n\nChanging from default to real value causes flicker and can remount subtrees.\n\nServer rendering should evaluate on the server and pass the same values to the client. Keep a value stable for a session or a journey, so checkout does not change shape halfway.\n\n**OpenFeature** is a vendor neutral API with a React SDK:\n\n- A provider plugs in your flag service.\n- Hooks such as useBooleanFlagValue read values with a required default.\n- A test provider sets values in tests.\n\nEach flag **doubles the paths** through a piece of code. You cannot test all combinations, so test the current production set and the intended next one, keep flags independent, and branch in one place rather than scattering checks.\n\n**Stale flags** are real risk: an old one flipped by accident runs code nobody has exercised for a year. Delete the flag and the losing branch together.\n\n**Resolve a flag at the feature boundary**\nIf two components independently read a remote configuration update during a multistep flow, a parent can render the new route while a child is still using the old data contract. Resolve a stable snapshot at the workflow boundary and pass the decision down. Keep selection keyed by a small typed vocabulary and validate any incoming value as unknown. The fallback can preserve a usable default while you distinguish misconfiguration and network failure in operational telemetry.\n\n**Model release flag removal as one operation**\nWhen a flag retires, delete the fallback branch and its test doubles in the same change that removes the key. A union type points to every remaining typed call site. Retain one route-level verification of the surviving behavior because a test that directly bypassed flag evaluation may have missed the real wiring. Check the old release artifact is still compatible with the service until its supported lifetime ends.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "Flags through OpenFeature",
                                             "language": "tsx",
-                                            "code": "import { OpenFeatureProvider, useBooleanFlagValue } from \"@openfeature/react-sdk\";\nimport { InMemoryProvider, OpenFeature } from \"@openfeature/web-sdk\";\n\nfunction Checkout() {\n    // The default is the old, proven path\n    const useNew = useBooleanFlagValue(\"new-checkout\", false);\n    return useNew ? <p>New checkout</p> : <p>Classic checkout</p>;\n}\n\nexport function App() {\n    return (\n        <OpenFeatureProvider>\n            <Checkout />\n        </OpenFeatureProvider>\n    );\n}\n\nOpenFeature.setProvider(\n    new InMemoryProvider({\n        \"new-checkout\": { disabled: false, variants: { on: true, off: false }, defaultVariant: \"off\" },\n    }),\n);"
+                                            "code": "import { OpenFeatureProvider, useBooleanFlagValue } from \"@openfeature/react-sdk\";\nimport { InMemoryProvider, OpenFeature } from \"@openfeature/web-sdk\";\n\nfunction Checkout() {\n    // The default is the old, proven path\n    const useNew = useBooleanFlagValue(\"new-checkout\", false);\n    return useNew ? <p>New checkout</p> : <p>Classic checkout</p>;\n}\n\nexport function App() {\n    return (\n        <OpenFeatureProvider>\n            <Checkout />\n        </OpenFeatureProvider>\n    );\n}\n\nOpenFeature.setProvider(\n    new InMemoryProvider({\n        \"new-checkout\": { disabled: false, variants: { on: true, off: false }, defaultVariant: \"off\" },\n    }),\n);",
+                                            "linkAfter": 10
+                                        },
+                                        {
+                                            "title": "Validate flag values before producing a snapshot",
+                                            "language": "typescript",
+                                            "code": "const defaults = { \"new-checkout\": false, \"beta-search\": false };\nexport type FlagName = keyof typeof defaults;\nexport function parseFlag(name: FlagName, incoming: unknown): boolean {\n    return typeof incoming === \"boolean\" ? incoming : defaults[name];\n}\nconsole.assert(parseFlag(\"new-checkout\", \"true\") === false);",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Track ownership and expiry beside release defaults",
+                                            "language": "typescript",
+                                            "code": "type ReleaseFlag = { default: boolean; owner: string; removeBy: string };\nexport const flags = {\n    \"new-checkout\": { default: false, owner: \"checkout\", removeBy: \"2027-02-01\" },\n} satisfies Record<string, ReleaseFlag>;",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "// flag-context.ts. Supply FlagContext.Provider with a boolean snapshot for the journey.\nimport { createContext, useContext } from \"react\";\nconst defaults = { \"new-checkout\": false, \"beta-search\": false };\nexport type FlagName = keyof typeof defaults;\nexport const FlagContext = createContext<Readonly<typeof defaults>>(defaults);\nexport function useFlag(name: FlagName): boolean {\n    return useContext(FlagContext)[name];\n}",
+                                            "linkAfter": 16
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "import { useFlag } from \"./flag-context\";\nexport function useCompileTimeFixture() {\n    const valid: boolean = useFlag(\"new-checkout\");\n    // @ts-expect-error A removed key is not part of FlagName.\n    useFlag(\"legacy-payment\");\n    return valid;\n}",
+                                            "linkAfter": 16
                                         }
                                     ],
                                     "pitfalls": [
@@ -1916,12 +2071,13 @@
                                         "Never removing flags: dead branches accumulate and an accidental toggle runs stale code."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write a typed useFlag over a list of known flags so that a typo or a removed flag is a compile error.",
+                                        "prompt": "1. Write a typed useFlag over a list of known flags so that a typo or a removed flag is a compile error.\n\n2. Write a negative compile-time check that fails if callers can request a flag absent from the vocabulary.",
                                         "starterCode": "const flags = {\n    \"new-checkout\": false,\n    \"beta-search\": false,\n};\n\nexport function useFlag(name: string): boolean {\n    return false;\n}",
                                         "hints": [
                                             "Use keyof typeof flags.",
                                             "Take the default from the same object.",
-                                            "Removing a key should surface every use."
+                                            "Removing a key should surface every use.",
+                                            "Use a valid call as a control, then place @ts-expect-error directly above the unknown key."
                                         ]
                                     },
                                     "quiz": [],
@@ -1943,14 +2099,39 @@
                                     "level": "subsection",
                                     "title": "Gradual Rollouts and Kill Switches",
                                     "parentId": "13.4.2.1",
-                                    "explanation": "Releasing to everyone at once means every bug reaches everyone at once. A **gradual rollout** limits who is exposed while you watch: internal users, then 1 percent, 10, 50 and 100, with a pause and a check at each step.\n\nAssignment must be **sticky**. Hash a stable user id together with the flag name into a bucket from 0 to 99, and enable the feature when the bucket is below the percentage.\n\n- The same user then keeps the same experience.\n- Raising the percentage only adds users.\n- Including the flag name stops the same unlucky 1 percent getting every experiment.\n\nChoose the unit deliberately: per user for consistency, per organisation when colleagues must see the same product.\n\nA rollout without a **comparison** is theatre:\n\n1. Decide beforehand which metrics must hold, such as error rate, journey success and INP.\n2. Compare the exposed group with the unexposed one over the same period.\n3. Tag telemetry with the flag value.\n\nRemember that 1 percent of low traffic may produce too few events to see anything.\n\nTwo mechanisms limit different things:\n\n- A **flag rollout** controls behaviour inside a deployed build.\n- A **canary** or blue-green deployment controls which build users get, and also catches problems flags cannot, such as a crash at startup.\n\nStatic front ends need care: keep HTML and assets from the two versions compatible and available.\n\nA **kill switch** is the fast exit: one flag that disables a feature or a third party dependency without a deploy. It only helps if:\n\n- the client learns of the change, so refresh flags while the app is open\n- the switch is tested, so exercise the off path\n- the off state is a real working experience rather than a blank area\n\nRoll back what you can, but remember **data**. If the new path wrote a new format, turning it off must not leave the old path unable to read it. Make data and API changes compatible in both directions first, then release.",
+                                    "explanation": "Releasing to everyone at once means every bug reaches everyone at once. A **gradual rollout** limits who is exposed while you watch: internal users, then 1 percent, 10, 50 and 100, with a pause and a check at each step.\n\nAssignment must be **sticky**. Hash a stable user id together with the flag name into a bucket from 0 to 99, and enable the feature when the bucket is below the percentage.\n\n- The same user then keeps the same experience.\n- Raising the percentage only adds users.\n- Including the flag name stops the same unlucky 1 percent getting every experiment.\n\nChoose the unit deliberately: per user for consistency, per organisation when colleagues must see the same product.\n\nA rollout without a **comparison** is theatre:\n\n1. Decide beforehand which metrics must hold, such as error rate, journey success and INP.\n2. Compare the exposed group with the unexposed one over the same period.\n3. Tag telemetry with the flag value.\n\nRemember that 1 percent of low traffic may produce too few events to see anything.\n\nTwo mechanisms limit different things:\n\n- A **flag rollout** controls behaviour inside a deployed build.\n- A **canary** or blue-green deployment controls which build users get, and also catches problems flags cannot, such as a crash at startup.\n\nStatic front ends need care: keep HTML and assets from the two versions compatible and available.\n\nA **kill switch** is the fast exit: one flag that disables a feature or a third party dependency without a deploy. It only helps if:\n\n- the client learns of the change, so refresh flags while the app is open\n- the switch is tested, so exercise the off path\n- the off state is a real working experience rather than a blank area\n\nRoll back what you can, but remember **data**. If the new path wrote a new format, turning it off must not leave the old path unable to read it. Make data and API changes compatible in both directions first, then release.\n\n**Keep a stable comparison population**\nCompare the new form with the existing form over the same period and at the same eligibility boundary. A sticky organization assignment avoids colleagues seeing mutually inconsistent workflows. Track the number of completed checkouts, the number eligible and the amount of evidence needed to advance. If an exposure group has too little traffic, wait for more observations without increasing the exposure percentage just to get a usable rate.\n\n**Exercise the rollback against data already written**\nA kill switch only changes what happens when the client sees the next flag snapshot. Requests that started before that point can finish and produce records written by the candidate path. Validate that the old UI can render those rows and still work with older rows. Start with a backward-compatible contract, e.g. store a new optional metadata field without changing the required decision fields. Demonstrate with a candidate write and an old-reader fixture before adopting the rollout.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "Deterministic percentage bucketing",
                                             "language": "ts",
                                             "code": "// FNV-1a: small, stable across machines and not for security\nfunction hash(text: string): number {\n    let h = 0x811c9dc5;\n    for (let i = 0; i < text.length; i++) {\n        h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);\n    }\n    return h >>> 0;\n}\n\nexport function isEnabled(flag: string, userId: string, percent: number): boolean {\n    return hash(`${flag}:${userId}`) % 100 < percent;\n}\n\nconst users = Array.from({ length: 1000 }, (_, i) => `user-${i}`);\nconst at10 = users.filter((u) => isEnabled(\"new-checkout\", u, 10));\n\n// Raising the percentage never removes anyone\nconsole.log(at10.every((u) => isEnabled(\"new-checkout\", u, 50)));\nconsole.log(users.every((u) => isEnabled(\"new-checkout\", u, 100)));",
                                             "expectedOutput": "true\ntrue",
-                                            "runnable": true
+                                            "runnable": true,
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Require sufficient volume before advancing",
+                                            "language": "typescript",
+                                            "code": "type Cohort = { eligible: number; completed: number };\nexport function canAdvance(candidate: Cohort, control: Cohort) {\n    if (Math.min(candidate.eligible, control.eligible) < 500) return false;\n    return candidate.completed / candidate.eligible >= control.completed / control.eligible - 0.005;\n}\nconsole.assert(!canAdvance({ eligible: 30, completed: 30 }, { eligible: 500, completed: 500 }));",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Read an existing decision field from both record versions",
+                                            "language": "typescript",
+                                            "code": "type OldRecord = { paid: boolean };\ntype NewRecord = OldRecord & { formVersion: 2 };\nexport function oldReceipt(record: OldRecord) { return record.paid ? \"Paid\" : \"Payment pending\"; }\nconst fromCandidate: NewRecord = { paid: true, formVersion: 2 };\nconsole.assert(oldReceipt(fromCandidate) === \"Paid\");",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "export const paymentRollout = {\n    stages: [\"internal\", \"1%\", \"10%\", \"50%\", \"100%\"],\n    assignment: \"stable organization\",\n    comparison: \"concurrent eligible old-form traffic\",\n    minimumAttemptsPerCohort: 500,\n    stop: [\"confirmed payment-state mismatch\", \"completion rate drops by more than 0.5 percentage points\"],\n    rollback: \"Disable the candidate flag and verify the stable form can read candidate-written payments.\",\n} as const;",
+                                            "linkAfter": 16
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "export const rollbackAcceptance = [\n    [\"Start a candidate payment\", \"An idempotent operation identifier exists on the server\"],\n    [\"Disable the rollout flag while completion is pending\", \"The pending result can still be confirmed\"],\n    [\"Render the receipt via the stable form\", \"Completion status agrees with the server\"],\n    [\"Start a new checkout\", \"The stable form is used and no duplicate charge occurs\"],\n] as const;",
+                                            "linkAfter": 16
                                         }
                                     ],
                                     "pitfalls": [
@@ -1959,12 +2140,13 @@
                                         "Rolling back code after the new path wrote data the old code cannot read."
                                     ],
                                     "exercise": {
-                                        "prompt": "Plan a rollout for a new payment form: stages, guard metrics, stop conditions and the rollback path.",
+                                        "prompt": "1. Plan a rollout for a new payment form: stages, guard metrics, stop conditions and the rollback path.\n\n2. Write the rollback acceptance sequence for a checkout already in progress when the kill switch changes.",
                                         "starterCode": "// Stage 1: internal users\n// Guard metric: ...",
                                         "hints": [
                                             "State numbers that stop the rollout.",
                                             "Say how long each stage lasts and why.",
-                                            "Check data compatibility before stage 1."
+                                            "Check data compatibility before stage 1.",
+                                            "Include persisted payment state, in-flight completion and the next checkout attempt."
                                         ]
                                     },
                                     "quiz": [],
@@ -1994,17 +2176,37 @@
                                     "level": "subsection",
                                     "title": "Debugging a Production Incident",
                                     "parentId": "13.4.2.2",
-                                    "explanation": "In an **incident**, the first goal is to stop the harm, not to understand it. Roll back the release, turn off the flag or route around the dependency, then investigate with the pressure off. Debugging forward while users fail is a choice to extend the outage.\n\nBefore acting, take a minute to **scope** it: who is affected, since when, which journeys, which browsers, regions and releases. The pattern narrows the cause.\n\n- A start time that matches a deploy or flag change points at the change.\n- One browser suggests a missing API or a browser update.\n- One region suggests a CDN or network.\n- Everything at once suggests a dependency, a certificate or an expired key.\n\nNo front end change does not mean no change: APIs, content, third party scripts and browsers all move without your deploy.\n\nSay it out loud early:\n\n- Declare the incident.\n- Name one person to **coordinate** who does not also do the debugging.\n- Keep a timestamped log of what was seen and tried.\n- Post short updates on a schedule.\n\nChange one thing at a time, or you will not know what helped.\n\nThen investigate from **evidence**:\n\n1. Start with the error tracker grouped by release.\n2. Follow the trace id into server logs.\n3. Check real user metrics and the network panel.\n4. Reproduce with the same build, user data and flags.\n\nFor front end failures, look at **caches**: a stale service worker or HTML that references deleted chunks produces errors only for some users. Form one hypothesis, say what you expect to see if it is true, and test it.\n\nAfter mitigation, **verify** with the same signal that showed the problem, not with your own browser. Watch for a second wave as caches expire and queued requests retry.\n\nPreserve logs and timeline for the review, and write down what you still do not know.",
+                                    "explanation": "In an **incident**, the first goal is to stop the harm, not to understand it. Roll back the release, turn off the flag or route around the dependency, then investigate with the pressure off. Debugging forward while users fail is a choice to extend the outage.\n\nBefore acting, take a minute to **scope** it: who is affected, since when, which journeys, which browsers, regions and releases. The pattern narrows the cause.\n\n- A start time that matches a deploy or flag change points at the change.\n- One browser suggests a missing API or a browser update.\n- One region suggests a CDN or network.\n- Everything at once suggests a dependency, a certificate or an expired key.\n\nNo front end change does not mean no change: APIs, content, third party scripts and browsers all move without your deploy.\n\nSay it out loud early:\n\n- Declare the incident.\n- Name one person to **coordinate** who does not also do the debugging.\n- Keep a timestamped log of what was seen and tried.\n- Post short updates on a schedule.\n\nChange one thing at a time, or you will not know what helped.\n\nThen investigate from **evidence**:\n\n1. Start with the error tracker grouped by release.\n2. Follow the trace id into server logs.\n3. Check real user metrics and the network panel.\n4. Reproduce with the same build, user data and flags.\n\nFor front end failures, look at **caches**: a stale service worker or HTML that references deleted chunks produces errors only for some users. Form one hypothesis, say what you expect to see if it is true, and test it.\n\nAfter mitigation, **verify** with the same signal that showed the problem, not with your own browser. Watch for a second wave as caches expire and queued requests retry.\n\nPreserve logs and timeline for the review, and write down what you still do not know.\n\n**Distinguish a coincident release from the affected assets**\nA twenty-minute delay is compatible with a cache lifetime, a staged audience change and a delayed increase in traffic. First separate errors by browser version, asset identifier and release. Compare old and new HTML as seen by the affected client. For a lazy chunk, record the document version, requested URL and precise HTTP outcome. A missing prior asset and a runtime exception in a newly loaded asset can look identical in the UI and call for different mitigations.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "A support build of context for a bug report",
                                             "language": "ts",
-                                            "code": "export function diagnostics() {\n    return {\n        release: document.querySelector<HTMLMetaElement>('meta[name=\"release\"]')?.content ?? \"unknown\",\n        url: location.origin + location.pathname,\n        userAgent: navigator.userAgent,\n        language: navigator.language,\n        online: navigator.onLine,\n        // A service worker can serve an old build\n        controlledByWorker: Boolean(navigator.serviceWorker?.controller),\n        at: new Date().toISOString(),\n    };\n}"
+                                            "code": "export function diagnostics() {\n    return {\n        release: document.querySelector<HTMLMetaElement>('meta[name=\"release\"]')?.content ?? \"unknown\",\n        url: location.origin + location.pathname,\n        userAgent: navigator.userAgent,\n        language: navigator.language,\n        online: navigator.onLine,\n        // A service worker can serve an old build\n        controlledByWorker: Boolean(navigator.serviceWorker?.controller),\n        at: new Date().toISOString(),\n    };\n}",
+                                            "linkAfter": 8
                                         },
                                         {
                                             "title": "Finding the change that broke it",
                                             "language": "bash",
-                                            "code": "# What shipped between the last good and first bad release\ngit log --oneline v4.1.0..v4.2.0\n\n# Let Git search the range with a failing test\ngit bisect start v4.2.0 v4.1.0\ngit bisect run npx vitest run checkout.test.ts"
+                                            "code": "# What shipped between the last good and first bad release\ngit log --oneline v4.1.0..v4.2.0\n\n# Let Git search the range with a failing test\ngit bisect start v4.2.0 v4.1.0\ngit bisect run npx vitest run checkout.test.ts",
+                                            "linkAfter": 10
+                                        },
+                                        {
+                                            "title": "Compare affected counts with their own cohort totals",
+                                            "language": "typescript",
+                                            "code": "type Cohort = { browser: string; release: string; attempts: number; failures: number };\nexport function rate(cohort: Cohort) {\n    return cohort.attempts > 0 ? cohort.failures / cohort.attempts : null;\n}\nconsole.assert(rate({ browser: \"iOS Safari\", release: \"r14\", attempts: 100, failures: 9 }) === 0.09);",
+                                            "linkAfter": 13
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "export const firstResponse = [\n    \"Declare the incident and record onset, user impact and affected iOS versions.\",\n    \"Compare failures and attempts by iOS version, release and asset identifier.\",\n    \"Find the most common failing journey and classify the first error or failed request.\",\n    \"Apply the reversible mitigation for that evidence, such as restoring a missing asset or disabling the candidate path.\",\n    \"Verify recovery against the same cohort signal and save the evidence, decision and time.\",\n] as const;",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "export const cacheHypothesis = {\n    claim: \"A prior document references a lazy chunk removed during the latest publish.\",\n    expected: \"Affected requests use the prior release hash and return 404.\",\n    falsifying: \"Affected sessions fetch that exact chunk successfully and fail on an exception inside it.\",\n    next: \"Compare the artifact manifest and the first stack frame in one affected session.\",\n} as const;",
+                                            "linkAfter": 14
                                         }
                                     ],
                                     "pitfalls": [
@@ -2013,12 +2215,13 @@
                                         "Declaring recovery because it works on your machine: cached clients and one region may still fail."
                                     ],
                                     "exercise": {
-                                        "prompt": "Errors rise 20 minutes after a deploy, only on iOS Safari. Write your first five actions in order.",
+                                        "prompt": "1. Errors rise 20 minutes after a deploy, only on iOS Safari. Write your first five actions in order.\n\n2. State one cache-related hypothesis and a concrete observation that would falsify it.",
                                         "starterCode": "// 1.\n// 2.",
                                         "hints": [
                                             "Scope and mitigate before debugging.",
                                             "Think about what Safari lacks that your build may now use.",
-                                            "Say how you will confirm recovery."
+                                            "Say how you will confirm recovery.",
+                                            "Check the requested chunk and whether it returned a successful response in the affected session."
                                         ]
                                     },
                                     "quiz": [],
@@ -2045,12 +2248,37 @@
                                     "level": "subsection",
                                     "title": "Blameless Postmortems",
                                     "parentId": "13.4.2.2",
-                                    "explanation": "A **postmortem** turns an incident into a change in the system. **Blameless** means it asks how the situation made the mistake possible and reasonable at the time, not who was careless.\n\nThe reason is practical: people who fear punishment hide the details you most need, and replacing the person leaves the trap in place for the next one.\n\nBlameless does not mean without accountability. Actions have owners and dates, and the team is accountable for doing them.\n\nWrite a short, factual document:\n\n- summary\n- impact in user terms, with numbers\n- a timeline with times and sources\n- how it was detected\n- contributing factors\n- what went well and badly, including where you were lucky\n- actions\n\nAvoid a single \"root cause\". Incidents usually need several conditions: a bug, a test that could not see it, a rollout with no guard metric and an alert that did not fire.\n\n**Hindsight** makes the right choice look obvious, so describe what the responders could see when they decided. Keep asking how: how did this reach production, how would we notice sooner, how could recovery be faster?\n\nChoose **few actions** and make them strong. \"Be more careful\" and \"add a checklist item\" rely on memory. Prefer changes that make the failure impossible or automatic to catch:\n\n- a type that rules out the state\n- a lint rule\n- a canary with automatic rollback\n- a kill switch\n- an alert on the symptom\n\nWeigh each against its cost, and track them in the same backlog as features, or they will be postponed forever.\n\nDecide in advance which events need a postmortem, for example user visible impact beyond a threshold, data loss, or a near miss worth learning from, so that writing one is normal rather than an accusation.\n\nShare it widely, review it with the people involved, and look across several for **recurring themes**: three incidents from unguarded releases say more than any one of them.",
+                                    "explanation": "A **postmortem** turns an incident into a change in the system. **Blameless** means it asks how the situation made the mistake possible and reasonable at the time, not who was careless.\n\nThe reason is practical: people who fear punishment hide the details you most need, and replacing the person leaves the trap in place for the next one.\n\nBlameless does not mean without accountability. Actions have owners and dates, and the team is accountable for doing them.\n\nWrite a short, factual document:\n\n- summary\n- impact in user terms, with numbers\n- a timeline with times and sources\n- how it was detected\n- contributing factors\n- what went well and badly, including where you were lucky\n- actions\n\nAvoid a single \"root cause\". Incidents usually need several conditions: a bug, a test that could not see it, a rollout with no guard metric and an alert that did not fire.\n\n**Hindsight** makes the right choice look obvious, so describe what the responders could see when they decided. Keep asking how: how did this reach production, how would we notice sooner, how could recovery be faster?\n\nChoose **few actions** and make them strong. \"Be more careful\" and \"add a checklist item\" rely on memory. Prefer changes that make the failure impossible or automatic to catch:\n\n- a type that rules out the state\n- a lint rule\n- a canary with automatic rollback\n- a kill switch\n- an alert on the symptom\n\nWeigh each against its cost, and track them in the same backlog as features, or they will be postponed forever.\n\nDecide in advance which events need a postmortem, for example user visible impact beyond a threshold, data loss, or a near miss worth learning from, so that writing one is normal rather than an accusation.\n\nShare it widely, review it with the people involved, and look across several for **recurring themes**: three incidents from unguarded releases say more than any one of them.\n\n**Describe the conditions that let the outcome happen**\nA null value can be legal in the API while still unsupported in the UI’s rendering path. A useful postmortem separates what the data contract allowed, what the implementation assumed and what the test fixtures omitted. Point each action to a condition it changes. For example, add a decoder that makes cleared discounts explicit and run the empty-discount fixture at the production rendering boundary. Verify closure by reproducing the old failure against the earlier commit and seeing the new checks pass.\n\n**Distinguish recorded facts from hypotheses**\nPreserve timestamps, release identifiers and the signals responders had at each decision. A missing dashboard metric is itself a finding when responders had to guess the scope. Label an unconfirmed explanation and attach the evidence needed to validate it. This helps a later responder learn from the investigation even if the eventual fix differs from the first hypothesis.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "A regression test that records the incident",
                                             "language": "ts",
-                                            "code": "import { expect, test } from \"vitest\";\n\nexport function total(items: { price: number }[] | null): number {\n    // The API sends null, not [], for an empty cart\n    return (items ?? []).reduce((sum, item) => sum + item.price, 0);\n}\n\n// Named after the postmortem so the reason is not lost\ntest(\"PM-2026-014: empty cart from the API does not crash checkout\", () => {\n    expect(total(null)).toBe(0);\n});"
+                                            "code": "import { expect, test } from \"vitest\";\n\nexport function total(items: { price: number }[] | null): number {\n    // The API sends null, not [], for an empty cart\n    return (items ?? []).reduce((sum, item) => sum + item.price, 0);\n}\n\n// Named after the postmortem so the reason is not lost\ntest(\"PM-2026-014: empty cart from the API does not crash checkout\", () => {\n    expect(total(null)).toBe(0);\n});",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Write action items with observable completion evidence",
+                                            "language": "typescript",
+                                            "code": "type Action = { owner: string; due: string; evidence: string };\nexport const action: Action = {\n    owner: \"checkout UI team\",\n    due: \"next release candidate\",\n    evidence: \"The cleared-discount fixture reaches the receipt with a visible no-discount line\",\n};",
+                                            "linkAfter": 13
+                                        },
+                                        {
+                                            "title": "Track a hypothesis with its independent evidence",
+                                            "language": "typescript",
+                                            "code": "export const checkoutEvidence = {\n    fact: \"The failing payload in the synthetic reproduction contains discount: null.\",\n    hypothesis: \"The same response shape accounts for all errors in the incident group.\",\n    check: \"Compare sanitized response shapes and error fingerprints across the affected cohort.\",\n} as const;",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "export const review = {\n    factors: [\n        \"The order contract permits discount to be null after a promotion is removed.\",\n        \"The receipt directly reads the discount amount.\",\n        \"Checkout fixtures covered a discount object but no cleared promotion.\",\n    ],\n    actions: [\n        { owner: \"checkout UI team\", due: \"next patch\", verify: \"Handle null in the receipt view model and test cleared and populated values.\" },\n        { owner: \"checkout contract team\", due: \"next release gate\", verify: \"Add a provider fixture with a cleared promotion to the consumer checks.\" },\n    ],\n} as const;",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "type Order = { discount: { cents: number } | null };\nfunction discountLabel(order: Order) {\n    return order.discount === null ? \"No discount\" : \"Discount: \" + order.discount.cents + \" cents\";\n}\nif (discountLabel({ discount: null }) !== \"No discount\") throw Error(\"Missing cleared state\");\nif (discountLabel({ discount: { cents: 500 } }) !== \"Discount: 500 cents\") throw Error(\"Wrong discount shown\");",
+                                            "linkAfter": 15
                                         }
                                     ],
                                     "pitfalls": [
@@ -2059,12 +2287,13 @@
                                         "Writing the timeline from memory days later: the order of events and what people knew is wrong."
                                     ],
                                     "exercise": {
-                                        "prompt": "Rewrite this finding as contributing factors and two strong actions: \"A developer forgot to handle null and broke checkout.\"",
+                                        "prompt": "1. Rewrite this finding as contributing factors and two strong actions: \"A developer forgot to handle null and broke checkout.\"\n\n2. Convert one proposed action into a regression check that fails when a null discount is passed to an implementation that always reads the discount amount.",
                                         "starterCode": "// Contributing factors:\n// Actions (owner, date):",
                                         "hints": [
                                             "Why did the types not say it could be null?",
                                             "Why did tests and rollout not catch it?",
-                                            "Why did detection take as long as it did?"
+                                            "Why did detection take as long as it did?",
+                                            "Assert the user-visible output of the receipt mapper for both cleared and populated discounts."
                                         ]
                                     },
                                     "quiz": [],
