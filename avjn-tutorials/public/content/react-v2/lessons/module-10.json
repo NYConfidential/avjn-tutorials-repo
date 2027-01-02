@@ -1338,7 +1338,7 @@
                                     "level": "subsection",
                                     "title": "Subscriptions, Timers and Closures",
                                     "parentId": "10.2.1.1",
-                                    "explanation": "JavaScript frees memory by **reachability**: an object survives as long as some chain of references leads to it from a root.\n\nA **leak** in a web app is therefore never memory the engine forgot; it is a reference somebody still holds. In a single-page application the page is rarely reloaded, so small leaks accumulate for hours.\n\nThe usual holder is something that outlives the component. window, document, a socket, a store, a timer, an observer or a module-level array keeps a reference to your callback.\n\nThe callback keeps its **closure**: state, props, large response bodies, and often DOM nodes.\n\nAfter unmount React drops the fiber, but the outside object does not know that:\n\n- The listener keeps running.\n- Updates to the unmounted component are silently ignored.\n- Nothing in the console tells you.\n\nReact 18 removed the old warning about setting state on an unmounted component because it was misleading, so absence of warnings means nothing.\n\nThe rule is **symmetry**: every Effect that acquires something returns a cleanup that releases exactly that.\n\n- removeEventListener needs the same function reference and the same capture flag.\n- An **AbortController** solves this neatly: pass its signal to fetch and to addEventListener, and abort once.\n- Observers need disconnect, sockets close, intervals clearInterval, and subscriptions whatever their unsubscribe is.\n\n**Async work** is the subtle case. A promise or a setTimeout that resolves later retains its closure only until it finishes, which is a delay rather than a leak.\n\nA promise that never settles, or a request on a dead socket, retains it indefinitely.\n\nAn Effect with an async setup can also finish after cleanup already ran and then create a subscription that nothing will remove. Check a cancelled flag after each await.\n\nClosures are subtler than they look. In some engines, functions created in the same scope can share one captured environment.\n\nSo a small long-lived callback may keep a large variable alive because a sibling closure used it. Create long-lived callbacks in a narrow scope.\n\n**StrictMode**'s extra setup and cleanup cycle catches many of these early.",
+                                    "explanation": "JavaScript frees memory by **reachability**: an object survives as long as some chain of references leads to it from a root.\n\nA **leak** in a web app is therefore never memory the engine forgot; it is a reference somebody still holds. In a single-page application the page is rarely reloaded, so small leaks accumulate for hours.\n\nThe usual holder is something that outlives the component. window, document, a socket, a store, a timer, an observer or a module-level array keeps a reference to your callback.\n\nThe callback keeps its **closure**: state, props, large response bodies, and often DOM nodes.\n\nAfter unmount React drops the fiber, but the outside object does not know that:\n\n- The listener keeps running.\n- Updates to the unmounted component are silently ignored.\n- Nothing in the console tells you.\n\nReact 18 removed the old warning about setting state on an unmounted component because it was misleading, so absence of warnings means nothing.\n\nThe rule is **symmetry**: every Effect that acquires something returns a cleanup that releases exactly that.\n\n- removeEventListener needs the same function reference and the same capture flag.\n- An **AbortController** solves this neatly: pass its signal to fetch and to addEventListener, and abort once.\n- Observers need disconnect, sockets close, intervals clearInterval, and subscriptions whatever their unsubscribe is.\n\n**Async work** is the subtle case. A promise or a setTimeout that resolves later retains its closure only until it finishes, which is a delay rather than a leak.\n\nA promise that never settles, or a request on a dead socket, retains it indefinitely.\n\nAn Effect with an async setup can also finish after cleanup already ran and then create a subscription that nothing will remove. Check a cancelled flag after each await.\n\nClosures are subtler than they look. In some engines, functions created in the same scope can share one captured environment.\n\nSo a small long-lived callback may keep a large variable alive because a sibling closure used it. Create long-lived callbacks in a narrow scope.\n\n**StrictMode**'s extra setup and cleanup cycle catches many of these early.\n\n**Release both current and late resources**\n\nAsync setup can finish after React has cleaned up an effect. Track whether its result has an owner, remove listeners from resources already acquired, and close connections that arrive late. Include an unmount-before-resolve fixture and a bounded message buffer so intentional retention does not obscure the behavior in a heap comparison.",
                                     "declarations": [
                                         {
                                             "type": "StrictMode",
@@ -1359,6 +1359,30 @@
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\nexport function Viewport({ url }: { url: string }) {\n    const [info, setInfo] = useState(\"\");\n\n    useEffect(() => {\n        const controller = new AbortController();\n        const { signal } = controller;\n\n        window.addEventListener(\"resize\", () => setInfo(`${window.innerWidth}px`), { signal });\n\n        fetch(url, { signal })\n            .then((response) => response.text())\n            .then(setInfo)\n            .catch((error: unknown) => {\n                if (!signal.aborted) console.error(error);\n            });\n\n        return () => controller.abort();\n    }, [url]);\n\n    return <p>{info}</p>;\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Bound message retention",
+                                            "language": "ts",
+                                            "code": "const append = (rows: string[], next: string) => [...rows.slice(-99), next];",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Register an abortable listener",
+                                            "language": "ts",
+                                            "code": "const controller = new AbortController();\nsocket.addEventListener(\"message\", handle, {signal: controller.signal});\ncontroller.abort();",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Close late connections and cancel live listeners",
+                                            "language": "ts",
+                                            "code": "import { useEffect, useState } from \"react\";\nexport function useMessages(connect: () => Promise<WebSocket>, report: (error:unknown) => void) {\n    const [rows, setRows] = useState<string[]>([]);\n    useEffect(() => {\n        const lifetime = new AbortController();\n        let live: WebSocket | undefined;\n        void connect().then(socket => {\n            if (lifetime.signal.aborted) { socket.close(); return; }\n            live = socket;\n            socket.addEventListener(\"message\", event => {\n                if (typeof event.data === \"string\") setRows(previous => [...previous.slice(-99), event.data]);\n            }, {signal:lifetime.signal});\n        }).catch(error => { if (!lifetime.signal.aborted) report(error); });\n        return () => { lifetime.abort(); live?.close(); };\n    }, [connect, report]);\n    return rows;\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Use a deferred connection",
+                                            "language": "text",
+                                            "code": "Mount with connect returning a deferred promise. Unmount before resolving it.\nResolve it with a socket double that records close and addEventListener.\nExpect one close and no message listener registration.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1367,7 +1391,7 @@
                                         "Relying on React warnings to find leaks: there is no warning for updates after unmount."
                                     ],
                                     "exercise": {
-                                        "prompt": "Find the two leaks in this Effect and fix both, including the case where the component unmounts before connect resolves.",
+                                        "prompt": "1. Find the two leaks in this Effect and fix both, including the case where the component unmounts before connect resolves.\n\n2. Write a lifecycle check for a connection that resolves after the component has been removed.",
                                         "starterCode": "import { useEffect, useState } from \"react\";\n\ndeclare function connect(id: string): Promise<{ on: (cb: (m: string) => void) => void; close: () => void }>;\n\nexport function Feed({ id }: { id: string }) {\n    const [messages, setMessages] = useState<string[]>([]);\n\n    useEffect(() => {\n        window.addEventListener(\"online\", () => setMessages([]));\n        void connect(id).then((socket) => socket.on((m) => setMessages((all) => [...all, m])));\n    }, [id]);\n\n    return <p>{messages.length}</p>;\n}",
                                         "hints": [
                                             "Keep a cancelled flag and close the socket if it arrives late.",
@@ -1399,7 +1423,7 @@
                                     "level": "subsection",
                                     "title": "Detached DOM and Growing Caches",
                                     "parentId": "10.2.1.1",
-                                    "explanation": "A **detached DOM node** is one that has been removed from the document but is still referenced from JavaScript.\n\nIt cannot be collected, and because each node references its parent and children, holding one cell can keep an entire removed table alive, along with the React data attached to those nodes.\n\nReact clears object refs and runs ref cleanups on unmount, so your own refs are usually safe. The leaks come from code that copies a node elsewhere:\n\n- a module-level Map from id to element\n- an array of \"registered\" items\n- a third-party chart or editor that is given a container and never destroyed\n- a tooltip library that keeps the last target\n\nA **callback ref** can return a cleanup function in React 19, which is a good place to unregister.\n\nThe second family is memory that is reachable on purpose and simply never shrinks. Examples of the same pattern:\n\n- a module-level cache of responses keyed by URL or search text, which grows with every new key\n- a memoize helper keyed by argument\n- a log buffer or an undo history\n- a list of notifications\n- an infinite scroll that keeps every page\n\nNone of these is a bug the first day. They become one in a tab left open all week, or on a server.\n\nOn a server, a module-level cache is also shared between requests and can leak one user's data to another.\n\nEvery cache needs an **eviction policy**: a maximum size with least-recently-used eviction, a time to live, or both.\n\nA JavaScript Map preserves insertion order, which makes a small LRU cache a few lines.\n\nWhen the key is an object whose lifetime should decide the entry's lifetime, use **WeakMap**: the value can be collected once the key is unreachable.\n\nWeakMap does not help with string keys, and you cannot iterate or count it.\n\n**useMemo** and useCallback are not leaks. They hold one value per component instance and are released with the fiber.\n\nData libraries such as TanStack Query have their own expiry settings; raising them to \"never\" recreates the problem.",
+                                    "explanation": "A **detached DOM node** is one that has been removed from the document but is still referenced from JavaScript.\n\nIt cannot be collected, and because each node references its parent and children, holding one cell can keep an entire removed table alive, along with the React data attached to those nodes.\n\nReact clears object refs and runs ref cleanups on unmount, so your own refs are usually safe. The leaks come from code that copies a node elsewhere:\n\n- a module-level Map from id to element\n- an array of \"registered\" items\n- a third-party chart or editor that is given a container and never destroyed\n- a tooltip library that keeps the last target\n\nA **callback ref** can return a cleanup function in React 19, which is a good place to unregister.\n\nThe second family is memory that is reachable on purpose and simply never shrinks. Examples of the same pattern:\n\n- a module-level cache of responses keyed by URL or search text, which grows with every new key\n- a memoize helper keyed by argument\n- a log buffer or an undo history\n- a list of notifications\n- an infinite scroll that keeps every page\n\nNone of these is a bug the first day. They become one in a tab left open all week, or on a server.\n\nOn a server, a module-level cache is also shared between requests and can leak one user's data to another.\n\nEvery cache needs an **eviction policy**: a maximum size with least-recently-used eviction, a time to live, or both.\n\nA JavaScript Map preserves insertion order, which makes a small LRU cache a few lines.\n\nWhen the key is an object whose lifetime should decide the entry's lifetime, use **WeakMap**: the value can be collected once the key is unreachable.\n\nWeakMap does not help with string keys, and you cannot iterate or count it.\n\n**useMemo** and useCallback are not leaks. They hold one value per component instance and are released with the fiber.\n\nData libraries such as TanStack Query have their own expiry settings; raising them to \"never\" recreates the problem.\n\n**Match cleanup to registration ownership**\n\nA module-level registry is a strong reference to any elements it stores. Remove an element when its owning callback ref detaches, and keep ref identity stable across renders. If another owner has registered the same ID, delete only the element actually owned by this cleanup. A bounded registry size after repeated mounts provides a focused check.",
                                     "declarations": [
                                         {
                                             "type": "WeakMap<K, V>",
@@ -1425,6 +1449,30 @@
                                             "language": "ts",
                                             "code": "export class Lru<K, V> {\n    private readonly map = new Map<K, V>();\n    private readonly max: number;\n\n    constructor(max: number) {\n        this.max = max;\n    }\n\n    get(key: K): V | undefined {\n        const value = this.map.get(key);\n        if (value === undefined) return undefined;\n        // Re-insert to mark it as most recently used\n        this.map.delete(key);\n        this.map.set(key, value);\n        return value;\n    }\n\n    set(key: K, value: V): void {\n        this.map.delete(key);\n        this.map.set(key, value);\n        if (this.map.size > this.max) {\n            const oldest = this.map.keys().next();\n            if (!oldest.done) this.map.delete(oldest.value);\n        }\n    }\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Protect a newer registration",
+                                            "language": "ts",
+                                            "code": "function release(key: string, node: HTMLElement) {\n    if (registry.get(key) === node) registry.delete(key);\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Use an explicit element registry",
+                                            "language": "ts",
+                                            "code": "const registry = new Map<string, HTMLButtonElement>();",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Return the React 19 callback ref cleanup",
+                                            "language": "ts",
+                                            "code": "import {useCallback} from \"react\";\nconst elements = new Map<string, HTMLButtonElement>();\nexport function useRowRef(id: string) {\n    return useCallback((node: HTMLButtonElement | null) => {\n        if (!node) return;\n        elements.set(id, node);\n        return () => { if (elements.get(id) === node) elements.delete(id); };\n    }, [id]);\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify the newer owner survives",
+                                            "language": "text",
+                                            "code": "Register A at row-1, then register B at row-1. Invoke A's cleanup and expect B to remain.\nInvoke B's cleanup and expect the registry to have no row-1 entry.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1433,7 +1481,7 @@
                                         "Unbounded caches in server code: memory grows with traffic and data can cross between requests."
                                     ],
                                     "exercise": {
-                                        "prompt": "Rows register their elements for keyboard navigation and are never removed. Fix the leak using a ref cleanup.",
+                                        "prompt": "1. Rows register their elements for keyboard navigation and are never removed. Fix the leak using a ref cleanup.\n\n2. Check what should happen when an old ref detaches after a replacement registered the same key.",
                                         "starterCode": "const rows = new Map<string, HTMLLIElement>();\n\nexport function Row({ id }: { id: string }) {\n    return (\n        <li\n            ref={(node) => {\n                if (node) rows.set(id, node);\n            }}\n        >\n            {id}\n        </li>\n    );\n}",
                                         "hints": [
                                             "A callback ref may return a cleanup function.",
@@ -1472,12 +1520,36 @@
                                     "level": "subsection",
                                     "title": "Comparing Heap Snapshots",
                                     "parentId": "10.2.1.2",
-                                    "explanation": "The **heap snapshot** in the browser's developer tools lists every live object, so comparing two of them shows what an action left behind. The method matters more than the tool.\n\nFirst confirm there is a leak. Memory that rises and then falls after **garbage collection** is normal.\n\n1. Pick one repeatable interaction that should be neutral, such as opening and closing a dialog or navigating to a page and back.\n2. Warm it up once so that lazy chunks and caches are filled.\n3. Force a collection and take a baseline snapshot.\n4. Repeat the interaction several times, say ten.\n5. Force collection again and take a second snapshot.\n\nUse the **comparison view** and sort by the number of new objects or by size delta.\n\nA count that is a multiple of your repetitions is the signature: ten detached elements, ten socket objects, ten closures from the same function. Filter for \"Detached\" to find removed DOM.\n\n**Shallow size** is the object itself. **Retained size** is everything that would be freed with it, which is what identifies the expensive holder.\n\nThen ask why it is alive. The **retainers pane** shows the chain back to a root.\n\nRead it from your object upward until you meet a name from your code: a listener list on window, a module Map, a timer. That link is the one to cut.\n\nExpect noise from React itself; the alternate fiber can keep one previous tree alive, so a single surviving instance is not proof.\n\nMake the run clean:\n\n- Use a production build, because development React keeps extra debugging information.\n- Disable extensions or use a private window.\n- Remember that objects printed with console.log while the tools are open are retained by the console.\n\nFor **regressions**, automate it. A Playwright script using the Chrome DevTools Protocol can repeat an interaction, collect garbage and read the number of DOM nodes and listeners or the heap size, and fail when they keep rising.\n\nperformance.memory exists only in Chromium and is coarse, so prefer protocol metrics in tests.",
+                                    "explanation": "The **heap snapshot** in the browser's developer tools lists every live object, so comparing two of them shows what an action left behind. The method matters more than the tool.\n\nFirst confirm there is a leak. Memory that rises and then falls after **garbage collection** is normal.\n\n1. Pick one repeatable interaction that should be neutral, such as opening and closing a dialog or navigating to a page and back.\n2. Warm it up once so that lazy chunks and caches are filled.\n3. Force a collection and take a baseline snapshot.\n4. Repeat the interaction several times, say ten.\n5. Force collection again and take a second snapshot.\n\nUse the **comparison view** and sort by the number of new objects or by size delta.\n\nA count that is a multiple of your repetitions is the signature: ten detached elements, ten socket objects, ten closures from the same function. Filter for \"Detached\" to find removed DOM.\n\n**Shallow size** is the object itself. **Retained size** is everything that would be freed with it, which is what identifies the expensive holder.\n\nThen ask why it is alive. The **retainers pane** shows the chain back to a root.\n\nRead it from your object upward until you meet a name from your code: a listener list on window, a module Map, a timer. That link is the one to cut.\n\nExpect noise from React itself; the alternate fiber can keep one previous tree alive, so a single surviving instance is not proof.\n\nMake the run clean:\n\n- Use a production build, because development React keeps extra debugging information.\n- Disable extensions or use a private window.\n- Remember that objects printed with console.log while the tools are open are retained by the console.\n\nFor **regressions**, automate it. A Playwright script using the Chrome DevTools Protocol can repeat an interaction, collect garbage and read the number of DOM nodes and listeners or the heap size, and fail when they keep rising.\n\nperformance.memory exists only in Chromium and is coarse, so prefer protocol metrics in tests.\n\n**Compare retained paths across a repeatable route cycle**\n\nRecord heap snapshots after the same route state has settled. Repeat enough transitions to separate a cache warmup from monotonic growth, then inspect paths retaining detached nodes and chart data. Confirm cleanup by repeating the same navigation, with the chart library version, browser and data fixture held constant.",
                                     "codeExamples": [
                                         {
                                             "title": "Counting what stays behind",
                                             "language": "ts",
                                             "code": "import { chromium } from \"playwright\";\n\nconst browser = await chromium.launch();\nconst page = await browser.newPage();\nconst cdp = await page.context().newCDPSession(page);\nawait cdp.send(\"Performance.enable\");\nawait page.goto(\"http://localhost:4173\");\n\nasync function nodes() {\n    await cdp.send(\"HeapProfiler.collectGarbage\");\n    const { metrics } = await cdp.send(\"Performance.getMetrics\");\n    return metrics.find((m) => m.name === \"Nodes\")?.value ?? 0;\n}\n\nconst before = await nodes();\nfor (let i = 0; i < 10; i++) {\n    await page.getByRole(\"button\", { name: \"Open\" }).click();\n    await page.getByRole(\"button\", { name: \"Close\" }).click();\n}\nconsole.log(\"extra DOM nodes:\", (await nodes()) - before);\nawait browser.close();",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Wrap creation and destruction as one lifetime",
+                                            "language": "ts",
+                                            "code": "import {useEffect} from \"react\";\nexport function useChart(create: () => {destroy(): void}) {\n    useEffect(() => {\n        const chart = create();\n        return () => chart.destroy();\n    }, [create]);\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Count live instances in the fixture",
+                                            "language": "ts",
+                                            "code": "let live = 0;\nfunction chartDouble() { live++; return {destroy() { live--; }}; }\nchartDouble().destroy();\nconsole.assert(live === 0);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Reproduce and verify the cleanup",
+                                            "language": "ts",
+                                            "code": "import {useEffect} from \"react\";\nexport function useLiveChart(host: HTMLElement, create: (host: HTMLElement) => {destroy(): void}) {\n    useEffect(() => {\n        const chart = create(host);\n        return () => chart.destroy();\n    }, [host, create]);\n}\n// Capture a baseline off-route, navigate there and back 10 times, then capture again.\n // Compare retaining paths and repeat the same cycle with this cleanup in place.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check survivors after successive cycles",
+                                            "language": "text",
+                                            "code": "Capture off-route after 10 cycles and again after 20 cycles. A bounded cache should plateau after warmup.\nA growing set of detached chart nodes with paths from live callbacks suggests an ownership leak.\nCheck the retaining path and verify destroy releases that ownership.",
                                             "runnable": false
                                         }
                                     ],
@@ -1487,7 +1559,7 @@
                                         "Leaving console.log of large objects in place while measuring: the console keeps them alive."
                                     ],
                                     "exercise": {
-                                        "prompt": "A route that shows a live chart grows by several megabytes on each visit. Write the steps you would follow, then fix the most likely cause in the code.",
+                                        "prompt": "1. A route that shows a live chart grows by several megabytes on each visit. Write the steps you would follow, then fix the most likely cause in the code.\n\n2. Distinguish a bounded chart cache from a leaked detached subtree using two comparison snapshots.",
                                         "starterCode": "import { useEffect, useRef } from \"react\";\n\ndeclare class Chart {\n    constructor(node: HTMLElement);\n    destroy(): void;\n}\n\nexport function LiveChart() {\n    const host = useRef<HTMLDivElement>(null);\n    useEffect(() => {\n        if (host.current) new Chart(host.current);\n    }, []);\n    return <div ref={host} />;\n}",
                                         "hints": [
                                             "Baseline, repeat the navigation ten times, compare.",
@@ -1500,6 +1572,23 @@
                                             "name": "MDN: Memory management",
                                             "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Memory_management",
                                             "license": "CC BY-SA 2.5"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Interpreting heap comparisons",
+                                            "description": "Compare the pattern over repeated, identical route cycles.",
+                                            "columns": ["Pattern", "Inspect", "Expected next check"],
+                                            "rows": [
+                                                ["Plateau", "Cache ownership", "Expected bounded survivors"],
+                                                [
+                                                    "Detached nodes accumulate",
+                                                    "Retainer paths",
+                                                    "Cleanup removes the retaining reference"
+                                                ],
+                                                ["Temporary growth", "In-flight work", "Repeat after the same settled state"]
+                                            ]
                                         }
                                     ]
                                 }
@@ -1525,7 +1614,7 @@
                                     "level": "subsection",
                                     "title": "Moving Work to a Worker",
                                     "parentId": "10.2.2.1",
-                                    "explanation": "A **web worker** runs a script on a separate thread with its own event loop and global scope. It has no DOM and no access to your React tree; the two sides communicate only by messages.\n\nThat **isolation** is the point: a computation of any length in a worker does not delay a single click or frame.\n\nReach for it when the work is **CPU bound**, takes more than a few tens of milliseconds, and cannot be split cheaply:\n\n- parsing large files\n- building search indexes\n- diffing and compression\n- image processing\n- heavy aggregation\n\nIt does not help with network waiting, which already does not block, or with slow rendering, since only the main thread can render. Nothing in React moves to a worker for you.\n\nThe costs are startup time and memory for the thread, and the transfer of data in both directions.\n\nMessages are copied with the **structured clone** algorithm. Cloning tens of megabytes of objects blocks the main thread on both send and receive, sometimes for longer than the computation you moved.\n\nSo send small requests, keep large data inside the worker, and return only what the screen needs.\n\nIn a bundled app, write new Worker(new URL(\"./search.worker.ts\", import.meta.url), { type: \"module\" }). The bundler recognizes that pattern and builds the worker as its own file.\n\nIn React, create the worker in an Effect and **terminate** it in the cleanup. Or create one per application at module level if it is expensive to start. Creating it during render would leak a thread on every render.\n\nHandle failure:\n\n- A worker can throw, fail to load or run out of memory; listen for error and messageerror and show something.\n- Results can arrive out of order when the user types quickly, so give each request an **id** and ignore stale answers.\n- terminate stops the thread immediately, which is also the simplest way to cancel a long job, at the price of starting a new worker afterwards.\n- The bundled worker URL must also satisfy your Content Security Policy.",
+                                    "explanation": "A **web worker** runs a script on a separate thread with its own event loop and global scope. It has no DOM and no access to your React tree; the two sides communicate only by messages.\n\nThat **isolation** is the point: a computation of any length in a worker does not delay a single click or frame.\n\nReach for it when the work is **CPU bound**, takes more than a few tens of milliseconds, and cannot be split cheaply:\n\n- parsing large files\n- building search indexes\n- diffing and compression\n- image processing\n- heavy aggregation\n\nIt does not help with network waiting, which already does not block, or with slow rendering, since only the main thread can render. Nothing in React moves to a worker for you.\n\nThe costs are startup time and memory for the thread, and the transfer of data in both directions.\n\nMessages are copied with the **structured clone** algorithm. Cloning tens of megabytes of objects blocks the main thread on both send and receive, sometimes for longer than the computation you moved.\n\nSo send small requests, keep large data inside the worker, and return only what the screen needs.\n\nIn a bundled app, write new Worker(new URL(\"./search.worker.ts\", import.meta.url), { type: \"module\" }). The bundler recognizes that pattern and builds the worker as its own file.\n\nIn React, create the worker in an Effect and **terminate** it in the cleanup. Or create one per application at module level if it is expensive to start. Creating it during render would leak a thread on every render.\n\nHandle failure:\n\n- A worker can throw, fail to load or run out of memory; listen for error and messageerror and show something.\n- Results can arrive out of order when the user types quickly, so give each request an **id** and ignore stale answers.\n- terminate stops the thread immediately, which is also the simplest way to cancel a long job, at the price of starting a new worker afterwards.\n- The bundled worker URL must also satisfy your Content Security Policy.\n\n**Keep the worker’s input ownership explicit**\n\nA worker helps when compute dominates and the main thread only needs a compact result. Keep a data version alongside the request ID so a completed calculation can be identified as stale after a data refresh. Account for structured-clone cost on initialization and decide who terminates the worker when the React owner unmounts.",
                                     "declarations": [
                                         {
                                             "type": "Worker",
@@ -1539,6 +1628,30 @@
                                             "language": "tsx",
                                             "code": "import { useEffect, useRef, useState } from \"react\";\n\ntype Reply = { id: number; matches: string[] };\n\nexport function Search() {\n    const worker = useRef<Worker | null>(null);\n    const latest = useRef(0);\n    const [matches, setMatches] = useState<string[]>([]);\n\n    useEffect(() => {\n        const next = new Worker(new URL(\"./search.worker.ts\", import.meta.url), { type: \"module\" });\n        next.onmessage = ({ data }: MessageEvent<Reply>) => {\n            // Ignore answers to older queries\n            if (data.id === latest.current) setMatches(data.matches);\n        };\n        worker.current = next;\n        return () => next.terminate();\n    }, []);\n\n    const search = (query: string) => worker.current?.postMessage({ id: ++latest.current, query });\n\n    return (\n        <>\n            <input onChange={(e) => search(e.target.value)} />\n            <p>{matches.length} matches</p>\n        </>\n    );\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Ignore superseded work at the receiver",
+                                            "language": "ts",
+                                            "code": "type Reply = {id: number; total: number};\nfunction current(reply: Reply, request: number) { return reply.id === request ? reply.total : undefined; }",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Separate initialization and query messages",
+                                            "language": "ts",
+                                            "code": "type Request = {kind:\"replace\"; values: number[]} | {kind:\"sum\"; id: number};\nexport type {Request};",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Initialize data once and return correlated replies",
+                                            "language": "ts",
+                                            "code": "type Request = {kind:\"replace\"; values:number[]} | {kind:\"sum\"; id:number};\ntype Reply = {id:number; ok:true; total:number} | {id:number; ok:false; message:string};\nlet values: number[] = [];\nself.addEventListener(\"message\", (event: MessageEvent<Request>) => {\n    const request = event.data;\n    if (request.kind === \"replace\") { values = request.values; return; }\n    try {\n        const reply: Reply = {id:request.id, ok:true, total:values.reduce((a,b)=>a+b, 0)};\n        self.postMessage(reply);\n    } catch {\n        const reply: Reply = {id:request.id, ok:false, message:\"Aggregation failed\"};\n        self.postMessage(reply);\n    }\n});\nexport {};",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Accept only the current result and handle worker failure",
+                                            "language": "ts",
+                                            "code": "type Reply = {id:number; ok:true; total:number} | {id:number; ok:false; message:string};\nexport function connect(worker: Worker, latest: () => number, render: (value:number) => void, fail: (text:string) => void) {\n    worker.onmessage = (event: MessageEvent<Reply>) => {\n        const reply = event.data;\n        if (reply.id !== latest()) return;\n        if (reply.ok) render(reply.total);\n        else fail(reply.message);\n    };\n    worker.onerror = () => fail(\"Worker unavailable\");\n    return () => worker.terminate();\n}",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1547,7 +1660,7 @@
                                         "Ignoring out-of-order replies: an older, slower result overwrites the newer one."
                                     ],
                                     "exercise": {
-                                        "prompt": "Move this aggregation into a worker. Write the message types first, then the worker's onmessage handler.",
+                                        "prompt": "1. Move this aggregation into a worker. Write the message types first, then the worker's onmessage handler.\n\n2. Handle late and failed worker replies without replacing a newer result.",
                                         "starterCode": "export type Sale = { region: string; amount: number };\n\nexport function totals(sales: Sale[]): Record<string, number> {\n    const result: Record<string, number> = {};\n    for (const s of sales) result[s.region] = (result[s.region] ?? 0) + s.amount;\n    return result;\n}",
                                         "hints": [
                                             "Let the worker fetch or hold the sales so they are not cloned each time.",
@@ -1579,7 +1692,7 @@
                                     "level": "subsection",
                                     "title": "Typed Messages and Transferables",
                                     "parentId": "10.2.2.1",
-                                    "explanation": "**postMessage** is untyped: the sender can post anything and MessageEvent.data is whatever you claim it is.\n\nA senior setup makes the protocol explicit with two **discriminated unions**, one for requests and one for responses, shared by both files. The compiler then:\n\n- checks every send\n- narrows on the discriminant when receiving\n- flags a new message kind that nobody handles\n\nInclude a **request id** so callers can match replies, and an error response so failures come back as data rather than as a silent worker crash.\n\nThe types are only a compile-time promise. Both sides are your code and are built together, so that is usually enough.\n\nIf a message can come from a different version or a third party, validate it at run time as you would a network response.\n\nFor data, **structured clone** copies objects, arrays, Maps, Sets, Dates, typed arrays and cyclic graphs, but not functions or DOM nodes.\n\nClass instances arrive as plain objects without their prototype. A React element or an object with methods cannot make the trip.\n\nCopying large binary data is wasteful, so some objects can be **transferred**: ArrayBuffer, MessagePort, ImageBitmap, OffscreenCanvas and some streams.\n\nPass them in the second argument of postMessage:\n\n- Ownership moves to the receiver with no copy.\n- The sender's object becomes unusable: a transferred ArrayBuffer is detached and reports a byteLength of 0.\n- Transfer a typed array's buffer, not the view, and make sure the view covers only what you meant to give away, since the whole buffer goes.\n\n**SharedArrayBuffer** is the other option: both threads see the same bytes, coordinated with Atomics.\n\nIt requires the page to be cross-origin isolated through COOP and COEP headers, which restricts third-party embeds, so choose it only when you truly need shared memory.\n\n**OffscreenCanvas** deserves a mention for charts and visualisations. Transfer control of a canvas once and draw from the worker, so rendering thousands of points no longer competes with input.",
+                                    "explanation": "**postMessage** is untyped: the sender can post anything and MessageEvent.data is whatever you claim it is.\n\nA senior setup makes the protocol explicit with two **discriminated unions**, one for requests and one for responses, shared by both files. The compiler then:\n\n- checks every send\n- narrows on the discriminant when receiving\n- flags a new message kind that nobody handles\n\nInclude a **request id** so callers can match replies, and an error response so failures come back as data rather than as a silent worker crash.\n\nThe types are only a compile-time promise. Both sides are your code and are built together, so that is usually enough.\n\nIf a message can come from a different version or a third party, validate it at run time as you would a network response.\n\nFor data, **structured clone** copies objects, arrays, Maps, Sets, Dates, typed arrays and cyclic graphs, but not functions or DOM nodes.\n\nClass instances arrive as plain objects without their prototype. A React element or an object with methods cannot make the trip.\n\nCopying large binary data is wasteful, so some objects can be **transferred**: ArrayBuffer, MessagePort, ImageBitmap, OffscreenCanvas and some streams.\n\nPass them in the second argument of postMessage:\n\n- Ownership moves to the receiver with no copy.\n- The sender's object becomes unusable: a transferred ArrayBuffer is detached and reports a byteLength of 0.\n- Transfer a typed array's buffer, not the view, and make sure the view covers only what you meant to give away, since the whole buffer goes.\n\n**SharedArrayBuffer** is the other option: both threads see the same bytes, coordinated with Atomics.\n\nIt requires the page to be cross-origin isolated through COOP and COEP headers, which restricts third-party embeds, so choose it only when you truly need shared memory.\n\n**OffscreenCanvas** deserves a mention for charts and visualisations. Transfer control of a canvas once and draw from the worker, so rendering thousands of points no longer competes with input.\n\n**Distinguish message typing from transfer ownership**\n\nA transferred buffer is detached from the sender when the transfer succeeds. Keep one actor responsible for each buffer after sending it and make recovery explicit. Discriminated messages help reviewers see what each actor expects, but worker messages received from untrusted or independently deployed sources need runtime validation as well.",
                                     "declarations": [
                                         {
                                             "type": "Worker",
@@ -1598,6 +1711,30 @@
                                             "language": "ts",
                                             "code": "export type Request = { kind: \"sum\"; id: number; values: ArrayBuffer };\n\nexport type Response =\n    | { kind: \"done\"; id: number; total: number }\n    | { kind: \"failed\"; id: number; message: string };\n\nexport function sendSum(worker: Worker, id: number, values: Float64Array<ArrayBuffer>) {\n    const request: Request = { kind: \"sum\", id, values: values.buffer };\n    // The second argument moves the buffer instead of copying it\n    worker.postMessage(request, [request.values]);\n    // values is now empty on this side\n}\n\nexport function handle({ id, values }: Request): Response {\n    const total = new Float64Array(values).reduce((a, b) => a + b, 0);\n    return { kind: \"done\", id, total };\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Transfer an explicitly owned backing buffer",
+                                            "language": "ts",
+                                            "code": "function send(worker: Worker, samples: ArrayBuffer) {\n    worker.postMessage({kind:\"sample\", buffer:samples}, [samples]);\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Narrow a success/failure reply",
+                                            "language": "ts",
+                                            "code": "type Reply = {ok:true; readings:number[]} | {ok:false; reason:string};\nconst detail = (reply:Reply) => reply.ok ? String(reply.readings.length) : reply.reason;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Switch exhaustively and report parse errors",
+                                            "language": "ts",
+                                            "code": "type Request = {kind:\"parse\"; id:number; json:string} | {kind:\"ping\"; id:number};\ntype Reply = {ok:true; id:number; value:unknown} | {ok:false; id:number; reason:string};\nexport function handle(request:Request): Reply {\n    switch (request.kind) {\n        case \"ping\": return {ok:true,id:request.id,value:\"pong\"};\n        case \"parse\":\n            try { return {ok:true,id:request.id,value:JSON.parse(request.json)}; }\n            catch { return {ok:false,id:request.id,reason:\"Invalid JSON\"}; }\n        default: return request satisfies never;\n    }\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check the failure reply",
+                                            "language": "ts",
+                                            "code": "// With handle imported from Solution 1:\nconst reply = handle({kind:\"parse\",id:17,json:\"{\"});\nconsole.assert(!reply.ok && reply.id === 17 && reply.reason === \"Invalid JSON\");",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1606,7 +1743,7 @@
                                         "Casting MessageEvent.data to any and switching on strings: protocol changes then fail silently."
                                     ],
                                     "exercise": {
-                                        "prompt": "Give this worker a typed protocol with a success and a failure response, and make the compiler reject an unhandled request kind.",
+                                        "prompt": "1. Give this worker a typed protocol with a success and a failure response, and make the compiler reject an unhandled request kind.\n\n2. Check that malformed JSON produces a typed failure reply with the original request ID.",
                                         "starterCode": "export function handle(message: any) {\n    if (message.type === \"parse\") return JSON.parse(message.text);\n    if (message.type === \"count\") return message.text.length;\n}",
                                         "hints": [
                                             "Use a discriminated union for requests.",
@@ -1631,6 +1768,14 @@
                                             "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/SharedArrayBuffer",
                                             "license": "CC BY-SA 2.5"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Worker request ownership",
+                                            "description": "The client tags each request and ignores results that no longer match the active request.",
+                                            "definition": "sequenceDiagram\n participant UI as React owner\n participant W as Worker\n UI->>W: Send request with ID\n W-->>UI: Return result with same ID\n UI->>UI: Accept current reply only"
+                                        }
                                     ]
                                 }
                             ]
@@ -1646,7 +1791,7 @@
                                     "level": "subsection",
                                     "title": "Breaking Up Long Tasks",
                                     "parentId": "10.2.2.2",
-                                    "explanation": "A **long task** is anything that occupies the main thread for more than 50 milliseconds. While it runs, clicks and key presses wait.\n\nReact can slice its own non-blocking rendering, but it cannot help with your event handlers, Effects, data transforms or third-party scripts.\n\nFirst ask whether the work needs to happen at all, or now. In this order:\n\n1. Do less, with pagination and caching.\n2. Do it later, with requestIdleCallback for genuinely optional work.\n3. Do it elsewhere, in a worker or on the server.\n4. Only then chop it up.\n\nTo chop it up, finish the visible response first and **yield** before the rest. In an event handler, set the state that shows feedback, then await a yield, then do the expensive part.\n\nFor loops, work in **time-based chunks** rather than a fixed number of items, since item cost varies between devices. Process until about 50 ms or less has passed, then yield.\n\nHow you yield matters:\n\n- await Promise.resolve() does not yield: microtasks run before the browser can handle input or paint.\n- setTimeout(0) does yield, but the continuation goes to the back of the task queue and nested timeouts are clamped to at least 4 ms.\n- **scheduler.yield()** is made for this: it lets the browser handle pending input and then resumes your work ahead of other queued tasks of the same priority.\n\nscheduler.yield() is not available in every browser, so feature detect and fall back.\n\nYielding makes a synchronous function asynchronous. The world can change between chunks: the user navigates, the input changes, the component unmounts, a second click starts the same job.\n\nSo protect the job:\n\n- Pass an **AbortSignal** and check it after every yield.\n- Disable or debounce the trigger.\n- Compute into a local structure that you publish once at the end so no one sees half a result.\n\nFor React state, yielding between updates means separate renders. That is intended for progress but wasteful if nothing visible changes.",
+                                    "explanation": "A **long task** is anything that occupies the main thread for more than 50 milliseconds. While it runs, clicks and key presses wait.\n\nReact can slice its own non-blocking rendering, but it cannot help with your event handlers, Effects, data transforms or third-party scripts.\n\nFirst ask whether the work needs to happen at all, or now. In this order:\n\n1. Do less, with pagination and caching.\n2. Do it later, with requestIdleCallback for genuinely optional work.\n3. Do it elsewhere, in a worker or on the server.\n4. Only then chop it up.\n\nTo chop it up, finish the visible response first and **yield** before the rest. In an event handler, set the state that shows feedback, then await a yield, then do the expensive part.\n\nFor loops, work in **time-based chunks** rather than a fixed number of items, since item cost varies between devices. Process until about 50 ms or less has passed, then yield.\n\nHow you yield matters:\n\n- await Promise.resolve() does not yield: microtasks run before the browser can handle input or paint.\n- setTimeout(0) does yield, but the continuation goes to the back of the task queue and nested timeouts are clamped to at least 4 ms.\n- **scheduler.yield()** is made for this: it lets the browser handle pending input and then resumes your work ahead of other queued tasks of the same priority.\n\nscheduler.yield() is not available in every browser, so feature detect and fall back.\n\nYielding makes a synchronous function asynchronous. The world can change between chunks: the user navigates, the input changes, the component unmounts, a second click starts the same job.\n\nSo protect the job:\n\n- Pass an **AbortSignal** and check it after every yield.\n- Disable or debounce the trigger.\n- Compute into a local structure that you publish once at the end so no one sees half a result.\n\nFor React state, yielding between updates means separate renders. That is intended for progress but wasteful if nothing visible changes.\n\n**Measure progress as well as total elapsed time**\n\nAn export can become more responsive even when it takes slightly longer. Split by a fixed work budget and allow input between chunks. For a small fixture, confirm the pending indicator is eventually painted and the exported order is unchanged. Timer yields give rendering an opportunity but do not guarantee a paint at each boundary. Move larger CPU-bound work to a worker if traces still contain long tasks.",
                                     "declarations": [
                                         {
                                             "type": "AbortSignal",
@@ -1665,6 +1810,30 @@
                                             "language": "ts",
                                             "code": "type Yielder = { yield?: () => Promise<void> };\n\nfunction yieldToBrowser(): Promise<void> {\n    const native = (globalThis as { scheduler?: Yielder }).scheduler;\n    if (native?.yield) return native.yield();\n    return new Promise((resolve) => setTimeout(resolve, 0));\n}\n\nexport async function mapInChunks<T, R>(items: T[], work: (item: T) => R, signal?: AbortSignal) {\n    const out: R[] = [];\n    let start = performance.now();\n    for (const item of items) {\n        out.push(work(item));\n        if (performance.now() - start > 30) {\n            await yieldToBrowser();\n            signal?.throwIfAborted();\n            start = performance.now();\n        }\n    }\n    return out;\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Yield from a CPU batch",
+                                            "language": "ts",
+                                            "code": "const pause = () => new Promise<void>(resolve => setTimeout(resolve, 0));",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Reset progress after failure",
+                                            "language": "ts",
+                                            "code": "async function start() {\n    setBusy(true);\n    try { await exportRows(); }\n    finally { setBusy(false); }\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Publish pending state and chunk the export",
+                                            "language": "ts",
+                                            "code": "const pause = () => new Promise<void>(resolve => setTimeout(resolve, 0));\nexport async function exportRows(rows: readonly string[], setBusy:(value:boolean)=>void, finish:(data:string)=>void) {\n    setBusy(true);\n    try {\n        const pieces: string[] = [];\n        for (let i = 0; i < rows.length; i += 300) {\n            await pause();\n            pieces.push(...rows.slice(i, i+300).map(row => JSON.stringify(row)));\n        }\n        finish(pieces.join(\"\\n\"));\n    } finally { setBusy(false); }\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Cover the completion and failure paths",
+                                            "language": "text",
+                                            "code": "For 601 fixture rows expect the first, 300th and final rows in original order.\nRecord pending=true before work begins and pending=false after success.\nInject an encoder or completion failure in a fixture. Check pending resets and handle the rejected operation at the click boundary.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1673,7 +1842,7 @@
                                         "Publishing partial results into shared mutable state while other code can read it."
                                     ],
                                     "exercise": {
-                                        "prompt": "Clicking Export freezes the button for two seconds before the spinner appears. Make the spinner show first and keep the page responsive.",
+                                        "prompt": "1. Clicking Export freezes the button for two seconds before the spinner appears. Make the spinner show first and keep the page responsive.\n\n2. Compare exported row order and pending feedback when encoding fails partway.",
                                         "starterCode": "import { useState } from \"react\";\n\nexport function Export({ rows }: { rows: string[] }) {\n    const [busy, setBusy] = useState(false);\n\n    function run() {\n        setBusy(true);\n        const csv = rows.map((r) => r.split(\"|\").join(\",\")).join(\"\\n\");\n        console.log(csv.length);\n        setBusy(false);\n    }\n\n    return <button onClick={run}>{busy ? \"Working\" : \"Export\"}</button>;\n}",
                                         "hints": [
                                             "Both set calls are batched into one render, so busy is never painted.",
@@ -1705,12 +1874,36 @@
                                     "level": "subsection",
                                     "title": "Diagnosing Slow Interactions",
                                     "parentId": "10.2.2.2",
-                                    "explanation": "**Interaction to Next Paint (INP)** measures how long the page takes to show the next frame after a click, tap or key press, across the visit, ignoring a few outliers on busy pages.\n\nGood is 200 ms or less at the 75th percentile and poor is above 500 ms. It is the field metric that captures \"the app feels stuck\".\n\nEach slow interaction has three parts, and the fix depends on which is large:\n\n- **Input delay** is time before your handler starts, because the thread was busy with something else: a long task, hydration, a polling timer, a third-party script.\n- **Processing time** is your handlers and whatever they trigger synchronously, which for React includes the blocking render and layout Effects.\n- **Presentation delay** is what comes after: style, layout and paint, which grow with DOM size.\n\nStart from **field data**, because a fast developer laptop hides most problems. The web-vitals library's attribution build tells you which element was interacted with and how the time divides among the three phases.\n\nThen reproduce in the Performance panel with CPU throttling, record the one interaction and read the main thread.\n\nThe **React Performance tracks**, in development and profiling builds, show which components rendered and at what priority alongside browser work.\n\nThe **Long Animation Frames API** complements this. It reports frames longer than 50 ms with the scripts that contributed, including source URL and function, which helps attribute third-party code. It is not supported in all browsers.\n\nMatch the cure to the phase:\n\n- Input delay: break up or defer the other work and load less script.\n- Processing: move updates into transitions, give immediate feedback, move state down, virtualize, move computation to a worker.\n- Presentation: reduce DOM size and limit expensive styles. Avoid reading layout after writing it in the same handler, which forces synchronous layout.\n\nAfter a change, verify with the same throttling and then in the field, since lab numbers for a single interaction vary from run to run.",
+                                    "explanation": "**Interaction to Next Paint (INP)** measures how long the page takes to show the next frame after a click, tap or key press, across the visit, ignoring a few outliers on busy pages.\n\nGood is 200 ms or less at the 75th percentile and poor is above 500 ms. It is the field metric that captures \"the app feels stuck\".\n\nEach slow interaction has three parts, and the fix depends on which is large:\n\n- **Input delay** is time before your handler starts, because the thread was busy with something else: a long task, hydration, a polling timer, a third-party script.\n- **Processing time** is your handlers and whatever they trigger synchronously, which for React includes the blocking render and layout Effects.\n- **Presentation delay** is what comes after: style, layout and paint, which grow with DOM size.\n\nStart from **field data**, because a fast developer laptop hides most problems. The web-vitals library's attribution build tells you which element was interacted with and how the time divides among the three phases.\n\nThen reproduce in the Performance panel with CPU throttling, record the one interaction and read the main thread.\n\nThe **React Performance tracks**, in development and profiling builds, show which components rendered and at what priority alongside browser work.\n\nThe **Long Animation Frames API** complements this. It reports frames longer than 50 ms with the scripts that contributed, including source URL and function, which helps attribute third-party code. It is not supported in all browsers.\n\nMatch the cure to the phase:\n\n- Input delay: break up or defer the other work and load less script.\n- Processing: move updates into transitions, give immediate feedback, move state down, virtualize, move computation to a worker.\n- Presentation: reduce DOM size and limit expensive styles. Avoid reading layout after writing it in the same handler, which forces synchronous layout.\n\nAfter a change, verify with the same throttling and then in the field, since lab numbers for a single interaction vary from run to run.\n\n**Keep DOM reads and writes in distinct phases**\n\nChanging an element’s layout properties before immediately reading geometry can force the browser to update style and layout. Collect geometry in one phase and write the derived values afterward, using a shared frame when intermediate scheduling matters. In a trace, compare forced layout events and the total number of affected nodes on the same input.",
                                     "codeExamples": [
                                         {
                                             "title": "Report slow interactions with attribution",
                                             "language": "ts",
                                             "code": "import { onINP } from \"web-vitals/attribution\";\n\nexport function reportSlowInteractions(send: (body: string) => void) {\n    onINP(({ value, rating, attribution }) => {\n        if (rating === \"good\") return;\n        send(\n            JSON.stringify({\n                value,\n                target: attribution.interactionTarget,\n                inputDelay: attribution.inputDelay,\n                processing: attribution.processingDuration,\n                presentation: attribution.presentationDelay,\n            }),\n        );\n    });\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Read every width before any style mutation",
+                                            "language": "ts",
+                                            "code": "const widths = rows.map(row => row.getBoundingClientRect().width);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Apply a computed arrangement",
+                                            "language": "ts",
+                                            "code": "rows.forEach((row, i) => { row.style.setProperty(\"--row-width\", String(widths[i]) + \"px\"); });",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Batch style setup, measurement, then final writes",
+                                            "language": "ts",
+                                            "code": "export function align(rows: readonly HTMLElement[]) {\n    for (const row of rows) row.classList.add(\"measured\");\n    const widths = rows.map(row => row.getBoundingClientRect().width);\n    rows.forEach((row,i) => row.style.setProperty(\"--row-width\", (widths[i] ?? 0) + \"px\"));\n}\n// If the goal is equal tracks or alignment, first try CSS Grid to remove JS measurement.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Compare deterministic interactions",
+                                            "language": "text",
+                                            "code": "Use the same viewport, DOM count and content for both runs.\nRecord one gesture in each. Compare main-thread forced layout events and layout duration.\nVerify final widths also agree; an apparent speedup that skips necessary geometry is a different implementation.",
                                             "runnable": false
                                         }
                                     ],
@@ -1720,7 +1913,7 @@
                                         "Writing a style and then reading offsetHeight in a loop: each read forces layout."
                                     ],
                                     "exercise": {
-                                        "prompt": "This handler reads layout after writing styles for every item. Restructure it to read first and write afterwards.",
+                                        "prompt": "1. This handler reads layout after writing styles for every item. Restructure it to read first and write afterwards.\n\n2. Explain how to compare the original handler and the batch version in one reproducible trace.",
                                         "starterCode": "export function equalize(cards: HTMLElement[]) {\n    for (const card of cards) {\n        card.style.height = \"auto\";\n        card.style.minHeight = `${card.offsetHeight}px`;\n    }\n}",
                                         "hints": [
                                             "Do all writes of one kind, then all reads, then the remaining writes.",
@@ -1768,7 +1961,7 @@
                                     "level": "subsection",
                                     "title": "The Profiler Component",
                                     "parentId": "10.2.3.1",
-                                    "explanation": "The **Profiler** component measures rendering from code. Wrap a subtree in <Profiler id=\"...\" onRender={...}> and React calls the callback after each commit in which something inside rendered.\n\nIt is the programmatic counterpart of the DevTools Profiler, useful for repeatable measurements, tests and sampling in production.\n\nThe arguments are worth knowing precisely:\n\n- **phase** is mount, update or nested-update. The last means an update was scheduled during the commit itself, typically by setState in a layout Effect, and deserves attention because the user pays for two renders before seeing one frame.\n- **actualDuration** is the time spent rendering the subtree this time.\n- **baseDuration** estimates rendering the whole subtree with no memoization, from the most recent time of each component.\n- **startTime** and **commitTime** are timestamps. commitTime is shared by all profilers in one commit, so you can group them.\n\nComparing the two durations answers \"is memoization working?\": after mount, actualDuration should be far below baseDuration.\n\nIf they are close, everything re-renders, often because a prop or context value changes identity each time.\n\nKnow what it does not measure. These are **render times**. They exclude DOM mutation cost, layout, paint, most Effect work and everything outside React.\n\nA commit with a 4 ms actualDuration can still produce a 300 ms frame. Pair it with the Performance panel.\n\nTiming is noisy. Development builds are much slower than production and StrictMode renders twice. So compare like with like, collect many samples and look at percentiles, not one number.\n\nProfiling is disabled in ordinary production builds. To collect there you build with react-dom/profiling, which adds overhead, so teams often ship it to a small share of users.\n\nKeep **onRender** cheap: record the numbers and send them later in batches. Calling setState from it creates a loop, and heavy logging distorts what you measure.\n\nProfilers can be nested and there can be several, each with its own id.",
+                                    "explanation": "The **Profiler** component measures rendering from code. Wrap a subtree in <Profiler id=\"...\" onRender={...}> and React calls the callback after each commit in which something inside rendered.\n\nIt is the programmatic counterpart of the DevTools Profiler, useful for repeatable measurements, tests and sampling in production.\n\nThe arguments are worth knowing precisely:\n\n- **phase** is mount, update or nested-update. The last means an update was scheduled during the commit itself, typically by setState in a layout Effect, and deserves attention because the user pays for two renders before seeing one frame.\n- **actualDuration** is the time spent rendering the subtree this time.\n- **baseDuration** estimates rendering the whole subtree with no memoization, from the most recent time of each component.\n- **startTime** and **commitTime** are timestamps. commitTime is shared by all profilers in one commit, so you can group them.\n\nComparing the two durations answers \"is memoization working?\": after mount, actualDuration should be far below baseDuration.\n\nIf they are close, everything re-renders, often because a prop or context value changes identity each time.\n\nKnow what it does not measure. These are **render times**. They exclude DOM mutation cost, layout, paint, most Effect work and everything outside React.\n\nA commit with a 4 ms actualDuration can still produce a 300 ms frame. Pair it with the Performance panel.\n\nTiming is noisy. Development builds are much slower than production and StrictMode renders twice. So compare like with like, collect many samples and look at percentiles, not one number.\n\nProfiling is disabled in ordinary production builds. To collect there you build with react-dom/profiling, which adds overhead, so teams often ship it to a small share of users.\n\nKeep **onRender** cheap: record the numbers and send them later in batches. Calling setState from it creates a loop, and heavy logging distorts what you measure.\n\nProfilers can be nested and there can be several, each with its own id.\n\n**Keep measurements comparable across runs**\n\nUse the same list size and selection sequence before and after changing memoization. Pass a stable handler, preserve unchanged row data, and pass a primitive selected flag so only affected rows need new props. Profiler estimates concern React rendering. Browser layout and painting still require a browser trace and production profiling requires compatible profiling artifacts.",
                                     "declarations": [
                                         {
                                             "type": "Profiler",
@@ -1783,6 +1976,30 @@
                                             "language": "tsx",
                                             "code": "import { Profiler, type ProfilerOnRenderCallback, type ReactNode } from \"react\";\n\nconst samples: { id: string; phase: string; ms: number }[] = [];\n\nconst onRender: ProfilerOnRenderCallback = (id, phase, actualDuration) => {\n    // One frame at 60 Hz is about 16 ms\n    if (actualDuration > 16) samples.push({ id, phase, ms: actualDuration });\n};\n\nexport function Measured({ id, children }: { id: string; children: ReactNode }) {\n    return (\n        <Profiler id={id} onRender={onRender}>\n            {children}\n        </Profiler>\n    );\n}\n\nexport function drain() {\n    return samples.splice(0);\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Instrument the render region",
+                                            "language": "tsx",
+                                            "code": "<Profiler id=\"Results\" onRender={(_id,_phase,actual,base) => record({actual,base})}><Results /></Profiler>",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Pass a stable updater into memoized rows",
+                                            "language": "tsx",
+                                            "code": "const Row = memo(({id, select}: {id:string;select:(id:string)=>void}) => <button onClick={() => select(id)}>{id}</button>);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Memoize rows around stable props",
+                                            "language": "tsx",
+                                            "code": "import {memo,Profiler,useState} from \"react\";\nconst Row = memo(function Row({id,selected,select}:{id:string;selected:boolean;select:(id:string)=>void}) {\n    return <button aria-pressed={selected} onClick={() => select(id)}>{id}</button>;\n});\nexport function List({ids}: {ids:readonly string[]}) {\n    const [chosen,setChosen] = useState(\"\");\n    return <Profiler id=\"rows\" onRender={(_id,_phase,actual,base) => console.log({actual,base})}>\n        {ids.map(id => <Row key={id} id={id} selected={id===chosen} select={setChosen} />)}\n    </Profiler>;\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Compare commits after initial mount",
+                                            "language": "text",
+                                            "code": "Select row A, then select row B in a fixed large list. Expect only A and B to need new selected props on the second update.\nCompare actualDuration after warmup. The base estimate can stay similar.\nThe check says nothing by itself about click delay or layout cost.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1791,7 +2008,7 @@
                                         "Updating state inside onRender: every commit causes another."
                                     ],
                                     "exercise": {
-                                        "prompt": "Profile a list in which every row re-renders on each selection. Add a Profiler, then change the code so actualDuration drops well below baseDuration.",
+                                        "prompt": "1. Profile a list in which every row re-renders on each selection. Add a Profiler, then change the code so actualDuration drops well below baseDuration.\n\n2. Choose a fixture where exactly two rows change selection and state what should and should not improve.",
                                         "starterCode": "import { useState } from \"react\";\n\nfunction Row({ label, selected, onSelect }: { label: string; selected: boolean; onSelect: () => void }) {\n    return (\n        <li aria-selected={selected} onClick={onSelect}>\n            {label}\n        </li>\n    );\n}\n\nexport function List({ labels }: { labels: string[] }) {\n    const [active, setActive] = useState(\"\");\n    return (\n        <ul>\n            {labels.map((l) => (\n                <Row key={l} label={l} selected={l === active} onSelect={() => setActive(l)} />\n            ))}\n        </ul>\n    );\n}",
                                         "hints": [
                                             "memo alone is not enough while onSelect is new each render.",
@@ -1817,7 +2034,7 @@
                                     "level": "subsection",
                                     "title": "Owner Stacks While Debugging",
                                     "parentId": "10.2.3.1",
-                                    "explanation": "Two different stacks help you find where something came from:\n\n- The **component stack**, which React gives to error boundaries and root error handlers, lists the ancestors in the tree: every component and element between the failing node and the root.\n- The **Owner Stack**, added in React 19.1, lists only the components that created the element: who wrote the JSX, who wrote the JSX for that component, and so on.\n\nWhen wrappers, providers and layout components receive content through children, the component stack is long and mostly irrelevant, because those wrappers only forwarded elements they were given.\n\nThe owner is the code that chose the props. That is nearly always what you need when a prop is wrong or a component renders unexpectedly.\n\nA list of twenty ancestors collapses to the two or three places you might actually edit.\n\n**captureOwnerStack()** returns the current Owner Stack as a string, or null. It works where React is running your code: during render, in Effects, in React event handlers and in root error handlers.\n\nIn a setTimeout callback, after a fetch resolves or in a listener added with addEventListener it returns null. Capture it earlier, while React is still on the stack, and keep the string.\n\nIt exists only in **development builds**. It is not exported in production, so use a namespace import and guard it, otherwise the bundle fails or calls undefined.\n\nDo not put it in error reports expecting production values; there you rely on the component stack and source maps.\n\nGood uses are development-only diagnostics:\n\n- a console helper that says which caller passed an invalid prop to a shared component\n- a custom error overlay\n- a warning in a design system when a deprecated prop is used\n\nBecause it describes **creation** rather than position, it will not tell you why something re-rendered; use the Profiler's \"why did this render\" information for that.\n\nIn the console, React 19 also links its own warnings to these stacks in supporting browsers, so often you only need to expand the message.",
+                                    "explanation": "Two different stacks help you find where something came from:\n\n- The **component stack**, which React gives to error boundaries and root error handlers, lists the ancestors in the tree: every component and element between the failing node and the root.\n- The **Owner Stack**, added in React 19.1, lists only the components that created the element: who wrote the JSX, who wrote the JSX for that component, and so on.\n\nWhen wrappers, providers and layout components receive content through children, the component stack is long and mostly irrelevant, because those wrappers only forwarded elements they were given.\n\nThe owner is the code that chose the props. That is nearly always what you need when a prop is wrong or a component renders unexpectedly.\n\nA list of twenty ancestors collapses to the two or three places you might actually edit.\n\n**captureOwnerStack()** returns the current Owner Stack as a string, or null. It works where React is running your code: during render, in Effects, in React event handlers and in root error handlers.\n\nIn a setTimeout callback, after a fetch resolves or in a listener added with addEventListener it returns null. Capture it earlier, while React is still on the stack, and keep the string.\n\nIt exists only in **development builds**. It is not exported in production, so use a namespace import and guard it, otherwise the bundle fails or calls undefined.\n\nDo not put it in error reports expecting production values; there you rely on the component stack and source maps.\n\nGood uses are development-only diagnostics:\n\n- a console helper that says which caller passed an invalid prop to a shared component\n- a custom error overlay\n- a warning in a design system when a deprecated prop is used\n\nBecause it describes **creation** rather than position, it will not tell you why something re-rendered; use the Profiler's \"why did this render\" information for that.\n\nIn the console, React 19 also links its own warnings to these stacks in supporting browsers, so often you only need to expand the message.\n\n**Keep diagnostics bounded and development-only**\n\nOwner stacks help identify responsible component owners, but capture is a debugging aid with no guarantee of a stack in every context. If there is no usable stack, treat it as one fallback bucket. Avoid putting full stack text into product telemetry, and cap retained keys so development sessions with frequently changing callers do not accumulate unbounded state.",
                                     "declarations": [
                                         {
                                             "type": "captureOwnerStack",
@@ -1832,6 +2049,30 @@
                                             "language": "tsx",
                                             "code": "import * as React from \"react\";\n\nexport function Avatar({ src }: { src: string }) {\n    if (process.env.NODE_ENV !== \"production\" && src === \"\") {\n        // Development only: the function does not exist in production\n        console.warn(\"Avatar got an empty src\", React.captureOwnerStack());\n    }\n    return <img src={src || undefined} alt=\"\" />;\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Set a limit on distinct warnings",
+                                            "language": "ts",
+                                            "code": "const seen = new Set<string>();\nfunction remember(key: string) {\n    if (seen.has(key) || seen.size >= 100) return false;\n    seen.add(key);\n    return true;\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Key by diagnostic and owner",
+                                            "language": "ts",
+                                            "code": "function warningKey(prop: string, stack: string | null) { return prop + \"\\n\" + (stack ?? \"unknown owner\"); }",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Warn once per bounded owner and prop combination",
+                                            "language": "ts",
+                                            "code": "import {captureOwnerStack} from \"react\";\nconst reported = new Set<string>();\nexport function warnDeprecated(prop: string, development: boolean) {\n    if (!development) return;\n    const key = prop + \"\\n\" + (captureOwnerStack() ?? \"unknown owner\");\n    if (reported.has(key) || reported.size >= 100) return;\n    reported.add(key);\n    console.warn(\"Deprecated prop:\", prop);\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check distinct owners and repeated calls",
+                                            "language": "text",
+                                            "code": "Supply owner stacks A and B for one prop in the development fixture.\nCall twice with A and twice with B; expect two warnings and two keys.\nCall from more than 100 distinct keys and confirm storage stops growing.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1840,7 +2081,7 @@
                                         "Reading the Owner Stack as the tree path: wrappers that only forward children are deliberately absent."
                                     ],
                                     "exercise": {
-                                        "prompt": "Extend the helper so a deprecated prop warns once per calling place rather than once per render.",
+                                        "prompt": "1. Extend the helper so a deprecated prop warns once per calling place rather than once per render.\n\n2. Verify two owners warn separately but repeat calls from either owner do not grow the set.",
                                         "starterCode": "import * as React from \"react\";\n\nexport function Button({ kind, label }: { kind?: string; label: string }) {\n    if (kind !== undefined && process.env.NODE_ENV !== \"production\") {\n        console.warn(\"kind is deprecated\", React.captureOwnerStack());\n    }\n    return <button>{label}</button>;\n}",
                                         "hints": [
                                             "Keep a Set of stacks already reported at module level.",
