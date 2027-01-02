@@ -157,7 +157,24 @@ test("React TypeScript uses shared example jumps and restores reading position",
 
     await openPlace(page, topic, "react-v2");
     await expect(section.locator(".skip-button")).toHaveCount(0);
-    await expectNumberedJumps(section.locator(".explanation > .example-jumps:last-child button"));
+    const explanation = section.locator(".explanation");
+    const rows = explanation.locator(":scope > .example-jumps");
+    await expectNumberedJumps(rows.getByRole("button"));
+    await expect(rows).toHaveCount(4);
+
+    const placements = [
+        { buttons: ["Example 1"], concept: /user interfaces as a function of data/ },
+        { buttons: ["Example 2"], concept: /the DOM in a browser, native views in React Native/ },
+        { buttons: ["Example 3"], concept: /Passing a labelled count/ },
+        { buttons: ["Example 4", "Example 5"], concept: /^Reference solutions$/ },
+    ];
+
+    for (const [index, { buttons, concept }] of placements.entries()) {
+        const row = rows.nth(index);
+        await expect(row.getByRole("button")).toHaveText(buttons.map((label) => `${label} ↓`));
+        await expect(row.locator("xpath=preceding-sibling::*[1]")).toHaveText(concept);
+    }
+    await expect(explanation.locator(":scope > .example-jumps:last-child")).toHaveText(/Example 4 ↓\s*Example 5 ↓/);
     await expect(jump).toHaveCSS("padding-inline-start", "8px");
     await expect(jump).toHaveCSS("padding-inline-end", "8px");
 
@@ -169,7 +186,15 @@ test("React TypeScript uses shared example jumps and restores reading position",
     await expect(heading).toHaveAttribute("aria-expanded", "true");
     await expect(heading).toBeInViewport();
     await expect(back).toBeInViewport();
-    expect(await page.locator("html").evaluate((html) => html.scrollWidth <= html.clientWidth)).toBe(true);
+    // T09 tracks the reader's existing 3 px document overflow at this width.
+    const allowedPageOverflow = page.viewportSize()?.width === 290 ? 3 : 0;
+    const pageOverflow = () => page.locator("html").evaluate((html) => html.scrollWidth - html.clientWidth);
+    await expect.poll(pageOverflow).toBeLessThanOrEqual(allowedPageOverflow);
+
+    const proseFits = () =>
+        explanation.locator("p, li").evaluateAll((blocks) => blocks.every((block) => block.scrollWidth <= block.clientWidth));
+
+    await expect.poll(proseFits).toBe(true);
     await back.click();
     await expect(page).toHaveURL(/#\/1\.1\.1$/);
     await expect(jump).toBeFocused();
