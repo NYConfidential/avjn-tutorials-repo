@@ -263,8 +263,25 @@ test("C# shows authored, default and empty example navigation", async ({ page })
     await expect(withoutExamples.locator(".skip-button, .example-jump")).toHaveCount(0);
 });
 
-test("Claude still uses subsection skips", async ({ page }) => {
-    await openPlace(page, "1.1.1", "claude");
-    await expect(page.locator(".app-main .skip-button").first()).toBeAttached();
-    await expect(page.locator(".app-main .example-jump")).toHaveCount(0);
+test("Claude shows contextual example jumps from static files even when API content is requested", async ({ page }) => {
+    const lessonRequests: string[] = [];
+    page.on("request", (request) => {
+        const url = new URL(request.url());
+        if (url.pathname.includes("/api/tutorials/claude/lessons/")) {
+            lessonRequests.push(url.pathname);
+        }
+    });
+    await page.goto("/?tutorial=claude&source=api#/1.1.1");
+    const article = page.locator('[id="1.1.1.1.1"]');
+    const jump = article.locator(".explanation .example-jump");
+    await expect(jump).toHaveText("Example 1 ↓");
+    await expect(article.locator(".skip-button")).toHaveCount(0);
+    const paragraph = jump.locator("xpath=../preceding-sibling::*[1]");
+    await expect(paragraph).toContainText("A weak chain of reasoning");
+    await jump.click();
+    await expect(page).toHaveURL(/1\.1\.1\.1\.1-example-1$/);
+    await expect(article.getByText("Which layer owns the problem?", { exact: true })).toBeVisible();
+    await article.getByRole("button", { name: "Back to Lesson", exact: true }).click();
+    await expect(jump).toBeFocused();
+    expect(lessonRequests).toEqual([]);
 });

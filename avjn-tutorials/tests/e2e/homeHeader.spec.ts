@@ -1,5 +1,6 @@
 /** The front page's header keeps "Tutorials" and the buttons on one row, at any width and text size. */
 import { expect, test } from "./fixtures.ts";
+import type { Page } from "@playwright/test";
 
 async function rows(page: import("@playwright/test").Page) {
     // The front page arrives in its own file, just after the page has loaded.
@@ -54,9 +55,29 @@ for (const width of [290, 360, 412, 820]) {
     });
 }
 
+/** Use a database-backed catalog entry to exercise warnings even when the shipped tutorials are all static. */
+async function useDatabaseBackedClaude(page: Page) {
+    await page.route("**/assets/index-*.js", async (route) => {
+        const response = await route.fetch();
+        const script = await response.text();
+        const claude = /id:\s*["'`]claude["'`]/.exec(script);
+        const next = /id:\s*["'`]react-v2["'`]/.exec(script);
+        expect(claude).not.toBeNull();
+        expect(next).not.toBeNull();
+
+        const start = claude!.index;
+        const end = next!.index;
+        const entry = script.slice(start, end);
+        const fixture = entry.replace(/staticOnly:\s*(?:!0|true)(?=\s*[,}])/, "staticOnly:false");
+        expect(fixture).not.toBe(entry);
+        await route.fulfill({ response, body: script.slice(0, start) + fixture + script.slice(end) });
+    });
+}
+
 // The warning sign joins the title when the database is behind the files; an empty fingerprint counts as behind.
 for (const width of [290, 360, 820, 1280]) {
     test(`the warning sign stands beside the title at ${width}px`, async ({ page }) => {
+        await useDatabaseBackedClaude(page);
         await page
             .context()
             .route("https://*.azurewebsites.net/api/**", (route) =>
@@ -81,6 +102,7 @@ for (const width of [290, 360, 820, 1280]) {
 
 for (const width of [290, 360, 820, 1280]) {
     test(`a tutorial that is behind has a warning in its expanded controls at ${width}px`, async ({ page }) => {
+        await useDatabaseBackedClaude(page);
         await page
             .context()
             .route("https://*.azurewebsites.net/api/**", (route) =>
