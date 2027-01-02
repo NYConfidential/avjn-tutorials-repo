@@ -31,7 +31,7 @@
                                     "level": "subsection",
                                     "title": "Origins, Sites and What Is Blocked",
                                     "parentId": "12.1.1.1",
-                                    "explanation": "An **origin** is the triple of scheme, host and port. https://app.example.com and https://api.example.com are different origins, and so are http and https on the same host.\n\nA **site** is wider: the scheme plus the registrable domain (the public suffix and one label before it). So those two hosts are same-site but cross-origin.\n\nThe distinction matters:\n\n- CORS and DOM access follow **origins**.\n- SameSite cookies follow **sites**.\n\nThe **same-origin policy** is the browser's default isolation rule. Script from one origin cannot read another origin's responses, DOM or storage.\n\nIt exists because the browser holds your logged-in state for many sites at once. Without the rule, any tab could fetch your bank page with your cookies and read it.\n\nThe important asymmetry: **reading is blocked but much sending is allowed**. A page may submit a form, load an image, include a script or navigate to any origin, and cookies may travel with those requests.\n\nThat is why the policy stops data theft but does not stop forged requests (**CSRF**).\n\nA cross-origin script tag also runs with your page's full privileges, not those of the server it came from.\n\nSites on a shared **public suffix** such as github.io are treated as different sites, which is why the Public Suffix List exists.\n\nOn your own domain the opposite risk applies: a forgotten subdomain that someone else can claim is same-site with your app, can set cookies for the parent domain and passes every same-site check.\n\n**Decide origin boundaries on purpose:**\n\n- Serve user uploads from a **separate registrable domain**, so a malicious HTML or SVG file runs in an origin that holds nothing.\n- uploads.example.com is weaker, because it is still same-site.\n- Keeping the API under the app's origin (a reverse proxy on /api) removes CORS entirely and lets cookies be as strict as possible.\n\ndocument.domain is deprecated and disabled by default in Chromium, so use **postMessage** for deliberate cross-origin communication.",
+                                    "explanation": "An **origin** is the triple of scheme, host and port. https://app.example.com and https://api.example.com are different origins, and so are http and https on the same host.\n\nA **site** is wider: the scheme plus the registrable domain (the public suffix and one label before it). So those two hosts are same-site but cross-origin.\n\nThe distinction matters:\n\n- CORS and DOM access follow **origins**.\n- SameSite cookies follow **sites**.\n\nThe **same-origin policy** is the browser's default isolation rule. Script from one origin cannot read another origin's responses, DOM or storage.\n\nIt exists because the browser holds your logged-in state for many sites at once. Without the rule, any tab could fetch your bank page with your cookies and read it.\n\nThe important asymmetry: **reading is blocked but much sending is allowed**. A page may submit a form, load an image, include a script or navigate to any origin, and cookies may travel with those requests.\n\nThat is why the policy stops data theft but does not stop forged requests (**CSRF**).\n\nA cross-origin script tag also runs with your page's full privileges, not those of the server it came from.\n\nSites on a shared **public suffix** such as github.io are treated as different sites, which is why the Public Suffix List exists.\n\nOn your own domain the opposite risk applies: a forgotten subdomain that someone else can claim is same-site with your app, can set cookies for the parent domain and passes every same-site check.\n\n**Decide origin boundaries on purpose:**\n\n- Serve user uploads from a **separate registrable domain**, so a malicious HTML or SVG file runs in an origin that holds nothing.\n- uploads.example.com is weaker, because it is still same-site.\n- Keeping the API under the app's origin (a reverse proxy on /api) removes CORS entirely and lets cookies be as strict as possible.\n\ndocument.domain is deprecated and disabled by default in Chromium, so use **postMessage** for deliberate cross-origin communication.\n\n**Validate the parsed origin at the navigation boundary**\n\nA React link or redirect that accepts external input needs a clear allowlist and a fail-closed parsing rule. Match the complete serialized origin, which includes scheme and any non-default port. Test relative paths explicitly and decide separately whether internal navigation should accept them. The checks belong in a shared boundary helper before rendering or assigning the URL.",
                                     "declarations": [
                                         {
                                             "type": "postMessage",
@@ -51,6 +51,30 @@
                                             "code": "type Relation = \"same-origin\" | \"cross-origin\";\n\nexport function relation(a: string, b: string): Relation {\n    // URL.origin is scheme, host and port, with default ports removed\n    return new URL(a).origin === new URL(b).origin\n        ? \"same-origin\"\n        : \"cross-origin\";\n}\n\nconst app = \"https://app.example.com\";\nconsole.log(relation(app, \"https://app.example.com:443/settings\")); // Output 1: same-origin\nconsole.log(relation(app, \"http://app.example.com\")); // Output 2: cross-origin\nconsole.log(relation(app, \"https://api.example.com\")); // Output 3: cross-origin\nconsole.log(new URL(\"data:text/html,hi\").origin); // Output 4: null",
                                             "runnable": true,
                                             "expectedOutput": "same-origin\ncross-origin\ncross-origin\nnull"
+                                        },
+                                        {
+                                            "title": "Keep the trusted origin set finite",
+                                            "language": "ts",
+                                            "code": "const origins = new Set([\"https://portal.example.com\",\"https://help.example.com\"]);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Treat the path as separate data",
+                                            "language": "ts",
+                                            "code": "const url = new URL(\"https://portal.example.com/docs\");\nconsole.assert(url.origin === \"https://portal.example.com\" && url.pathname === \"/docs\");",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Parse once and check the whole origin",
+                                            "language": "ts",
+                                            "code": "const origins = new Set([\"https://portal.example.com\",\"https://help.example.com\"]);\nexport function isTrusted(input:string) {\n    try { const url=new URL(input); return url.protocol===\"https:\" && origins.has(url.origin); }\n    catch { return false; }\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Exercise boundary cases",
+                                            "language": "ts",
+                                            "code": "// With isTrusted imported from Solution 1:\nconsole.assert(isTrusted(\"https://portal.example.com/docs\"));\nconsole.assert(!isTrusted(\"not a URL\") && !isTrusted(\"http://portal.example.com\"));\nconsole.assert(!isTrusted(\"https://portal.example.com:444\") && !isTrusted(\"https://unlisted.example\"));",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -59,7 +83,7 @@
                                         "Serving user-uploaded HTML or SVG from the app's own origin: a script inside it reads everything the app can."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write isTrusted(url) that returns true only for https URLs whose origin is exactly one of an allow list. Reject look-alike hosts, http and strings that are not URLs.",
+                                        "prompt": "1. Write isTrusted(url) that returns true only for https URLs whose origin is exactly one of an allow list. Reject look-alike hosts, http and strings that are not URLs.\n\n2. Verify allowed, malformed, non-HTTPS and non-default-port inputs.",
                                         "starterCode": "const ALLOWED = [\"https://app.example.com\", \"https://admin.example.com\"];\n\nexport function isTrusted(url: string): boolean {\n    return ALLOWED.some((origin) => url.startsWith(origin));\n}",
                                         "hints": [
                                             "new URL() throws on invalid input, so wrap it.",
@@ -85,7 +109,7 @@
                                     "level": "subsection",
                                     "title": "CORS Requests and Preflight",
                                     "parentId": "12.1.1.1",
-                                    "explanation": "**Cross-Origin Resource Sharing (CORS)** is how a server relaxes the same-origin policy for chosen callers.\n\nIt is permission for the browser to let a page read a response; **it is not a firewall**. curl, a mobile app or another server ignores it, so CORS never replaces authentication.\n\nThe browser first decides whether a plain HTML form could already send the request.\n\n- **Simple**: GET, HEAD or POST with only safelisted headers, and a Content-Type of application/x-www-form-urlencoded, multipart/form-data or text/plain. It is sent straight away, and CORS only decides whether script may read the answer.\n- **Preflighted**: anything else, such as PUT, DELETE, an Authorization header or application/json. An OPTIONS request asks permission first.\n\nThis protects servers written before CORS, which never expected such requests from a browser.\n\nThe **preflight** carries Access-Control-Request-Method and Access-Control-Request-Headers, never cookies or your Authorization value. It must get a success status with matching Allow-Origin, Allow-Methods and Allow-Headers.\n\nA frequent bug: authentication middleware returns 401 to OPTIONS, which the browser reports as a vague CORS failure.\n\n**Credentials**: fetch sends cookies to other origins only with credentials: \"include\".\n\n- The response must name the exact origin and add Access-Control-Allow-Credentials: true.\n- The * wildcard is rejected.\n- Authorization must always be listed by name in Allow-Headers.\n\nEach preflight **adds a round trip**. Access-Control-Max-Age caches the answer, though browsers cap it (Chromium at two hours) and the default is only five seconds. A same-origin proxy avoids the cost.\n\nScript reads only a few safelisted response headers unless **Access-Control-Expose-Headers** names more. That explains a pagination header visible in DevTools but null in code.",
+                                    "explanation": "**Cross-Origin Resource Sharing (CORS)** is how a server relaxes the same-origin policy for chosen callers.\n\nIt is permission for the browser to let a page read a response; **it is not a firewall**. curl, a mobile app or another server ignores it, so CORS never replaces authentication.\n\nThe browser first decides whether a plain HTML form could already send the request.\n\n- **Simple**: GET, HEAD or POST with only safelisted headers, and a Content-Type of application/x-www-form-urlencoded, multipart/form-data or text/plain. It is sent straight away, and CORS only decides whether script may read the answer.\n- **Preflighted**: anything else, such as PUT, DELETE, an Authorization header or application/json. An OPTIONS request asks permission first.\n\nThis protects servers written before CORS, which never expected such requests from a browser.\n\nThe **preflight** carries Access-Control-Request-Method and Access-Control-Request-Headers, never cookies or your Authorization value. It must get a success status with matching Allow-Origin, Allow-Methods and Allow-Headers.\n\nA frequent bug: authentication middleware returns 401 to OPTIONS, which the browser reports as a vague CORS failure.\n\n**Credentials**: fetch sends cookies to other origins only with credentials: \"include\".\n\n- The response must name the exact origin and add Access-Control-Allow-Credentials: true.\n- The * wildcard is rejected.\n- Authorization must always be listed by name in Allow-Headers.\n\nEach preflight **adds a round trip**. Access-Control-Max-Age caches the answer, though browsers cap it (Chromium at two hours) and the default is only five seconds. A same-origin proxy avoids the cost.\n\nScript reads only a few safelisted response headers unless **Access-Control-Expose-Headers** names more. That explains a pagination header visible in DevTools but null in code.\n\n**Separate the browser’s permission check from the API session**\n\nThe API must handle OPTIONS with the allowed origin, method and header set. The actual request still needs normal authentication and authorization. Parsed origins and credentials need precise scope, and cache variation matters when a proxy serves more than one allowed origin. Verify origin handling with browser devtools or controlled request fixtures and also check behavior after the session expires.",
                                     "declarations": [
                                         {
                                             "type": "Headers",
@@ -103,6 +127,30 @@
                                             "title": "A minimal CORS handler",
                                             "language": "ts",
                                             "code": "const ALLOWED = new Set([\"https://app.example.com\"]);\n\nexport function handle(request: Request): Response {\n    const origin = request.headers.get(\"Origin\");\n    const headers = new Headers({ Vary: \"Origin\" });\n\n    if (origin !== null && ALLOWED.has(origin)) {\n        headers.set(\"Access-Control-Allow-Origin\", origin);\n        headers.set(\"Access-Control-Allow-Credentials\", \"true\");\n        headers.set(\"Access-Control-Expose-Headers\", \"X-Total-Count\");\n    }\n\n    // Answer the preflight before any authentication runs\n    if (request.method === \"OPTIONS\") {\n        headers.set(\"Access-Control-Allow-Methods\", \"GET, PUT, DELETE\");\n        headers.set(\n            \"Access-Control-Allow-Headers\",\n            \"Authorization, Content-Type\",\n        );\n        headers.set(\"Access-Control-Max-Age\", \"7200\");\n        return new Response(null, { status: 204, headers });\n    }\n\n    headers.set(\"X-Total-Count\", \"42\");\n    return Response.json({ items: [] }, { headers });\n}"
+                                        },
+                                        {
+                                            "title": "Send JSON with explicit cookie credentials",
+                                            "language": "ts",
+                                            "code": "export const save = (name:string) => fetch(\"https://api.example.com/profile\",{\n    method:\"POST\",credentials:\"include\",headers:{\"Content-Type\":\"application/json\"},body:JSON.stringify({name}),\n});",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Define CORS response fields centrally",
+                                            "language": "ts",
+                                            "code": "const common = {\"Access-Control-Allow-Origin\":\"https://app.example.com\",\"Access-Control-Allow-Credentials\":\"true\",\"Vary\":\"Origin\"};",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Name both response contracts",
+                                            "language": "text",
+                                            "code": "// Browser\nawait fetch(\"https://api.example.com/profile\",{\n    method:\"POST\",credentials:\"include\",headers:{\"Content-Type\":\"application/json\"},body:JSON.stringify({name:\"Ada\"}),\n});\n// OPTIONS: ACAO https://app.example.com, ACAC true, ACAM POST, ACAH Content-Type, Vary Origin.\n// POST: ACAO https://app.example.com, ACAC true, Vary Origin, plus normal authentication and request checks.\n",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check independently with an expired session",
+                                            "language": "text",
+                                            "code": "A permitted preflight may succeed while the POST returns 401 for an expired session.\nRun the fixture with valid and expired sessions, confirm preflight policy is consistent, and expect the protected write only for the authorized session.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -111,7 +159,7 @@
                                         "Using mode: \"no-cors\" to silence the error: the response becomes opaque, so status and body cannot be read."
                                     ],
                                     "exercise": {
-                                        "prompt": "A React app on https://app.example.com calls an API on https://api.example.com with a session cookie and a JSON body. Write the fetch call and list the response headers the server must return for the preflight and for the real request.",
+                                        "prompt": "1. A React app on https://app.example.com calls an API on https://api.example.com with a session cookie and a JSON body. Write the fetch call and list the response headers the server must return for the preflight and for the real request.\n\n2. State whether a successful preflight proves the POST is authenticated and how to verify the difference.",
                                         "starterCode": "export async function saveName(name: string) {\n    await fetch(\"https://api.example.com/profile\", {\n        method: \"PUT\",\n        body: JSON.stringify({ name }),\n    });\n}",
                                         "hints": [
                                             "Cookies need credentials: \"include\".",
@@ -130,6 +178,19 @@
                                             "url": "https://fetch.spec.whatwg.org/",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "CORS and application authorization",
+                                            "description": "Preflight and the protected operation answer different questions.",
+                                            "columns": ["Stage", "Decision"],
+                                            "rows": [
+                                                ["OPTIONS", "Origin, method and header policy"],
+                                                ["POST authentication", "Who owns this session?"],
+                                                ["POST authorization and intent", "May this viewer perform this operation?"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -137,7 +198,7 @@
                                     "level": "subsection",
                                     "title": "Common CORS Misconfigurations",
                                     "parentId": "12.1.1.1",
-                                    "explanation": "Most CORS vulnerabilities come from **making an error message go away**.\n\nThe browser forbids * with credentials, so a developer **reflects whatever Origin arrived** and sets Allow-Credentials to true. That is worse than the refused wildcard: every website can now call the API with the visitor's cookies and read the answer.\n\n**Partial matching** is the second family:\n\n- origin.endsWith(\"example.com\") accepts evilexample.com.\n- An unescaped dot in app.example.com as a regex matches appXexample.com.\n- A missing end anchor accepts app.example.com.attacker.net.\n\nKeep an **exact set of full origins**, scheme and port included. If you need all subdomains, parse the URL and compare the hostname against \".example.com\" with the leading dot. Then any XSS or takeover on any subdomain reaches your API.\n\nAllowing the origin **\"null\"** is the third. Sandboxed iframes, data: documents and some redirects send it, and an attacker can produce it at will with a sandboxed frame.\n\n**Caching** adds a quieter failure. When the allowed origin depends on the request, send **Vary: Origin**, including on responses that omit the header. Otherwise a CDN may serve one origin's answer to another.\n\nA wildcard without credentials is fine for truly public data, but think about where the server sits. An internal service relying on network position and returning * can be read by any page an employee visits.\n\nChromium now asks the user before a public page may reach a local network address. Do not rely on that; require authentication.\n\n**Test the policy** like any access control: send a hostile Origin, a look-alike and null, and assert that no allow header comes back.",
+                                    "explanation": "Most CORS vulnerabilities come from **making an error message go away**.\n\nThe browser forbids * with credentials, so a developer **reflects whatever Origin arrived** and sets Allow-Credentials to true. That is worse than the refused wildcard: every website can now call the API with the visitor's cookies and read the answer.\n\n**Partial matching** is the second family:\n\n- origin.endsWith(\"example.com\") accepts evilexample.com.\n- An unescaped dot in app.example.com as a regex matches appXexample.com.\n- A missing end anchor accepts app.example.com.attacker.net.\n\nKeep an **exact set of full origins**, scheme and port included. If you need all subdomains, parse the URL and compare the hostname against \".example.com\" with the leading dot. Then any XSS or takeover on any subdomain reaches your API.\n\nAllowing the origin **\"null\"** is the third. Sandboxed iframes, data: documents and some redirects send it, and an attacker can produce it at will with a sandboxed frame.\n\n**Caching** adds a quieter failure. When the allowed origin depends on the request, send **Vary: Origin**, including on responses that omit the header. Otherwise a CDN may serve one origin's answer to another.\n\nA wildcard without credentials is fine for truly public data, but think about where the server sits. An internal service relying on network position and returning * can be read by any page an employee visits.\n\nChromium now asks the user before a public page may reach a local network address. Do not rely on that; require authentication.\n\n**Test the policy** like any access control: send a hostile Origin, a look-alike and null, and assert that no allow header comes back.\n\n**Preserve cache variation when selecting an origin**\n\nAvoid deriving a trusted origin by matching arbitrary substrings. Return the configured exact value after an allowlist comparison and vary by Origin for both positive and negative responses when the policy depends on it. Append the variation to any others already set by the framework. CORS response headers do not replace the endpoint’s access checks.",
                                     "codeExamples": [
                                         {
                                             "title": "An exact allow list, tested",
@@ -145,6 +206,30 @@
                                             "code": "const ALLOWED = new Set([\n    \"https://app.example.com\",\n    \"https://admin.example.com\",\n]);\n\nexport function allowOrigin(origin: string | null): string | null {\n    return origin !== null && ALLOWED.has(origin) ? origin : null;\n}\n\nconst loose = /https:\\/\\/app.example.com/;\n// The unescaped dot and missing anchors let this through\nconsole.log(loose.test(\"https://app.example.com.evil.net\")); // Output 1: true\nconsole.log(allowOrigin(\"https://app.example.com.evil.net\")); // Output 2: null\nconsole.log(allowOrigin(\"null\")); // Output 3: null\nconsole.log(allowOrigin(\"https://admin.example.com\")); // Output 4: https://admin.example.com",
                                             "runnable": true,
                                             "expectedOutput": "true\nnull\nnull\nhttps://admin.example.com"
+                                        },
+                                        {
+                                            "title": "Keep selection separate from reflection",
+                                            "language": "ts",
+                                            "code": "const allow = new Set([\"https://app.example.com\"]);\nconst permitted = (origin:string|null) => origin !== null && allow.has(origin);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Add allowed credentials only to an allowed response",
+                                            "language": "ts",
+                                            "code": "if (permitted(origin) && origin) {\n    headers.set(\"Access-Control-Allow-Origin\",origin);\n    headers.set(\"Access-Control-Allow-Credentials\",\"true\");\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Select exact allowed origins and preserve Vary",
+                                            "language": "ts",
+                                            "code": "const allowed = new Set([\"https://app.example.com\"]);\nexport function applyCors(request:Request,headers:Headers) {\n    const origin = request.headers.get(\"Origin\");\n    headers.append(\"Vary\",\"Origin\");\n    if (origin !== null && allowed.has(origin)) {\n        headers.set(\"Access-Control-Allow-Origin\",origin);\n        headers.set(\"Access-Control-Allow-Credentials\",\"true\");\n    }\n}\n// Handle the intended methods and headers separately on a preflight, and authenticate the actual request.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify allowed, denied, and absent origin",
+                                            "language": "text",
+                                            "code": "Apply the helper to an allowed origin, an unlisted origin and a request with no Origin header.\nExpect ACAO and ACAC only on the first response.\nExpect Vary to include Origin for all three and retain the cache variation already configured by the handler.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -154,7 +239,7 @@
                                         "Believing CORS protects a write endpoint: simple requests are executed even when the response is unreadable."
                                     ],
                                     "exercise": {
-                                        "prompt": "Review this middleware and fix every problem, then write three assertions that would have caught them.",
+                                        "prompt": "1. Review this middleware and fix every problem, then write three assertions that would have caught them.\n\n2. Check the response produced for a missing origin and for a different allowed-origin configuration behind a shared cache.",
                                         "starterCode": "export function cors(request: Request, headers: Headers) {\n    const origin = request.headers.get(\"Origin\") ?? \"*\";\n    if (origin === \"null\" || origin.includes(\"example.com\")) {\n        headers.set(\"Access-Control-Allow-Origin\", origin);\n        headers.set(\"Access-Control-Allow-Credentials\", \"true\");\n    }\n}",
                                         "hints": [
                                             "includes accepts example.com anywhere in the string.",
@@ -197,7 +282,7 @@
                                     "level": "subsection",
                                     "title": "How CSRF Works",
                                     "parentId": "12.1.2.1",
-                                    "explanation": "**Cross-site request forgery (CSRF)** makes a victim's browser send a state-changing request to a site where the victim is signed in.\n\nThe attacker never sees the response or learns the cookie. They do not need to: the browser attaches it automatically, and the server cannot tell your app's request from another page's.\n\nThe classic form:\n\n1. A hidden HTML form on the attacker's page targets your transfer endpoint.\n2. It submits itself.\n3. The server acts.\n\nA form post is a simple request, so there is no preflight and **CORS does not help**: the same-origin policy stops reading the reply, not the server acting. A GET that changes state is even easier, since an image tag is enough.\n\n**Three conditions must hold:**\n\n- the server relies on credentials the browser adds by itself (cookies, HTTP authentication, client certificates)\n- the attacker can predict every parameter\n- nothing proves where the request came from\n\nBreak any one and the attack fails. An API that accepts only an Authorization header set by script is not exposed. Header tokens are not safer overall; the risk moves to how script stores them.\n\n**JSON endpoints are not automatically safe.** A form can send text/plain with a JSON-shaped body, and a server that parses whatever the Content-Type says will accept it. Reject unexpected content types.\n\n**Two variants are often missed:**\n\n- **Login CSRF** signs the victim in to the attacker's account, so their data is saved where the attacker can read it.\n- **Client-side CSRF**: your own JavaScript builds a request from attacker-controlled input, such as an id in the URL fragment. It carries every anti-CSRF header, so only input validation helps.\n\nCSRF defenses also lose to **XSS**: injected script runs inside your origin, reads tokens and sends requests like the real app.",
+                                    "explanation": "**Cross-site request forgery (CSRF)** makes a victim's browser send a state-changing request to a site where the victim is signed in.\n\nThe attacker never sees the response or learns the cookie. They do not need to: the browser attaches it automatically, and the server cannot tell your app's request from another page's.\n\nThe classic form:\n\n1. A hidden HTML form on the attacker's page targets your transfer endpoint.\n2. It submits itself.\n3. The server acts.\n\nA form post is a simple request, so there is no preflight and **CORS does not help**: the same-origin policy stops reading the reply, not the server acting. A GET that changes state is even easier, since an image tag is enough.\n\n**Three conditions must hold:**\n\n- the server relies on credentials the browser adds by itself (cookies, HTTP authentication, client certificates)\n- the attacker can predict every parameter\n- nothing proves where the request came from\n\nBreak any one and the attack fails. An API that accepts only an Authorization header set by script is not exposed. Header tokens are not safer overall; the risk moves to how script stores them.\n\n**JSON endpoints are not automatically safe.** A form can send text/plain with a JSON-shaped body, and a server that parses whatever the Content-Type says will accept it. Reject unexpected content types.\n\n**Two variants are often missed:**\n\n- **Login CSRF** signs the victim in to the attacker's account, so their data is saved where the attacker can read it.\n- **Client-side CSRF**: your own JavaScript builds a request from attacker-controlled input, such as an id in the URL fragment. It carries every anti-CSRF header, so only input validation helps.\n\nCSRF defenses also lose to **XSS**: injected script runs inside your origin, reads tokens and sends requests like the real app.\n\n**Review state-changing endpoints by authority and intent**\n\nFor each write, annotate whether credentials attach automatically, what the browser must verify before sending the request, and how the server verifies the user’s intent. Keep state changes off safe-method routes. Treat SameSite and strict origin handling as layers and verify the endpoint’s own checks through controlled allowed and denied fixtures.",
                                     "codeExamples": [
                                         {
                                             "title": "What the attacker's page contains",
@@ -208,6 +293,24 @@
                                             "title": "A client-side CSRF bug and its fix",
                                             "language": "ts",
                                             "code": "// Bad: the path comes straight from the URL fragment\nexport function unsafeAction() {\n    const target = location.hash.slice(1);\n    void fetch(target, { method: \"POST\", credentials: \"include\" });\n}\n\n// Good: the input only selects from requests you wrote\nconst ACTIONS = new Map([[\"read\", \"/api/notifications/read\"]]);\n\nexport function safeAction() {\n    const path = ACTIONS.get(location.hash.slice(1));\n    if (path !== undefined) {\n        void fetch(path, { method: \"POST\", credentials: \"include\" });\n    }\n}"
+                                        },
+                                        {
+                                            "title": "Classify read-style methods in a boundary review",
+                                            "language": "ts",
+                                            "code": "function safeMethod(method:string) { return [\"GET\",\"HEAD\",\"OPTIONS\"].includes(method.toUpperCase()); }",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Review each endpoint’s defensive posture",
+                                            "language": "text",
+                                            "code": "GET /unsubscribe: move the mutation behind an explicit confirmation and a write method.\nBearer authorization: verify the required header and token scope; avoid a silent fallback to cookies.\nCookie-authorized POST: enforce the expected content type and explicit CSRF checks.\nCookie-authorized DELETE: keep the strict origin policy and independently require authorization and request-intent checks.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Require all three gates on the protected write",
+                                            "language": "text",
+                                            "code": "Valid session but missing origin: deny and leave the record unchanged.\nValid session and origin but missing token: deny and leave the record unchanged.\nValid session, trusted origin and verified session token: continue to resource authorization, then apply the write.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -216,7 +319,7 @@
                                         "Leaving the login and logout endpoints unprotected, which allows login CSRF and forced sign-out."
                                     ],
                                     "exercise": {
-                                        "prompt": "List which of these are forgeable from another site and why: a GET /unsubscribe link, a POST that needs a Bearer header, a POST that reads JSON from any content type and uses a cookie, and a DELETE with a cookie behind a strict CORS allow list.",
+                                        "prompt": "1. List which of these are forgeable from another site and why: a GET /unsubscribe link, a POST that needs a Bearer header, a POST that reads JSON from any content type and uses a cookie, and a DELETE with a cookie behind a strict CORS allow list.\n\n2. Design an acceptance matrix for a cookie-backed write with missing origin, missing token and both valid values.",
                                         "starterCode": "// GET  /unsubscribe?user=42        (session cookie)\n// POST /api/orders                 (Authorization: Bearer)\n// POST /api/email  body: JSON      (session cookie, any type)\n// DELETE /api/account              (session cookie)",
                                         "hints": [
                                             "Ask which requests are sent without a preflight.",
@@ -242,7 +345,7 @@
                                     "level": "subsection",
                                     "title": "SameSite Cookies and CSRF Tokens",
                                     "parentId": "12.1.2.1",
-                                    "explanation": "Defenses ask for something a cross-site page cannot supply, or check where the request came from. **Use layers**, because each has gaps.\n\n**SameSite** tells the browser when to send a cookie:\n\n- **Strict**: only on same-site requests, so even a link from email arrives signed out.\n- **Lax**: also cross-site top-level navigations with safe methods; suits most session cookies.\n- **None**: everywhere, and requires Secure.\n\nSet it explicitly: Chromium treats a missing value as Lax (with a short grace period for POST), but not every browser does. SameSite is site-based, so it does not protect against a hijacked subdomain.\n\n**Fetch Metadata** is the modern server check. Browsers send **Sec-Fetch-Site** as same-origin, same-site, cross-site or none, and script cannot forge it.\n\nReject unsafe methods unless it is same-origin (or none, a user-typed navigation). Older clients and plain HTTP omit it, so fall back to comparing the Origin header.\n\n**Token patterns** remain valuable:\n\n- A **synchronizer token** is a random value in the server session, rendered into the page and returned in a header or form field.\n- The **signed double-submit cookie** is stateless: an HMAC over the session ID and a random value, sent in a cookie and echoed in a header.\n\nThe naive version, which only compares cookie with header, fails when an attacker can write cookies from a sibling subdomain.\n\nRequiring a **custom header** such as X-CSRF is cheap for APIs, since adding it across origins forces a preflight your CORS policy refuses.\n\nCheck what your framework really covers, such as whether plain route handlers get the protection server actions do.\n\nNone of these replaces **re-authentication** for dangerous actions such as changing email or password.",
+                                    "explanation": "Defenses ask for something a cross-site page cannot supply, or check where the request came from. **Use layers**, because each has gaps.\n\n**SameSite** tells the browser when to send a cookie:\n\n- **Strict**: only on same-site requests, so even a link from email arrives signed out.\n- **Lax**: also cross-site top-level navigations with safe methods; suits most session cookies.\n- **None**: everywhere, and requires Secure.\n\nSet it explicitly: Chromium treats a missing value as Lax (with a short grace period for POST), but not every browser does. SameSite is site-based, so it does not protect against a hijacked subdomain.\n\n**Fetch Metadata** is the modern server check. Browsers send **Sec-Fetch-Site** as same-origin, same-site, cross-site or none, and script cannot forge it.\n\nReject unsafe methods unless it is same-origin (or none, a user-typed navigation). Older clients and plain HTTP omit it, so fall back to comparing the Origin header.\n\n**Token patterns** remain valuable:\n\n- A **synchronizer token** is a random value in the server session, rendered into the page and returned in a header or form field.\n- The **signed double-submit cookie** is stateless: an HMAC over the session ID and a random value, sent in a cookie and echoed in a header.\n\nThe naive version, which only compares cookie with header, fails when an attacker can write cookies from a sibling subdomain.\n\nRequiring a **custom header** such as X-CSRF is cheap for APIs, since adding it across origins forces a preflight your CORS policy refuses.\n\nCheck what your framework really covers, such as whether plain route handlers get the protection server actions do.\n\nNone of these replaces **re-authentication** for dangerous actions such as changing email or password.\n\n**Keep the token tied to session lifetime**\n\nChoose a secure cookie policy for the actual login flow and bind the CSRF token to the authenticated session on the server. Deliver the token only through the intended app path and send it with state-changing requests. In a controlled fixture test missing or mismatched values and confirm the write remains unchanged on failure. Rotate session-bound data when the session rotates.",
                                     "codeExamples": [
                                         {
                                             "title": "A Fetch Metadata guard with fallback",
@@ -257,6 +360,24 @@
                                             "code": "import { createHmac, randomBytes, timingSafeEqual } from \"node:crypto\";\n\nconst sign = (secret: string, data: string) =>\n    createHmac(\"sha256\", secret).update(data).digest(\"base64url\");\n\nexport function issue(secret: string, sessionId: string): string {\n    const nonce = randomBytes(16).toString(\"base64url\");\n    return `${nonce}.${sign(secret, `${sessionId}.${nonce}`)}`;\n}\n\nexport function verify(secret: string, sessionId: string, token: string) {\n    const [nonce = \"\", mac = \"\"] = token.split(\".\");\n    const expected = Buffer.from(sign(secret, `${sessionId}.${nonce}`));\n    const given = Buffer.from(mac);\n    return given.length === expected.length && timingSafeEqual(given, expected);\n}\n\nconst token = issue(\"server-secret\", \"session-1\");\nconsole.log(verify(\"server-secret\", \"session-1\", token)); // Output 1: true\nconsole.log(verify(\"server-secret\", \"session-2\", token)); // Output 2: false",
                                             "runnable": true,
                                             "expectedOutput": "true\nfalse"
+                                        },
+                                        {
+                                            "title": "Separate checks from the business mutation",
+                                            "language": "ts",
+                                            "code": "type Gate = {authenticated:boolean; originAllowed:boolean; tokenMatches:boolean};\nconst canProceed = (g:Gate) => g.authenticated && g.originAllowed && g.tokenMatches;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Check origin and token on the server and send the token from React",
+                                            "language": "ts",
+                                            "code": "const appOrigin = \"https://app.example.com\";\nexport function acceptsWrite(request:Request,verifyToken:(token:string)=>boolean) {\n    const token = request.headers.get(\"X-CSRF-Token\");\n    return request.headers.get(\"Origin\") === appOrigin && token !== null && verifyToken(token);\n}\nexport function saveProfile(name:string,token:string) {\n    return fetch(\"/api/profile\",{method:\"POST\",credentials:\"same-origin\",headers:{\"Content-Type\":\"application/json\",\"X-CSRF-Token\":token},body:JSON.stringify({name})});\n}\n// Authenticate before acceptsWrite; verifyToken uses the authenticated session's established CSRF middleware.\n// Use a Secure, HttpOnly session cookie with SameSite=Lax if the sign-in flow requires top-level navigation.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify token rotation across two sessions",
+                                            "language": "text",
+                                            "code": "Use the fixture's active session and token and confirm an authorized write.\nRotate the session, then submit the old token with the new session. Expect rejection and unchanged state.\nUse a new valid token and check the write succeeds.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -265,7 +386,7 @@
                                         "Putting the CSRF token in a URL, where it leaks into logs, history and referrers."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add CSRF protection to a cookie-authenticated API: choose the cookie attributes, write the server check, and add the header in the React client's fetch wrapper.",
+                                        "prompt": "1. Add CSRF protection to a cookie-authenticated API: choose the cookie attributes, write the server check, and add the header in the React client's fetch wrapper.\n\n2. Cover a normal write and a request carrying a token from an older fixture session.",
                                         "starterCode": "export async function api(path: string, init: RequestInit = {}) {\n    return fetch(path, { ...init, credentials: \"include\" });\n}",
                                         "hints": [
                                             "Layer SameSite, an origin check and a token or custom header.",
@@ -299,7 +420,7 @@
                                     "level": "subsection",
                                     "title": "DOM XSS and Trusted Types",
                                     "parentId": "12.1.2.2",
-                                    "explanation": "**Cross-site scripting (XSS)** is the most damaging browser bug, because injected script is your app: it reads the DOM and storage and sends authenticated requests.\n\n**DOM-based XSS** happens entirely in the client, when attacker-controlled data (URL, message, stored content) reaches a **sink** that parses it as code.\n\nReact escapes text and attribute values, so {comment} is safe. **The gaps are specific:**\n\n- dangerouslySetInnerHTML inserts markup as written, and refs allow innerHTML.\n- React 19 neutralizes javascript: URLs, but not data: documents, open redirects or window.location.assign with user input.\n- Spreading an untrusted object ({...block.props}) lets the data choose dangerouslySetInnerHTML.\n- With server rendering, JSON in a script tag must escape <, or </script> ends the block.\n\nWhen you must render HTML, **sanitize** it with a maintained library such as **DOMPurify**, at the point of use, with a narrow allow list. Do not write your own with regular expressions.\n\nSanitizing on the server only is fragile, since parsers differ and stored data outlives the rules.\n\n**Trusted Types** moves the check into the browser. With require-trusted-types-for 'script', sinks such as innerHTML accept only objects from a named policy, and a plain string throws a TypeError. Review shrinks to reading a few policies.\n\n- It became Baseline newly available in February 2026.\n- React 19.3 passes TrustedHTML through to the DOM.\n- Older browsers ignore it, so sanitizing is still required.\n- Roll it out in report-only mode first, since third-party scripts often break.\n\nAdd a strict **Content Security Policy** (nonce or hash based, with 'strict-dynamic') as a second layer. It limits what injected markup can run; it does not fix the injection.",
+                                    "explanation": "**Cross-site scripting (XSS)** is the most damaging browser bug, because injected script is your app: it reads the DOM and storage and sends authenticated requests.\n\n**DOM-based XSS** happens entirely in the client, when attacker-controlled data (URL, message, stored content) reaches a **sink** that parses it as code.\n\nReact escapes text and attribute values, so {comment} is safe. **The gaps are specific:**\n\n- dangerouslySetInnerHTML inserts markup as written, and refs allow innerHTML.\n- React 19 neutralizes javascript: URLs, but not data: documents, open redirects or window.location.assign with user input.\n- Spreading an untrusted object ({...block.props}) lets the data choose dangerouslySetInnerHTML.\n- With server rendering, JSON in a script tag must escape <, or </script> ends the block.\n\nWhen you must render HTML, **sanitize** it with a maintained library such as **DOMPurify**, at the point of use, with a narrow allow list. Do not write your own with regular expressions.\n\nSanitizing on the server only is fragile, since parsers differ and stored data outlives the rules.\n\n**Trusted Types** moves the check into the browser. With require-trusted-types-for 'script', sinks such as innerHTML accept only objects from a named policy, and a plain string throws a TypeError. Review shrinks to reading a few policies.\n\n- It became Baseline newly available in February 2026.\n- React 19.3 passes TrustedHTML through to the DOM.\n- Older browsers ignore it, so sanitizing is still required.\n- Roll it out in report-only mode first, since third-party scripts often break.\n\nAdd a strict **Content Security Policy** (nonce or hash based, with 'strict-dynamic') as a second layer. It limits what injected markup can run; it does not fix the injection.\n\n**Decode a small model before choosing React props**\n\nTreat CMS JSON as data and select the allowed fields before constructing an element. A generic prop bag couples the data schema to React's full prop surface. Pick small per-block types and render text through normal children. For rich text, choose a reviewed formatter or sanitizer for the exact output context and keep that path explicit.",
                                     "codeExamples": [
                                         {
                                             "title": "Sanitized HTML as TrustedHTML",
@@ -312,6 +433,24 @@
                                             "code": "export function safeHref(input: string): string | undefined {\n    try {\n        const url = new URL(input, \"https://app.example.com\");\n        return [\"https:\", \"http:\", \"mailto:\"].includes(url.protocol)\n            ? url.href\n            : undefined;\n    } catch {\n        return undefined;\n    }\n}\n\nconsole.log(safeHref(\"JavaScript:alert(1)\")); // Output 1: undefined\nconsole.log(safeHref(\"data:text/html,<script>alert(1)</script>\")); // Output 2: undefined\nconsole.log(safeHref(\"/docs\")); // Output 3: https://app.example.com/docs",
                                             "runnable": true,
                                             "expectedOutput": "undefined\nundefined\nhttps://app.example.com/docs"
+                                        },
+                                        {
+                                            "title": "Name the public block shape",
+                                            "language": "ts",
+                                            "code": "type TextBlock = {type:\"paragraph\"; text:string};\nexport type {TextBlock};",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Decode only permitted fields",
+                                            "language": "tsx",
+                                            "code": "export function Block({data}:{data:unknown}) {\n    if (typeof data !== \"object\" || data === null || !(\"type\" in data) || !(\"text\" in data)) return null;\n    if (data.type !== \"paragraph\" || typeof data.text !== \"string\") return null;\n    return <p className=\"cms-paragraph\">{data.text}</p>;\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify fixed props and literal text",
+                                            "language": "ts",
+                                            "code": "// With Block imported from Solution 1:\nconst element = Block({data:{type:\"paragraph\",text:\"A < B\",className:\"untrusted\"}});\nconsole.assert(element?.props.className === \"cms-paragraph\" && element?.props.children === \"A < B\");\n// In an SSR fixture assert the comparison text is escaped in the HTML.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -321,7 +460,7 @@
                                         "Sanitizing and then editing the string again, which can reintroduce active markup."
                                     ],
                                     "exercise": {
-                                        "prompt": "A CMS returns blocks of { type, props }. The app renders <div {...block.props} />. Explain the attack and rewrite the renderer so data can never choose arbitrary props.",
+                                        "prompt": "1. A CMS returns blocks of { type, props }. The app renders <div {...block.props} />. Explain the attack and rewrite the renderer so data can never choose arbitrary props.\n\n2. Test that unexpected payload fields cannot change the element props or cause children to render as markup.",
                                         "starterCode": "type Block = { type: string; props: Record<string, unknown> };\n\nexport function Render({ block }: { block: Block }) {\n    return <div {...block.props} />;\n}",
                                         "hints": [
                                             "Name each allowed prop explicitly.",
@@ -357,12 +496,36 @@
                                     "level": "subsection",
                                     "title": "Clickjacking and Security Headers",
                                     "parentId": "12.1.2.2",
-                                    "explanation": "**Clickjacking** loads your site in a transparent frame over a decoy, so the victim's real click lands on your Delete button. The request is genuine, so CSRF tokens do not help.\n\n**Refuse framing:**\n\n- Content-Security-Policy: frame-ancestors 'none' (or 'self', or a list of partners).\n- X-Frame-Options: DENY for old clients; modern browsers follow frame-ancestors.\n\nNeither works from a meta tag, so configure it where responses are produced. For static single-page apps that is the CDN or host settings, and it is easy to ship without.\n\n**Other headers close related holes:**\n\n- **Strict-Transport-Security**: HTTPS only. Preload covers the first visit, but is hard to undo, especially with includeSubDomains. HSTS defeats downgrade attacks.\n- **X-Content-Type-Options: nosniff**: stops the browser guessing an upload is script.\n- **Referrer-Policy**: limits how much of your URL leaves; the default strict-origin-when-cross-origin is reasonable.\n- **Permissions-Policy**: switches off camera, microphone or geolocation.\n- **Cross-Origin-Opener-Policy**: separates your window from pages that opened it.\n\n**Content Security Policy** is the largest lever. An allow list of script hosts is often bypassable.\n\nA strict policy trusts a per-response nonce or a hash: script-src 'nonce-R4nd0m' 'strict-dynamic'; object-src 'none'; base-uri 'none'.\n\nA nonce must be unpredictable and new for each response, so static hosting with cached HTML needs hashes instead.\n\n**Deploy in steps:**\n\n1. Use Content-Security-Policy-Report-Only.\n2. Collect violations, grouped by blocked URL and directive, since extensions create noise.\n3. Fix them.\n4. Enforce.",
+                                    "explanation": "**Clickjacking** loads your site in a transparent frame over a decoy, so the victim's real click lands on your Delete button. The request is genuine, so CSRF tokens do not help.\n\n**Refuse framing:**\n\n- Content-Security-Policy: frame-ancestors 'none' (or 'self', or a list of partners).\n- X-Frame-Options: DENY for old clients; modern browsers follow frame-ancestors.\n\nNeither works from a meta tag, so configure it where responses are produced. For static single-page apps that is the CDN or host settings, and it is easy to ship without.\n\n**Other headers close related holes:**\n\n- **Strict-Transport-Security**: HTTPS only. Preload covers the first visit, but is hard to undo, especially with includeSubDomains. HSTS defeats downgrade attacks.\n- **X-Content-Type-Options: nosniff**: stops the browser guessing an upload is script.\n- **Referrer-Policy**: limits how much of your URL leaves; the default strict-origin-when-cross-origin is reasonable.\n- **Permissions-Policy**: switches off camera, microphone or geolocation.\n- **Cross-Origin-Opener-Policy**: separates your window from pages that opened it.\n\n**Content Security Policy** is the largest lever. An allow list of script hosts is often bypassable.\n\nA strict policy trusts a per-response nonce or a hash: script-src 'nonce-R4nd0m' 'strict-dynamic'; object-src 'none'; base-uri 'none'.\n\nA nonce must be unpredictable and new for each response, so static hosting with cached HTML needs hashes instead.\n\n**Deploy in steps:**\n\n1. Use Content-Security-Policy-Report-Only.\n2. Collect violations, grouped by blocked URL and directive, since extensions create noise.\n3. Fix them.\n4. Enforce.\n\n**Enforce framing policy on the delivered response**\n\nFrame policy is an HTTP response concern. Place frame-ancestors on the actual route response generated by the CDN, including the static host’s fallback HTML for client-routed pages. For static HTML, a reusable nonce is not a per-response nonce. Choose a script policy suited to how the site emits assets and verify it separately from framing.",
                                     "codeExamples": [
                                         {
                                             "title": "Headers for an HTML response",
                                             "language": "ts",
                                             "code": "import { randomBytes } from \"node:crypto\";\n\nexport function securityHeaders(): { nonce: string; headers: Headers } {\n    // A fresh nonce for every response, never cached or reused\n    const nonce = randomBytes(16).toString(\"base64\");\n\n    const headers = new Headers({\n        \"Content-Security-Policy\": [\n            `script-src 'nonce-${nonce}' 'strict-dynamic'`,\n            \"object-src 'none'\",\n            \"base-uri 'none'\",\n            \"frame-ancestors 'none'\",\n        ].join(\"; \"),\n        \"Strict-Transport-Security\": \"max-age=31536000\",\n        \"X-Content-Type-Options\": \"nosniff\",\n        \"X-Frame-Options\": \"DENY\",\n        \"Referrer-Policy\": \"strict-origin-when-cross-origin\",\n        \"Permissions-Policy\": \"camera=(), microphone=(), geolocation=()\",\n    });\n\n    return { nonce, headers };\n}"
+                                        },
+                                        {
+                                            "title": "Separate the embed policy by route",
+                                            "language": "ts",
+                                            "code": "const viewerHeaders = {\"Content-Security-Policy\":\"frame-ancestors https://partner.example\"};",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Inspect the effective route response",
+                                            "language": "text",
+                                            "code": "curl -ILsS https://app.example.com/embed/report",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Configure the delivery edge for a single partner",
+                                            "language": "text",
+                                            "code": "On responses for the embeddable route:\nContent-Security-Policy: frame-ancestors https://partner.example\nDo not send a conflicting X-Frame-Options policy there. Apply a stricter frame-ancestors setting on other routes where embedding is disallowed.\nA cached static response cannot mint a fresh nonce for each response. Use a compatible static script policy or render headers and HTML together on each request.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check fallback paths as well as canonical URLs",
+                                            "language": "text",
+                                            "code": "Inspect the final CDN response for the partner embed path and a normal app path.\nConfirm the embedding route carries the partner origin and normal routes carry the organization's denial policy.\nRepeat on a direct deep link served via the SPA fallback and verify the correct effective policy.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -372,7 +535,7 @@
                                         "Reusing one nonce across responses, for example from a cached page."
                                     ],
                                     "exercise": {
-                                        "prompt": "Your app is a static Vite build on a CDN and must be embeddable only by one partner portal. Write the header configuration and explain why you cannot use a per-request nonce.",
+                                        "prompt": "1. Your app is a static Vite build on a CDN and must be embeddable only by one partner portal. Write the header configuration and explain why you cannot use a per-request nonce.\n\n2. Verify that generic app routes and the dedicated partner route receive their intended effective headers.",
                                         "starterCode": "{\n  \"headers\": [\n    { \"key\": \"X-Frame-Options\", \"value\": \"ALLOWALL\" }\n  ]\n}",
                                         "hints": [
                                             "frame-ancestors accepts specific origins; X-Frame-Options cannot.",
@@ -403,7 +566,7 @@
                                     "level": "subsection",
                                     "title": "Safe postMessage and Iframes",
                                     "parentId": "12.1.2.2",
-                                    "explanation": "**postMessage** is the sanctioned door through the same-origin policy: windows and frames exchange messages across origins.\n\nAnyone with a reference to your window can post to it, so **a message is untrusted input**, like a request body.\n\n**Receiving safely takes three checks:**\n\n1. Compare event.origin for exact equality.\n2. Check event.source is the window you expect.\n3. Validate the shape of event.data at run time.\n\nNever pass message data into innerHTML, eval or location.\n\n**Sending safely takes one:** name the target origin. With \"*\" the message goes to whatever document is in that window now, so a token can end up anywhere.\n\nFor untrusted content, use the iframe **sandbox** attribute. It starts with everything forbidden and gives back single abilities, such as allow-scripts, allow-forms or allow-popups.\n\nCombining allow-scripts with allow-same-origin on your own origin's content is **no sandbox at all**: the frame can remove the attribute.\n\nWithout allow-same-origin the frame gets an opaque origin, so messages report \"null\". Then event.source is the only meaningful check, and you must send with \"*\", so send nothing secret.\n\nSet the **allow** attribute only for features the frame needs. The frame can still waste CPU or imitate your interface.\n\nIn React, subscribe in an effect and **remove the listener in cleanup**, or messages are processed twice. For a long conversation, a **MessageChannel** gives a private port after one checked handshake.",
+                                    "explanation": "**postMessage** is the sanctioned door through the same-origin policy: windows and frames exchange messages across origins.\n\nAnyone with a reference to your window can post to it, so **a message is untrusted input**, like a request body.\n\n**Receiving safely takes three checks:**\n\n1. Compare event.origin for exact equality.\n2. Check event.source is the window you expect.\n3. Validate the shape of event.data at run time.\n\nNever pass message data into innerHTML, eval or location.\n\n**Sending safely takes one:** name the target origin. With \"*\" the message goes to whatever document is in that window now, so a token can end up anywhere.\n\nFor untrusted content, use the iframe **sandbox** attribute. It starts with everything forbidden and gives back single abilities, such as allow-scripts, allow-forms or allow-popups.\n\nCombining allow-scripts with allow-same-origin on your own origin's content is **no sandbox at all**: the frame can remove the attribute.\n\nWithout allow-same-origin the frame gets an opaque origin, so messages report \"null\". Then event.source is the only meaningful check, and you must send with \"*\", so send nothing secret.\n\nSet the **allow** attribute only for features the frame needs. The frame can still waste CPU or imitate your interface.\n\nIn React, subscribe in an effect and **remove the listener in cleanup**, or messages are processed twice. For a long conversation, a **MessageChannel** gives a private port after one checked handshake.\n\n**Treat a frame message as a notification**\n\nCheck the exact origin and source window for each event, then decode the message shape. The browser notification can prompt a server status lookup, while the server verifies the authenticated order and authoritative payment provider state. Keep navigation destination selection under application control and remove the listener when the owning UI is gone.",
                                     "declarations": [
                                         {
                                             "type": "postMessage",
@@ -416,6 +579,30 @@
                                             "title": "A checked message listener",
                                             "language": "tsx",
                                             "code": "import { useEffect, useRef, useState } from \"react\";\n\nconst WIDGET = \"https://widget.example.com\";\n\nfunction isResize(data: unknown): data is { type: \"resize\"; height: number } {\n    return (\n        typeof data === \"object\" &&\n        data !== null &&\n        \"type\" in data &&\n        data.type === \"resize\" &&\n        \"height\" in data &&\n        typeof data.height === \"number\"\n    );\n}\n\nexport function Widget() {\n    const frame = useRef<HTMLIFrameElement>(null);\n    const [height, setHeight] = useState(200);\n\n    useEffect(() => {\n        const onMessage = (event: MessageEvent<unknown>) => {\n            if (event.origin !== WIDGET) return;\n            if (event.source !== frame.current?.contentWindow) return;\n            if (!isResize(event.data)) return;\n            setHeight(Math.min(event.data.height, 2000));\n        };\n\n        window.addEventListener(\"message\", onMessage);\n        return () => window.removeEventListener(\"message\", onMessage);\n    }, []);\n\n    return (\n        <iframe\n            ref={frame}\n            src={WIDGET}\n            title=\"Widget\"\n            height={height}\n            sandbox=\"allow-scripts allow-same-origin\"\n        />\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Decode a narrow success signal",
+                                            "language": "ts",
+                                            "code": "const isComplete = (data:unknown): data is {kind:\"payment-complete\"} =>\n    typeof data===\"object\" && data!==null && \"kind\" in data && data.kind===\"payment-complete\";",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Keep the next route application-owned",
+                                            "language": "ts",
+                                            "code": "const destination = (paid:boolean) => paid ? \"/receipt\" : \"/checkout\";",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Verify origin, window, data and server status",
+                                            "language": "ts",
+                                            "code": "export function listen(frame:HTMLIFrameElement, confirm:()=>Promise<boolean>, showReceipt:()=>void, report:()=>void) {\n    let disposed = false;\n    const handler = (event:MessageEvent<unknown>) => {\n        const data = event.data;\n        if (event.origin!==\"https://payments.example\" || event.source!==frame.contentWindow ||\n            typeof data!==\"object\" || data===null || !(\"kind\" in data) || data.kind!==\"payment-complete\") return;\n        void confirm().then(paid => { if (!disposed && paid) showReceipt(); }).catch(() => { if (!disposed) report(); });\n    };\n    window.addEventListener(\"message\",handler);\n    return () => { disposed=true; window.removeEventListener(\"message\",handler); };\n}\n// confirm checks the viewer's order against server-side payment state. showReceipt uses a fixed app route.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check the frame and payment gates independently",
+                                            "language": "text",
+                                            "code": "Use two controlled frame fixtures and dispatch the same sample status from both.\nOnly the configured child with the expected origin should request confirmation.\nIf confirmation returns unpaid, keep the checkout state. Only a confirmed paid status opens the receipt.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -424,7 +611,7 @@
                                         "Sandboxing your own-origin content with both allow-scripts and allow-same-origin: the frame can unsandbox itself."
                                     ],
                                     "exercise": {
-                                        "prompt": "Fix this parent page so only the payment frame can report success, and explain why the server must still confirm the payment.",
+                                        "prompt": "1. Fix this parent page so only the payment frame can report success, and explain why the server must still confirm the payment.\n\n2. Check that matching message text from a different frame cannot advance order state.",
                                         "starterCode": "window.addEventListener(\"message\", (event) => {\n    if (event.data.status === \"paid\") {\n        location.assign(event.data.next);\n    }\n});",
                                         "hints": [
                                             "Check origin, source and data shape.",
@@ -442,6 +629,14 @@
                                             "name": "The iframe element: sandbox (MDN)",
                                             "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe",
                                             "license": "CC BY-SA 2.5"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Payment notification and confirmation",
+                                            "description": "The client only advances after authoritative server confirmation.",
+                                            "definition": "sequenceDiagram\n participant F as Payment frame\n participant P as Parent app\n participant S as App server\n F-->>P: Status notification\n P->>P: Check origin and source\n P->>S: Confirm order status\n S-->>P: Verified status"
                                         }
                                     ]
                                 }
