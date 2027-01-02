@@ -34,7 +34,7 @@ describe("CodeFullScreen", () => {
         const before = body.classList.contains("code-wrap");
         fireEvent.click(wrap);
         expect(body.classList.contains("code-wrap")).toBe(!before);
-        expect(screen.getByRole("button", { name: "Discuss Example 1 with Claude" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Discuss Example 1 with AI" })).toBeInTheDocument();
     });
 
     it("goes Back on its button, Escape or a window the browser closed", () => {

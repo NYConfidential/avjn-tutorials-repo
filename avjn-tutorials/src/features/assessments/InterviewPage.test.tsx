@@ -75,7 +75,7 @@ describe("InterviewPage", () => {
 
     it("asks Claude about a question", () => {
         open();
-        fireEvent.click(screen.getByRole("button", { name: "Discuss Question 2 with Claude" }));
+        fireEvent.click(screen.getByRole("button", { name: "Discuss Question 2 with AI" }));
         const link = screen.getAllByRole("link").find((a) => a.classList.contains("discuss-item"))!;
         expect(decodeURIComponent(link.getAttribute("href")!)).toContain("Why 1-iq-2?");
     });

@@ -108,7 +108,7 @@ describe("CodePanel", () => {
                 discuss={() => ({ url: "https://claude.ai", full: "", shortened: false, bare: false })}
             />,
         );
-        expect(screen.getByRole("button", { name: "Discuss Example 1 with Claude" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Discuss Example 1 with AI" })).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Show Example 1 full screen" }));
         expect(await screen.findByRole("dialog", undefined, { timeout: 5000 })).toBeInTheDocument();
         await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Close full screen" })));

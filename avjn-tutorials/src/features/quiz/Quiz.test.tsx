@@ -25,7 +25,7 @@ describe("Quiz", () => {
 
     it("builds a prompt for Claude about a question", () => {
         renderApp(<Quiz questions={questions} promptContext={{ path: "M1", trail: ["Basics"] }} />);
-        fireEvent.click(screen.getByRole("button", { name: "Discuss Question 2 with Claude" }));
+        fireEvent.click(screen.getByRole("button", { name: "Discuss Question 2 with AI" }));
         const link = screen.getAllByRole("link")[0];
         expect(decodeURIComponent(link.getAttribute("href")!)).toContain("Second?");
     });

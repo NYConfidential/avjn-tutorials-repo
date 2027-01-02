@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 afterEach(() => {
+    localStorage.clear();
     vi.unstubAllGlobals();
     vi.useRealTimers();
 });
@@ -12,7 +13,7 @@ const built = { url: "https://claude.ai/new?q=x", full: "The full prompt", short
 function show(kind: "example" | "question" | "subsection" | "declaration" = "example", over: Partial<typeof built> = {}) {
     const build = vi.fn(() => ({ ...built, ...over }));
     render(<DiscussWithClaude build={build} kind={kind} subject="Example 2" />);
-    return screen.getByRole("button", { name: "Discuss Example 2 with Claude" });
+    return screen.getByRole("button", { name: "Discuss Example 2 with AI" });
 }
 
 const items = () => screen.getAllByRole("link");
@@ -98,5 +99,19 @@ describe("DiscussWithClaude", () => {
         vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ left: -12 } as DOMRect);
         fireEvent.click(show());
         expect(document.querySelector<HTMLElement>(".discuss-menu")!.style.right).toBe("-20px");
+    });
+
+    it("remembers the AI, and asks for a paste where the link can't carry the prompt", async () => {
+        const writeText = vi.fn(() => Promise.resolve());
+        vi.stubGlobal("navigator", { clipboard: { writeText } });
+        const button = show();
+        fireEvent.click(button);
+        fireEvent.click(screen.getByRole("radio", { name: "Gemini" }));
+        fireEvent.keyDown(screen.getByRole("radio", { name: "Gemini" }), { key: "ArrowDown" });
+        expect(items()[0]).toHaveAttribute("href", "https://gemini.google.com/app");
+        await act(async () => void fireEvent.click(items()[0]));
+        expect(screen.getByRole("status")).toHaveTextContent("Copied full prompt: paste it there.");
+        fireEvent.click(button);
+        expect(screen.getByRole("radio", { name: "Gemini" })).toBeChecked();
     });
 });

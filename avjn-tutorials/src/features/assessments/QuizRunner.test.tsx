@@ -124,7 +124,7 @@ describe("QuizRunner", () => {
     it("shows the code of an output question and names the prompt for Claude", () => {
         renderApp(<QuizRunner module={module} quiz={QUIZZES.quizzes[1]} number={2} />);
         expect(screen.getByText("Pick the exact output.")).toBeInTheDocument();
-        fireEvent.click(screen.getByRole("button", { name: "Discuss Question 1 with Claude" }));
+        fireEvent.click(screen.getByRole("button", { name: "Discuss Question 1 with AI" }));
         const link = screen.getAllByRole("link")[0];
         expect(decodeURIComponent(link.getAttribute("href")!)).toContain("Quiz 2");
     });

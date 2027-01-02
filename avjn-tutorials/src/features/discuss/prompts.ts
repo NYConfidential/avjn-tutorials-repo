@@ -54,7 +54,7 @@ export const INTERVIEW_MODES: DiscussModeOption[] = [
         label: "Discuss trade-offs and follow-ups",
         hint: "Alternatives, costs and what an interviewer asks next",
     },
-    { mode: "quiz", label: "Interview me on this", hint: "Claude asks, you answer; the model answer stays hidden" },
+    { mode: "quiz", label: "Interview me on this", hint: "You are asked, you answer; the model answer stays hidden" },
 ];
 
 /**

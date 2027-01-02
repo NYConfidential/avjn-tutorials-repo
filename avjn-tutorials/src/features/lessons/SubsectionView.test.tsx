@@ -43,7 +43,7 @@ describe("SubsectionView", () => {
         fireEvent.click(screen.getByRole("button", { name: "Exercise" }));
         expect(screen.getByText("Write one.")).toBeInTheDocument();
         expect(screen.getByText("The docs")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Discuss s1.1 with Claude" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Discuss s1.1 with AI" })).toBeInTheDocument();
         // Its topic has quiz questions of its own, so no quick ones here.
         expect(screen.queryByText("Quick?")).not.toBeInTheDocument();
     });
