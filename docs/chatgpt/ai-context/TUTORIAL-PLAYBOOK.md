@@ -7,6 +7,12 @@ Start with [PROJECT-INSTRUCTIONS.md](PROJECT-INSTRUCTIONS.md), then use [INDEX.m
 3. Run scoped validation and focused checks on the actual changes. Use `compare` to check retained IDs. Run the repository checks required for integration. Check existing example order and semantic identity separately. Record unrelated warnings with baseline evidence and leave final formatting policy to the planned formatting assignment.
 4. Capture the after snapshot using the same IDs. Use `report` to generate the metrics and ID portion of the completion report. Record deployment initiation only when authorized and applicable. Stop once initiation is confirmed.
 
+## Contextual example placement
+
+For tutorials with example jumps enabled, set `codeExamples[].linkAfter` to the one-based index of the relevant blank-line-separated explanation block. Assign placements by instructional meaning, not equal spacing. Avoid default end-of-explanation grouping unless pedagogically justified. Recheck placements whenever explanation blocks change; preserve example order, stable anchors and back navigation. Distinguish worked examples from exercise solutions in authoring and metrics. If the existing renderer cannot label solutions separately or meet the desired presentation, report the limitation rather than modify application code without authorization.
+
+Apply this rule to newly authored or enriched content within the assigned scope. Correct existing content during the authorized formatting pilot and comprehensive formatting review (T08P/T08); defer any new validation tooling or renderer changes until separately authorized. Review placement during the existing content review, without a redundant audit.
+
 ## Commands
 
 Run from `avjn-tutorials/`. Examples below use stable IDs. TypeScript display position 1 uses stable ID 17. Repeat `--module` for multiple modules, or omit it for a tutorial-wide scope.
