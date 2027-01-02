@@ -1503,12 +1503,36 @@
                                     "level": "subsection",
                                     "title": "Typosquatting and Malicious Updates",
                                     "parentId": "12.3.1.1",
-                                    "explanation": "A typical React app installs **hundreds or thousands of packages**. Each runs with your build's privileges, and whatever is bundled runs with your users' session privileges.\n\n**Name attacks:**\n\n- **Typosquatting**: a name close to a popular one, hoping for a slip. A variant registers names code assistants invent.\n- **Dependency confusion**: a public package with your private package's name. Scoped names tied to your registry prevent that.\n\nThe worse threat is a **real package turned bad**, usually through a stolen maintainer account or CI token.\n\n- September 2025: the **Shai-Hulud** worm stole tokens and used them to publish infected versions of further packages.\n- March 2026: attackers took over an **axios** maintainer account and published 1.14.1 and 0.30.4, whose new dependency's install script deployed a remote access trojan.\n\n**Two lessons:**\n\n- Popularity is not safety; popular packages are the best targets.\n- The dangerous window is short, so not installing brand new releases at once avoids many attacks. npm's **min-release-age** setting does that, in days.\n\n**Before adding a dependency**, check:\n\n- the exact name on the registry\n- who maintains it and its source repository\n- its dependency count\n- whether the platform already does the job\n\n**If a compromise hits you**, treat every secret on affected machines and CI runners as stolen. Rotate keys, rebuild from a known good lockfile and check what was published. Deleting node_modules is not incident response.",
+                                    "explanation": "A typical React app installs **hundreds or thousands of packages**. Each runs with your build's privileges, and whatever is bundled runs with your users' session privileges.\n\n**Name attacks:**\n\n- **Typosquatting**: a name close to a popular one, hoping for a slip. A variant registers names code assistants invent.\n- **Dependency confusion**: a public package with your private package's name. Scoped names tied to your registry prevent that.\n\nThe worse threat is a **real package turned bad**, usually through a stolen maintainer account or CI token.\n\n- September 2025: the **Shai-Hulud** worm stole tokens and used them to publish infected versions of further packages.\n- March 2026: attackers took over an **axios** maintainer account and published 1.14.1 and 0.30.4, whose new dependency's install script deployed a remote access trojan.\n\n**Two lessons:**\n\n- Popularity is not safety; popular packages are the best targets.\n- The dangerous window is short, so not installing brand new releases at once avoids many attacks. npm's **min-release-age** setting does that, in days.\n\n**Before adding a dependency**, check:\n\n- the exact name on the registry\n- who maintains it and its source repository\n- its dependency count\n- whether the platform already does the job\n\n**If a compromise hits you**, treat every secret on affected machines and CI runners as stolen. Rotate keys, rebuild from a known good lockfile and check what was published. Deleting node_modules is not incident response.\n\n**Reconstruct exposure from installation evidence**\n\nThe vulnerable window identifies when the artifact was available, while installed lockfile versions, registry logs and build provenance identify which systems actually encountered it. Preserve relevant evidence, stop promotion of affected builds, and establish which credentials or network resources the affected build identities could reach. Rebuild from trusted, pinned inputs and use clean runners after containment.",
                                     "codeExamples": [
                                         {
                                             "title": "Delay brand new versions",
                                             "language": "text",
                                             "code": "# .npmrc, committed with the project\n# Only install versions published at least 3 days ago\nmin-release-age=3\n\n# Your private scope always resolves from your own registry\n@acme:registry=https://npm.acme.example"
+                                        },
+                                        {
+                                            "title": "Record affected build inputs",
+                                            "language": "ts",
+                                            "code": "type Exposure = {job:string;packageVersion:string;artifactDigest:string;installedAt:string};",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Separate affected artifacts from candidate builds",
+                                            "language": "ts",
+                                            "code": "const installed = (release:{dependencies:string[]},version:string) => release.dependencies.includes(version);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Follow the incident order",
+                                            "language": "text",
+                                            "code": "1. Stop affected installations and release promotion. Preserve manifests, lockfiles, cached metadata and CI evidence.\n2. Inventory installs, workstation exposure, artifacts, reachable credentials and deployment history.\n3. Isolate affected runners and rotate or revoke credentials according to actual exposure.\n4. Pin a trusted revision, rebuild on clean runners, verify artifact provenance and redeploy the known-good build.\n5. Document the remaining uncertainty and add approval or provenance controls where they address the incident.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Correlate artifact and lock evidence",
+                                            "language": "text",
+                                            "code": "Find the release artifact digest and its exact build run, then map that run to a repository commit, lockfile and package resolution logs.\nConfirm the package version and installation date. If artifact provenance or logs are missing, record the release as potentially exposed until rebuilt from trusted inputs.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1517,7 +1541,7 @@
                                         "After a compromise, removing the package but keeping the tokens the machine held."
                                     ],
                                     "exercise": {
-                                        "prompt": "You learn that a version of a package in your lockfile was malicious for six hours yesterday. Write the response checklist in order.",
+                                        "prompt": "1. You learn that a version of a package in your lockfile was malicious for six hours yesterday. Write the response checklist in order.\n\n2. Name inventory evidence needed to decide whether a release was built with the affected version.",
                                         "starterCode": "npm ls some-package\ngit log -p -- package-lock.json",
                                         "hints": [
                                             "First find which builds and laptops installed it in that window.",
@@ -1548,7 +1572,7 @@
                                     "level": "subsection",
                                     "title": "Install Scripts and Lockfiles",
                                     "parentId": "12.3.1.1",
-                                    "explanation": "npm packages can declare **preinstall, install and postinstall** scripts. Historically they ran automatically, so installing was enough to execute a stranger's code on a laptop or CI runner full of secrets.\n\n**npm 12** (July 2026) changed the default: dependency install scripts do not run unless the project allows them.\n\n- **npm approve-scripts** records approvals in allowScripts, pinned to the installed version.\n- **deny-scripts** records a refusal.\n- Unapproved scripts are skipped with a warning; set strict-allow-scripts in CI to fail instead.\n- Git and remote tarball dependencies are also off by default.\n- On older npm, ignore-scripts=true is the blunt equivalent.\n\nThis narrows one door only: malicious code in a module still runs when imported.\n\nA **lockfile** records the exact version, URL and integrity hash of every package. **npm ci** installs exactly that and fails if it disagrees with package.json. Use it in CI, and commit the lockfile for applications.\n\nThe lockfile is **code few reviewers read**. A pull request can change a resolved URL or hash (**lockfile poisoning**). Check that hosts are your registry, and suspect unexplained lockfile changes.\n\nIntegrity hashes prove the bytes are the locked ones, **not that they are safe**. Ranges still matter for libraries, since consumers ignore your lockfile.\n\n**Limit the blast radius:**\n\n- Run installs and builds in containers without long-lived secrets.\n- Give jobs only the tokens they need.\n- Keep production credentials off developer machines.",
+                                    "explanation": "npm packages can declare **preinstall, install and postinstall** scripts. Historically they ran automatically, so installing was enough to execute a stranger's code on a laptop or CI runner full of secrets.\n\n**npm 12** (July 2026) changed the default: dependency install scripts do not run unless the project allows them.\n\n- **npm approve-scripts** records approvals in allowScripts, pinned to the installed version.\n- **deny-scripts** records a refusal.\n- Unapproved scripts are skipped with a warning; set strict-allow-scripts in CI to fail instead.\n- Git and remote tarball dependencies are also off by default.\n- On older npm, ignore-scripts=true is the blunt equivalent.\n\nThis narrows one door only: malicious code in a module still runs when imported.\n\nA **lockfile** records the exact version, URL and integrity hash of every package. **npm ci** installs exactly that and fails if it disagrees with package.json. Use it in CI, and commit the lockfile for applications.\n\nThe lockfile is **code few reviewers read**. A pull request can change a resolved URL or hash (**lockfile poisoning**). Check that hosts are your registry, and suspect unexplained lockfile changes.\n\nIntegrity hashes prove the bytes are the locked ones, **not that they are safe**. Ranges still matter for libraries, since consumers ignore your lockfile.\n\n**Limit the blast radius:**\n\n- Run installs and builds in containers without long-lived secrets.\n- Give jobs only the tokens they need.\n- Keep production credentials off developer machines.\n\n**Create a credential-free dependency job**\n\nPackage installation and build scripts execute code from the resolved dependency graph. Keep that work outside the publish identity. Reuse the reviewed lockfile for reproducibility, verify any necessary install scripts by owning package and purpose, and hand a fixed release artifact to a separately authorized job. Ensure untrusted branch jobs cannot provide an artifact eligible for publication.",
                                     "codeExamples": [
                                         {
                                             "title": "A CI install that runs only approved scripts",
@@ -1561,6 +1585,24 @@
                                             "code": "type Lock = { packages: Record<string, { resolved?: string }> };\n\nexport function foreignHosts(lock: Lock, registry: string): string[] {\n    return Object.entries(lock.packages)\n        .filter(([, entry]) => entry.resolved !== undefined)\n        .filter(([, entry]) => new URL(entry.resolved ?? \"\").host !== registry)\n        .map(([name]) => name);\n}\n\nconst lock: Lock = {\n    packages: {\n        \"node_modules/a\": {\n            resolved: \"https://registry.npmjs.org/a/-/a-1.0.0.tgz\",\n        },\n        \"node_modules/b\": { resolved: \"https://files.evil.example/b.tgz\" },\n    },\n};\n\nconsole.log(foreignHosts(lock, \"registry.npmjs.org\")); // Output 1: [ 'node_modules/b' ]",
                                             "runnable": true,
                                             "expectedOutput": "[ 'node_modules/b' ]"
+                                        },
+                                        {
+                                            "title": "Keep install reproducible",
+                                            "language": "text",
+                                            "code": "npm ci --ignore-scripts\n# Run only scripts your reviewed dependency policy requires after install.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Split dependency execution from publication",
+                                            "language": "text",
+                                            "code": "Build job: use a clean runner with read-only repository permissions and no publish token. Use npm ci with the reviewed lockfile and an explicit install script policy. Package the reviewed build output and record its digest.\nPublish job: runs only for the protected release event after environment approval. Verify source identity and artifact digest. Provide publish identity only to the publish step; avoid installing or running dependency scripts there.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Pin the artifact source to a protected revision",
+                                            "language": "text",
+                                            "code": "The publishing job accepts an artifact from the designated build job and exact protected release commit, not an artifact selected by an untrusted branch or by name alone.\nRequire environment approval and verify the recorded digest before publication.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1569,7 +1611,7 @@
                                         "Deleting the lockfile to fix a conflict: every dependency is re-resolved at once."
                                     ],
                                     "exercise": {
-                                        "prompt": "Harden a CI job that runs npm install with a publish token in the environment for every step.",
+                                        "prompt": "1. Harden a CI job that runs npm install with a publish token in the environment for every step.\n\n2. Describe the enforcement that keeps pull-request artifacts out of the privileged publish job.",
                                         "starterCode": "steps:\n  - run: npm install\n  - run: npm test\n  - run: npm publish\n    # NPM_TOKEN is set for the whole job",
                                         "hints": [
                                             "Separate the job that runs dependency code from the one that publishes.",
@@ -1593,6 +1635,14 @@
                                             "url": "https://docs.npmjs.com/cli/v12/commands/npm-ci/",
                                             "license": "All rights reserved"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Credential-free build and privileged publishing",
+                                            "description": "The publish job accepts only the fixed artifact from the protected release pipeline.",
+                                            "definition": "flowchart TD\n A[Protected release commit] --> B[Build without publish credentials]\n B --> C[Artifact and provenance]\n C --> D[Verify digest and producer]\n D --> E[Publish with scoped identity]"
+                                        }
                                     ]
                                 }
                             ]
@@ -1608,7 +1658,7 @@
                                     "level": "subsection",
                                     "title": "Auditing and Update Policy",
                                     "parentId": "12.3.1.2",
-                                    "explanation": "**npm audit** compares your tree with the advisory database. It is necessary and noisy.\n\nA finding means a vulnerable version is present, not that your app is exploitable. It also cannot see a malicious package nobody has reported.\n\n**Triage instead of counting:**\n\n1. Is it in production or development only (npm audit --omit=dev)?\n2. Is the function reachable with attacker input?\n3. What is the worst case, and is it exploited now?\n\nRecord decisions with a date to revisit. Fail CI on a severity threshold for production dependencies, with a documented way to accept a risk temporarily.\n\nAvoid **npm audit fix --force** without review: it can install new majors. For a vulnerable transitive dependency, **overrides** in package.json force a version; test it, and remove it when the parent catches up.\n\nThe best defense is being **current enough to patch quickly**. React showed this in December 2025: a critical remote code execution flaw in Server Components (CVE-2025-55182) needed an immediate upgrade. Teams that update routinely did it in hours.\n\n**A workable policy:**\n\n- a bot (Dependabot or Renovate) proposes grouped updates\n- a few days' cooldown filters malicious releases\n- security fixes skip the queue\n- majors are planned\n- tests decide\n\nA cooldown must never delay an urgent patch.\n\nAlso:\n\n- remove unused packages\n- keep a software bill of materials (**npm sbom**)\n- run **npm audit signatures** to verify signatures and provenance",
+                                    "explanation": "**npm audit** compares your tree with the advisory database. It is necessary and noisy.\n\nA finding means a vulnerable version is present, not that your app is exploitable. It also cannot see a malicious package nobody has reported.\n\n**Triage instead of counting:**\n\n1. Is it in production or development only (npm audit --omit=dev)?\n2. Is the function reachable with attacker input?\n3. What is the worst case, and is it exploited now?\n\nRecord decisions with a date to revisit. Fail CI on a severity threshold for production dependencies, with a documented way to accept a risk temporarily.\n\nAvoid **npm audit fix --force** without review: it can install new majors. For a vulnerable transitive dependency, **overrides** in package.json force a version; test it, and remove it when the parent catches up.\n\nThe best defense is being **current enough to patch quickly**. React showed this in December 2025: a critical remote code execution flaw in Server Components (CVE-2025-55182) needed an immediate upgrade. Teams that update routinely did it in hours.\n\n**A workable policy:**\n\n- a bot (Dependabot or Renovate) proposes grouped updates\n- a few days' cooldown filters malicious releases\n- security fixes skip the queue\n- majors are planned\n- tests decide\n\nA cooldown must never delay an urgent patch.\n\nAlso:\n\n- remove unused packages\n- keep a software bill of materials (**npm sbom**)\n- run **npm audit signatures** to verify signatures and provenance\n\n**Choose measurable review and exception windows**\n\nAn update policy needs an owner, an ordinary cadence and a faster path for applicable severe issues. Use advisories together with reachability and build exposure, then write down why a change is urgent or can wait. Time-box exceptions and measure the time from triage to production verification instead of counting only accepted upgrade requests.",
                                     "codeExamples": [
                                         {
                                             "title": "Checks for a pipeline",
@@ -1619,6 +1669,24 @@
                                             "title": "Force a patched transitive version",
                                             "language": "json",
                                             "code": "{\n    \"overrides\": {\n        \"some-parser\": \"2.4.1\"\n    }\n}"
+                                        },
+                                        {
+                                            "title": "Record decisions with expiry",
+                                            "language": "ts",
+                                            "code": "type Exception = {package:string;reason:string;owner:string;expiresOn:string};",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Apply a concrete example policy",
+                                            "language": "text",
+                                            "code": "Weekly: review patch/minor changes and security advisories with the owning team. Hold nonsecurity updates for two business days unless reviewed earlier.\nCritical applicable issue: assign immediately to the on-call owner, target mitigation within one business day and run focused validation before expedited release.\nHigh applicable issue: triage within one business day and target the next weekly release or record a time-limited exception.\nEvery exception records owner, basis, mitigation and expiry. Escalate an expired exception to the team lead.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Keep duty ownership available",
+                                            "language": "text",
+                                            "code": "The on-call engineer acts as temporary owner for a critical applicable issue and alerts the release approver.\nUse the ordinary verification and rollback path with expedited scheduling, and hand back ownership when the regular team member is available.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1627,7 +1695,7 @@
                                         "Leaving overrides in place for years, which pins an old version after the parent moved on."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write a one-page update policy: cadence, cooldown, severity thresholds, who owns triage and how an emergency patch bypasses the normal path.",
+                                        "prompt": "1. Write a one-page update policy: cadence, cooldown, severity thresholds, who owns triage and how an emergency patch bypasses the normal path.\n\n2. Define who owns a critical update when the ordinary package owner is unavailable.",
                                         "starterCode": "# Dependency policy\n- Updates:\n- Security fixes:\n- Exceptions:",
                                         "hints": [
                                             "Give every exception an owner and an end date.",
@@ -1653,12 +1721,36 @@
                                     "level": "subsection",
                                     "title": "Provenance and Pinned Actions",
                                     "parentId": "12.3.1.2",
-                                    "explanation": "You also have to **protect your own pipeline**: a compromised CI job can publish packages, deploy code or leak every secret.\n\n**Publishing tokens** are the classic weakness. npm **trusted publishing** replaces them with OpenID Connect: the registry trusts a specific workflow, and each publish gets a short-lived credential.\n\nFor public repositories on GitHub or GitLab, npm also generates **provenance**, a signed statement of the source commit and workflow. Afterwards, disallow token publishing; npm can also require human approval of a staged publish.\n\nProvenance **proves where a build came from, not that it was benign**. A hijacked repository produces valid provenance for bad code.\n\n**GitHub Actions are dependencies too.** A tag such as v4 can be moved, so:\n\n- pin actions to a full commit SHA\n- confirm the SHA belongs to the action's own repository\n- let a bot propose updates\n\n**Permissions and triggers:**\n\n- Set GITHUB_TOKEN to read-only by default and raise it per job.\n- Be very careful with **pull_request_target**: it runs with secrets, so building a fork's code there hands them to anyone.\n- Never interpolate untrusted text, such as a PR title, into a shell script; use an environment variable.\n\nUse OIDC for cloud deployments, put production behind **protected environments**, and separate test jobs from jobs holding credentials. No single stolen secret or merged script should ship code by itself.",
+                                    "explanation": "You also have to **protect your own pipeline**: a compromised CI job can publish packages, deploy code or leak every secret.\n\n**Publishing tokens** are the classic weakness. npm **trusted publishing** replaces them with OpenID Connect: the registry trusts a specific workflow, and each publish gets a short-lived credential.\n\nFor public repositories on GitHub or GitLab, npm also generates **provenance**, a signed statement of the source commit and workflow. Afterwards, disallow token publishing; npm can also require human approval of a staged publish.\n\nProvenance **proves where a build came from, not that it was benign**. A hijacked repository produces valid provenance for bad code.\n\n**GitHub Actions are dependencies too.** A tag such as v4 can be moved, so:\n\n- pin actions to a full commit SHA\n- confirm the SHA belongs to the action's own repository\n- let a bot propose updates\n\n**Permissions and triggers:**\n\n- Set GITHUB_TOKEN to read-only by default and raise it per job.\n- Be very careful with **pull_request_target**: it runs with secrets, so building a fork's code there hands them to anyone.\n- Never interpolate untrusted text, such as a PR title, into a shell script; use an environment variable.\n\nUse OIDC for cloud deployments, put production behind **protected environments**, and separate test jobs from jobs holding credentials. No single stolen secret or merged script should ship code by itself.\n\n**Constrain workflow inputs and execution identity**\n\nWorkflows consume external data from pull requests and other triggering events. Keep that data separate from shell source, grant only required repository permissions, and pin approved third-party steps to reviewed immutable revisions. Untrusted checks should use a trigger and permissions appropriate for code from forks. Provenance verification is a separate check on the built artifact.",
                                     "codeExamples": [
                                         {
                                             "title": "Publish without a long-lived token",
                                             "language": "text",
                                             "code": "# .github/workflows/release.yml\nname: release\non:\n  push:\n    tags: [\"v*\"]\npermissions:\n  contents: read\njobs:\n  publish:\n    runs-on: ubuntu-latest\n    environment: release\n    permissions:\n      contents: read\n      # Lets the job request a short-lived OIDC token\n      id-token: write\n    steps:\n      # Replace each placeholder with the release's full commit SHA\n      - uses: actions/checkout@<full-commit-sha>\n      - uses: actions/setup-node@<full-commit-sha>\n        with:\n          node-version: 24\n          registry-url: https://registry.npmjs.org\n      - run: npm ci\n      - run: npm publish"
+                                        },
+                                        {
+                                            "title": "Pass workflow text as data",
+                                            "language": "yaml",
+                                            "code": "env:\n  PR_TITLE: ${{ github.event.pull_request.title }}\nrun: printf '%s\\n' \"$PR_TITLE\"",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Start with read-only workflow permissions",
+                                            "language": "yaml",
+                                            "code": "permissions:\n  contents: read",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Address trigger, data handling and dependency pinning",
+                                            "language": "text",
+                                            "code": "Use pull_request for untrusted checks with read-only permissions and no privileged secrets.\nPass PR text as environment data and quote it in the shell rather than splicing it into the command.\nPin third-party actions to reviewed full commit SHAs. Keep the protected release job separate and verify artifact provenance before publication.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify source and producer identity",
+                                            "language": "text",
+                                            "code": "Check the provenance binds the artifact digest to the intended repository, protected commit and approved build workflow identity.\nConfirm the signer or attestation trust root through the hosting platform's supported verifier before publishing.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1667,7 +1759,7 @@
                                         "Treating a provenance badge as a security review of the package."
                                     ],
                                     "exercise": {
-                                        "prompt": "Find three risks in this workflow and fix them.",
+                                        "prompt": "1. Find three risks in this workflow and fix them.\n\n2. Explain what provenance should bind before a release artifact reaches the publish step.",
                                         "starterCode": "on: pull_request_target\npermissions: write-all\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n      - run: echo \"${{ github.event.pull_request.title }}\"\n      - run: npm install && npm test",
                                         "hints": [
                                             "Which trigger gives forks no secrets?",
@@ -1715,7 +1807,7 @@
                                     "level": "subsection",
                                     "title": "Keeping Data Out of Logs and Bundles",
                                     "parentId": "12.3.2.1",
-                                    "explanation": "Privacy by design starts with **collecting less**: data you never receive cannot leak, be subpoenaed or be deleted late.\n\nFor what you do handle, know every place it flows. Leaks usually come from convenience features, not attacks.\n\n**The bundle is public.** Vite inlines variables starting with VITE_, and Next.js does the same for NEXT_PUBLIC_. Anything there is published.\n\n- A secret key belongs on a server that calls the provider for you.\n- Upload source maps to your error tracker privately if you do not mean to publish them.\n- A leaked key must be rotated; removing it from the next build does not unpublish it.\n\n**URLs spread widely**: history, server and CDN logs, analytics, the Referer header. Never put tokens or personal data in them without a reason.\n\n**Logs and error reports** capture whole objects: headers with cookies, form state, Redux snapshots.\n\n- **Allow lists** beat deny lists, which miss the field added next month.\n- Scrub in the client before sending, and again on the server.\n- In **session replay**, mask all inputs by default.\n\n**Client storage** is readable by script and anyone using the computer. Cache little, clear it at sign-out, and send Cache-Control: no-store for sensitive responses.\n\n**Server rendering** adds a leak: everything serialized to the page is visible, including fields no component renders. Select the fields you need. React's experimental taint APIs are a safety net, not the design.\n\nFinally, **set retention periods** and make deletion reach logs, backups and third parties.",
+                                    "explanation": "Privacy by design starts with **collecting less**: data you never receive cannot leak, be subpoenaed or be deleted late.\n\nFor what you do handle, know every place it flows. Leaks usually come from convenience features, not attacks.\n\n**The bundle is public.** Vite inlines variables starting with VITE_, and Next.js does the same for NEXT_PUBLIC_. Anything there is published.\n\n- A secret key belongs on a server that calls the provider for you.\n- Upload source maps to your error tracker privately if you do not mean to publish them.\n- A leaked key must be rotated; removing it from the next build does not unpublish it.\n\n**URLs spread widely**: history, server and CDN logs, analytics, the Referer header. Never put tokens or personal data in them without a reason.\n\n**Logs and error reports** capture whole objects: headers with cookies, form state, Redux snapshots.\n\n- **Allow lists** beat deny lists, which miss the field added next month.\n- Scrub in the client before sending, and again on the server.\n- In **session replay**, mask all inputs by default.\n\n**Client storage** is readable by script and anyone using the computer. Cache little, clear it at sign-out, and send Cache-Control: no-store for sensitive responses.\n\n**Server rendering** adds a leak: everything serialized to the page is visible, including fields no component renders. Select the fields you need. React's experimental taint APIs are a safety net, not the design.\n\nFinally, **set retention periods** and make deletion reach logs, backups and third parties.\n\n**Project only intentional telemetry fields**\n\nError reporters often collect request URLs, messages and tags that come from app data. Define a narrow outbound schema and reconstruct an event field by field rather than cloning a permissive input. Paths may contain account identifiers even when query and fragment values are removed, so prefer known route templates when possible.",
                                     "codeExamples": [
                                         {
                                             "title": "Log only what you chose to log",
@@ -1728,6 +1820,24 @@
                                             "title": "A server holds the secret",
                                             "language": "ts",
                                             "code": "export async function geocode(request: Request): Promise<Response> {\n    const query = new URL(request.url).searchParams.get(\"q\") ?? \"\";\n    // Read on the server only; never prefix it with VITE_\n    const key = process.env.MAPS_KEY ?? \"\";\n\n    const url = new URL(\"https://maps.example.com/geocode\");\n    url.search = new URLSearchParams({ q: query.slice(0, 200) }).toString();\n    return fetch(url, { headers: { \"X-Api-Key\": key } });\n}"
+                                        },
+                                        {
+                                            "title": "Map a URL to a public route key",
+                                            "language": "ts",
+                                            "code": "const known = new Map([[\"/settings\",\"settings\"],[\"/help\",\"help\"]]);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Rebuild a small event with permitted fields",
+                                            "language": "ts",
+                                            "code": "type Report = {url?:string;tags?:Record<string,string>;message?:string};\nconst known = new Map([[\"/settings\",\"settings\"],[\"/help\",\"help\"]]);\nexport function beforeSend(input:Report) {\n    let route = \"unknown\";\n    try { route = known.get(new URL(input.url ?? \"\").pathname) ?? \"unknown\"; } catch {}\n    const tags:Record<string,string> = {};\n    for (const key of [\"release\",\"environment\"]) {\n        const value = input.tags?.[key];\n        if (value && /^[a-zA-Z0-9_.-]{1,40}$/.test(value)) tags[key]=value;\n    }\n    // Callers must populate permitted tags from deployment metadata, not user content.\n    return {route,tags,message:\"Application error\"};\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Assert no raw sensitive fields survive",
+                                            "language": "ts",
+                                            "code": "// With beforeSend imported from Solution 1:\nconst value = beforeSend({url:\"https://app.example/settings?fixture=private-marker\",tags:{release:\"v1\",draft:\"private-marker\"},message:\"private-marker\"});\nconsole.assert(value.route===\"settings\" && value.tags.release===\"v1\" && !JSON.stringify(value).includes(\"private-marker\"));",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1736,7 +1846,7 @@
                                         "Passing a full database record to a Client Component and rendering only the name."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write a beforeSend function for an error reporter that removes query strings from URLs and drops everything except named tags.",
+                                        "prompt": "1. Write a beforeSend function for an error reporter that removes query strings from URLs and drops everything except named tags.\n\n2. Check a fixture event with a private URL query, unknown tag and raw user error message.",
                                         "starterCode": "type Report = {\n    url: string;\n    message: string;\n    tags: Record<string, string>;\n    state?: unknown;\n};\n\nexport const beforeSend = (report: Report): Report => report;",
                                         "hints": [
                                             "Return a new object built field by field.",
@@ -1767,7 +1877,7 @@
                                     "level": "subsection",
                                     "title": "Consent and Third-Party Scripts",
                                     "parentId": "12.3.2.1",
-                                    "explanation": "A **third-party script** tag gives its provider everything your code has. It can read the DOM and form fields, make requests with the user's cookies and change what it loads tomorrow.\n\nIt is a dependency that updates itself in production with no review. **Card skimming** attacks have worked through compromised vendor scripts.\n\n**Consent law**, such as GDPR and ePrivacy, generally requires agreement before non-essential tracking. So:\n\n- do not load those scripts until the user agrees\n- make refusing as easy as accepting\n- record what was agreed, and let people change their mind\n\nA banner that appears after the tags ran is not consent. Decide with privacy people about vendor \"consent modes\", and about signals such as Global Privacy Control.\n\n**Withdrawal is harder than loading.** A script cannot be unloaded, so stop calling it, delete its cookies and reload the page.\n\n**Reduce the risk of what you load:**\n\n- Self-host libraries instead of using a public CDN.\n- Add **Subresource Integrity** to fixed files on other hosts.\n- Use CSP to limit script sources and data destinations (connect-src).\n- Isolate widgets in a sandboxed cross-origin iframe, using postMessage.\n- Keep tags off login and payment pages.\n- Restrict who can publish in a **tag manager**.\n\nKeep an **inventory** with an owner and purpose for each script, and remove what nobody can justify.",
+                                    "explanation": "A **third-party script** tag gives its provider everything your code has. It can read the DOM and form fields, make requests with the user's cookies and change what it loads tomorrow.\n\nIt is a dependency that updates itself in production with no review. **Card skimming** attacks have worked through compromised vendor scripts.\n\n**Consent law**, such as GDPR and ePrivacy, generally requires agreement before non-essential tracking. So:\n\n- do not load those scripts until the user agrees\n- make refusing as easy as accepting\n- record what was agreed, and let people change their mind\n\nA banner that appears after the tags ran is not consent. Decide with privacy people about vendor \"consent modes\", and about signals such as Global Privacy Control.\n\n**Withdrawal is harder than loading.** A script cannot be unloaded, so stop calling it, delete its cookies and reload the page.\n\n**Reduce the risk of what you load:**\n\n- Self-host libraries instead of using a public CDN.\n- Add **Subresource Integrity** to fixed files on other hosts.\n- Use CSP to limit script sources and data destinations (connect-src).\n- Isolate widgets in a sandboxed cross-origin iframe, using postMessage.\n- Keep tags off login and payment pages.\n- Restrict who can publish in a **tag manager**.\n\nKeep an **inventory** with an owner and purpose for each script, and remove what nobody can justify.\n\n**Manage script ownership across consent changes**\n\nA script that has already run may leave timers, globals, identifiers and requests behind. Prevent optional script insertion before consent, and use the provider’s supported disable and cleanup APIs when consent is withdrawn. Some providers require a reload to clear live state. Persist the policy version alongside the choice and keep previously granted permission from silently applying to materially revised purposes.",
                                     "codeExamples": [
                                         {
                                             "title": "Load analytics only after consent",
@@ -1778,6 +1888,24 @@
                                             "title": "Pin a file's content",
                                             "language": "text",
                                             "code": "<script\n  src=\"https://cdn.example.com/lib-3.2.1.js\"\n  integrity=\"sha384-<hash of that exact file>\"\n  crossorigin=\"anonymous\"\n></script>"
+                                        },
+                                        {
+                                            "title": "Represent necessary separately from optional flags",
+                                            "language": "ts",
+                                            "code": "type Consent = {version:number;analytics:boolean;marketing:boolean};\nconst defaults:Consent = {version:2,analytics:false,marketing:false};",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Use an explicit script adapter per purpose",
+                                            "language": "ts",
+                                            "code": "type Optional = \"analytics\" | \"marketing\";\ntype Choice = {version:number;analytics:boolean;marketing:boolean};\ntype Adapter = {start():void;withdraw():void};\nexport function applyConsent(choice:Choice, currentVersion:number, adapters:Record<Optional,Adapter>) {\n    for (const category of [\"analytics\",\"marketing\"] as const) {\n        if (choice.version===currentVersion && choice[category]) adapters[category].start();\n        else adapters[category].withdraw();\n    }\n}\n// Store only the versioned choices. Make adapter operations idempotent, stop new requests on withdrawal, and use provider cleanup or a reload as required.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Compare actual network behavior",
+                                            "language": "text",
+                                            "code": "First visit: no optional requests. Enable Analytics: analytics can initialize and marketing stays off.\nWithdraw Analytics: no new analytics requests after cleanup. If required, reload with persisted analytics=false.\nPresent a new policy version and verify both optional categories stay off until an updated choice is recorded.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1786,7 +1914,7 @@
                                         "Running marketing tags on password and payment forms, where they can read every keystroke."
                                     ],
                                     "exercise": {
-                                        "prompt": "Design a consent store and a script loader for three categories: necessary, analytics and marketing. Include what happens when consent is withdrawn.",
+                                        "prompt": "1. Design a consent store and a script loader for three categories: necessary, analytics and marketing. Include what happens when consent is withdrawn.\n\n2. Check first visit, opt in, withdrawal and a policy version change.",
                                         "starterCode": "type Category = \"necessary\" | \"analytics\" | \"marketing\";\n\nexport const consent: Record<Category, boolean> = {\n    necessary: true,\n    analytics: true,\n    marketing: true,\n};",
                                         "hints": [
                                             "Defaults should be off for everything optional.",
@@ -1829,7 +1957,7 @@
                                     "level": "subsection",
                                     "title": "Mapping Trust Boundaries",
                                     "parentId": "12.3.3.1",
-                                    "explanation": "**Threat modeling** is finding design flaws before they are code. It needs no specialist or long document. **Four questions** run it:\n\n1. What are we working on?\n2. What can go wrong?\n3. What are we going to do about it?\n4. Did we do a good job?\n\nStart with a **data flow sketch**: browser, CDN, BFF, APIs, database, identity provider, third-party scripts, CI.\n\nDraw **trust boundaries** where data crosses levels of trust: internet to server, your origin to a vendor iframe, tenant to tenant, a pull request into your pipeline.\n\nEvery crossing needs an answer to \"who is sending this, and what do we check?\". The browser is always outside the boundary.\n\n**STRIDE** prompts the second question:\n\n- **Spoofing**: pretending to be someone.\n- **Tampering**: changing data.\n- **Repudiation**: denying an action without evidence.\n- **Information disclosure**.\n- **Denial of service**.\n- **Elevation of privilege**.\n\nAdd abuse of legitimate features: password reset flooding, invite spam, exports that dump a whole tenant.\n\nThen **rank** by likelihood and impact, and decide per threat: mitigate, remove the feature, transfer the risk or accept it with a named owner.\n\nTurn mitigations into **testable requirements**, such as \"a user of tenant A gets 404 for tenant B's export\".\n\n**Timing matters most.** An hour on a whiteboard during design moves a boundary for free; after release it is a migration. Revisit on new integrations, roles, file uploads or AI features that read untrusted content.\n\nKeep the model short and in the repository.",
+                                    "explanation": "**Threat modeling** is finding design flaws before they are code. It needs no specialist or long document. **Four questions** run it:\n\n1. What are we working on?\n2. What can go wrong?\n3. What are we going to do about it?\n4. Did we do a good job?\n\nStart with a **data flow sketch**: browser, CDN, BFF, APIs, database, identity provider, third-party scripts, CI.\n\nDraw **trust boundaries** where data crosses levels of trust: internet to server, your origin to a vendor iframe, tenant to tenant, a pull request into your pipeline.\n\nEvery crossing needs an answer to \"who is sending this, and what do we check?\". The browser is always outside the boundary.\n\n**STRIDE** prompts the second question:\n\n- **Spoofing**: pretending to be someone.\n- **Tampering**: changing data.\n- **Repudiation**: denying an action without evidence.\n- **Information disclosure**.\n- **Denial of service**.\n- **Elevation of privilege**.\n\nAdd abuse of legitimate features: password reset flooding, invite spam, exports that dump a whole tenant.\n\nThen **rank** by likelihood and impact, and decide per threat: mitigate, remove the feature, transfer the risk or accept it with a named owner.\n\nTurn mitigations into **testable requirements**, such as \"a user of tenant A gets 404 for tenant B's export\".\n\n**Timing matters most.** An hour on a whiteboard during design moves a boundary for free; after release it is a migration. Revisit on new integrations, roles, file uploads or AI features that read untrusted content.\n\nKeep the model short and in the repository.\n\n**Scope the shared capability and its disclosure**\n\nA public report link acts like a capability. Decide the exact resource and operations it grants, record the authenticated creator, and enforce expiration and revocation on every public read. Use an established secure token generator and avoid copying the capability into referrers, logs or telemetry. Threat modeling should include both the link-minting path and the anonymous reader path.",
                                     "codeExamples": [
                                         {
                                             "title": "A threat list kept as data",
@@ -1837,6 +1965,30 @@
                                             "code": "type Threat = {\n    boundary: string;\n    risk: string;\n    impact: 1 | 2 | 3;\n    likelihood: 1 | 2 | 3;\n    test?: string;\n};\n\nconst threats: Threat[] = [\n    {\n        boundary: \"browser to API\",\n        risk: \"Export of another tenant's data\",\n        impact: 3,\n        likelihood: 2,\n    },\n    {\n        boundary: \"vendor iframe to app\",\n        risk: \"Forged payment message\",\n        impact: 2,\n        likelihood: 1,\n        test: \"rejects wrong origin\",\n    },\n];\n\nconst open = threats\n    .filter((t) => t.test === undefined)\n    .sort((a, b) => b.impact * b.likelihood - a.impact * a.likelihood);\n\nconsole.log(open.map((t) => t.risk).join(\"\\n\")); // Output 1: Export of another tenant's data",
                                             "runnable": true,
                                             "expectedOutput": "Export of another tenant's data"
+                                        },
+                                        {
+                                            "title": "Assign a minimal capability contract",
+                                            "language": "ts",
+                                            "code": "type Share = { reportId:string; expiresAt:number; revokedAt?:number; scope:\"read\" };",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Check lifecycle metadata before loading the report",
+                                            "language": "ts",
+                                            "code": "const active = (share:Share,now:number) => share.revokedAt===undefined && now<share.expiresAt;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Map boundaries and mitigations",
+                                            "language": "text",
+                                            "code": "Authenticated creator → share service → private report store. Enforce tenant and ownership at creation, and audit the creator and report without logging the capability.\nAnonymous reader → capability validator → scoped report projection. Check scope, expiry and revocation on each authorized read.\nSTRIDE: use an established random token generator against impersonation; bind the grant to one read-only report against tampering and elevation; record lifecycle events for repudiation; suppress referrers and telemetry disclosure; apply rate limits for availability.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify the capability is scoped and revocable",
+                                            "language": "text",
+                                            "code": "Use synthetic shares for one report. An active link returns only its approved projection.\nExpired and revoked links return a generic unavailable response and no report fields.\nRequest a different report through the same active link and confirm its contents cannot be retrieved.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1845,7 +1997,7 @@
                                         "Trusting internal traffic by default, so one compromised service reaches everything."
                                     ],
                                     "exercise": {
-                                        "prompt": "Model a \"share this report with a public link\" feature. Draw the boundaries in words, list threats with STRIDE and choose mitigations.",
+                                        "prompt": "1. Model a \"share this report with a public link\" feature. Draw the boundaries in words, list threats with STRIDE and choose mitigations.\n\n2. Write positive and negative tests for an active link, an expired link, and a revoked link.",
                                         "starterCode": "Browser -> API: POST /reports/:id/share\nAnyone  -> CDN: GET  /shared/:token",
                                         "hints": [
                                             "Think about token guessing, expiry, revocation and referrers.",
@@ -1859,6 +2011,20 @@
                                             "url": "https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html",
                                             "license": "CC BY-SA 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Public-link capability lifecycle",
+                                            "description": "Each operation has an owner and a separate authorization check.",
+                                            "columns": ["Operation", "Decision"],
+                                            "rows": [
+                                                ["Mint", "Authenticated tenant and report permission"],
+                                                ["Read", "Valid, unexpired, unrevoked read capability"],
+                                                ["Revoke", "Authenticated owner or approved administrator"],
+                                                ["Audit", "Record grant lifecycle without raw capability"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -1866,7 +2032,7 @@
                                     "level": "subsection",
                                     "title": "Security in Code Review",
                                     "parentId": "12.3.3.1",
-                                    "explanation": "Code review is where most security mistakes can still be stopped cheaply. Reading every line with equal suspicion does not work.\n\n**Follow the data:** where does input enter, what does it reach, and who is allowed to make this happen?\n\n**A short list catches a lot** in React and TypeScript:\n\n- new dangerouslySetInnerHTML, innerHTML, eval or URLs built from input\n- endpoints and Server Functions without an object-level authorization check\n- types used as validation: as User or a generic on fetch checks nothing\n- secrets or personal data in client code, logs and URLs\n- message listeners without origin checks\n- new dependencies, script approvals, lockfile and workflow changes\n- loosened CORS, CSP or cookie settings, often as \"fix local development\"\n\n**Automate what machines do well**, so people focus on design:\n\n- type checking and lint rules that ban dangerous APIs\n- secret scanning with push protection\n- static analysis and dependency review\n- access control tests\n\nRequire a second, informed reviewer for sensitive areas with **code owners**, and keep those areas small: one module that renders HTML, one that builds sessions, one policy function.\n\nComment with **the attack and the fix**: \"a member of another tenant can pass any invoiceId here; load it through the tenant-scoped query\". Ask for a test that fails without the fix.\n\n**AI-written code** needs the same review, often more: it can produce confident code with a missing check or an invented package name. Passing tests show the happy path works, not that the forbidden path is closed.",
+                                    "explanation": "Code review is where most security mistakes can still be stopped cheaply. Reading every line with equal suspicion does not work.\n\n**Follow the data:** where does input enter, what does it reach, and who is allowed to make this happen?\n\n**A short list catches a lot** in React and TypeScript:\n\n- new dangerouslySetInnerHTML, innerHTML, eval or URLs built from input\n- endpoints and Server Functions without an object-level authorization check\n- types used as validation: as User or a generic on fetch checks nothing\n- secrets or personal data in client code, logs and URLs\n- message listeners without origin checks\n- new dependencies, script approvals, lockfile and workflow changes\n- loosened CORS, CSP or cookie settings, often as \"fix local development\"\n\n**Automate what machines do well**, so people focus on design:\n\n- type checking and lint rules that ban dangerous APIs\n- secret scanning with push protection\n- static analysis and dependency review\n- access control tests\n\nRequire a second, informed reviewer for sensitive areas with **code owners**, and keep those areas small: one module that renders HTML, one that builds sessions, one policy function.\n\nComment with **the attack and the fix**: \"a member of another tenant can pass any invoiceId here; load it through the tenant-scoped query\". Ask for a test that fails without the fix.\n\n**AI-written code** needs the same review, often more: it can produce confident code with a missing check or an invented package name. Passing tests show the happy path works, not that the forbidden path is closed.\n\n**Describe the violated invariant and the repair**\n\nUseful review comments name the data boundary, the actor assumptions and the observable failure. Propose the smallest durable repair and specify what test proves it. Prioritize session and record authorization, then input projection, request intent and logs. A typed client form does not certify what a server function will receive.",
                                     "codeExamples": [
                                         {
                                             "title": "Ban risky APIs in one place",
@@ -1879,6 +2045,24 @@
                                             "code": "type Invite = { email: string; role: \"member\" | \"viewer\" };\n\nexport function parseInvite(data: unknown): Invite {\n    if (\n        typeof data === \"object\" &&\n        data !== null &&\n        \"email\" in data &&\n        typeof data.email === \"string\" &&\n        \"role\" in data &&\n        (data.role === \"member\" || data.role === \"viewer\")\n    ) {\n        // Build a new object so extra fields are dropped\n        return { email: data.email, role: data.role };\n    }\n    throw new Error(\"Invalid invite\");\n}\n\nconst body = '{\"email\":\"a@b.test\",\"role\":\"member\",\"isAdmin\":true}';\nconsole.log(parseInvite(JSON.parse(body))); // Output 1: { email: 'a@b.test', role: 'member' }",
                                             "runnable": true,
                                             "expectedOutput": "{ email: 'a@b.test', role: 'member' }"
+                                        },
+                                        {
+                                            "title": "Use a permitted fields parser for edits",
+                                            "language": "ts",
+                                            "code": "function title(value:unknown) {\n    return typeof value===\"string\" && value.trim().length>0 ? value.trim().slice(0,100) : undefined;\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Write comments with a failure and repair",
+                                            "language": "text",
+                                            "code": "Authentication and ownership: the write can run outside the page flow. Resolve the current session and constrain the update to the viewer's tenant and authorization.\nInput: updating from a spread accepts fields beyond the form contract. Validate the body and project only writable properties.\nRequest intent: cookie-backed writes need the approved origin and CSRF policy before entering business logic.\nLogging: raw request bodies can expose user data. Record a bounded operation and result instead.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify ordinary and denied updates",
+                                            "language": "text",
+                                            "code": "An authorized request with valid intent updates only the permitted title. Unexpected fields are rejected or ignored by the documented parser.\nMissing session or mismatched record ownership leaves storage unchanged. Requests that fail intent checks also leave storage unchanged.\nThe resulting audit entry contains no raw body or credential values.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1887,7 +2071,7 @@
                                         "Leaving security to a final audit, when changing the design is expensive."
                                     ],
                                     "exercise": {
-                                        "prompt": "Review this handler and write the review comments you would leave, each with an attack and a fix.",
+                                        "prompt": "1. Review this handler and write the review comments you would leave, each with an attack and a fix.\n\n2. Turn the review into a single acceptance checklist for an update endpoint.",
                                         "starterCode": "type Db = {\n    invoices: { update(id: string, data: object): Promise<void> };\n};\n\nexport async function updateInvoice(request: Request, db: Db) {\n    const body = (await request.json()) as { id: string };\n    console.log(request.headers, body);\n    await db.invoices.update(body.id, body);\n    return new Response(\"ok\");\n}",
                                         "hints": [
                                             "Look for authentication, ownership, extra fields and logging.",
