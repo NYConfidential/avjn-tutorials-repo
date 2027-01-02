@@ -1297,14 +1297,14 @@
             "title": "Loading and Error States",
             "goal": "Show users what is happening while data loads, saves or fails.",
             "parentId": "6",
-            "introduction": "Coming soon",
+            "introduction": "Design request UI that distinguishes initial loading, stale-but-readable data and failed mutations. Validate the feedback with controlled transitions and accessible announcements.",
             "children": [
                 {
                     "id": "6.2.1",
                     "level": "topic",
                     "title": "Modeling Request Status",
                     "parentId": "6.2",
-                    "introduction": "Coming soon",
+                    "introduction": "Use discriminated state to describe what users can see and do in each phase of a request.",
                     "children": [
                         {
                             "id": "6.2.1.1",
@@ -1317,7 +1317,7 @@
                                     "level": "subsection",
                                     "title": "Problems with Boolean Flags",
                                     "parentId": "6.2.1.1",
-                                    "explanation": "A first attempt often keeps **isLoading, isError and data** in three separate states.\n\nThree independent values allow combinations that make no sense: loading and failed at once, or neither loading nor holding data nor failed. Every handler must update all of them in the right order.\n\n**The bugs look like this:**\n\n- An old error stays above new results because someone forgot setError(null).\n- A spinner never stops because an early return skipped setIsLoading(false).\n\nThe root problem: the flags describe **one fact**, the stage of the request, three times over. Model the stage as a single value, and impossible combinations can no longer be written.\n\n**You can count the problem.** Three booleans give eight combinations, while the screen has perhaps four meaningful states. Each new flag doubles the space.\n\nBooleans are **not always wrong**. \"There is data\" and \"a refresh is running\" can both be true, and forcing them into one status loses information. The test: does every combination have a meaning on screen?\n\nAlso look for values you can **derive**. isEmpty from the list or isValid from the fields should not be state at all.\n\nWith a component that has five flags, a safe first step is:\n\n1. Derive one status value from them in one function.\n2. Switch the rendering to it.\n3. Only then replace the flags.",
+                                    "explanation": "A first attempt often keeps **isLoading, isError and data** in three separate states.\n\nThree independent values allow combinations that make no sense: loading and failed at once, or neither loading nor holding data nor failed. Every handler must update all of them in the right order.\n\n**The bugs look like this:**\n\n- An old error stays above new results because someone forgot setError(null).\n- A spinner never stops because an early return skipped setIsLoading(false).\n\nThe root problem: the flags describe **one fact**, the stage of the request, three times over. Model the stage as a single value, and impossible combinations can no longer be written.\n\n**You can count the problem.** Three booleans give eight combinations, while the screen has perhaps four meaningful states. Each new flag doubles the space.\n\nBooleans are **not always wrong**. \"There is data\" and \"a refresh is running\" can both be true, and forcing them into one status loses information. The test: does every combination have a meaning on screen?\n\nAlso look for values you can **derive**. isEmpty from the list or isValid from the fields should not be state at all.\n\nWith a component that has five flags, a safe first step is:\n\n1. Derive one status value from them in one function.\n2. Switch the rendering to it.\n3. Only then replace the flags.\n\n**Enumerate states before designing flags**\n\nThree independent Boolean fields permit eight states even when the design intends only three. Some overlap can be meaningful if the UI retains old data on refresh. Describe each meaningful state by the information it has, including whether any retained value belongs to the current request key.",
                                     "codeExamples": [
                                         {
                                             "title": "Flags that can contradict each other",
@@ -1325,6 +1325,26 @@
                                             "code": "const flags = { isLoading: true, isError: true, data: [\"stale\"] };\n\n// The type allows this, and the screen cannot show it sensibly.\nfunction view(state: typeof flags): string {\n    if (state.isLoading) return \"spinner\";\n    if (state.isError) return \"error\";\n    return state.data.join();\n}\n\nconsole.log(view(flags)); // Output 1: spinner\nconsole.log(2 ** 3); // Output 2: 8",
                                             "expectedOutput": "spinner\n8",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Idle can differ from empty",
+                                            "language": "text",
+                                            "code": "No request yet → idle. Completed request returning [] → success with an empty list. These should not share a loading flag convention."
+                                        },
+                                        {
+                                            "title": "Separate presence from request phase",
+                                            "language": "text",
+                                            "code": "A failed refresh may preserve existing data. The UI needs both a previous array and the error, associated with the same query key."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Flags in order loading, error, hasData: 000 idle; 001 ready; 010 initial failure; 011 failed refresh if data is retained; 100 initial load; 101 refreshing if data is retained; 110 and 111 ambiguous when loading/error represent the same active attempt. Track prior failure separately if needed."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Use {phase:\"loading\"} for first load and {phase:\"refreshing\", previous: Data} only when valid data from the current key exists. In an exhaustive switch there is no data property in the loading branch, while refreshing can show previous and a secondary status."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1332,7 +1352,7 @@
                                         "Deciding what to show by the order of if statements, which hides contradictions."
                                     ],
                                     "exercise": {
-                                        "prompt": "List the eight combinations of three booleans and mark which ones have a sensible meaning.",
+                                        "prompt": "1. List the eight combinations of three booleans and mark which ones have a sensible meaning.\n\n2. When should loading and hasData coexist? Write a union shape that admits a refresh but disallows a first load claiming to hold data.",
                                         "starterCode": "",
                                         "hints": ["Only a few do. The rest are bugs waiting to happen."]
                                     },
@@ -1350,7 +1370,7 @@
                                     "level": "subsection",
                                     "title": "A Request State Union",
                                     "parentId": "6.2.1.1",
-                                    "explanation": "A **discriminated union** lists the possible stages, and each member carries only the data that exists in that stage. A shared field, here status, tells them apart.\n\nAfter a check on status, TypeScript **narrows** the type: data is available only on \"success\" and error only on \"error\". Reading data while loading does not compile.\n\nA switch with a check against **never** makes the list exhaustive. If someone adds \"refreshing\" later, the compiler points at every switch that does not handle it.\n\nThis works with useState and fits useReducer well, where each action moves from one stage to the next.\n\nThe pattern makes illegal states unrepresentable, but **does not check transitions**. Nothing stops a late response from moving a reset screen back to success.\n\nPut transitions in a reducer that looks at the current status and ignores events that do not apply, such as a success for a request ID that is no longer current.\n\n**Narrowing has rules that catch people:**\n\n- It works on the object, so keep request.status and request.data together, or destructure in the same const statement, which TypeScript 4.6 and later can still narrow.\n- Narrowing of a property is lost inside some callbacks when the variable is reassigned later.\n\nThe union also **decides your UI ahead of time**. To keep old data while reloading, the loading member needs an optional previous value, or you need a refreshing flag. Model the screen you want, not only the request.",
+                                    "explanation": "A **discriminated union** lists the possible stages, and each member carries only the data that exists in that stage. A shared field, here status, tells them apart.\n\nAfter a check on status, TypeScript **narrows** the type: data is available only on \"success\" and error only on \"error\". Reading data while loading does not compile.\n\nA switch with a check against **never** makes the list exhaustive. If someone adds \"refreshing\" later, the compiler points at every switch that does not handle it.\n\nThis works with useState and fits useReducer well, where each action moves from one stage to the next.\n\nThe pattern makes illegal states unrepresentable, but **does not check transitions**. Nothing stops a late response from moving a reset screen back to success.\n\nPut transitions in a reducer that looks at the current status and ignores events that do not apply, such as a success for a request ID that is no longer current.\n\n**Narrowing has rules that catch people:**\n\n- It works on the object, so keep request.status and request.data together, or destructure in the same const statement, which TypeScript 4.6 and later can still narrow.\n- Narrowing of a property is lost inside some callbacks when the variable is reassigned later.\n\nThe union also **decides your UI ahead of time**. To keep old data while reloading, the loading member needs an optional previous value, or you need a refreshing flag. Model the screen you want, not only the request.\n\n**Prefer an exhaustive render to implicit fallthrough**\n\nAdding a union case is a design change. Update all renderers deliberately, including compact badges and accessible status, instead of using a generic default for several possible conditions. An exhaustive check pinpoints the places where refresh behavior was never specified.",
                                     "codeExamples": [
                                         {
                                             "title": "One value, four stages",
@@ -1358,6 +1378,26 @@
                                             "code": "type Request<T> =\n    | { status: \"idle\" }\n    | { status: \"loading\" }\n    | { status: \"success\"; data: T }\n    | { status: \"error\"; error: Error };\n\nfunction label(request: Request<string[]>): string {\n    switch (request.status) {\n        case \"idle\":\n            return \"Not started\";\n        case \"loading\":\n            return \"Loading…\";\n        case \"success\":\n            return `${request.data.length} items`;\n        case \"error\":\n            return request.error.message;\n        default: {\n            const unreachable: never = request;\n            return unreachable;\n        }\n    }\n}\n\nconsole.log(label({ status: \"loading\" })); // Output 1: Loading…\nconsole.log(label({ status: \"success\", data: [\"a\", \"b\"] })); // Output 2: 2 items",
                                             "expectedOutput": "Loading…\n2 items",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Find the failing line",
+                                            "language": "text",
+                                            "code": "Add {status:\"refreshing\";data:Data}. The switch handles all previous variants. The default assignment to never now fails."
+                                        },
+                                        {
+                                            "title": "Decide what refresh keeps",
+                                            "language": "text",
+                                            "code": "Render previous rows inside the same list container and add a status label. When ready data arrives, replace only the row content affected by the result."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "type Request<T> = {status:\"loading\"} | {status:\"success\";data:T} | {status:\"refreshing\";data:T} | {status:\"error\";message:string};\nexport function label<T>(state:Request<T>):string {\n    switch(state.status){\n        case \"loading\": return \"Loading\";\n        case \"success\": return \"Ready\";\n        case \"refreshing\": return \"Updating\";\n        case \"error\": return state.message;\n        default:{const exhaustive:never=state;return exhaustive;}\n    }\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Show the rows in both success and refreshing. Enable the bulk action only in success, assuming other permissions pass. If data is available but stale and the operation is unsafe, communicate the disabled state while preserving the view."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1365,7 +1405,7 @@
                                         "Copying data into another state after success instead of reading it from the union."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a \"refreshing\" status that keeps the old data and see which line stops compiling.",
+                                        "prompt": "1. Add a \"refreshing\" status that keeps the old data and see which line stops compiling.\n\n2. The new refreshing branch should retain rows but disable a bulk action until current results arrive. Specify the condition for the action versus the condition for showing rows.",
                                         "starterCode": "",
                                         "hints": ["The never assignment fails until you add a case."]
                                     },
@@ -1380,6 +1420,14 @@
                                             "name": "React: Choosing the State Structure",
                                             "url": "https://react.dev/learn/choosing-the-state-structure",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Request phases with retained rows",
+                                            "definition": "stateDiagram-v2\n[*] --> Initial\nInitial --> Ready: success\nInitial --> Failed: failure\nReady --> Refreshing: refetch\nRefreshing --> Ready: success\nRefreshing --> Stale: failure with rows\nStale --> Refreshing: retry",
+                                            "description": "A refresh can keep rows and still fail. First load and refresh require distinct presentation."
                                         }
                                     ]
                                 }
@@ -1396,7 +1444,7 @@
                                     "level": "subsection",
                                     "title": "Loading, Empty, Error and Success",
                                     "parentId": "6.2.1.2",
-                                    "explanation": "A request has more outcomes than success:\n\n- **Loading**: no answer yet.\n- **Error**: the request failed and the user needs a way forward.\n- **Empty**: it worked and there is nothing. It deserves its own words, ideally with the next step: \"No tasks yet. Add your first one.\"\n- **Success**: show the data.\n\nRender one at a time, with **early returns**. That keeps the success branch free of checks and makes a missing case obvious.\n\n**Tell assistive technology** too. A message with role=\"status\" is announced politely, and one with role=\"alert\" interrupts. Keep the status element in the page and change its text, because some screen readers miss a region that appears already filled.\n\n**Order the checks** by what helps the reader most. With cached data and a failed refresh, showing only the error throws away useful content, so test for data first and show the error beside it.\n\nEmpty also has **variants**: nothing created yet, the filter matches nothing, or the user may not see any items. Offering \"Add your first one\" to someone whose search found nothing is a common mistake.\n\nA status element inside one branch is a new element each time the branch changes, so it is not a persistent live region. Keep one region outside the branches when announcements matter.\n\nWith **Suspense and error boundaries**, loading and error move out of the component. Choose boundary placement deliberately: one high boundary replaces the whole page for a small failed panel.",
+                                    "explanation": "A request has more outcomes than success:\n\n- **Loading**: no answer yet.\n- **Error**: the request failed and the user needs a way forward.\n- **Empty**: it worked and there is nothing. It deserves its own words, ideally with the next step: \"No tasks yet. Add your first one.\"\n- **Success**: show the data.\n\nRender one at a time, with **early returns**. That keeps the success branch free of checks and makes a missing case obvious.\n\n**Tell assistive technology** too. A message with role=\"status\" is announced politely, and one with role=\"alert\" interrupts. Keep the status element in the page and change its text, because some screen readers miss a region that appears already filled.\n\n**Order the checks** by what helps the reader most. With cached data and a failed refresh, showing only the error throws away useful content, so test for data first and show the error beside it.\n\nEmpty also has **variants**: nothing created yet, the filter matches nothing, or the user may not see any items. Offering \"Add your first one\" to someone whose search found nothing is a common mistake.\n\nA status element inside one branch is a new element each time the branch changes, so it is not a persistent live region. Keep one region outside the branches when announcements matter.\n\nWith **Suspense and error boundaries**, loading and error move out of the component. Choose boundary placement deliberately: one high boundary replaces the whole page for a small failed panel.\n\n**Move focus to the available next action**\n\nWhen a completed list is empty, a visible Add button gives the user a recovery path. Focus the existing input on click if the input is already mounted. If the button first opens a composer, move focus when the input is committed. Avoid a timeout that guesses when the DOM will be available.",
                                     "declarations": [
                                         {
                                             "type": "Error",
@@ -1409,6 +1457,26 @@
                                             "title": "Four views",
                                             "language": "tsx",
                                             "code": "type State = { status: \"loading\" } | { status: \"error\"; message: string } | { status: \"success\"; tasks: string[] };\n\nexport function TaskList({ state }: { state: State }) {\n    if (state.status === \"loading\") {\n        return <p role=\"status\">Loading tasks…</p>;\n    }\n\n    if (state.status === \"error\") {\n        return <p role=\"alert\">{state.message}</p>;\n    }\n\n    if (state.tasks.length === 0) {\n        return <p>No tasks yet. Add your first one.</p>;\n    }\n\n    return (\n        <ul>\n            {state.tasks.map((task) => (\n                <li key={task}>{task}</li>\n            ))}\n        </ul>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Existing input",
+                                            "language": "text",
+                                            "code": "Empty list and new task field render simultaneously. Click Add first task → call inputRef.current?.focus()."
+                                        },
+                                        {
+                                            "title": "Deferred mount",
+                                            "language": "text",
+                                            "code": "Button opens composer → input mounts → composer focuses it on entry. Click handler cannot focus a node that is still absent."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import { useRef } from \"react\";\nexport function EmptyTasks(){ const input=useRef<HTMLInputElement>(null); return <><p>No tasks yet</p><button onClick={()=>input.current?.focus()}>Add first task</button><label>Task title <input ref={input}/></label></>; }"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Do not move focus merely because background data changed; the user may be on a different control. Let the Add first task click transfer focus deliberately. If an operation removes the currently focused row, use an explicit nearby focus fallback."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1416,7 +1484,7 @@
                                         "Treating an empty list as an error."
                                     ],
                                     "exercise": {
-                                        "prompt": "Give the empty view a button that moves focus to the input for a new task.",
+                                        "prompt": "1. Give the empty view a button that moves focus to the input for a new task.\n\n2. An always-visible empty view gives focus to Add first task when a background refresh removes the final item. Explain the problem and where focus should move.",
                                         "starterCode": "",
                                         "hints": ["Pass an onAdd callback as a prop."]
                                     },
@@ -1439,7 +1507,7 @@
                                     "level": "subsection",
                                     "title": "A Reusable Request Hook",
                                     "parentId": "6.2.1.2",
-                                    "explanation": "Once two components load data the same way, move the logic into a **custom hook**. It returns the request union, and components only decide how each stage looks.\n\nThe hook must handle what a single component handles:\n\n- a changed key starts again\n- the old request is aborted\n- data for a previous URL is never shown under the new one\n\nStoring the URL with the result and comparing them during render does the last part without an extra Effect.\n\nA **retry** function is easy to add with a counter in the dependencies.\n\nBe honest about the limits: each use has its own state and sends its own request. Sharing, caching and background refreshing are what **TanStack Query** is for.\n\nLook closely at the **contract**. The load function is a dependency, so an inline arrow creates a new request on every render, a loop that is easy to ship. You can require a stable function, or keep the latest one in a ref and depend only on the key.\n\nReact 19.2 added **useEffectEvent** for reading the latest value inside an Effect without restarting it, though here a changed loader arguably should restart.\n\n**The key has to identify everything** that changes the answer. If the loader also reads the current user or language, two results share one key and you show the wrong one.\n\nTest with a loader whose promises you resolve by hand:\n\n- deliver responses out of order\n- fail the first\n- unmount before the second\n\nIf you find yourself adding caching, retries and deduplication, stop: you are writing a data library without its test suite.",
+                                    "explanation": "Once two components load data the same way, move the logic into a **custom hook**. It returns the request union, and components only decide how each stage looks.\n\nThe hook must handle what a single component handles:\n\n- a changed key starts again\n- the old request is aborted\n- data for a previous URL is never shown under the new one\n\nStoring the URL with the result and comparing them during render does the last part without an extra Effect.\n\nA **retry** function is easy to add with a counter in the dependencies.\n\nBe honest about the limits: each use has its own state and sends its own request. Sharing, caching and background refreshing are what **TanStack Query** is for.\n\nLook closely at the **contract**. The load function is a dependency, so an inline arrow creates a new request on every render, a loop that is easy to ship. You can require a stable function, or keep the latest one in a ref and depend only on the key.\n\nReact 19.2 added **useEffectEvent** for reading the latest value inside an Effect without restarting it, though here a changed loader arguably should restart.\n\n**The key has to identify everything** that changes the answer. If the loader also reads the current user or language, two results share one key and you show the wrong one.\n\nTest with a loader whose promises you resolve by hand:\n\n- deliver responses out of order\n- fail the first\n- unmount before the second\n\nIf you find yourself adding caching, retries and deduplication, stop: you are writing a data library without its test suite.\n\n**Add a return value without changing existing call sites**\n\nPreserve the existing return shape when evolving a shared Hook. For existing tuple consumers append a value without reordering. If the Hook returns only a request state, prefer a second Hook or a deliberate API migration. Reload should invalidate its previous request when it starts the next one.",
                                     "declarations": [
                                         {
                                             "type": "useEffectEvent",
@@ -1453,6 +1521,26 @@
                                             "title": "useRequest",
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\ntype Result<T> = { status: \"success\"; data: T } | { status: \"error\"; error: unknown };\ntype RequestState<T> = Result<T> | { status: \"loading\" };\n\n// load must be stable, for example a function declared outside components.\nexport function useRequest<T>(key: string, load: (key: string, signal: AbortSignal) => Promise<T>): RequestState<T> {\n    const [settled, setSettled] = useState<{ key: string; result: Result<T> } | null>(null);\n\n    useEffect(() => {\n        const controller = new AbortController();\n\n        load(key, controller.signal).then(\n            (data) => {\n                if (!controller.signal.aborted) setSettled({ key, result: { status: \"success\", data } });\n            },\n            (error: unknown) => {\n                if (!controller.signal.aborted) setSettled({ key, result: { status: \"error\", error } });\n            },\n        );\n\n        return () => controller.abort();\n    }, [key, load]);\n\n    return settled?.key === key ? settled.result : { status: \"loading\" };\n}"
+                                        },
+                                        {
+                                            "title": "Tuple addition",
+                                            "language": "text",
+                                            "code": "const [state] = useRequest(load); remains valid after adding reload as element two, as long as element one preserves its type."
+                                        },
+                                        {
+                                            "title": "Object extension",
+                                            "language": "text",
+                                            "code": "const {data,error} = useRequest(load); keeps working after adding reload. Passing the entire object as a strict union or serializing it may require review."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Keep useRequest returning its existing status value for older callers. Extract an implementation returning {state,reload}, have useRequest return that object's state, and export useReloadableRequest for clients that need the command. Implement reload with a revision counter or a data-library refetch and cancel the stale run."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Callers using result.status or an exhaustive switch rely on the union at the top level. Nesting it moves the discriminant. Preserve the return contract through the compatibility hook, or migrate and validate all callers together."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1460,7 +1548,7 @@
                                         "Expecting two components that call the hook to share one request."
                                     ],
                                     "exercise": {
-                                        "prompt": "Return a reload function as well, without breaking the existing callers.",
+                                        "prompt": "1. Return a reload function as well, without breaking the existing callers.\n\n2. The Hook originally returns a discriminated union directly. Why would returning {state,reload} under the same name cause a compile error even if data did not change?",
                                         "starterCode": "",
                                         "hints": [
                                             "Keep a number in state, add it to the dependencies and include it in the stored key."
@@ -1489,7 +1577,7 @@
                     "level": "topic",
                     "title": "Loading Feedback",
                     "parentId": "6.2",
-                    "introduction": "Coming soon",
+                    "introduction": "Reserve space and delay optional loading indicators when appropriate. Keep the previous data visibly distinct from a newly requested result.",
                     "children": [
                         {
                             "id": "6.2.2.1",
@@ -1502,7 +1590,7 @@
                                     "level": "subsection",
                                     "title": "Spinners and Skeletons",
                                     "parentId": "6.2.2.1",
-                                    "explanation": "A **spinner** says \"something is happening\" and fits short waits or small areas, such as inside a button.\n\nA **skeleton** draws grey shapes where the content will appear. It suits a page or list whose layout you know, and makes the change to real content calmer.\n\nA skeleton that does not resemble the result is worse than a spinner, because the screen jumps twice. For a long task with measurable progress, such as an upload, show a **progress** element instead.\n\nBoth are pictures, so **give them words**:\n\n- Hide the decorative shapes from screen readers.\n- Provide text such as \"Loading articles\" in a status region.\n- Respect prefers-reduced-motion by stopping the shimmer or spin.\n\nA skeleton is a **second copy of the layout** and goes stale when the design changes. Build it from the same container components, or keep it deliberately coarse.\n\nWith Suspense, the skeleton is the fallback. One boundary shows one skeleton for everything; several let fast parts appear first but can make the page fill in a jumpy order.\n\nA progress element without a value is announced as busy; with value and max it reports real progress. **Do not invent percentages** that crawl to 99 and stop.\n\nFor operations longer than about ten seconds, say what is happening, let the user leave, and notify them when it finishes. That usually means the server runs a job and the client polls its status.",
+                                    "explanation": "A **spinner** says \"something is happening\" and fits short waits or small areas, such as inside a button.\n\nA **skeleton** draws grey shapes where the content will appear. It suits a page or list whose layout you know, and makes the change to real content calmer.\n\nA skeleton that does not resemble the result is worse than a spinner, because the screen jumps twice. For a long task with measurable progress, such as an upload, show a **progress** element instead.\n\nBoth are pictures, so **give them words**:\n\n- Hide the decorative shapes from screen readers.\n- Provide text such as \"Loading articles\" in a status region.\n- Respect prefers-reduced-motion by stopping the shimmer or spin.\n\nA skeleton is a **second copy of the layout** and goes stale when the design changes. Build it from the same container components, or keep it deliberately coarse.\n\nWith Suspense, the skeleton is the fallback. One boundary shows one skeleton for everything; several let fast parts appear first but can make the page fill in a jumpy order.\n\nA progress element without a value is announced as busy; with value and max it reports real progress. **Do not invent percentages** that crawl to 99 and stop.\n\nFor operations longer than about ten seconds, say what is happening, let the user leave, and notify them when it finishes. That usually means the server runs a job and the client polls its status.\n\n**Reserve geometry while minimizing motion**\n\nSkeletons provide a preview of layout and reduce content jumps when dimensions match. Keep placeholders decorative and let one status region announce loading. Honor the user's reduced motion setting by using quiet shapes with the same geometry in that mode. A spinner alone communicates activity but does not reserve row layout.",
                                     "declarations": [
                                         {
                                             "type": "Suspense",
@@ -1516,6 +1604,26 @@
                                             "title": "An accessible skeleton",
                                             "language": "tsx",
                                             "code": "export function ArticleSkeleton() {\n    return (\n        <div role=\"status\">\n            <span className=\"visually-hidden\">Loading article</span>\n            <div aria-hidden=\"true\">\n                <div className=\"skeleton title\" />\n                <div className=\"skeleton line\" />\n                <div className=\"skeleton line short\" />\n            </div>\n        </div>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "A static skeleton during reduced motion",
+                                            "language": "css",
+                                            "code": ".skeleton { min-height: 3rem; border-radius: .4rem; background: #ddd; }\n@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }"
+                                        },
+                                        {
+                                            "title": "Keep status singular",
+                                            "language": "text",
+                                            "code": "A list renders five aria-hidden placeholders and one role=status element reading Loading tasks. Do not place five identical status messages in the skeleton shapes."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "css",
+                                            "code": ".skeleton { min-height: 3rem; background: linear-gradient(90deg, #eee 25%, #ddd 50%, #eee 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }\n@keyframes shimmer { to { background-position: -200% 0; } }\n@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; background: #ddd; } }"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Give both equivalent minimum block size, including vertical padding, and retain one status message during loading. The finished content can replace placeholders without moving following rows for that height; reduced-motion users see static matching placeholders."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1523,7 +1631,7 @@
                                         "Animation that ignores prefers-reduced-motion."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write the CSS for .skeleton with a shimmer that stops under prefers-reduced-motion.",
+                                        "prompt": "1. Write the CSS for .skeleton with a shimmer that stops under prefers-reduced-motion.\n\n2. A skeleton is 24 pixels tall while finished rows are 48 pixels. Specify a change and the expected result for layout and announcements.",
                                         "starterCode": "",
                                         "hints": ["@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }"]
                                     },
@@ -1546,7 +1654,7 @@
                                     "level": "subsection",
                                     "title": "Avoiding Flicker",
                                     "parentId": "6.2.2.1",
-                                    "explanation": "If data arrives in 80 milliseconds, a spinner that appears and vanishes is a **flash** that makes a fast app feel nervous. Two delays prevent it:\n\n1. Show nothing for a short moment, often about 150 to 300 milliseconds.\n2. Once an indicator is visible, keep it for a minimum time so it can be read.\n\nThe first is the important one: a timer in an Effect sets a flag, and the cleanup cancels the timer if loading ends first.\n\nInside **startTransition**, React keeps the current screen visible instead of replacing it with a fallback. Do not delay the data itself; delay only the indicator.\n\nThe two delays **pull in opposite directions**:\n\n- A show delay of 200 milliseconds means faster requests show nothing, which is good.\n- A minimum display time of 300 milliseconds means a response at 210 is held back until 500, which makes the app measurably slower.\n\nMany teams keep only the show delay, or fade the indicator in with a CSS animation delay, which needs no state.\n\nReact already **throttles Suspense**: it reveals nested fallbacks no more often than about every 300 milliseconds.\n\nIn a transition, visible content is not replaced by a fallback, so show a pending hint. A newly mounted boundary inside it still shows its fallback.\n\nTo test this, throttle the network, and also test a fast connection, where flicker actually appears.",
+                                    "explanation": "If data arrives in 80 milliseconds, a spinner that appears and vanishes is a **flash** that makes a fast app feel nervous. Two delays prevent it:\n\n1. Show nothing for a short moment, often about 150 to 300 milliseconds.\n2. Once an indicator is visible, keep it for a minimum time so it can be read.\n\nThe first is the important one: a timer in an Effect sets a flag, and the cleanup cancels the timer if loading ends first.\n\nInside **startTransition**, React keeps the current screen visible instead of replacing it with a fallback. Do not delay the data itself; delay only the indicator.\n\nThe two delays **pull in opposite directions**:\n\n- A show delay of 200 milliseconds means faster requests show nothing, which is good.\n- A minimum display time of 300 milliseconds means a response at 210 is held back until 500, which makes the app measurably slower.\n\nMany teams keep only the show delay, or fade the indicator in with a CSS animation delay, which needs no state.\n\nReact already **throttles Suspense**: it reveals nested fallbacks no more often than about every 300 milliseconds.\n\nIn a transition, visible content is not replaced by a fallback, so show a pending hint. A newly mounted boundary inside it still shows its fallback.\n\nTo test this, throttle the network, and also test a fast connection, where flicker actually appears.\n\n**Tie delayed feedback to one pending interval**\n\nStart the delay when the request becomes active and cancel it when that request ends or gets replaced. A stale timer can announce Still working after a fast successor has completed. Keep the update in a single live region and avoid re-announcing on every rerender.",
                                     "declarations": [
                                         {
                                             "type": "startTransition",
@@ -1560,6 +1668,26 @@
                                             "title": "Show the spinner only for slow requests",
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\nexport function DelayedSpinner({ delay = 200 }: { delay?: number }) {\n    const [visible, setVisible] = useState(false);\n\n    useEffect(() => {\n        const timer = setTimeout(() => setVisible(true), delay);\n        return () => clearTimeout(timer);\n    }, [delay]);\n\n    return <p role=\"status\">{visible ? \"Loading…\" : \"\"}</p>;\n}"
+                                        },
+                                        {
+                                            "title": "A quick success",
+                                            "language": "text",
+                                            "code": "Request starts at zero → finishes at 400ms → clear the five second timer. Still working never appears."
+                                        },
+                                        {
+                                            "title": "A replaced attempt",
+                                            "language": "text",
+                                            "code": "Request A starts, request B replaces it at 4s. Clean up A's timer and let B start its own 5s interval."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {useEffect,useState} from \"react\";\nexport function LoadingNotice({pending,requestId}:{pending:boolean;requestId:string}) {\n    const [slowId,setSlowId]=useState<string>();\n    useEffect(()=>{if(!pending)return;const timer=setTimeout(()=>setSlowId(requestId),5000);return()=>clearTimeout(timer);},[pending,requestId]);\n    return <p role=\"status\">{pending ? (slowId===requestId?\"Still working…\":\"Loading…\") : \"\"}</p>;\n}\n// Use a fresh ID for each request attempt."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Never. A's timer is canceled before 5s. B's timer would fire at 9s, but B finishes at 7s. The status clears when pending becomes false."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1567,7 +1695,7 @@
                                         "A delay so long that the screen looks frozen."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a second message, \"Still working…\", that appears after five seconds.",
+                                        "prompt": "1. Add a second message, \"Still working…\", that appears after five seconds.\n\n2. With a mock clock, A starts at 0s, B replaces it at 4s, and B ends at 7s. At what times should Still working appear?",
                                         "starterCode": "",
                                         "hints": ["Start a second timer in the same Effect and clear both."]
                                     },
@@ -1583,6 +1711,44 @@
                                             "url": "https://react.dev/reference/react/useTransition",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "chart",
+                                            "chart": "line",
+                                            "title": "Illustrative loading delay",
+                                            "description": "The chart shows when prolonged feedback becomes visible for a slow request, using 0 for hidden and 1 for visible.",
+                                            "dataKind": "illustrative",
+                                            "xLabel": "Seconds",
+                                            "yLabel": "Visible flag",
+                                            "series": [
+                                                {
+                                                    "name": "Prolonged status",
+                                                    "points": [
+                                                        {
+                                                            "x": 0,
+                                                            "y": 0
+                                                        },
+                                                        {
+                                                            "x": 4.99,
+                                                            "y": 0
+                                                        },
+                                                        {
+                                                            "x": 5,
+                                                            "y": 1
+                                                        },
+                                                        {
+                                                            "x": 7,
+                                                            "y": 1
+                                                        },
+                                                        {
+                                                            "x": 7.01,
+                                                            "y": 0
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -1590,12 +1756,32 @@
                                     "level": "subsection",
                                     "title": "Preventing Layout Shift",
                                     "parentId": "6.2.2.1",
-                                    "explanation": "**Layout shift** is content moving after it appeared: a reader is about to press a button and an image or late block pushes it away.\n\nCore Web Vitals measure it as **Cumulative Layout Shift**, and a good score is 0.1 or less.\n\n**Reserve the space** before the content arrives:\n\n- Give images width and height attributes, or a CSS aspect-ratio.\n- Make skeletons the size of the real items.\n- For a list of unknown length, set a minimum height on its container.\n\nSmall states move things too. A button changing from \"Save\" to \"Saving…\" grows, so give it a minimum width. An error above a form pushes every field down; reserve its line or put it next to the control.\n\n**Which shifts count:** one within 500 milliseconds of user input is treated as expected, so opening a panel on click is fine. Content that arrives a second later and pushes the page is counted.\n\nThe score is the worst burst of shifts during the visit, judged at the 75th percentile of real users, so a lab run on a fast machine often misses the problem.\n\n**Typical sources in React:**\n\n- images without dimensions\n- web fonts with different metrics from the fallback\n- consent or announcement banners inserted at the top\n- server markup that changes after hydration because it depends on local storage or window width\n\nAnimate with **transform**, which does not move other content, instead of top or height.\n\nReserving space risks empty room when the data is small or absent, so reserve the common case and measure in DevTools.",
+                                    "explanation": "**Layout shift** is content moving after it appeared: a reader is about to press a button and an image or late block pushes it away.\n\nCore Web Vitals measure it as **Cumulative Layout Shift**, and a good score is 0.1 or less.\n\n**Reserve the space** before the content arrives:\n\n- Give images width and height attributes, or a CSS aspect-ratio.\n- Make skeletons the size of the real items.\n- For a list of unknown length, set a minimum height on its container.\n\nSmall states move things too. A button changing from \"Save\" to \"Saving…\" grows, so give it a minimum width. An error above a form pushes every field down; reserve its line or put it next to the control.\n\n**Which shifts count:** one within 500 milliseconds of user input is treated as expected, so opening a panel on click is fine. Content that arrives a second later and pushes the page is counted.\n\nThe score is the worst burst of shifts during the visit, judged at the 75th percentile of real users, so a lab run on a fast machine often misses the problem.\n\n**Typical sources in React:**\n\n- images without dimensions\n- web fonts with different metrics from the fallback\n- consent or announcement banners inserted at the top\n- server markup that changes after hydration because it depends on local storage or window width\n\nAnimate with **transform**, which does not move other content, instead of top or height.\n\nReserving space risks empty room when the data is small or absent, so reserve the common case and measure in DevTools.\n\n**Investigate which element moved and why**\n\nUse a repeatable page load with cache and throttling conditions fixed. Inspect unexpected layout-shift events and their affected elements. Reserve dimensions for images and placeholders, then repeat the same trace. Separate event count from score: one high-impact movement can dominate the aggregate.",
                                     "codeExamples": [
                                         {
                                             "title": "Reserve space for what comes later",
                                             "language": "tsx",
                                             "code": "interface Photo {\n    url: string;\n    alt: string;\n}\n\nexport function PhotoCard({ photo }: { photo: Photo | null }) {\n    return (\n        <figure style={{ width: 320 }}>\n            {photo ? (\n                <img src={photo.url} alt={photo.alt} width={320} height={180} />\n            ) : (\n                <div className=\"skeleton\" style={{ aspectRatio: \"16 / 9\" }} aria-hidden=\"true\" />\n            )}\n            <figcaption style={{ minHeight: \"1.5em\" }}>{photo?.alt}</figcaption>\n        </figure>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Delayed image example",
+                                            "language": "text",
+                                            "code": "Below-header image has no reserved dimensions. Response arrives after first paint → following text shifts down. Give image width and height or reserve its aspect ratio."
+                                        },
+                                        {
+                                            "title": "Inspect shift attribution",
+                                            "language": "text",
+                                            "code": "In Performance, select a layout shift event. Identify the moved elements, then trace the preceding size change. A moved paragraph often follows an expanding image or placeholder above it."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Record a reload under fixed network conditions, select the Layout Shifts track/event, note the timestamp and moved elements, and match the movement to the loading state. Reserve matching image or row space, then record again under the same conditions and compare scores."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "A single larger shift can affect more of the viewport and move farther than several small shifts. Compare the event scores and which elements moved. Investigate the largest unexpected shift before optimizing the event count."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1603,7 +1789,7 @@
                                         "A skeleton of three rows replaced by thirty, with a footer directly below."
                                     ],
                                     "exercise": {
-                                        "prompt": "Record a page load in the Performance panel of DevTools and find the layout shifts.",
+                                        "prompt": "1. Record a page load in the Performance panel of DevTools and find the layout shifts.\n\n2. A fresh trace shows fewer events but a higher score. Explain one way this happens and identify which evidence to consult.",
                                         "starterCode": "",
                                         "hints": ["Each shift is listed with the elements that moved."]
                                     },
@@ -1629,7 +1815,7 @@
                                     "level": "subsection",
                                     "title": "Keeping Old Data Visible",
                                     "parentId": "6.2.2.2",
-                                    "explanation": "When a user changes a filter or refreshes, replacing the table with a spinner throws away what they were reading. **Keep the old content** and mark it as updating.\n\n- **Transition**: put the state change in one. If the new view suspends, React keeps showing the previous one, and isPending tells you to dim it.\n- **useDeferredValue**: does the same for a value you receive as a prop, and keeps typing responsive while a slow list catches up.\n- **placeholderData**: the TanStack Query option that keeps the previous result.\n\nOld data **must not be mistaken for new**. Show that it is stale, and do not let the user act on rows that no longer match the filter.\n\nWhen the key means a different thing, such as another customer's account, clear the view instead.\n\nA transition keeps old content only for boundaries already showing it, so the first load still gets the fallback. It works with Suspense-aware sources; fetching in an Effect does not suspend and gets no help.\n\n**Stale rows are a safety issue** when actions sit next to them. The filter says \"Inactive\", the rows are still the active users, and \"Delete all shown\" is enabled.\n\n- Disable bulk actions while pending.\n- Make sure an action uses the IDs of the rows actually rendered, not the current filter.\n- Dimming alone is weak for people with low vision, so add text or aria-busy.\n- Delay the dimming a little to avoid a blink on fast responses.",
+                                    "explanation": "When a user changes a filter or refreshes, replacing the table with a spinner throws away what they were reading. **Keep the old content** and mark it as updating.\n\n- **Transition**: put the state change in one. If the new view suspends, React keeps showing the previous one, and isPending tells you to dim it.\n- **useDeferredValue**: does the same for a value you receive as a prop, and keeps typing responsive while a slow list catches up.\n- **placeholderData**: the TanStack Query option that keeps the previous result.\n\nOld data **must not be mistaken for new**. Show that it is stale, and do not let the user act on rows that no longer match the filter.\n\nWhen the key means a different thing, such as another customer's account, clear the view instead.\n\nA transition keeps old content only for boundaries already showing it, so the first load still gets the fallback. It works with Suspense-aware sources; fetching in an Effect does not suspend and gets no help.\n\n**Stale rows are a safety issue** when actions sit next to them. The filter says \"Inactive\", the rows are still the active users, and \"Delete all shown\" is enabled.\n\n- Disable bulk actions while pending.\n- Make sure an action uses the IDs of the rows actually rendered, not the current filter.\n- Dimming alone is weak for people with low vision, so add text or aria-busy.\n- Delay the dimming a little to avoid a blink on fast responses.\n\n**Keep old results attached to their displayed identity**\n\nA transition can keep an already revealed Suspense region visible while a new result is prepared. Preserve the selected data identity in what the user reads. If a highlighted tab changes instantly, communicate that its content is still updating so people do not interpret old data as belonging to the new tab.",
                                     "declarations": [
                                         {
                                             "type": "useDeferredValue",
@@ -1643,6 +1829,26 @@
                                             "title": "A transition keeps the old view",
                                             "language": "tsx",
                                             "code": "import { Suspense, use, useState, useTransition } from \"react\";\n\nconst cache = new Map<string, Promise<string>>();\n\nfunction load(tab: string) {\n    let promise = cache.get(tab);\n    if (!promise) {\n        promise = new Promise((resolve) => setTimeout(() => resolve(`${tab} report`), 800));\n        cache.set(tab, promise);\n    }\n    return promise;\n}\n\nfunction Report({ tab }: { tab: string }) {\n    return <p>{use(load(tab))}</p>;\n}\n\nexport function Reports() {\n    const [tab, setTab] = useState(\"Sales\");\n    const [isPending, startTransition] = useTransition();\n\n    return (\n        <>\n            {[\"Sales\", \"Costs\"].map((name) => (\n                <button key={name} type=\"button\" onClick={() => startTransition(() => setTab(name))}>\n                    {name}\n                </button>\n            ))}\n            <div style={{ opacity: isPending ? 0.5 : 1 }} aria-busy={isPending}>\n                <Suspense fallback={<p>Loading…</p>}>\n                    <Report tab={tab} />\n                </Suspense>\n            </div>\n        </>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "A transition defers replacement",
+                                            "language": "text",
+                                            "code": "Tab A content visible → transition to B suspends → A remains with Pending → B commits when ready."
+                                        },
+                                        {
+                                            "title": "An urgent update may reveal a fallback",
+                                            "language": "text",
+                                            "code": "Without startTransition, a suspending B update can re-show the nearest fallback and hide A until B resolves."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Remove the transition wrapper and call the state setter directly. When the target suspends, the shown boundary can render its fallback instead of retaining the previous tab contents. The exact visual change depends on the boundary and whether the new module or data is already cached."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Use a fresh pending promise for B in both runs. With the transition, assert A's old content remains while B is unresolved. With the urgent update and same boundary, assert the fallback appears. Resolve B and verify both end on B."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1650,7 +1856,7 @@
                                         "Showing stale rows with no sign that they are stale."
                                     ],
                                     "exercise": {
-                                        "prompt": "Remove startTransition and describe what the user now sees when switching tabs.",
+                                        "prompt": "1. Remove startTransition and describe what the user now sees when switching tabs.\n\n2. Design a comparison that proves what changed independent of a warmed cache. Specify one visible assertion per version.",
                                         "starterCode": "",
                                         "hints": ["The fallback replaces the report."]
                                     },
@@ -1673,12 +1879,32 @@
                                     "level": "subsection",
                                     "title": "Showing Background Activity",
                                     "parentId": "6.2.2.2",
-                                    "explanation": "A **background refresh** needs a smaller signal than a first load. There is content to show, so a thin bar, a small spinner beside the heading or \"Updating…\" is enough.\n\nKeep **two ideas apart** in your state. TanStack Query names them:\n\n- **isPending**: there is no data yet.\n- **isFetching**: a request is in progress.\n\nIf a background refresh **fails**, do not throw away good data. Keep it, say it could not be updated and offer a retry. The time of the last successful update helps the reader judge how much to trust the screen.\n\n**How loud** the failure should be depends on what stale data can cost. For blog posts a quiet note is enough. For a stock level or balance, show \"Updated 4 minutes ago\", and past a limit, block actions that depend on the value.\n\nQuery libraries expose dataUpdatedAt for this, and failureCount if you want to show a retry in progress.\n\n**Do not announce every refresh.** A polling screen that writes \"Updating\" into a live region every few seconds makes a screen reader unusable. Announce only failures or meaningful changes.\n\nWhen the device is **offline**, a query is paused rather than failed: isFetching is false and fetchStatus says paused. A screen that checks only isFetching and isError looks up to date while it cannot update at all.",
+                                    "explanation": "A **background refresh** needs a smaller signal than a first load. There is content to show, so a thin bar, a small spinner beside the heading or \"Updating…\" is enough.\n\nKeep **two ideas apart** in your state. TanStack Query names them:\n\n- **isPending**: there is no data yet.\n- **isFetching**: a request is in progress.\n\nIf a background refresh **fails**, do not throw away good data. Keep it, say it could not be updated and offer a retry. The time of the last successful update helps the reader judge how much to trust the screen.\n\n**How loud** the failure should be depends on what stale data can cost. For blog posts a quiet note is enough. For a stock level or balance, show \"Updated 4 minutes ago\", and past a limit, block actions that depend on the value.\n\nQuery libraries expose dataUpdatedAt for this, and failureCount if you want to show a retry in progress.\n\n**Do not announce every refresh.** A polling screen that writes \"Updating\" into a live region every few seconds makes a screen reader unusable. Announce only failures or meaningful changes.\n\nWhen the device is **offline**, a query is paused rather than failed: isFetching is false and fetchStatus says paused. A screen that checks only isFetching and isError looks up to date while it cannot update at all.\n\n**Mark when the data last succeeded**\n\ndataUpdatedAt expresses the query's most recent successful data timestamp. A fetch that fails or remains pending should not imply newer data. Keep the timestamp separate from the current activity indicator. If the cache is empty or lacks a timestamp, hide the timestamp instead of formatting the Unix epoch.",
                                     "codeExamples": [
                                         {
                                             "title": "First load versus refresh",
                                             "language": "tsx",
                                             "code": "import { useQuery } from \"@tanstack/react-query\";\n\ndeclare function getPrices(): Promise<{ name: string; price: number }[]>;\n\nexport function Prices() {\n    const { data, isPending, isError, isFetching } = useQuery({ queryKey: [\"prices\"], queryFn: getPrices });\n\n    if (isPending) return <p role=\"status\">Loading prices…</p>;\n    if (!data) return <p role=\"alert\">Could not load prices.</p>;\n\n    return (\n        <section aria-busy={isFetching}>\n            <h2>Prices</h2>\n            <p role=\"status\">{isFetching ? \"Updating…\" : \"\"}</p>\n            {isError && <p role=\"alert\">Could not update. Showing earlier prices.</p>}\n            <ul>\n                {data.map((item) => (\n                    <li key={item.name}>\n                        {item.name}: {item.price}\n                    </li>\n                ))}\n            </ul>\n        </section>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Last-good data during retry",
+                                            "language": "text",
+                                            "code": "Ready at 10:04 → fetch begins 10:09 → error 10:10. Display Last updated 10:04 plus a retry status."
+                                        },
+                                        {
+                                            "title": "Format only a valid timestamp",
+                                            "language": "ts",
+                                            "code": "export function lastUpdated(at:number,locale:string){return at>0?new Intl.DateTimeFormat(locale,{timeStyle:\"short\"}).format(at):undefined;}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "export function QueryStatus({dataUpdatedAt,isFetching}:{dataUpdatedAt:number;isFetching:boolean}) {\n    const time=dataUpdatedAt>0?new Date(dataUpdatedAt):undefined;\n    return <>{time&&<p>Last updated <time dateTime={time.toISOString()}>{time.toLocaleTimeString()}</time></p>}<p role=\"status\">{isFetching?\"Refreshing…\":\"\"}</p></>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The fetch status changes from fetching to idle and the error UI gets a current failure message. The last-good timestamp and displayed data remain fixed until a later success."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1686,7 +1912,7 @@
                                         "Replacing good data with an error page after one failed refresh."
                                     ],
                                     "exercise": {
-                                        "prompt": "Show the time of the last successful update using dataUpdatedAt from the query result.",
+                                        "prompt": "1. Show the time of the last successful update using dataUpdatedAt from the query result.\n\n2. A failed refresh should keep data but show fresh diagnostics. Which values update and which remain fixed?",
                                         "starterCode": "",
                                         "hints": ["new Date(dataUpdatedAt).toLocaleTimeString()."]
                                     },
@@ -1713,7 +1939,7 @@
                     "level": "topic",
                     "title": "Handling Request Errors",
                     "parentId": "6.2",
-                    "introduction": "Coming soon",
+                    "introduction": "Classify errors before deciding what the UI should say and whether a retry is safe. Duplicate retry and cancel cases should never leave the feature pending indefinitely.",
                     "children": [
                         {
                             "id": "6.2.3.1",
@@ -1726,7 +1952,7 @@
                                     "level": "subsection",
                                     "title": "Network, HTTP and Parsing Errors",
                                     "parentId": "6.2.3.1",
-                                    "explanation": "**Three things fail in different ways:**\n\n- A **network error** means no response: offline, DNS, a refused connection or a CORS rule. fetch rejects with a TypeError, and trying again may work.\n- An **HTTP error** means the server answered with a failure status.\n- A **parsing or validation error** means the answer was not what you expected. It is usually a bug or version mismatch, so log it for developers.\n\nWhat the statuses say:\n\n- **4xx**: the request is at fault. 401 log in, 403 not allowed, 404 not there, 422 bad input, 429 slow down. Repeating it unchanged rarely helps, except for 408 and 429.\n- **5xx**: the server failed, and a later attempt may succeed.\n\nTurn all three kinds into **one small union** of your own, and the interface can choose words and actions without inspecting raw errors.\n\nThe classification is **less certain than it looks**. fetch gives the same TypeError for no network, a failed DNS lookup and a CORS rejection, and the browser deliberately hides which.\n\nA CORS error after a deploy is a server bug, so calling it \"offline\" misleads. navigator.onLine only proves an interface is up. Say \"could not reach the server\" and log enough to tell later.\n\n**The status alone can also mislead:**\n\n- A gateway may answer 502 or 504 with an HTML page.\n- A captive portal may answer 200 with its own login page.\n- Some APIs report errors with status 200 and an error field.\n\nCheck the status first, then the content type, then the shape.\n\nMost important for writes: a network error or timeout **does not mean the server did nothing**. Verify the state or use an idempotency key before sending again.",
+                                    "explanation": "**Three things fail in different ways:**\n\n- A **network error** means no response: offline, DNS, a refused connection or a CORS rule. fetch rejects with a TypeError, and trying again may work.\n- An **HTTP error** means the server answered with a failure status.\n- A **parsing or validation error** means the answer was not what you expected. It is usually a bug or version mismatch, so log it for developers.\n\nWhat the statuses say:\n\n- **4xx**: the request is at fault. 401 log in, 403 not allowed, 404 not there, 422 bad input, 429 slow down. Repeating it unchanged rarely helps, except for 408 and 429.\n- **5xx**: the server failed, and a later attempt may succeed.\n\nTurn all three kinds into **one small union** of your own, and the interface can choose words and actions without inspecting raw errors.\n\nThe classification is **less certain than it looks**. fetch gives the same TypeError for no network, a failed DNS lookup and a CORS rejection, and the browser deliberately hides which.\n\nA CORS error after a deploy is a server bug, so calling it \"offline\" misleads. navigator.onLine only proves an interface is up. Say \"could not reach the server\" and log enough to tell later.\n\n**The status alone can also mislead:**\n\n- A gateway may answer 502 or 504 with an HTML page.\n- A captive portal may answer 200 with its own login page.\n- Some APIs report errors with status 200 and an error field.\n\nCheck the status first, then the content type, then the shape.\n\nMost important for writes: a network error or timeout **does not mean the server did nothing**. Verify the state or use an idempotency key before sending again.\n\n**Respect the server's retry schedule**\n\nA 429 may include Retry-After as delay seconds or an HTTP date. Parse both, handle an absent or malformed header and avoid retrying immediately in a tight loop. Also consider whether a write may already have taken effect. Apply rate-limit guidance alongside an operation-specific retry policy.",
                                     "declarations": [
                                         {
                                             "type": "Response",
@@ -1741,6 +1967,26 @@
                                             "code": "type Failure = \"offline\" | \"not-found\" | \"server\" | \"rejected\" | \"bad-data\";\n\nfunction classify(error: unknown, status?: number): Failure {\n    if (status !== undefined && status >= 400) {\n        if (status === 404) return \"not-found\";\n        return status >= 500 ? \"server\" : \"rejected\";\n    }\n\n    if (error instanceof SyntaxError) return \"bad-data\";\n    if (error instanceof TypeError) return \"offline\";\n    return \"bad-data\";\n}\n\nconsole.log(classify(new TypeError(\"Failed to fetch\"))); // Output 1: offline\nconsole.log(classify(undefined, 503)); // Output 2: server\nconsole.log(classify(undefined, 403)); // Output 3: rejected\n\ntry {\n    JSON.parse(\"<html>\");\n} catch (error) {\n    console.log(classify(error)); // Output 4: bad-data\n}",
                                             "expectedOutput": "offline\nserver\nrejected\nbad-data",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Read delay-seconds",
+                                            "language": "text",
+                                            "code": "Header 12 → defer the next eligible read about 12 seconds. An empty header falls back to normal policy."
+                                        },
+                                        {
+                                            "title": "Read the time form",
+                                            "language": "text",
+                                            "code": "HTTP date of 10:05:00 while current time is 10:04:20 → about 40 seconds. A past date gives zero delay, subject to local throttling."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "export function rateLimit(response:Response,now=Date.now()) {\n    if(response.status!==429)return undefined;\n    const header=response.headers.get(\"Retry-After\");\n    if(!header)return {kind:\"slow-down\" as const};\n    const delayMs=/^\\d+$/.test(header)?Number(header)*1000:Date.parse(header)-now;\n    return {kind:\"slow-down\" as const,delayMs:Number.isFinite(delayMs)?Math.max(0,delayMs):undefined};\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "\"15\" yields 15000 milliseconds. Invalid and missing values leave the server delay unknown, so the retry coordinator can use capped backoff or ask the user to retry as appropriate. All three are recognized as slow-down cases."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1748,7 +1994,7 @@
                                         "Treating every TypeError as a network problem. Keep the try block around the request only."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a \"slow-down\" case for status 429 and read the Retry-After header.",
+                                        "prompt": "1. Add a \"slow-down\" case for status 429 and read the Retry-After header.\n\n2. Send fixtures for \"15\", an invalid date and a missing header. Describe how their outcomes affect scheduling.",
                                         "starterCode": "",
                                         "hints": ["response.headers.get(\"Retry-After\") is a number of seconds or a date."]
                                     },
@@ -1764,6 +2010,27 @@
                                             "url": "https://developer.mozilla.org/en-US/docs/Web/API/Response",
                                             "license": "CC BY-SA 2.5"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Retry decisions by failure type",
+                                            "description": "The request result determines whether retry is appropriate and when it may start.",
+                                            "columns": ["Failure", "Retry policy", "View feedback"],
+                                            "rows": [
+                                                [
+                                                    "429",
+                                                    "Respect valid Retry-After and operation policy",
+                                                    "Show wait time if known"
+                                                ],
+                                                [
+                                                    "Network error",
+                                                    "Capped backoff only for safe operations",
+                                                    "Keep a retry action"
+                                                ],
+                                                ["Invalid body", "Treat as a contract error", "Explain data unavailable"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -1771,7 +2038,7 @@
                                     "level": "subsection",
                                     "title": "Narrowing Caught Errors",
                                     "parentId": "6.2.3.1",
-                                    "explanation": "In strict TypeScript a caught value has the type **unknown**, because JavaScript can throw anything: an Error, a string, an object or undefined. Narrow it before you read it.\n\n- **instanceof** works for your own classes and built-in ones. Check the most specific first, since an HttpError is also an Error.\n- For aborts and timeouts, compare the **name** property.\n- End with a branch for everything else, and keep the original value for the log.\n\nA helper that turns unknown into an Error keeps this in one place. The **cause** option adds context without losing the original: new Error(\"Could not load orders\", { cause: error }).\n\n**instanceof has limits.** It checks the prototype chain of one JavaScript realm:\n\n- An Error thrown inside an iframe or a test environment can fail the test.\n- Two copies of the same library in a bundle give two different classes.\n\nWhen that is possible, check a property such as name or a code you control. Recent runtimes add Error.isError for the cross-realm case, but check support first.\n\nA catch block **also catches your own mistakes**. A TypeError from reading a property of undefined looks just like a network TypeError, so a broad catch can report a bug as \"you are offline\".\n\n- Keep the try block small.\n- Convert known failures into your own classes where they happen.\n- Rethrow what you do not understand, so it reaches error tracking. Most trackers follow the cause chain.",
+                                    "explanation": "In strict TypeScript a caught value has the type **unknown**, because JavaScript can throw anything: an Error, a string, an object or undefined. Narrow it before you read it.\n\n- **instanceof** works for your own classes and built-in ones. Check the most specific first, since an HttpError is also an Error.\n- For aborts and timeouts, compare the **name** property.\n- End with a branch for everything else, and keep the original value for the log.\n\nA helper that turns unknown into an Error keeps this in one place. The **cause** option adds context without losing the original: new Error(\"Could not load orders\", { cause: error }).\n\n**instanceof has limits.** It checks the prototype chain of one JavaScript realm:\n\n- An Error thrown inside an iframe or a test environment can fail the test.\n- Two copies of the same library in a bundle give two different classes.\n\nWhen that is possible, check a property such as name or a code you control. Recent runtimes add Error.isError for the cross-realm case, but check support first.\n\nA catch block **also catches your own mistakes**. A TypeError from reading a property of undefined looks just like a network TypeError, so a broad catch can report a bug as \"you are offline\".\n\n- Keep the try block small.\n- Convert known failures into your own classes where they happen.\n- Rethrow what you do not understand, so it reaches error tracking. Most trackers follow the cause chain.\n\n**Keep unknown thrown values out of the view**\n\nJavaScript can throw a string or an arbitrary object. Normalize at the catch boundary and separate the technical error from what the user should see. Preserve an existing Error to retain its stack. For other values use a stable message and preserve the original value as a cause where useful.",
                                     "declarations": [
                                         {
                                             "type": "Error",
@@ -1786,6 +2053,26 @@
                                             "code": "class HttpError extends Error {\n    readonly status: number;\n\n    constructor(status: number) {\n        super(`HTTP ${status}`);\n        this.status = status;\n    }\n}\n\nfunction explain(error: unknown): string {\n    if (error instanceof HttpError) return `server said ${error.status}`;\n    if (error instanceof Error) return error.message;\n    return `unexpected: ${String(error)}`;\n}\n\nconsole.log(explain(new HttpError(404))); // Output 1: server said 404\nconsole.log(explain(new Error(\"boom\"))); // Output 2: boom\nconsole.log(explain(\"plain string\")); // Output 3: unexpected: plain string\n\nconst wrapped = new Error(\"Could not load orders\", { cause: new HttpError(500) });\nconsole.log(explain(wrapped.cause)); // Output 4: server said 500",
                                             "expectedOutput": "server said 404\nboom\nunexpected: plain string\nserver said 500",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "A string thrown by legacy code",
+                                            "language": "text",
+                                            "code": "\"offline\" → Error(\"offline\"). Diagnostics keep a conventional stack shape after normalization."
+                                        },
+                                        {
+                                            "title": "A thrown object with private fields",
+                                            "language": "text",
+                                            "code": "Normalize to a generic Error message with cause. Avoid stringifying raw payloads directly into the browser alert."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "export function toError(value:unknown):Error {\n    if(value instanceof Error)return value;\n    return new Error(typeof value===\"string\"?value:\"Unexpected failure\",{cause:value});\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Null becomes Error(\"Unexpected failure\") with cause null. An existing Error remains the same object with its original message and stack. The UI can show a stable safe message for failed loading and retry separately rather than exposing arbitrary diagnostic details."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1793,7 +2080,7 @@
                                         "Checking the general class before the specific one."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write toError(value: unknown): Error that wraps anything that is not already an Error.",
+                                        "prompt": "1. Write toError(value: unknown): Error that wraps anything that is not already an Error.\n\n2. A service throws null, then another service rejects with an existing Error. Give the normalized messages and prescribe what to display to the user.",
                                         "starterCode": "",
                                         "hints": [
                                             "return value instanceof Error ? value : new Error(String(value), { cause: value });"
@@ -1821,12 +2108,32 @@
                                     "level": "subsection",
                                     "title": "Retry Buttons",
                                     "parentId": "6.2.3.2",
-                                    "explanation": "A failed request should not be a dead end. **Offer a button that runs the same request again**, so the user does not have to reload and lose what they typed.\n\nThe retry must really start again:\n\n- Move back to the loading stage.\n- Clear the old error.\n- Disable the button while the request runs.\n\nOffer it only when retrying makes sense: for a 404 or 403, a link elsewhere is more useful.\n\n**Error boundaries** catch errors thrown during rendering, including a rejected promise read with use(). To retry, reset the boundary, for example by changing its key, **and create a new promise**. Re-rendering with the same rejected promise fails again at once.\n\nConsider **what exactly is retried**:\n\n- Refetching the failed piece keeps the rest of the screen and the user's input.\n- Reloading the page loses both, but picks up a new deployment. That is right when a lazy-loaded chunk no longer exists after a release.\n\nA React.lazy component remembers a rejected import, so resetting the boundary alone does not fetch it again.\n\n**Protect against repeated clicking.** Disable the button while pending, and after several failures change the advice.\n\nRetrying a **write** differs from retrying a read: keep the same idempotency key, so a first attempt that did succeed is not repeated.\n\nIn the class example, the new promise is created in the event handler and stored in state. Creating it during render would start a request on every render and suspend for ever.",
+                                    "explanation": "A failed request should not be a dead end. **Offer a button that runs the same request again**, so the user does not have to reload and lose what they typed.\n\nThe retry must really start again:\n\n- Move back to the loading stage.\n- Clear the old error.\n- Disable the button while the request runs.\n\nOffer it only when retrying makes sense: for a 404 or 403, a link elsewhere is more useful.\n\n**Error boundaries** catch errors thrown during rendering, including a rejected promise read with use(). To retry, reset the boundary, for example by changing its key, **and create a new promise**. Re-rendering with the same rejected promise fails again at once.\n\nConsider **what exactly is retried**:\n\n- Refetching the failed piece keeps the rest of the screen and the user's input.\n- Reloading the page loses both, but picks up a new deployment. That is right when a lazy-loaded chunk no longer exists after a release.\n\nA React.lazy component remembers a rejected import, so resetting the boundary alone does not fetch it again.\n\n**Protect against repeated clicking.** Disable the button while pending, and after several failures change the advice.\n\nRetrying a **write** differs from retrying a read: keep the same idempotency key, so a first attempt that did succeed is not repeated.\n\nIn the class example, the new promise is created in the event handler and stored in state. Creating it during render would start a request on every render and suspend for ever.\n\n**Count actual requests instead of clicks or renders**\n\nRecord an attempt when the network operation begins, then update the failure view from the result. A disabled retry button during pending prevents overlapping counts. Define whether initial load counts, and reset when the request key changes or a known success returns. Include clear recovery after the limit.",
                                     "codeExamples": [
                                         {
                                             "title": "Retry inside an error boundary",
                                             "language": "tsx",
                                             "code": "import { Component, type ReactNode, Suspense, use, useState } from \"react\";\n\nclass Boundary extends Component<{ onRetry: () => void; children: ReactNode }, { failed: boolean }> {\n    state = { failed: false };\n\n    static getDerivedStateFromError() {\n        return { failed: true };\n    }\n\n    render() {\n        if (!this.state.failed) return this.props.children;\n\n        return (\n            <div role=\"alert\">\n                <p>Could not load the news.</p>\n                <button type=\"button\" onClick={this.props.onRetry}>\n                    Try again\n                </button>\n            </div>\n        );\n    }\n}\n\nfunction News({ news }: { news: Promise<string> }) {\n    return <p>{use(news)}</p>;\n}\n\nconst getNews = () => fetch(\"/api/news\").then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))));\n\nexport function NewsPanel() {\n    const [attempt, setAttempt] = useState(() => ({ id: 0, news: getNews() }));\n\n    return (\n        <Boundary key={attempt.id} onRetry={() => setAttempt({ id: attempt.id + 1, news: getNews() })}>\n            <Suspense fallback={<p>Loading…</p>}>\n                <News news={attempt.news} />\n            </Suspense>\n        </Boundary>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Three attempts total",
+                                            "language": "text",
+                                            "code": "Initial try counts as one. First retry is two. Second retry is three. After the third failure show support guidance."
+                                        },
+                                        {
+                                            "title": "Success resets the streak",
+                                            "language": "text",
+                                            "code": "Attempt one fails, attempt two succeeds. A later request starts a new streak at one, or belongs to a separately keyed request."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "export function failureHint(attempts:number):string {\n    return attempts>=3?\"Still having trouble? Contact support.\":\"Try again.\";\n}\n// Increment immediately before calling the request; disable retry while pending, and reset after success or a change of request key."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Only one new request is started, so attempts move from one to two. Two events can enter before a rendered disabled prop takes effect; guard the active attempt with synchronous command state or a ref."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1834,7 +2141,7 @@
                                         "Calling location.reload(), which discards the user's work."
                                     ],
                                     "exercise": {
-                                        "prompt": "Count the attempts and after three of them suggest contacting support.",
+                                        "prompt": "1. Count the attempts and after three of them suggest contacting support.\n\n2. A user double-clicks Retry after one failure. How many new requests and attempts should be recorded, and why is disabling the button alone sometimes insufficient?",
                                         "starterCode": "",
                                         "hints": ["attempt.id already counts them."]
                                     },
@@ -1857,7 +2164,7 @@
                                     "level": "subsection",
                                     "title": "Retrying with Backoff",
                                     "parentId": "6.2.3.2",
-                                    "explanation": "Automatic retries can ride out a brief fault, but repeating at once makes an overloaded server worse.\n\n**Exponential backoff** waits longer after each failure, for example 500 ms, 1 s, 2 s, and stops after a few attempts.\n\n- Add **jitter**, a random part, so thousands of clients do not come back at the same moment.\n- Honour a **Retry-After** header when the server sends one.\n\n**Retry only what is safe and likely to work:** network errors, 408, 429 and 5xx, and only idempotent requests such as GET. A repeated POST may create a second order.\n\nTanStack Query already retries failed queries three times with growing delays, and does not retry mutations unless you ask. Do not stack your own loop on top.\n\n**Why jitter:** when a service fails for ten seconds, every client fails together, waits the same second and returns together, hitting the recovering service in a wave. Randomising the whole delay, **full jitter**, spreads it best.\n\nCap the delay, and cap the total time too, because a user will not wait through eight attempts.\n\n**Count retries across layers.** Three attempts in the browser, gateway and service can turn one click into 27 database calls. Retry at one layer.\n\n- A Retry-After header holds either seconds or a date.\n- A cross-origin script can read it only if the server lists it in Access-Control-Expose-Headers.\n- The sleep in the example ignores cancellation. Production code should stop when its AbortSignal fires, such as when the user leaves.",
+                                    "explanation": "Automatic retries can ride out a brief fault, but repeating at once makes an overloaded server worse.\n\n**Exponential backoff** waits longer after each failure, for example 500 ms, 1 s, 2 s, and stops after a few attempts.\n\n- Add **jitter**, a random part, so thousands of clients do not come back at the same moment.\n- Honour a **Retry-After** header when the server sends one.\n\n**Retry only what is safe and likely to work:** network errors, 408, 429 and 5xx, and only idempotent requests such as GET. A repeated POST may create a second order.\n\nTanStack Query already retries failed queries three times with growing delays, and does not retry mutations unless you ask. Do not stack your own loop on top.\n\n**Why jitter:** when a service fails for ten seconds, every client fails together, waits the same second and returns together, hitting the recovering service in a wave. Randomising the whole delay, **full jitter**, spreads it best.\n\nCap the delay, and cap the total time too, because a user will not wait through eight attempts.\n\n**Count retries across layers.** Three attempts in the browser, gateway and service can turn one click into 27 database calls. Retry at one layer.\n\n- A Retry-After header holds either seconds or a date.\n- A cross-origin script can read it only if the server lists it in Access-Control-Expose-Headers.\n- The sleep in the example ignores cancellation. Production code should stop when its AbortSignal fires, such as when the user leaves.\n\n**Abort the wait as well as the request**\n\nBackoff reserves time for transient conditions to settle. Let cancellation stop the delay and prevent another attempt. A shouldRetry predicate can reject validation errors and non-idempotent writes. Thread the signal into the operation itself where supported so cancel also interrupts work already in progress.",
                                     "declarations": [
                                         {
                                             "type": "AbortSignal",
@@ -1872,6 +2179,26 @@
                                             "code": "async function withRetry<T>(run: () => Promise<T>, attempts = 4, baseMs = 10): Promise<T> {\n    for (let attempt = 1; ; attempt++) {\n        try {\n            return await run();\n        } catch (error) {\n            if (attempt >= attempts) throw error;\n\n            // Half fixed, half random.\n            const ceiling = baseMs * 2 ** (attempt - 1);\n            const wait = ceiling / 2 + Math.random() * (ceiling / 2);\n            await new Promise((resolve) => setTimeout(resolve, wait));\n        }\n    }\n}\n\nlet calls = 0;\nconst result = await withRetry(async () => {\n    calls++;\n    if (calls < 3) throw new Error(\"busy\");\n    return \"ok\";\n});\n\nconsole.log(result, calls); // Output 1: ok 3",
                                             "expectedOutput": "ok 3",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Cancel before the next retry",
+                                            "language": "text",
+                                            "code": "Attempt one rejects. Wait is scheduled for 200ms. User navigates at 50ms → clear wait → no second attempt."
+                                        },
+                                        {
+                                            "title": "Distinguish policy failures",
+                                            "language": "text",
+                                            "code": "Malformed data is unlikely to be fixed by reissuing the same request. Treat it as a contract failure and skip repeated attempts."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "function delay(ms:number,signal:AbortSignal):Promise<void>{\n    signal.throwIfAborted();\n    return new Promise((resolve,reject)=>{\n        const timer=setTimeout(()=>{signal.removeEventListener(\"abort\",abort);resolve();},ms);\n        function abort(){clearTimeout(timer);reject(signal.reason);}\n        signal.addEventListener(\"abort\",abort,{once:true});\n    });\n}\nexport async function withRetry<T>(run:(signal:AbortSignal)=>Promise<T>,shouldRetry:(e:unknown)=>boolean,signal:AbortSignal):Promise<T>{\n    for(let attempt=0;;attempt++){\n        signal.throwIfAborted();\n        try{return await run(signal);}catch(error){signal.throwIfAborted();if(attempt>=2||!shouldRetry(error))throw error;await delay(200*2**attempt,signal);}\n    }\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The validation failure makes one call and escapes because shouldRetry returns false. The network failure also makes one call because cancellation rejects the active delay. Assert that advancing the mock clock does not issue another request."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1879,7 +2206,7 @@
                                         "Retrying a 401 or a 422, which will fail the same way every time."
                                     ],
                                     "exercise": {
-                                        "prompt": "Give withRetry a shouldRetry(error) argument and an AbortSignal that ends the waiting.",
+                                        "prompt": "1. Give withRetry a shouldRetry(error) argument and an AbortSignal that ends the waiting.\n\n2. Simulate an immediate validation error followed by a separate network failure canceled in its first wait. How many calls should each test observe?",
                                         "starterCode": "",
                                         "hints": ["Check the signal after each wait with signal.throwIfAborted()."]
                                     },
@@ -1902,12 +2229,32 @@
                                     "level": "subsection",
                                     "title": "Helpful Error Messages",
                                     "parentId": "6.2.3.2",
-                                    "explanation": "A **good error message** says:\n\n- what happened, in the user's terms\n- what it means for their work\n- what they can do now\n\n\"Your changes were not saved. Check your connection and try again\" is useful. \"Error 500\" and \"TypeError: Failed to fetch\" are not.\n\nBe specific when you can and honest when you cannot. Do not blame the user, or promise nothing was lost unless you know it. Raw server messages can leak internal details.\n\n- Place the message where the problem is: next to the field, card or button.\n- Keep the user's input.\n- Give support something to search for, such as a request ID.\n- Make sure it is announced to screen readers.\n\nDefine messages **by failure type in one place**. That keeps wording consistent and translatable.\n\nA stable **error code** from the API is a better contract than a sentence: the client maps the code to its own words, with a general fallback for unknown codes.\n\n**Choose the surface by the weight of the failure.** A fading toast is fine for \"link copied\" and wrong for \"your payment failed\". Keep important errors on screen until the user acts.\n\nIn a **form**:\n\n- Show a summary at the top and a message at each field.\n- Connect them with aria-describedby and set aria-invalid.\n- Move focus to the first problem.\n\nDo not reveal more than needed: \"email or password is wrong\" protects accounts in a way \"no such user\" does not.",
+                                    "explanation": "A **good error message** says:\n\n- what happened, in the user's terms\n- what it means for their work\n- what they can do now\n\n\"Your changes were not saved. Check your connection and try again\" is useful. \"Error 500\" and \"TypeError: Failed to fetch\" are not.\n\nBe specific when you can and honest when you cannot. Do not blame the user, or promise nothing was lost unless you know it. Raw server messages can leak internal details.\n\n- Place the message where the problem is: next to the field, card or button.\n- Keep the user's input.\n- Give support something to search for, such as a request ID.\n- Make sure it is announced to screen readers.\n\nDefine messages **by failure type in one place**. That keeps wording consistent and translatable.\n\nA stable **error code** from the API is a better contract than a sentence: the client maps the code to its own words, with a general fallback for unknown codes.\n\n**Choose the surface by the weight of the failure.** A fading toast is fine for \"link copied\" and wrong for \"your payment failed\". Keep important errors on screen until the user acts.\n\nIn a **form**:\n\n- Show a summary at the top and a message at each field.\n- Connect them with aria-describedby and set aria-invalid.\n- Move focus to the first problem.\n\nDo not reveal more than needed: \"email or password is wrong\" protects accounts in a way \"no such user\" does not.\n\n**Explain the repair in the same place as the error**\n\nPut concise corrective text beside the input and associate it with the control through aria-describedby or the chosen accessible error pattern. Keep the user's value so they can edit it. Avoid using a vague alert alone. If the user can fix a missing domain, say so without assuming why it was omitted.",
                                     "codeExamples": [
                                         {
                                             "title": "Words for each failure",
                                             "language": "tsx",
                                             "code": "type Failure = \"offline\" | \"forbidden\" | \"server\";\n\nconst MESSAGES: Record<Failure, string> = {\n    offline: \"You appear to be offline. Your draft is still here.\",\n    forbidden: \"You do not have permission to publish. Ask an editor for access.\",\n    server: \"We could not publish your post. Please try again in a moment.\",\n};\n\nexport function PublishError({ failure, requestId }: { failure: Failure; requestId?: string }) {\n    return (\n        <div role=\"alert\">\n            <p>{MESSAGES[failure]}</p>\n            {requestId && <small>Reference: {requestId}</small>}\n        </div>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Repairable guidance",
+                                            "language": "text",
+                                            "code": "For value ada use \"Enter an email address with a domain, such as ada@example.com.\""
+                                        },
+                                        {
+                                            "title": "Leave non-repairable failures out of field validation",
+                                            "language": "text",
+                                            "code": "A 503 while submitting a well-formed address should say that the service is unavailable and offer Retry. Marking the field invalid suggests the user must change correct data."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Use \"Enter an email address in the form name@example.com.\" Associate it with the email input through aria-describedby and mark the field aria-invalid after validation fails. Keep the entered value."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Clear the format error because the address now passes client validation. Show a separate submission error such as \"Could not save your address. Try again.\" Keep the valid value and avoid moving focus unexpectedly."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1915,7 +2262,7 @@
                                         "A toast that disappears before it can be read."
                                     ],
                                     "exercise": {
-                                        "prompt": "Rewrite \"Invalid input\" for an email field so that it says how to fix it.",
+                                        "prompt": "1. Rewrite \"Invalid input\" for an email field so that it says how to fix it.\n\n2. The user enters ada@example.com and the server fails. State which error text changes and where focus should remain.",
                                         "starterCode": "",
                                         "hints": ["Name the field and give an example of a valid value."]
                                     },
@@ -1937,7 +2284,7 @@
                     "level": "topic",
                     "title": "Submitting Changes",
                     "parentId": "6.2",
-                    "introduction": "Coming soon",
+                    "introduction": "Connect form actions, pending feedback and optimistic state to one write lifecycle, with an explicit recovery strategy.",
                     "children": [
                         {
                             "id": "6.2.4.1",
@@ -1950,7 +2297,7 @@
                                     "level": "subsection",
                                     "title": "Tracking Results with useActionState",
                                     "parentId": "6.2.4.1",
-                                    "explanation": "React 19 lets a form's **action** be a function. React calls it with the form's FormData and runs it in a transition.\n\n**useActionState** wraps such a function and keeps its result. It takes the function and an initial state, and returns:\n\n- the state\n- an action for the form\n- an isPending flag\n\nThe function receives the previous state first and the form data second, and may be async. Return **expected failures**, such as a validation message, as state. Thrown errors go to the nearest error boundary.\n\nReact **resets an uncontrolled form** after its action finishes, even when you returned an error, so send the submitted values back and use them as defaultValue.\n\nCalls are **queued** and run one after another. When you call the action yourself rather than through a form, wrap it in startTransition.\n\nThe queue makes a reducer-like action safe from out-of-order writes. But ten quick clicks mean ten sequential requests, and isPending stays true until the last ends.\n\nIf one throws, React cancels the rest of the queue, so return expected errors as state and reserve throwing for real bugs.\n\n**Compare the alternatives:**\n\n- A data library's mutation hook gives you caching and retry settings.\n- useActionState gives pending state tied to a transition and, with Server Functions and a permalink, a form that works before JavaScript loads.\n\nThe action receives raw FormData, so validate it, ideally with the server's schema. File inputs cannot be restored through defaultValue, so the user must pick the file again unless you keep it in state.",
+                                    "explanation": "React 19 lets a form's **action** be a function. React calls it with the form's FormData and runs it in a transition.\n\n**useActionState** wraps such a function and keeps its result. It takes the function and an initial state, and returns:\n\n- the state\n- an action for the form\n- an isPending flag\n\nThe function receives the previous state first and the form data second, and may be async. Return **expected failures**, such as a validation message, as state. Thrown errors go to the nearest error boundary.\n\nReact **resets an uncontrolled form** after its action finishes, even when you returned an error, so send the submitted values back and use them as defaultValue.\n\nCalls are **queued** and run one after another. When you call the action yourself rather than through a form, wrap it in startTransition.\n\nThe queue makes a reducer-like action safe from out-of-order writes. But ten quick clicks mean ten sequential requests, and isPending stays true until the last ends.\n\nIf one throws, React cancels the rest of the queue, so return expected errors as state and reserve throwing for real bugs.\n\n**Compare the alternatives:**\n\n- A data library's mutation hook gives you caching and retry settings.\n- useActionState gives pending state tied to a transition and, with Server Functions and a permalink, a form that works before JavaScript loads.\n\nThe action receives raw FormData, so validate it, ideally with the server's schema. File inputs cannot be restored through defaultValue, so the user must pick the file again unless you keep it in state.\n\n**Track attempts in the action's returned state**\n\nIn useActionState, the next state can derive attempts from previous state. Decide whether local validation counts as a submission attempt. If the count is only network requests, check client-valid data before incrementing. Render the returned count with the rest of the action result, avoiding a duplicate component counter.",
                                     "declarations": [
                                         {
                                             "type": "useActionState",
@@ -1968,6 +2315,26 @@
                                             "title": "A form that reports its result",
                                             "language": "tsx",
                                             "code": "import { useActionState } from \"react\";\n\ninterface State {\n    message: string;\n    email: string;\n}\n\nasync function subscribe(_previous: State, formData: FormData): Promise<State> {\n    const email = String(formData.get(\"email\"));\n    const response = await fetch(\"/api/subscribe\", { method: \"POST\", body: formData });\n\n    return response.ok ? { message: \"Check your inbox.\", email: \"\" } : { message: \"That did not work.\", email };\n}\n\nexport function SubscribeForm() {\n    const [state, formAction, isPending] = useActionState(subscribe, { message: \"\", email: \"\" });\n\n    return (\n        <form action={formAction}>\n            <label>\n                Email <input name=\"email\" type=\"email\" required defaultValue={state.email} />\n            </label>\n            <button type=\"submit\" disabled={isPending}>\n                {isPending ? \"Sending…\" : \"Subscribe\"}\n            </button>\n            <p role=\"status\">{state.message}</p>\n        </form>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Count every action invocation",
+                                            "language": "text",
+                                            "code": "previous attempts 1 → invalid second submission → next attempts 2 and \"Enter a name.\""
+                                        },
+                                        {
+                                            "title": "Count network calls only",
+                                            "language": "text",
+                                            "code": "Validate form fields first. Invalid data returns a new message while leaving attempts unchanged. A valid write increments once regardless of API outcome."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {useActionState} from \"react\";\ntype State={attempts:number;message:string};\nexport function Form(){\n    const [state,action]=useActionState((prev:State,data:FormData):State=>({attempts:prev.attempts+1,message:String(data.get(\"name\")??\"\").trim()?\"Saved\":\"Enter a name\"}),{attempts:0,message:\"\"});\n    return <form action={action}><label>Name <input name=\"name\"/></label><button>Save</button><p>Attempts: {state.attempts}</p><p role=\"status\">{state.message}</p></form>;\n}\n// The action is a local simulation; a real action confirms storage before reporting Saved."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Validation with no network request can preserve attempts, if that is the chosen definition. On valid input calculate attempts+1, then return the incremented count and a success message only after a confirmed write. In catch return the same incremented count with a safe failure message."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1975,7 +2342,7 @@
                                         "Throwing for a validation problem, which replaces the form with an error boundary."
                                     ],
                                     "exercise": {
-                                        "prompt": "Keep a count of attempts in the state and show it below the form.",
+                                        "prompt": "1. Keep a count of attempts in the state and show it below the form.\n\n2. A network error should increase total attempts without flipping the state to Saved. Describe the result returned by each path.",
                                         "starterCode": "",
                                         "hints": ["Return previous.attempts + 1 from the action."]
                                     },
@@ -1993,7 +2360,7 @@
                                     "level": "subsection",
                                     "title": "Pending Buttons with useFormStatus",
                                     "parentId": "6.2.4.1",
-                                    "explanation": "A submit button often lives in its own component, far from the submitting code. **useFormStatus**, from react-dom, gives it the status of the form around it without props: pending, data, method and action.\n\nIt reads the **parent form only**. Called in the component that renders the form element, it always reports pending as false. Move the button into a child.\n\nThis suits a design system: one SubmitButton works in every form that uses an action.\n\n- Disabling prevents a second submission.\n- Changing the label tells the user why.\n- Keep the label's width stable so the layout does not jump.\n\nAny descendant of the form can read the status, however deep.\n\n**Only submissions through an action** update it. With an onSubmit handler that calls fetch yourself, pending stays false. A shared button that must work with either needs a pending prop as a fallback.\n\n**data** is the FormData being sent, so you can show \"Adding milk…\" without extra state. With two submit buttons, give each a name and value to read which one was used.\n\nDisabling the focused button has an **accessibility cost**: some browsers move focus away, and a screen reader user hears nothing. An alternative is aria-disabled with a resubmission guard, plus a status message.\n\nThe disabled state only reduces accidents. The server still has to handle a duplicate, from a reload, proxy or script.",
+                                    "explanation": "A submit button often lives in its own component, far from the submitting code. **useFormStatus**, from react-dom, gives it the status of the form around it without props: pending, data, method and action.\n\nIt reads the **parent form only**. Called in the component that renders the form element, it always reports pending as false. Move the button into a child.\n\nThis suits a design system: one SubmitButton works in every form that uses an action.\n\n- Disabling prevents a second submission.\n- Changing the label tells the user why.\n- Keep the label's width stable so the layout does not jump.\n\nAny descendant of the form can read the status, however deep.\n\n**Only submissions through an action** update it. With an onSubmit handler that calls fetch yourself, pending stays false. A shared button that must work with either needs a pending prop as a fallback.\n\n**data** is the FormData being sent, so you can show \"Adding milk…\" without extra state. With two submit buttons, give each a name and value to read which one was used.\n\nDisabling the focused button has an **accessibility cost**: some browsers move focus away, and a screen reader user hears nothing. An alternative is aria-disabled with a resubmission guard, plus a status message.\n\nThe disabled state only reduces accidents. The server still has to handle a duplicate, from a reload, proxy or script.\n\n**Read pending data from within the submitting form**\n\nuseFormStatus observes a parent form. Calling it next to the form in its creator sees another ancestor or no pending submission. Use a separate button component below the target form. FormData.get can return a string, a File or null, so narrow it before showing a label.",
                                     "declarations": [
                                         {
                                             "type": "useFormStatus",
@@ -2007,6 +2374,26 @@
                                             "title": "A reusable submit button",
                                             "language": "tsx",
                                             "code": "import type { ReactNode } from \"react\";\nimport { useFormStatus } from \"react-dom\";\n\nfunction SubmitButton({ children }: { children: ReactNode }) {\n    const { pending } = useFormStatus();\n\n    return (\n        <button type=\"submit\" disabled={pending} style={{ minWidth: \"8em\" }}>\n            {pending ? \"Saving…\" : children}\n        </button>\n    );\n}\n\nasync function save(formData: FormData) {\n    await fetch(\"/api/profile\", { method: \"POST\", body: formData });\n}\n\nexport function ProfileForm() {\n    return (\n        <form action={save}>\n            <label>\n                Name <input name=\"name\" />\n            </label>\n            <SubmitButton>Save</SubmitButton>\n        </form>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "A nested button sees the payload",
+                                            "language": "text",
+                                            "code": "Form action pending, name=Ada → child SaveButton reads form data and renders Saving Ada…"
+                                        },
+                                        {
+                                            "title": "Sibling forms have separate signals",
+                                            "language": "text",
+                                            "code": "Profile save is pending. A separate Address form's child button remains enabled because it belongs to that form."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {useFormStatus} from \"react-dom\";\nexport function SaveButton(){\n    const {pending,data}=useFormStatus();const name=data?.get(\"name\");\n    return <button disabled={pending}>{pending?(typeof name===\"string\"&&name.trim()?`Saving ${name.trim()}…`:\"Saving…\"):\"Save\"}</button>;\n}\n// Render <SaveButton /> as a child of the target form."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "During pending a File fails the string narrowing, so the button shows Saving…. A name field should use a text input named name, with the file field given its own distinct name such as avatar."
                                         }
                                     ],
                                     "pitfalls": [
@@ -2014,7 +2401,7 @@
                                         "Importing it from react. It comes from react-dom."
                                     ],
                                     "exercise": {
-                                        "prompt": "Show \"Saving Ada…\" by reading the name from the data that useFormStatus returns.",
+                                        "prompt": "1. Show \"Saving Ada…\" by reading the name from the data that useFormStatus returns.\n\n2. A file input also uses the name field in a broken fixture. Describe the fallback text and correct the form contract.",
                                         "starterCode": "",
                                         "hints": ["data?.get(\"name\")."]
                                     },
@@ -2040,7 +2427,7 @@
                                     "level": "subsection",
                                     "title": "Instant Updates with useOptimistic",
                                     "parentId": "6.2.4.2",
-                                    "explanation": "An **optimistic interface** shows the expected result before the server confirms it.\n\n**useOptimistic** takes the real value and an optional function that applies a change to it, and returns the value to render plus a function to add a change.\n\n1. Call that function inside an action or transition.\n2. While the action runs, the optimistic value is shown.\n3. When it ends, React shows the real value again.\n\nSo update the real state with the server's answer before the action finishes, or the change disappears.\n\n**Mark unconfirmed items**, for example with a lighter style. Use this for actions that almost always succeed and are cheap to take back, such as a like. Do not pretend a payment went through.\n\nSee useOptimistic as a **calculation, not a second store**: React renders the base value with pending updates applied, and recomputes when the base changes.\n\nThat is why a **reducer** is safer than passing a finished array: if new comments arrive by server push during the request, the reducer adds your item to the newest list.\n\n**Temporary items need a stable identity.** The index as key breaks as soon as items are inserted or removed, so create an ID on the client and use it as the idempotency key too.\n\nDecide what the user can do with an unconfirmed item: a reply to a comment with no server ID cannot be sent. If the server normalises the text, show its version.",
+                                    "explanation": "An **optimistic interface** shows the expected result before the server confirms it.\n\n**useOptimistic** takes the real value and an optional function that applies a change to it, and returns the value to render plus a function to add a change.\n\n1. Call that function inside an action or transition.\n2. While the action runs, the optimistic value is shown.\n3. When it ends, React shows the real value again.\n\nSo update the real state with the server's answer before the action finishes, or the change disappears.\n\n**Mark unconfirmed items**, for example with a lighter style. Use this for actions that almost always succeed and are cheap to take back, such as a like. Do not pretend a payment went through.\n\nSee useOptimistic as a **calculation, not a second store**: React renders the base value with pending updates applied, and recomputes when the base changes.\n\nThat is why a **reducer** is safer than passing a finished array: if new comments arrive by server push during the request, the reducer adds your item to the newest list.\n\n**Temporary items need a stable identity.** The index as key breaks as soon as items are inserted or removed, so create an ID on the client and use it as the idempotency key too.\n\nDecide what the user can do with an unconfirmed item: a reply to a comment with no server ID cannot be sent. If the server normalises the text, show its version.\n\n**Keep an authoritative count under the optimistic layer**\n\nThe optimistic count is temporary, derived by applying a typed update to a confirmed base. On success update the base from the server result rather than incrementing it blindly if the server normalizes totals. On failure let the overlay end and show a safe recovery message. Treat concurrent clicks as separate actions only if the endpoint defines their meaning.",
                                     "declarations": [
                                         {
                                             "type": "useOptimistic",
@@ -2054,6 +2441,26 @@
                                             "title": "A comment that appears at once",
                                             "language": "tsx",
                                             "code": "import { startTransition, useOptimistic, useState } from \"react\";\n\ninterface Comment {\n    text: string;\n    sending?: boolean;\n}\n\ndeclare function postComment(text: string): Promise<Comment>;\n\nexport function Comments() {\n    const [comments, setComments] = useState<Comment[]>([]);\n    const [shown, addOptimistic] = useOptimistic(comments, (current, text: string) => [...current, { text, sending: true }]);\n\n    async function send(formData: FormData) {\n        const text = String(formData.get(\"text\"));\n        addOptimistic(text);\n\n        const saved = await postComment(text);\n        // Updates after an await need their own transition.\n        startTransition(() => setComments((current) => [...current, saved]));\n    }\n\n    return (\n        <>\n            <ul>\n                {shown.map((comment, i) => (\n                    <li key={i} style={{ opacity: comment.sending ? 0.5 : 1 }}>\n                        {comment.text}\n                    </li>\n                ))}\n            </ul>\n            <form action={send}>\n                <input name=\"text\" aria-label=\"Comment\" required />\n                <button type=\"submit\">Send</button>\n            </form>\n        </>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "A confirmed adjustment",
+                                            "language": "text",
+                                            "code": "Base 12 → optimism 13 → server returns 14 accounting for other users → confirmed 14."
+                                        },
+                                        {
+                                            "title": "A rejected write",
+                                            "language": "text",
+                                            "code": "Base 12 → overlay 13 while saving → request rejected → base 12 is visible again. Explain the failed intent in the UI."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {useOptimistic,useState} from \"react\";\nexport function Like({initial,save}:{initial:number;save:()=>Promise<number>}){\n    const [count,setCount]=useState(initial);const [message,setMessage]=useState(\"\");\n    const [shown,add]=useOptimistic(count,(base,delta:number)=>base+delta);\n    async function action(){setMessage(\"\");add(1);try{setCount(await save());}catch{setMessage(\"Could not save the like.\");}}\n    return <form action={action}><button>Like ({shown})</button><p role=\"status\">{message}</p></form>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Use 17 as the confirmed base. The server may aggregate other changes and is authoritative for the count. If the endpoint returns no confirmed count, refetch or reconcile from the cache after the write rather than treating the optimistic display as proven."
                                         }
                                     ],
                                     "pitfalls": [
@@ -2061,7 +2468,7 @@
                                         "Never writing the confirmed result into the real state."
                                     ],
                                     "exercise": {
-                                        "prompt": "Build a like button whose count rises at once.",
+                                        "prompt": "1. Build a like button whose count rises at once.\n\n2. An accepted response returns 17 when the optimistic count is 16. State which result should win and when the UI should verify a current value again.",
                                         "starterCode": "",
                                         "hints": [
                                             "const [shown, add] = useOptimistic(count, (current, n: number) => current + n);"
@@ -2081,12 +2488,32 @@
                                     "level": "subsection",
                                     "title": "Rolling Back on Failure",
                                     "parentId": "6.2.4.2",
-                                    "explanation": "Rolling back with useOptimistic **needs no undo code**. The optimistic value is a temporary layer: if the request fails and you do not change the real state, the layer vanishes and the screen shows the truth again.\n\nWhat you must do is **explain**, because an item that silently disappears looks like a bug:\n\n- catch the error and keep a message\n- give the text back to the user\n- offer to try again\n\nWith **several changes in flight**, update the real state with a function of the current value, so one result does not overwrite another.\n\nMake sure a failure means the server did not apply the change. After a timeout you cannot know, so fetch the current state again.\n\nThe rollback happens only when the action finishes. Overlapping actions are **entangled in one transition**, so the screen may stay optimistic until the slowest ends.\n\nA quick double toggle can then settle on whichever save the server applied last. Either:\n\n- disable the control while pending,\n- serialise the writes, or\n- send the desired value, never \"toggle\", so repeating is harmless.\n\n**Weigh the cost of being wrong.** A reverted like is trivial. A message the user believes was sent, or a seat that looked booked, is not: keep those visibly pending, and keep failed items on screen with a retry.\n\nIf the user has left the page, an inline error is never seen. Important failures need a place that survives navigation, such as a notification list.",
+                                    "explanation": "Rolling back with useOptimistic **needs no undo code**. The optimistic value is a temporary layer: if the request fails and you do not change the real state, the layer vanishes and the screen shows the truth again.\n\nWhat you must do is **explain**, because an item that silently disappears looks like a bug:\n\n- catch the error and keep a message\n- give the text back to the user\n- offer to try again\n\nWith **several changes in flight**, update the real state with a function of the current value, so one result does not overwrite another.\n\nMake sure a failure means the server did not apply the change. After a timeout you cannot know, so fetch the current state again.\n\nThe rollback happens only when the action finishes. Overlapping actions are **entangled in one transition**, so the screen may stay optimistic until the slowest ends.\n\nA quick double toggle can then settle on whichever save the server applied last. Either:\n\n- disable the control while pending,\n- serialise the writes, or\n- send the desired value, never \"toggle\", so repeating is harmless.\n\n**Weigh the cost of being wrong.** A reverted like is trivial. A message the user believes was sent, or a seat that looked booked, is not: keep those visibly pending, and keep failed items on screen with a retry.\n\nIf the user has left the page, an inline error is never seen. Important failures need a place that survives navigation, such as a notification list.\n\n**Use deterministic failures to verify rollback**\n\nRandom failures help demonstrate behavior, but use a controlled rejection to verify the recovery path reliably. Keep the last confirmed favorite state as the base, and report errors after the optimistic overlay disappears. A retry should use the newly visible state and the operation's explicit desired value.",
                                     "codeExamples": [
                                         {
                                             "title": "A failed toggle reverts itself",
                                             "language": "tsx",
                                             "code": "import { startTransition, useOptimistic, useState } from \"react\";\n\ndeclare function saveFavorite(value: boolean): Promise<void>;\n\nexport function FavoriteButton() {\n    const [favorite, setFavorite] = useState(false);\n    const [optimistic, setOptimistic] = useOptimistic(favorite);\n    const [error, setError] = useState(\"\");\n\n    function toggle() {\n        startTransition(async () => {\n            const next = !optimistic;\n            setOptimistic(next);\n            setError(\"\");\n            try {\n                await saveFavorite(next);\n                startTransition(() => setFavorite(next));\n            } catch {\n                setError(\"Could not save. Please try again.\");\n            }\n        });\n    }\n\n    return (\n        <>\n            <button type=\"button\" aria-pressed={optimistic} onClick={toggle}>\n                Favorite\n            </button>\n            <p role=\"alert\">{error}</p>\n        </>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Success sequence",
+                                            "language": "text",
+                                            "code": "Confirmed false → button shows true while setting favorite → server accepts true → button stays true."
+                                        },
+                                        {
+                                            "title": "Failure sequence",
+                                            "language": "text",
+                                            "code": "Confirmed false → button shows true while setting favorite → server rejects → button reverts to false and reports failure."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "export async function saveFavorite(target:boolean,random=Math.random):Promise<boolean>{\n    if(random()<0.5)throw Error(\"Simulated failure\");\n    return target;\n}\n// Pass () => 0 to exercise rollback and () => 1 to exercise success."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Start with aria-pressed=false. Submit and keep the save promise pending; assert true while the optimistic update is shown. Reject and assert false plus an error. Retry with a controlled successful response; aria-pressed remains true after settlement and the previous error clears."
                                         }
                                     ],
                                     "pitfalls": [
@@ -2094,7 +2521,7 @@
                                         "Reverting without telling the user."
                                     ],
                                     "exercise": {
-                                        "prompt": "Make saveFavorite fail at random and watch the button.",
+                                        "prompt": "1. Make saveFavorite fail at random and watch the button.\n\n2. Use the injected failure to plan a browser or component assertion. Verify before settlement, after failure and on a later successful retry.",
                                         "starterCode": "",
                                         "hints": ["Throw when Math.random() < 0.5, after a short delay."]
                                     },
@@ -2104,6 +2531,14 @@
                                             "name": "React: useOptimistic",
                                             "url": "https://react.dev/reference/react/useOptimistic",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Where rollback gets its state",
+                                            "definition": "flowchart TD\nBase[Confirmed value] --> Overlay[Temporary optimistic value]\nOverlay --> Saved[Success commits response]\nOverlay --> Failed[Failure reveals confirmed value]\nFailed --> Retry[Offer retry]",
+                                            "description": "The confirmed base survives an unsuccessful write and supports retry."
                                         }
                                     ]
                                 }
