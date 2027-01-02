@@ -1257,14 +1257,14 @@
             "title": "Reducers with Context",
             "goal": "Combine reducers and context to manage state that a whole feature shares.",
             "parentId": "5",
-            "introduction": "Coming soon",
+            "introduction": "Make shared state transitions explicit with a reducer. Give command-only callers a stable dispatcher and isolate each asynchronous result from obsolete requests.",
             "children": [
                 {
                     "id": "5.2.1",
                     "level": "topic",
                     "title": "Combining Both Tools",
                     "parentId": "5.2",
-                    "introduction": "Coming soon",
+                    "introduction": "Pair a typed reducer with feature-owned providers. Separate reading the current model from sending events to it.",
                     "children": [
                         {
                             "id": "5.2.1.1",
@@ -1277,13 +1277,33 @@
                                     "level": "subsection",
                                     "title": "Separate State and Dispatch Contexts",
                                     "parentId": "5.2.1.1",
-                                    "explanation": "A **reducer** gathers all state changes into one function, and **context** makes the result available deep in the tree. Together they replace a chain of state and callback props.\n\nUse **two contexts**: one for **state** and one for **dispatch**.\n\n- dispatch keeps the same identity for life, so its context never changes.\n- Display components read state; action-only components read dispatch and don't render on state changes.\n- A single { state, dispatch } object would be new after every change and render both.\n\ndispatch's stability is why it beats passing several callbacks: ten operations become one stable function and a set of actions, with nothing to memoise. The reducer sees the latest state, so callers never use a stale copy.\n\n**The split isn't the only render reason.** A component also renders when its parent does. In the example, App holds the reducer and writes the JSX for Count and AddButton, so App's state change renders both. Moving the reducer into a provider receiving children, as next, makes the split pay off.\n\n**Trade-offs:** reading state after dispatch gives the old value until the next render, and an action can't return a result. If you need the new value, compute it in the handler or react next render.\n\nThis suits **one feature** of moderate size, such as a task list or wizard. It isn't a global store: every state reader renders on every change.",
+                                    "explanation": "A **reducer** gathers all state changes into one function, and **context** makes the result available deep in the tree. Together they replace a chain of state and callback props.\n\nUse **two contexts**: one for **state** and one for **dispatch**.\n\n- dispatch keeps the same identity for life, so its context never changes.\n- Display components read state; action-only components read dispatch and don't render on state changes.\n- A single { state, dispatch } object would be new after every change and render both.\n\ndispatch's stability is why it beats passing several callbacks: ten operations become one stable function and a set of actions, with nothing to memoise. The reducer sees the latest state, so callers never use a stale copy.\n\n**The split isn't the only render reason.** A component also renders when its parent does. In the example, App holds the reducer and writes the JSX for Count and AddButton, so App's state change renders both. Moving the reducer into a provider receiving children, as next, makes the split pay off.\n\n**Trade-offs:** reading state after dispatch gives the old value until the next render, and an action can't return a result. If you need the new value, compute it in the handler or react next render.\n\nThis suits **one feature** of moderate size, such as a task list or wizard. It isn't a global store: every state reader renders on every change.\n\n**Keep command components independent of the task list**\n\nA button needs the target id and a way to send the removal event. Reading the task list inside that button introduces a subscription unrelated to its job. Let the parent supply the id. Make removal of an already missing task harmless so repeated clicks preserve the same list contents.",
                                     "codeExamples": [
                                         {
                                             "title": "A todo reducer shared through two contexts",
                                             "language": "tsx",
                                             "code": "import { createContext, use, useReducer, type ActionDispatch } from \"react\";\n\ninterface Todo {\n    id: number;\n    title: string;\n}\n\ntype Action = { type: \"added\"; title: string };\n\nfunction reducer(todos: Todo[], action: Action): Todo[] {\n    return [...todos, { id: todos.length + 1, title: action.title }];\n}\n\nconst TodosContext = createContext<Todo[]>([]);\nconst DispatchContext = createContext<ActionDispatch<[Action]>>(() => {});\n\nfunction AddButton() {\n    const dispatch = use(DispatchContext);\n\n    return (\n        <button\n            type=\"button\"\n            onClick={() => dispatch({ type: \"added\", title: \"Read\" })}\n        >\n            Add\n        </button>\n    );\n}\n\nfunction Count() {\n    return <p>{use(TodosContext).length} todos</p>;\n}\n\nexport default function App() {\n    const [todos, dispatch] = useReducer(reducer, []);\n\n    return (\n        <DispatchContext value={dispatch}>\n            <TodosContext value={todos}>\n                <Count />\n                <AddButton />\n            </TodosContext>\n        </DispatchContext>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "A leaf sends an event",
+                                            "language": "text",
+                                            "code": "RemoveButton(id=task-2) → { type: \"removed\", id: \"task-2\" } → reducer keeps task-1. The button never reads list state."
+                                        },
+                                        {
+                                            "title": "A repeated removal",
+                                            "language": "text",
+                                            "code": "State contains task-1. Remove task-2 again. Preserve the original array if the reducer detects the id is absent; consumers can reuse its identity."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import type { Dispatch } from \"react\";\ntype Task = { id: string; title: string };\ntype Action = { type: \"added\"; task: Task } | { type: \"removed\"; id: string };\nexport function reduce(tasks: readonly Task[], action: Action): readonly Task[] {\n    if (action.type === \"added\") return [...tasks, action.task];\n    return tasks.some(t => t.id === action.id) ? tasks.filter(t => t.id !== action.id) : tasks;\n}\nexport function Remove({id, dispatch}: {id: string; dispatch: Dispatch<Action>}) {\n    return <button onClick={() => dispatch({type:\"removed\", id})}>Remove task</button>;\n}\n// Obtain dispatch with the command-only context hook at the call site."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Start with task-1 and task-2. After removing task-2 once, assert that only task-1 remains. Remove task-2 again and assert strict reference equality with the state after the first removal. No unaffected task object changes identity."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1291,7 +1311,7 @@
                                         "Mutating state in the reducer. React compares by identity and may skip the update."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a removed action with an id, and a button that sends it.",
+                                        "prompt": "1. Add a removed action with an id, and a button that sends it.\n\n2. Two callers send the same removal. Explain the result and what equality a focused reducer test should assert on the second transition.",
                                         "starterCode": "interface Todo {\n    id: number;\n    title: string;\n}\n\ntype Action = { type: \"added\"; title: string };\n// TODO: add the removed action and handle it in the reducer",
                                         "hints": [
                                             "Make Action a union and switch on action.type.",
@@ -1310,6 +1330,14 @@
                                             "url": "https://react.dev/reference/react/useReducer",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Read and dispatch follow different paths",
+                                            "definition": "flowchart LR\nButton[Remove button] --> Dispatch[Stable dispatch]\nDispatch --> Reducer[Task reducer]\nReducer --> State[Task state context]\nState --> List[Task list]",
+                                            "description": "The remove button commands the reducer using its task ID. The list reads the resulting state."
+                                        }
                                     ]
                                 },
                                 {
@@ -1317,7 +1345,7 @@
                                     "level": "subsection",
                                     "title": "A Single Provider Component",
                                     "parentId": "5.2.1.1",
-                                    "explanation": "Move the reducer, both contexts and providers into one component, such as **TasksProvider**. The app needs one wrapper, and the reducer in its own file is easy to test: given state and action, expect a state.\n\nThe provider receives the screen as **children** and is the only place that knows how state is produced. Loading initial data, saving or switching to an external store affects no consumer. Since children were created outside, a state change renders only context readers.\n\nAn optional **initial state** prop helps tests, stories and previews. Its limit: useReducer reads it on the first render only.\n\n- To start over, give the provider a new **key**, remounting everything below.\n- Or handle an explicit reset action when only this state should change.\n- Don't copy the prop into state with an Effect.\n\nFor expensive initial state, use useReducer(reducer, arg, **init**) so it runs once.\n\n**Effects** that persist or sync state belong here, not in the reducer. A reducer must be pure, and Strict Mode calls it twice, so a request or storage write inside would happen twice.\n\n**Keep the provider as high as the data must survive** and no higher. Inside a route that unmounts on navigation, state is lost when the user leaves, sometimes right and sometimes a surprising bug.",
+                                    "explanation": "Move the reducer, both contexts and providers into one component, such as **TasksProvider**. The app needs one wrapper, and the reducer in its own file is easy to test: given state and action, expect a state.\n\nThe provider receives the screen as **children** and is the only place that knows how state is produced. Loading initial data, saving or switching to an external store affects no consumer. Since children were created outside, a state change renders only context readers.\n\nAn optional **initial state** prop helps tests, stories and previews. Its limit: useReducer reads it on the first render only.\n\n- To start over, give the provider a new **key**, remounting everything below.\n- Or handle an explicit reset action when only this state should change.\n- Don't copy the prop into state with an Effect.\n\nFor expensive initial state, use useReducer(reducer, arg, **init**) so it runs once.\n\n**Effects** that persist or sync state belong here, not in the reducer. A reducer must be pure, and Strict Mode calls it twice, so a request or storage write inside would happen twice.\n\n**Keep the provider as high as the data must survive** and no higher. Inside a route that unmounts on navigation, state is lost when the user leaves, sometimes right and sometimes a surprising bug.\n\n**Initialize the task state once per provider instance**\n\nThe provider packages the two contexts and specifies a lifecycle boundary. initialTasks is a seed for useReducer on mount. Passing a fresh array on a parent rerender does not reset the reducer. Choose an explicit replacement action when changing server data within the same editing session, or remount by key when entering a different project.",
                                     "declarations": [
                                         {
                                             "type": "useReducer",
@@ -1332,6 +1360,26 @@
                                             "language": "tsx",
                                             "code": "import { createContext, useReducer, type ActionDispatch } from \"react\";\nimport type { ReactNode } from \"react\";\n\ntype Action = { type: \"incremented\" } | { type: \"reset\" };\n\nfunction reducer(count: number, action: Action): number {\n    switch (action.type) {\n        case \"incremented\":\n            return count + 1;\n        case \"reset\":\n            return 0;\n    }\n}\n\nexport const CountContext = createContext(0);\nexport const CountDispatchContext = createContext<ActionDispatch<[Action]>>(\n    () => {},\n);\n\ninterface Props {\n    children: ReactNode;\n    initialCount?: number;\n}\n\nexport function CountProvider({ children, initialCount = 0 }: Props) {\n    const [count, dispatch] = useReducer(reducer, initialCount);\n\n    return (\n        <CountDispatchContext value={dispatch}>\n            <CountContext value={count}>{children}</CountContext>\n        </CountDispatchContext>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "A new seed on the same provider",
+                                            "language": "text",
+                                            "code": "Mount with [A]. Add B. Parent later passes [C] at the same position and key. Current reducer tasks remain [A,B]."
+                                        },
+                                        {
+                                            "title": "Swap provider identity",
+                                            "language": "text",
+                                            "code": "Select project b → render TasksProvider key=\"b\" with [C] → consumers see [C]. Project a's in-memory edits are discarded when it unmounts."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import { createContext, useReducer, type Dispatch, type ReactNode } from \"react\";\ntype Task = { id: string; title: string };\ntype Action = { type: \"added\"; task: Task };\nconst Tasks = createContext<readonly Task[]>([]);\nconst Send = createContext<Dispatch<Action> | null>(null);\nfunction reduce(tasks: readonly Task[], event: Action) { return [...tasks, event.task]; }\nexport function TasksProvider({initialTasks, children}: {initialTasks: readonly Task[]; children: ReactNode}) {\n    const [tasks, dispatch] = useReducer(reduce, initialTasks);\n    return <Tasks value={tasks}><Send value={dispatch}>{children}</Send></Tasks>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "A keyed remount drops both reducer state and local inputs or focus in the subtree. Use it for an intentional switch to a different project after handling unsaved work. If a refresh should keep the editor mounted, send a reload action that merges or replaces server data while preserving local draft state explicitly."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1339,7 +1387,7 @@
                                         "Putting side effects in the reducer. It must be pure, and Strict Mode calls it twice in development to check."
                                     ],
                                     "exercise": {
-                                        "prompt": "Turn the two loose providers in your app into a TasksProvider component with an initialTasks prop.",
+                                        "prompt": "1. Turn the two loose providers in your app into a TasksProvider component with an initialTasks prop.\n\n2. Choose between a keyed remount and a reload action when switching projects with draft inputs. Identify one consequence for focus and one for unsaved draft state.",
                                         "starterCode": "import type { ReactNode } from \"react\";\n\nexport function TasksProvider({ children }: { children: ReactNode }) {\n    // TODO: useReducer and the two providers\n    return children;\n}",
                                         "hints": ["Export the reducer too, so a test can call it directly."]
                                     },
@@ -1370,13 +1418,33 @@
                                     "level": "subsection",
                                     "title": "Hooks for State and Dispatch",
                                     "parentId": "5.2.1.2",
-                                    "explanation": "Give consumers two Hooks, **useTasks** and **useTasksDispatch**, instead of the contexts. Each reads one context, throws without a provider and returns a non-optional type.\n\nThe Hooks are the feature's interface. A component says what it needs, and readers see whether it only writes. They keep subscriptions apart: one useTasksContext() returning both would subscribe every caller to state, even if it destructures only dispatch.\n\nThe contexts default to **null**, so a missing provider differs from an empty list. !tasks is safe because an empty array is truthy; for number or string state, compare === null.\n\nA derived value needed in several places can get a third Hook, computed during render. It doesn't narrow the subscription: useOpenCount renders its caller on every task change, even when the count is unchanged. That is context's limit, and why **selectors** exist.\n\n**Intent Hooks** such as useAddTask build the action and dispatch it, hiding the action shape. The trade-off is more code, so add them when call sites repeat or actions need preparation such as an id.\n\nFor a public module, export only the provider and Hooks and keep contexts private, so tests use the same interface as the app.",
+                                    "explanation": "Give consumers two Hooks, **useTasks** and **useTasksDispatch**, instead of the contexts. Each reads one context, throws without a provider and returns a non-optional type.\n\nThe Hooks are the feature's interface. A component says what it needs, and readers see whether it only writes. They keep subscriptions apart: one useTasksContext() returning both would subscribe every caller to state, even if it destructures only dispatch.\n\nThe contexts default to **null**, so a missing provider differs from an empty list. !tasks is safe because an empty array is truthy; for number or string state, compare === null.\n\nA derived value needed in several places can get a third Hook, computed during render. It doesn't narrow the subscription: useOpenCount renders its caller on every task change, even when the count is unchanged. That is context's limit, and why **selectors** exist.\n\n**Intent Hooks** such as useAddTask build the action and dispatch it, hiding the action shape. The trade-off is more code, so add them when call sites repeat or actions need preparation such as an id.\n\nFor a public module, export only the provider and Hooks and keep contexts private, so tests use the same interface as the app.\n\n**Return absence as part of the query contract**\n\nA task can disappear if another component removes it, so a detail pane should accept undefined and decide whether to show a removed message or navigate back. A small collection can use find with a stable id. For large editing screens, normalize once in the model, and measure subscription costs independently of lookup speed.",
                                     "codeExamples": [
                                         {
                                             "title": "Two hooks and a derived one",
                                             "language": "tsx",
                                             "code": "import { createContext, use, type ActionDispatch } from \"react\";\n\ninterface Task {\n    id: number;\n    done: boolean;\n}\n\ntype Action = { type: \"toggled\"; id: number };\n\nexport const TasksContext = createContext<Task[] | null>(null);\nexport const DispatchContext = createContext<ActionDispatch<[Action]> | null>(\n    null,\n);\n\nexport function useTasks(): Task[] {\n    const tasks = use(TasksContext);\n    if (!tasks) throw new Error(\"useTasks needs <TasksProvider>\");\n    return tasks;\n}\n\nexport function useTasksDispatch(): ActionDispatch<[Action]> {\n    const dispatch = use(DispatchContext);\n    if (!dispatch) throw new Error(\"useTasksDispatch needs <TasksProvider>\");\n    return dispatch;\n}\n\n// Derived during rendering, never stored\nexport function useOpenCount(): number {\n    return useTasks().filter((task) => !task.done).length;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "A stale detail route",
+                                            "language": "text",
+                                            "code": "URL retains task-2 after removal. useTask returns undefined. Render a Task removed screen with a link back to the list."
+                                        },
+                                        {
+                                            "title": "An indexed model",
+                                            "language": "ts",
+                                            "code": "type Task = { readonly id: string; title: string };\nexport function selectTask(entities: Readonly<Partial<Record<string, Task>>>, id: string): Task | undefined { return entities[id]; }"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import { createContext, useContext } from \"react\";\ntype Task = { id: string; title: string };\nconst TaskState = createContext<readonly Task[] | undefined>(undefined);\nexport function useTask(id: string): Task | undefined {\n    const tasks = useContext(TaskState);\n    if (tasks === undefined) throw Error(\"TasksProvider required\");\n    return tasks.find(task => task.id === id);\n}\nexport function Detail({id}: {id: string}) {\n    const task = useTask(id);\n    return task === undefined ? <p>Task removed</p> : <h2>{task.title}</h2>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "An index avoids scanning the array, but a consumer of changed context still renders. A store selector comparing each task by reference can skip the row render after an unrelated task changes, provided its selector returns the existing task object and parent props stay stable."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1384,7 +1452,7 @@
                                         "Storing the open count in state and updating it in several reducer cases."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write useTask(id), which returns one task or undefined.",
+                                        "prompt": "1. Write useTask(id), which returns one task or undefined.\n\n2. Compare an indexed lookup inside the same context with a store selector per row. Which saves lookup work and which can avoid a render for a row whose selected object retains identity?",
                                         "starterCode": "interface Task {\n    id: number;\n    done: boolean;\n}\n\ndeclare function useTasks(): Task[];\n\n// TODO: write useTask",
                                         "hints": [
                                             "Use find on the array. Note that the caller still re-renders when any task changes."
@@ -1404,7 +1472,7 @@
                                     "level": "subsection",
                                     "title": "Typing the Dispatch Context",
                                     "parentId": "5.2.1.2",
-                                    "explanation": "Type the dispatch context from the **action union**. In React 19 types, useReducer's function is **ActionDispatch<[Action]>**, where the argument is the tuple of dispatch's parameters. A variable typed Dispatch<Action> also accepts it.\n\nWith a **discriminated union** every call is checked: a misspelled type, missing id or wrong property type is a compile error, and the editor offers each variant's fields. In the reducer, a switch on action.type narrows each case.\n\n**Exhaustiveness** keeps it safe: in default, assigning action to a never variable compiles only if every variant is handled. Add a variant without a case and the compiler points there. The throw covers runtime cases, such as untyped code or a saved log. satisfies never or an assertNever helper do the same.\n\n**Prefer inference** for the Hook. In React 19 types, useReducer's second generic is the dispatch argument tuple, so useReducer<State, Action> no longer type-checks. Annotate the reducer's parameters and return type.\n\n**Types stop at the program boundary.** An action built from a server message or storage is only as good as its validation, so parse it with a guard or schema before dispatching.\n\nReject { type: string; payload?: any } in review. It compiles for anything, giving the look of a protocol with none of the checking.",
+                                    "explanation": "Type the dispatch context from the **action union**. In React 19 types, useReducer's function is **ActionDispatch<[Action]>**, where the argument is the tuple of dispatch's parameters. A variable typed Dispatch<Action> also accepts it.\n\nWith a **discriminated union** every call is checked: a misspelled type, missing id or wrong property type is a compile error, and the editor offers each variant's fields. In the reducer, a switch on action.type narrows each case.\n\n**Exhaustiveness** keeps it safe: in default, assigning action to a never variable compiles only if every variant is handled. Add a variant without a case and the compiler points there. The throw covers runtime cases, such as untyped code or a saved log. satisfies never or an assertNever helper do the same.\n\n**Prefer inference** for the Hook. In React 19 types, useReducer's second generic is the dispatch argument tuple, so useReducer<State, Action> no longer type-checks. Annotate the reducer's parameters and return type.\n\n**Types stop at the program boundary.** An action built from a server message or storage is only as good as its validation, so parse it with a guard or schema before dispatching.\n\nReject { type: string; payload?: any } in review. It compiles for anything, giving the look of a protocol with none of the checking.\n\n**Make unsupported reducer actions fail compilation**\n\nExtend the Action union before implementing the case and run TypeScript once to see the failing exhaustiveness assignment. The compiler then proves every typed event reaches a branch. A cast can defeat that guarantee, so decode events that come from storage or messages before dispatching them.",
                                     "declarations": [
                                         {
                                             "type": "useReducer",
@@ -1425,6 +1493,26 @@
                                             "language": "tsx",
                                             "code": "import type { ActionDispatch } from \"react\";\n\nexport type Action =\n    | { type: \"added\"; title: string }\n    | { type: \"removed\"; id: number };\n\nexport type AppDispatch = ActionDispatch<[Action]>;\n\nexport function reducer(titles: string[], action: Action): string[] {\n    switch (action.type) {\n        case \"added\":\n            return [...titles, action.title];\n        case \"removed\":\n            return titles.filter((_, i) => i !== action.id);\n        default: {\n            // Fails to compile when a new action is not handled\n            const unhandled: never = action;\n            throw new Error(`Unknown action ${JSON.stringify(unhandled)}`);\n        }\n    }\n}\n\nexport function addSample(dispatch: AppDispatch) {\n    dispatch({ type: \"added\", title: \"Buy milk\" });\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Find the missing branch",
+                                            "language": "text",
+                                            "code": "Action includes renamed but switch contains only added. After the switch, action still has type { type: \"renamed\"; id: string; title: string }; assigning it to never fails."
+                                        },
+                                        {
+                                            "title": "Preserve untouched task identities",
+                                            "language": "text",
+                                            "code": "Rename id=b. Map returns the existing object for task a and a new object for b. Equality checks for unaffected rows can reuse a."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "type Task = { id: string; title: string };\ntype Action = { type: \"added\"; task: Task } | { type: \"renamed\"; id: string; title: string };\nexport function reduce(state: readonly Task[], event: Action): readonly Task[] {\n    switch (event.type) {\n        case \"added\": return [...state, event.task];\n        case \"renamed\": return state.map(task => task.id === event.id ? {...task, title: event.title} : task);\n        default: { const invalid: never = event; throw Error(`Unsupported event ${String(invalid)}`); }\n    }\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The switch covers every declared Action variant. It cannot verify the message. Decode the discriminant and both string fields at the boundary. Reject the invalid message and report a contract failure. Dispatch no rename, so the current task list stays unchanged."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1432,7 +1520,7 @@
                                         "Writing useReducer<State, Action>. In React 19 types the type arguments changed; annotate the reducer and let inference work."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a renamed action with id and title, and let the never check guide you to the missing case.",
+                                        "prompt": "1. Add a renamed action with id and title, and let the never check guide you to the missing case.\n\n2. A rename event arrives from a message with a numeric title. Describe what an exhaustive switch proves, where runtime checking belongs, and what state should be recorded when decoding fails.",
                                         "starterCode": "type Action =\n    | { type: \"added\"; title: string }\n    | { type: \"removed\"; id: number };\n// TODO: add renamed",
                                         "hints": ["The error appears on the line that assigns action to never."]
                                     },
@@ -1459,7 +1547,7 @@
                     "level": "topic",
                     "title": "Organizing Shared State",
                     "parentId": "5.2",
-                    "introduction": "Coming soon",
+                    "introduction": "Name events for what the user or server did. Put the provider at the lowest boundary where every legitimate reader and writer can share its lifetime.",
                     "children": [
                         {
                             "id": "5.2.2.1",
@@ -1472,13 +1560,33 @@
                                     "level": "subsection",
                                     "title": "Naming Actions After Events",
                                     "parentId": "5.2.2.1",
-                                    "explanation": "**Name actions after what happened**, not the fields to set. \"taskAdded\" or \"orderSubmitted\" says what the user or system did, and the reducer decides what it means. One event may change several fields.\n\n**Setter-style actions** such as setItems and setCoupon push rules into components:\n\n- Each caller dispatches several actions in the right order.\n- Every new item-removing place must remember the coupon rule.\n- Between dispatches the state is inconsistent.\n\nWith an event, \"an empty cart drops the coupon\" is written once inside the transition.\n\n**Events improve debugging.** itemRemoved, couponApplied, orderSubmitted reads as a session's story and can be replayed in a test. Several reducers can react to one event, such as cart and analytics to orderSubmitted, without the component knowing.\n\nA reducer can also check **whether an event is valid** now. Submitting while submitting can return state unchanged, making a double click harmless. Taken further this is a **state machine**, worth saying for checkout or uploads.\n\nThe trade-off is a growing reducer. A generic form reducer is sometimes clearer with one fieldChanged action carrying name and value, which is still an event. Avoid control-tied names such as blueButtonClicked, since the control will change. The Redux style guide agrees.",
+                                    "explanation": "**Name actions after what happened**, not the fields to set. \"taskAdded\" or \"orderSubmitted\" says what the user or system did, and the reducer decides what it means. One event may change several fields.\n\n**Setter-style actions** such as setItems and setCoupon push rules into components:\n\n- Each caller dispatches several actions in the right order.\n- Every new item-removing place must remember the coupon rule.\n- Between dispatches the state is inconsistent.\n\nWith an event, \"an empty cart drops the coupon\" is written once inside the transition.\n\n**Events improve debugging.** itemRemoved, couponApplied, orderSubmitted reads as a session's story and can be replayed in a test. Several reducers can react to one event, such as cart and analytics to orderSubmitted, without the component knowing.\n\nA reducer can also check **whether an event is valid** now. Submitting while submitting can return state unchanged, making a double click harmless. Taken further this is a **state machine**, worth saying for checkout or uploads.\n\nThe trade-off is a growing reducer. A generic form reducer is sometimes clearer with one fieldChanged action carrying name and value, which is still an event. Avoid control-tied names such as blueButtonClicked, since the control will change. The Redux style guide agrees.\n\n**Let the reducer translate events into state changes**\n\nSeveral logical fields depend on the same event. For example, try again clears a previous error while setting pending at the same time. Encoding those writes separately leaves other dispatch sites responsible for keeping the state consistent. A reducer that handles submitted and failed can enforce the same transitions from any valid caller.",
                                     "codeExamples": [
                                         {
                                             "title": "One event updates everything it affects",
                                             "language": "ts",
                                             "code": "interface Checkout {\n    items: string[];\n    coupon: string | null;\n    submitting: boolean;\n}\n\nexport type Action =\n    | { type: \"itemRemoved\"; name: string }\n    | { type: \"orderSubmitted\" };\n\nexport function reducer(state: Checkout, action: Action): Checkout {\n    switch (action.type) {\n        case \"itemRemoved\": {\n            const items = state.items.filter((i) => i !== action.name);\n            // An empty cart also drops the coupon\n            const coupon = items.length ? state.coupon : null;\n            return { ...state, items, coupon };\n        }\n        case \"orderSubmitted\":\n            return { ...state, submitting: true };\n    }\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Resubmission clears the previous failure",
+                                            "language": "text",
+                                            "code": "failed(\"Temporary interruption\") → submitted → pending without the old error. A later succeeded event moves the state to confirmed."
+                                        },
+                                        {
+                                            "title": "An ignored edit while pending",
+                                            "language": "text",
+                                            "code": "EmailChanged(\"new@example.test\") during pending: disable editing, or choose an explicit transition that cancels and restarts validation. Keep this policy in one reducer."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "export type SignupEvent =\n    { type: \"emailEdited\"; email: string } |\n    { type: \"submitted\" } |\n    { type: \"signupFailed\"; message: string } |\n    { type: \"signupSucceeded\" };\n// emailEdited replaces setEmail. submitted expresses the action behind setSubmitting(true).\n// signupFailed records why the request stopped and replaces setError plus setSubmitting(false)."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "signupFailed stores the message and keeps the current email. emailEdited stores the new value and clears any error specific to the old address. submitted sets pending and clears any remaining previous request message. signupSucceeded sets confirmed while retaining the submitted address for the receipt."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1486,7 +1594,7 @@
                                         "Naming an event after the control, such as blueButtonClicked. Name its meaning."
                                     ],
                                     "exercise": {
-                                        "prompt": "Rewrite these setter actions as events: setEmail, setSubmitting, setError during a newsletter sign-up.",
+                                        "prompt": "1. Rewrite these setter actions as events: setEmail, setSubmitting, setError during a newsletter sign-up.\n\n2. The signup fails, the user changes the email, then resubmits successfully. State which paths clear stale errors and which keep the entered value.",
                                         "starterCode": "type Action =\n    | { type: \"setEmail\"; email: string }\n    | { type: \"setSubmitting\"; value: boolean }\n    | { type: \"setError\"; message: string };",
                                         "hints": [
                                             "Think of what happens: the email is edited, the form is submitted, the sign-up fails."
@@ -1511,7 +1619,7 @@
                                     "level": "subsection",
                                     "title": "Action Creator Functions",
                                     "parentId": "5.2.2.1",
-                                    "explanation": "An **action creator** is a function that builds an action. It helps when the action needs something computed or impure, such as an id or timestamp: the creator does that and the reducer stays pure.\n\n**Purity isn't style.** React may call a reducer more than once per action: Strict Mode twice, and updates can be recalculated when a render restarts. crypto.randomUUID() inside the reducer gives different ids for the same item. Action-log replay tools depend on this too. Decide the value before dispatch and carry it in the action.\n\nCreators also give short typed construction and one place to change. Derive the union with **ReturnType**, with **as const** on type so it stays a literal and the union narrows. Redux Toolkit generates creators, and its prepare callback is the place for ids and times.\n\nFor simple actions, writing the object in dispatch is equally safe since the union checks it. A creator for each adds indirection without value.\n\nTwo limits:\n\n- crypto.randomUUID works only in **secure contexts** (HTTPS or localhost).\n- A client id is provisional if the server assigns the real one. Then the success action carries the temporary-to-server mapping, the usual **optimistic update** shape.",
+                                    "explanation": "An **action creator** is a function that builds an action. It helps when the action needs something computed or impure, such as an id or timestamp: the creator does that and the reducer stays pure.\n\n**Purity isn't style.** React may call a reducer more than once per action: Strict Mode twice, and updates can be recalculated when a render restarts. crypto.randomUUID() inside the reducer gives different ids for the same item. Action-log replay tools depend on this too. Decide the value before dispatch and carry it in the action.\n\nCreators also give short typed construction and one place to change. Derive the union with **ReturnType**, with **as const** on type so it stays a literal and the union narrows. Redux Toolkit generates creators, and its prepare callback is the place for ids and times.\n\nFor simple actions, writing the object in dispatch is equally safe since the union checks it. A creator for each adds indirection without value.\n\nTwo limits:\n\n- crypto.randomUUID works only in **secure contexts** (HTTPS or localhost).\n- A client id is provisional if the server assigns the real one. Then the success action carries the temporary-to-server mapping, the usual **optimistic update** shape.\n\n**Generate ids at the event boundary**\n\nAn event creator can receive its id source as a parameter, so callers can use crypto.randomUUID while a test supplies a constant. The reducer should consume that id from the event rather than generating a second one. Replaying the same commentAdded event then reconstructs the same list and stable keys.",
                                     "declarations": [
                                         {
                                             "type": "ReturnType<T>",
@@ -1531,6 +1639,26 @@
                                             "language": "ts",
                                             "code": "export const noteAdded = (text: string) => ({\n    type: \"noteAdded\" as const,\n    id: crypto.randomUUID(),\n    createdAt: Date.now(),\n    text,\n});\n\nexport const noteRemoved = (id: string) => ({\n    type: \"noteRemoved\" as const,\n    id,\n});\n\n// The union follows the creators\nexport type Action = ReturnType<typeof noteAdded | typeof noteRemoved>;",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Inject a predictable id in a test",
+                                            "language": "ts",
+                                            "code": "export function commentAdded(author: string, text: string, nextId: () => string) {\n    return { type: \"commentAdded\", id: nextId(), author, text } as const;\n}\nexport const fixture = commentAdded(\"Ada\", \"Looks good\", () => \"c-1\");"
+                                        },
+                                        {
+                                            "title": "Replay without a new identity",
+                                            "language": "text",
+                                            "code": "Feed the same commentAdded payload to a fresh reducer; the resulting key stays c-1. Generating ids inside the reducer makes successive replays diverge."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "type CommentAdded = { type: \"commentAdded\"; comment: { id: string; author: string; text: string } };\nexport function commentAdded(author: string, text: string, makeId = () => crypto.randomUUID()): CommentAdded {\n    return {type: \"commentAdded\", comment: {id: makeId(), author, text}};\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Use a queue of fixture ids [\"c-1\",\"c-2\"] as the injected id source. Both comments have the same author and text, yet their ids differ. The event log records those ids and the reducer reuses them, so replay reproduces both keys in the original order."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1538,7 +1666,7 @@
                                         "Forgetting as const, which widens type to string and breaks narrowing."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write a creator for a commentAdded action that carries the author, the text and a new id.",
+                                        "prompt": "1. Write a creator for a commentAdded action that carries the author, the text and a new id.\n\n2. Write a deterministic fixture for two comments by the same person with the same text. Name the invariant needed if these events are replayed from the log.",
                                         "starterCode": "// TODO: export commentAdded(author, text)",
                                         "hints": ["Follow noteAdded and add as const to the type field."]
                                     },
@@ -1569,13 +1697,33 @@
                                     "level": "subsection",
                                     "title": "One Provider per Feature",
                                     "parentId": "5.2.2.2",
-                                    "explanation": "**Don't collect the whole app in one reducer.** Give each feature its own state, reducer, contexts, provider and Hooks: tasks, cart, notifications. A change then renders only that feature's readers.\n\n**The boundary is state that changes together and has one owner.** Fields updated in the same transition belong together; unrelated ones cost nothing apart and gain isolation. A team can change and test each module alone.\n\n**Shared data is the hard case:**\n\n- One feature should own it and the other read it through the owner's Hook.\n- Copying into both reducers makes two truths, and Effect sync adds an inconsistent render and eventually a missed update.\n- With no natural owner, move it up into its own small provider.\n- Compute derived results, such as checkout total from cart lines.\n\n**Cross-feature reactions** need thought, since a dispatch reaches one reducer. To clear cart and drafts on sign-out, a higher component dispatches to both, or providers are **keyed by user id** so they remount fresh, often the safest reset.\n\nProvider order matters only where one reads another. Long dependency chains suggest the state is more connected than the split assumes, and one store with slices may fit better.",
+                                    "explanation": "**Don't collect the whole app in one reducer.** Give each feature its own state, reducer, contexts, provider and Hooks: tasks, cart, notifications. A change then renders only that feature's readers.\n\n**The boundary is state that changes together and has one owner.** Fields updated in the same transition belong together; unrelated ones cost nothing apart and gain isolation. A team can change and test each module alone.\n\n**Shared data is the hard case:**\n\n- One feature should own it and the other read it through the owner's Hook.\n- Copying into both reducers makes two truths, and Effect sync adds an inconsistent render and eventually a missed update.\n- With no natural owner, move it up into its own small provider.\n- Compute derived results, such as checkout total from cart lines.\n\n**Cross-feature reactions** need thought, since a dispatch reaches one reducer. To clear cart and drafts on sign-out, a higher component dispatches to both, or providers are **keyed by user id** so they remount fresh, often the safest reset.\n\nProvider order matters only where one reads another. Long dependency chains suggest the state is more connected than the split assumes, and one store with slices may fit better.\n\n**Split providers around domain and lifetime**\n\nAccount information persists across checkout routes. A cart may reset on account change or after submitting an order. Theme often survives that entire lifecycle. Group each feature's types, readers and effects close to their domain. Check that moving the cart provider does not also remount the shell, which would reset unrelated state.",
                                     "codeExamples": [
                                         {
                                             "title": "Two independent feature providers",
                                             "language": "tsx",
                                             "code": "import { createContext, use, useState, type ReactNode } from \"react\";\n\nconst CartContext = createContext(0);\nconst NoticeContext = createContext(\"\");\n\nfunction CartProvider({ children }: { children: ReactNode }) {\n    const [count] = useState(2);\n    return <CartContext value={count}>{children}</CartContext>;\n}\n\nfunction NoticeProvider({ children }: { children: ReactNode }) {\n    const [notice] = useState(\"Sale today\");\n    return <NoticeContext value={notice}>{children}</NoticeContext>;\n}\n\nfunction Summary() {\n    return (\n        <p>\n            {use(CartContext)} items. {use(NoticeContext)}\n        </p>\n    );\n}\n\nexport default function App() {\n    return (\n        <CartProvider>\n            <NoticeProvider>\n                <Summary />\n            </NoticeProvider>\n        </CartProvider>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "A provider map",
+                                            "language": "text",
+                                            "code": "ThemeProvider → Shell, navigation, color preference menu\nSessionProvider → AccountMenu, AuthorizedViews\nCartProvider → ProductActions, Basket, Checkout"
+                                        },
+                                        {
+                                            "title": "An account boundary resets only cart",
+                                            "language": "text",
+                                            "code": "Session changes from A to B → CartProvider key changes → cart resets. ThemeProvider stays mounted above the account scope."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "ThemeProvider serves Shell and ThemePicker. SessionProvider serves ProfileMenu and any account-gated route. CartProvider spans product actions and checkout screens that share one basket. Put Theme above user-dependent providers. Mount Cart where its lifetime matches the authenticated user or guest basket."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Capture the guest cart identifier before completing login. Merge via the cart domain with a documented duplicate-item rule, then load the merged cart under the signed-in account. Key the cart subtree only after protecting the unsaved guest state. Theme stays outside the cart reset boundary and session stays responsible for authentication."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1583,7 +1731,7 @@
                                         "Keeping the same list in two providers and trying to sync them with effects."
                                     ],
                                     "exercise": {
-                                        "prompt": "Your app has one AppProvider with user, cart and theme. List the providers you would split it into and which components read each.",
+                                        "prompt": "1. Your app has one AppProvider with user, cart and theme. List the providers you would split it into and which components read each.\n\n2. Checkout can switch from a guest to a signed-in user during purchase. Describe how you would handle a guest cart merge while keeping theme and account ownership independent.",
                                         "starterCode": "",
                                         "hints": ["Group by what changes together."]
                                     },
@@ -1606,7 +1754,7 @@
                                     "level": "subsection",
                                     "title": "Mounting Providers Low in the Tree",
                                     "parentId": "5.2.2.2",
-                                    "explanation": "Put a provider around the **smallest part of the tree** that needs its state, not automatically at the root. Editor-only state can live inside the editor screen.\n\nThis gives:\n\n- limited dependencies and renders\n- a natural lifetime: unmount discards state, so no resets or stale data\n- independent state per copy, such as per open document, which a module-level store can't do without extra work\n- lazy loading with the screen\n\n**The same lifetime rule causes bugs.** React keeps state while a component stays at the same position with the same type and key.\n\n- A provider inside a conditionally rendered tab loses the draft on switch.\n- A layout wrapping it differently by screen width can reset it on resize.\n- Changing its key resets it deliberately: <EditorProvider key={documentId}>.\n\nDecide placement by two questions: **who reads it, and how long must it live?** Reading pulls it down; survival may push it up. For state outliving a screen but rarely read elsewhere, lifting to the persistent layout usually suffices. **Activity** hides a subtree keeping state, an alternative for tabs.\n\nIn review, question every root provider: most belong lower.",
+                                    "explanation": "Put a provider around the **smallest part of the tree** that needs its state, not automatically at the root. Editor-only state can live inside the editor screen.\n\nThis gives:\n\n- limited dependencies and renders\n- a natural lifetime: unmount discards state, so no resets or stale data\n- independent state per copy, such as per open document, which a module-level store can't do without extra work\n- lazy loading with the screen\n\n**The same lifetime rule causes bugs.** React keeps state while a component stays at the same position with the same type and key.\n\n- A provider inside a conditionally rendered tab loses the draft on switch.\n- A layout wrapping it differently by screen width can reset it on resize.\n- Changing its key resets it deliberately: <EditorProvider key={documentId}>.\n\nDecide placement by two questions: **who reads it, and how long must it live?** Reading pulls it down; survival may push it up. For state outliving a screen but rarely read elsewhere, lifting to the persistent layout usually suffices. **Activity** hides a subtree keeping state, an alternative for tabs.\n\nIn review, question every root provider: most belong lower.\n\n**Check three navigation paths before fixing placement**\n\nMount the wizard provider above the route outlet or switch that chooses the individual steps. Verify that step transitions preserve values, closing removes them and reopening contains only the intended seed. If the UI only hides the wizard, the provider remains mounted and needs a deliberate reset action.",
                                     "declarations": [
                                         {
                                             "type": "Activity",
@@ -1621,6 +1769,26 @@
                                             "language": "tsx",
                                             "code": "import { createContext, use, useState, type ReactNode } from \"react\";\n\nconst FilterContext = createContext(\"\");\n\nfunction FilterProvider(props: { initial: string; children: ReactNode }) {\n    const [filter] = useState(props.initial);\n\n    return <FilterContext value={filter}>{props.children}</FilterContext>;\n}\n\nfunction Results() {\n    return <p>Showing {use(FilterContext)}</p>;\n}\n\nexport default function Dashboard() {\n    return (\n        <>\n            <FilterProvider initial=\"open orders\">\n                <Results />\n            </FilterProvider>\n            <FilterProvider initial=\"paid orders\">\n                <Results />\n            </FilterProvider>\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Keep the provider through step navigation",
+                                            "language": "text",
+                                            "code": "Wizard layout with Provider → Outlet selects step 1 then step 2. Provider key is stable, so both steps see the same draft."
+                                        },
+                                        {
+                                            "title": "Closing with conditional rendering",
+                                            "language": "text",
+                                            "code": "Modal parent renders open ? <WizardProvider><Wizard /></WizardProvider> : null. Closing unmounts the provider. Toggling CSS display alone retains the draft."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Place WizardProvider inside the wizard container and outside the three-step switch. For nested routes use the wizard parent layout around Outlet. Unmount the entire container on close, which drops the provider and draft state."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Key the provider by the draft identity, such as create or edit:42. Change it only after resolving unsaved edits on a draft switch. Keep the same key while navigating between steps of one draft, otherwise each route change resets the inputs."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1628,7 +1796,7 @@
                                         "Changing the provider's position or key between renders, which resets its state."
                                     ],
                                     "exercise": {
-                                        "prompt": "Given a form wizard with three steps, place the provider so that values survive moving between steps but are cleared when the wizard closes.",
+                                        "prompt": "1. Given a form wizard with three steps, place the provider so that values survive moving between steps but are cleared when the wizard closes.\n\n2. The wizard can stay open while the user switches between creating a new record and editing an existing one. Decide when to change the provider's key and state what navigation should not change it.",
                                         "starterCode": "",
                                         "hints": ["It must be above all steps and inside the wizard."]
                                     },
@@ -1655,7 +1823,7 @@
                     "level": "topic",
                     "title": "Handling Async Work",
                     "parentId": "5.2",
-                    "introduction": "Coming soon",
+                    "introduction": "Keep asynchronous effects at the feature boundary while the reducer records synchronous transitions. Verify request ordering and decide when selectors justify a store.",
                     "children": [
                         {
                             "id": "5.2.3.1",
@@ -1668,7 +1836,7 @@
                                     "level": "subsection",
                                     "title": "Dispatching Around a Request",
                                     "parentId": "5.2.3.1",
-                                    "explanation": "A reducer must be **synchronous and pure**, so async work happens outside it: in an event handler, or an Effect when it follows from showing something. Dispatch when the request starts, then again with the result or error.\n\nKeep the sequence in one function receiving dispatch and the sender. Components stay small and it tests with fakes and no React. Prefer the handler for user actions such as saving: an Effect watching a flag is harder to follow and may run twice.\n\n**Concurrency** is what interviews probe. Responses can arrive out of order, so a slow \"re\" may overwrite \"react\".\n\n- Abort the previous request with **AbortController**, or\n- store a request id and have the reducer ignore mismatches.\n- Aborting a write doesn't guarantee the server didn't perform it.\n- For writes, disable the button and use an idempotency key if supported.\n\n**fetch resolves for 404 or 500**, so check response.ok and throw. An aborted request rejects with AbortError, not a failure to show.\n\nThis suits a few actions. For real server data you would rebuild caching, deduplication, retries, refetch on focus and invalidation, which **TanStack Query**, RTK Query or framework loading already do. React 19 Actions and useActionState cover form pending and error.",
+                                    "explanation": "A reducer must be **synchronous and pure**, so async work happens outside it: in an event handler, or an Effect when it follows from showing something. Dispatch when the request starts, then again with the result or error.\n\nKeep the sequence in one function receiving dispatch and the sender. Components stay small and it tests with fakes and no React. Prefer the handler for user actions such as saving: an Effect watching a flag is harder to follow and may run twice.\n\n**Concurrency** is what interviews probe. Responses can arrive out of order, so a slow \"re\" may overwrite \"react\".\n\n- Abort the previous request with **AbortController**, or\n- store a request id and have the reducer ignore mismatches.\n- Aborting a write doesn't guarantee the server didn't perform it.\n- For writes, disable the button and use an idempotency key if supported.\n\n**fetch resolves for 404 or 500**, so check response.ok and throw. An aborted request rejects with AbortError, not a failure to show.\n\nThis suits a few actions. For real server data you would rebuild caching, deduplication, retries, refetch on focus and invalidation, which **TanStack Query**, RTK Query or framework loading already do. React 19 Actions and useActionState cover form pending and error.\n\n**Combine cancellation with a guard at publication**\n\nPass the signal to fetch and also check it before dispatching a result. Canceling fetch can stop transport or body consumption. It cannot rewind custom work already queued after a response. Scope each request to its own controller and route both data and failures through the current request's publication guard.",
                                     "declarations": [
                                         {
                                             "type": "AbortController",
@@ -1684,6 +1852,26 @@
                                             "code": "type Action =\n    | { type: \"saveStarted\" }\n    | { type: \"saveSucceeded\" }\n    | { type: \"saveFailed\"; message: string };\n\nexport async function save(\n    title: string,\n    dispatch: (action: Action) => void,\n    send: (title: string) => Promise<void>,\n) {\n    dispatch({ type: \"saveStarted\" });\n\n    try {\n        await send(title);\n        dispatch({ type: \"saveSucceeded\" });\n    } catch (error) {\n        const message = error instanceof Error ? error.message : \"Unknown\";\n        dispatch({ type: \"saveFailed\", message });\n    }\n}\n\nconst ok = () => Promise.resolve();\nconst down = () => Promise.reject(new Error(\"Server down\"));\n\nconst seen: string[] = [];\nconst record = (action: Action) => seen.push(action.type);\n\nawait save(\"A\", record, ok);\nconsole.log(seen.splice(0).join(\", \")); // Output 1: saveStarted, saveSucceeded\n\nawait save(\"B\", record, down);\nconsole.log(seen.splice(0).join(\", \")); // Output 2: saveStarted, saveFailed",
                                             "runnable": true,
                                             "expectedOutput": "saveStarted, saveSucceeded\nsaveStarted, saveFailed"
+                                        },
+                                        {
+                                            "title": "An outdated decoder completes",
+                                            "language": "text",
+                                            "code": "Request A receives headers → decoder starts → user chooses B → abort A → decoder A resolves. A must not dispatch succeeded."
+                                        },
+                                        {
+                                            "title": "Forward cancellation through fetch",
+                                            "language": "ts",
+                                            "code": "export async function requestUser(id: string, signal: AbortSignal): Promise<unknown> {\n    const response = await fetch(`/api/users/${encodeURIComponent(id)}`, { signal });\n    if (!response.ok) throw Error(`HTTP ${response.status}`);\n    return response.json();\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "type User = { name: string };\ntype Event = { type: \"started\" } | { type: \"loaded\"; user: User } | { type: \"failed\"; message: string };\nexport async function loadUser(id: string, dispatch: (e: Event) => void, signal: AbortSignal) {\n    if (signal.aborted) return;\n    dispatch({type: \"started\"});\n    try {\n        const response = await fetch(`/api/users/${encodeURIComponent(id)}`, {signal});\n        if (!response.ok) throw Error(`HTTP ${response.status}`);\n        const raw: unknown = await response.json();\n        if (typeof raw !== \"object\" || raw === null || !(\"name\" in raw) || typeof raw.name !== \"string\") throw Error(\"Invalid user\");\n        if (!signal.aborted) dispatch({type: \"loaded\", user: {name: raw.name}});\n    } catch (error) {\n        if (!signal.aborted) dispatch({type: \"failed\", message: error instanceof Error ? error.message : \"Request failed\"});\n    }\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Start A and record started. Hold the body promise, abort A, then resolve or reject the body promise. Await loadUser and assert that neither loaded nor failed follows started for A. Independently resolve an un-aborted B and assert its loaded event is still delivered."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1691,7 +1879,7 @@
                                         "Forgetting that fetch resolves on a 404 or 500. Check response.ok and throw."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write loadUser(id, dispatch, signal) that fetches a user and ignores the result if the signal was aborted.",
+                                        "prompt": "1. Write loadUser(id, dispatch, signal) that fetches a user and ignores the result if the signal was aborted.\n\n2. A request is canceled after headers but before its JSON is read. Design a deterministic check with a controlled promise and identify precisely which events may be observed.",
                                         "starterCode": "type Action =\n    | { type: \"loadStarted\" }\n    | { type: \"loadSucceeded\"; name: string }\n    | { type: \"loadFailed\" };\n\nexport async function loadUser(\n    id: string,\n    dispatch: (action: Action) => void,\n    signal: AbortSignal,\n) {\n    // TODO\n}",
                                         "hints": [
                                             "Pass the signal to fetch, and check signal.aborted before dispatching in catch."
@@ -1709,6 +1897,14 @@
                                             "url": "https://react.dev/reference/react/useEffect",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Publish only the live request",
+                                            "definition": "sequenceDiagram\nparticipant UI as Feature\nparticipant A as Request A\nparticipant B as Request B\nUI->>A: Load first user\nUI->>A: Abort after selection changes\nUI->>B: Load second user\nA-->>UI: Late completion is discarded\nB-->>UI: Publish second user",
+                                            "description": "The feature aborts the obsolete request and guards publication even if work completes late."
+                                        }
                                     ]
                                 },
                                 {
@@ -1716,13 +1912,33 @@
                                     "level": "subsection",
                                     "title": "Request Status in State",
                                     "parentId": "5.2.3.1",
-                                    "explanation": "Store request status as one **discriminated union**: idle, loading, success with data, or error with message. Separate isLoading, isError and data allow nonsense combinations every component must resolve.\n\nThree fields allow eight presence combinations, perhaps four meaningful. The rest come from not clearing: a retry sets isLoading but leaves the old error, showing a spinner beside a failure. A union's reducer **replaces the whole status**, so stale parts can't survive, and data is readable only after checking success. A switch with explicit return type reports unrendered states.\n\nReal screens often need more states:\n\n- A **refreshing** state carrying previous data, or\n- data kept separate from fetch status (idle, fetching, failed), as TanStack Query does.\n- An empty result is success with no items, deserving its own message.\n\nKeep errors useful: a message for people and, if recovery differs, a kind such as offline, unauthorized or invalid input. A caught value is unknown in TypeScript.\n\n**Accessibility** belongs here too: role=\"alert\" announces errors and a status region announces loading and completion, which a spinner doesn't.\n\nWith Suspense and error boundaries, loading and error move to boundaries and the component renders only success.",
+                                    "explanation": "Store request status as one **discriminated union**: idle, loading, success with data, or error with message. Separate isLoading, isError and data allow nonsense combinations every component must resolve.\n\nThree fields allow eight presence combinations, perhaps four meaningful. The rest come from not clearing: a retry sets isLoading but leaves the old error, showing a spinner beside a failure. A union's reducer **replaces the whole status**, so stale parts can't survive, and data is readable only after checking success. A switch with explicit return type reports unrendered states.\n\nReal screens often need more states:\n\n- A **refreshing** state carrying previous data, or\n- data kept separate from fetch status (idle, fetching, failed), as TanStack Query does.\n- An empty result is success with no items, deserving its own message.\n\nKeep errors useful: a message for people and, if recovery differs, a kind such as offline, unauthorized or invalid input. A caught value is unknown in TypeScript.\n\n**Accessibility** belongs here too: role=\"alert\" announces errors and a status region announces loading and completion, which a spinner doesn't.\n\nWith Suspense and error boundaries, loading and error move to boundaries and the component renders only success.\n\n**Preserve previous data with explicit provenance**\n\nKeeping old users visible makes a refresh less disruptive. Distinguish a background refresh for the same query from a different account or search scope. The former can display retained users with status; the latter should clear or label them. Keep the old data in the model so success and failure transitions make its fate explicit.",
                                     "codeExamples": [
                                         {
                                             "title": "Status as a union",
                                             "language": "tsx",
                                             "code": "export type Request<T> =\n    | { status: \"idle\" }\n    | { status: \"loading\" }\n    | { status: \"success\"; data: T }\n    | { status: \"error\"; message: string };\n\nexport function Users({ request }: { request: Request<string[]> }) {\n    switch (request.status) {\n        case \"idle\":\n            return null;\n        case \"loading\":\n            return <p>Loading…</p>;\n        case \"error\":\n            return <p role=\"alert\">{request.message}</p>;\n        case \"success\":\n            return (\n                <ul>\n                    {request.data.map((name) => (\n                        <li key={name}>{name}</li>\n                    ))}\n                </ul>\n            );\n    }\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Same query refreshes",
+                                            "language": "text",
+                                            "code": "ready(users=[Ada]) → refreshing(users=[Ada]) → ready(users=[Bea]). An Updating label is visible during refreshing while old rows stay mounted."
+                                        },
+                                        {
+                                            "title": "Fail the refresh without hiding rows",
+                                            "language": "text",
+                                            "code": "refreshing([Ada]) → refreshFailed([Ada], \"Connection lost\"). A Retry button appears and Ada's row remains visible."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "type User = { id: string; name: string };\ntype State = { status: \"idle\" } | {status: \"loading\"; previous: readonly User[]} | {status: \"ready\"; users: readonly User[]} | {status: \"failed\"; previous: readonly User[]; message: string};\nexport function begin(state: State): State {\n    const previous = state.status === \"ready\" ? state.users : state.status === \"idle\" ? [] : state.previous;\n    return {status: \"loading\", previous};\n}\nexport function visible(state: State): readonly User[] {\n    return state.status === \"ready\" ? state.users : state.status === \"idle\" ? [] : state.previous;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Clear rows on the namespace change and display account B's pending state. Associate previous rows and every request result with account identity so account A is never published in B's view. Keep previous rows only for requests in the same authorized namespace."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1730,7 +1946,7 @@
                                         "Treating an empty list as loading. Success with no items needs its own message."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a way to show the previous users while new ones load.",
+                                        "prompt": "1. Add a way to show the previous users while new ones load.\n\n2. A refresh of account A is in flight when the user switches to account B. Specify the visible rows at the switch and why retaining a generic previous array is insufficient.",
                                         "starterCode": "type Request<T> =\n    | { status: \"idle\" }\n    | { status: \"loading\" }\n    | { status: \"success\"; data: T }\n    | { status: \"error\"; message: string };\n// TODO: extend the union",
                                         "hints": ["Give loading an optional previous?: T, or add a refreshing state."]
                                     },
@@ -1761,13 +1977,33 @@
                                     "level": "subsection",
                                     "title": "Missing Selectors",
                                     "parentId": "5.2.3.2",
-                                    "explanation": "With a store, a **selector** picks one piece of state and the component renders only when it changes. **Context has no selector**: a reader of the state context renders on every change, even if it shows one item of a thousand. Destructuring one field doesn't help, since the subscription is to the whole value.\n\nReact compares the whole value with **Object.is** and can't know which properties you used. useMemo doesn't help either: the component already rendered.\n\n**Two workarounds:**\n\n1. **Split the context** so each piece has its own provider, when pieces are few and known.\n2. **Read in a thin wrapper** and pass only what matters to a memoized child. The wrapper still runs, but it is cheap and the expensive child is skipped.\n\nReact Compiler automates much memoisation inside a component, though the wrapper still runs.\n\nBoth have limits. A thousand rows with a wrapper each still do a thousand small renders per price tick, and splitting can't sensibly create a context per dynamic id.\n\nA third route: provide a **stable store object** with getState and subscribe, and subscribe with useSyncExternalStore and a selector. That is how react-redux works, and writing it yourself means maintaining a small state library. When you find yourself building it, or multiplying contexts, that is the job a store with selectors already does.",
+                                    "explanation": "With a store, a **selector** picks one piece of state and the component renders only when it changes. **Context has no selector**: a reader of the state context renders on every change, even if it shows one item of a thousand. Destructuring one field doesn't help, since the subscription is to the whole value.\n\nReact compares the whole value with **Object.is** and can't know which properties you used. useMemo doesn't help either: the component already rendered.\n\n**Two workarounds:**\n\n1. **Split the context** so each piece has its own provider, when pieces are few and known.\n2. **Read in a thin wrapper** and pass only what matters to a memoized child. The wrapper still runs, but it is cheap and the expensive child is skipped.\n\nReact Compiler automates much memoisation inside a component, though the wrapper still runs.\n\nBoth have limits. A thousand rows with a wrapper each still do a thousand small renders per price tick, and splitting can't sensibly create a context per dynamic id.\n\nA third route: provide a **stable store object** with getState and subscribe, and subscribe with useSyncExternalStore and a selector. That is how react-redux works, and writing it yourself means maintaining a small state library. When you find yourself building it, or multiplying contexts, that is the job a store with selectors already does.\n\n**Distinguish selector evaluation from rendering**\n\nWhen a context object changes, each consuming wrapper has work even if the expensive memoized row bails out. With a store, subscribers can still be notified and evaluate selectors. The improvement is fewer scheduled renders for slices that compare equal. Measure both costs as the list grows, and keep the selector result stable for unchanged ids.",
                                     "codeExamples": [
                                         {
                                             "title": "The wrapper still renders, the row does not",
                                             "language": "tsx",
                                             "code": "import { createContext, memo, use } from \"react\";\n\nexport const PricesContext = createContext<Record<string, number>>({});\n\nconst Row = memo(function Row(props: { symbol: string; price: number }) {\n    return (\n        <li>\n            {props.symbol}: {props.price}\n        </li>\n    );\n});\n\n// Runs on every price change, but Row re-renders only for its own price\nexport function PriceRow({ symbol }: { symbol: string }) {\n    const price = use(PricesContext)[symbol] ?? 0;\n\n    return <Row symbol={symbol} price={price} />;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Context trace for 500 prices",
+                                            "language": "text",
+                                            "code": "One price changes → 500 PriceReader wrappers read the new provider value → 499 memoized children compare equal → one child renders."
+                                        },
+                                        {
+                                            "title": "Store trace for 500 prices",
+                                            "language": "text",
+                                            "code": "One price changes → selector checks run for subscribed rows → unchanged prices compare equal → one row is scheduled by that subscription update."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "For a single isolated provider update, all 500 context readers render. The wrapper's memoized child can skip 499 unchanged scalar prices. In a selector store with stable per-price reads and stable parent props, only the changed row renders in response to its subscription. The evaluation work may still include all 500 selectors."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "All selector results appear changed, so the expected isolation disappears and unstable snapshots can cause repeated work. Return the primitive price, or use an equality/memoization mechanism that reuses the result when its fields are unchanged. Verify by changing only one price and comparing commits."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1775,7 +2011,7 @@
                                         "Copying a context value into local state to \"select\" it. The copy goes stale."
                                     ],
                                     "exercise": {
-                                        "prompt": "Explain how many components render when one of 500 prices changes with this wrapper pattern, and how many with a store selector.",
+                                        "prompt": "1. Explain how many components render when one of 500 prices changes with this wrapper pattern, and how many with a store selector.\n\n2. Each selector now returns { price } with a new object on every read. Predict the consequences under reference equality and describe two fixes.",
                                         "starterCode": "",
                                         "hints": ["Count the wrappers and the rows separately."]
                                     },
@@ -1791,6 +2027,26 @@
                                             "url": "https://react.dev/reference/react/useSyncExternalStore",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "chart",
+                                            "chart": "bar",
+                                            "title": "Illustrative work after one price changes",
+                                            "description": "The counts assume 500 subscribed rows, stable props, one changed scalar and memoized row presentation. Selector evaluations and React renders count different operations.",
+                                            "dataKind": "illustrative",
+                                            "categories": ["Readers rendering", "Price rows rendering"],
+                                            "series": [
+                                                {
+                                                    "name": "Context wrappers",
+                                                    "values": [500, 1]
+                                                },
+                                                {
+                                                    "name": "Scalar selectors",
+                                                    "values": [1, 1]
+                                                }
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -1798,7 +2054,7 @@
                                     "level": "subsection",
                                     "title": "Signs You Need a Store",
                                     "parentId": "5.2.3.2",
-                                    "explanation": "Reducer plus context is fine for one feature's state. **Move to a store** when several of these appear:\n\n- many components render for changes they don't care about\n- code outside React needs the state, such as a socket handler or API interceptor\n- features depend on each other's state\n- you want middleware for logging, persistence or undo\n- debugging needs a change history\n\nEach points at something context lacks. Selective subscription needs selectors. Outside access needs a plain object with getState and subscribe; a reducer's state lives in a component. Cross-cutting behaviour needs one place every change passes.\n\nFile or field count alone is no reason. **First move out what never belonged:** server data to a query library, form state to the form, filters and pagination to the URL. What remains is often small enough.\n\n**Weigh the cost:** a dependency, conventions to learn, and for module stores, resetting between tests and creating per request with server rendering, or one user's data appears in another's page.\n\nMigration needn't be a rewrite. If consumers use only your Hooks, change what they read one feature at a time.\n\nIn a senior interview, don't name a library first: state symptoms, how you measured, what you moved, then which store and why.",
+                                    "explanation": "Reducer plus context is fine for one feature's state. **Move to a store** when several of these appear:\n\n- many components render for changes they don't care about\n- code outside React needs the state, such as a socket handler or API interceptor\n- features depend on each other's state\n- you want middleware for logging, persistence or undo\n- debugging needs a change history\n\nEach points at something context lacks. Selective subscription needs selectors. Outside access needs a plain object with getState and subscribe; a reducer's state lives in a component. Cross-cutting behaviour needs one place every change passes.\n\nFile or field count alone is no reason. **First move out what never belonged:** server data to a query library, form state to the form, filters and pagination to the URL. What remains is often small enough.\n\n**Weigh the cost:** a dependency, conventions to learn, and for module stores, resetting between tests and creating per request with server rendering, or one user's data appears in another's page.\n\nMigration needn't be a rewrite. If consumers use only your Hooks, change what they read one feature at a time.\n\nIn a senior interview, don't name a library first: state symptoms, how you measured, what you moved, then which store and why.\n\n**Move state only after identifying a concrete owner**\n\nFrequent writes alone do not justify a global store. Look at the graph of readers, writes from outside the subtree and the persistence boundary. A cursor can stay local while a document's published state needs a server cache. Record why any state must outlive the view before adding a shared provider or store.",
                                     "codeExamples": [
                                         {
                                             "title": "A store can be used without any component",
@@ -1806,6 +2062,26 @@
                                             "code": "import { createStore } from \"zustand/vanilla\";\n\nconst counter = createStore<{ count: number }>()(() => ({ count: 0 }));\n\n// Code outside React can subscribe and update\ncounter.subscribe((state) => console.log(`count is ${state.count}`));\n\ncounter.setState({ count: 1 }); // Output 1: count is 1\ncounter.setState({ count: 2 }); // Output 2: count is 2",
                                             "runnable": true,
                                             "expectedOutput": "count is 1\ncount is 2"
+                                        },
+                                        {
+                                            "title": "Audit a search screen",
+                                            "language": "text",
+                                            "code": "Input draft → local. Applied filters → URL. Results → server cache keyed by filters. Cross-route pinned columns → client store only if multiple views have to share them."
+                                        },
+                                        {
+                                            "title": "Trace an ownership bug",
+                                            "language": "text",
+                                            "code": "Results are copied into a store → refetch updates cache only → store still renders outdated rows. Read from cache and derive visible rows with a selector."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Example inventory for a product view: quantity edit uses local state; applied sort and category are URL state; inventory and prices come from a server cache; client-only cross-route selected comparison ids can use a store. Give each item a stated reason and write path."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Move ownership to the comparison component if selections are temporary and have no outside readers. Put them in validated URL parameters if sharing, reload restoration or Back should reproduce selections. Remove the redundant store copy in either plan once all readers use the chosen owner."
                                         }
                                     ],
                                     "pitfalls": [
@@ -1813,7 +2089,7 @@
                                         "Moving server responses into the store and then writing your own caching and refetching."
                                     ],
                                     "exercise": {
-                                        "prompt": "Audit a screen you know: list each piece of state and mark it local, URL, server cache or client store.",
+                                        "prompt": "1. Audit a screen you know: list each piece of state and mark it local, URL, server cache or client store.\n\n2. The comparison screen now only lives under one route and no other screen needs its ids. Explain when you'd move the store state down and when you would instead make the ids URL-owned.",
                                         "starterCode": "",
                                         "hints": ["Only what is left in the last group argues for a store."]
                                     },
