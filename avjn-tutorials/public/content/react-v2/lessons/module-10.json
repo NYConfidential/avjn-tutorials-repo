@@ -31,7 +31,7 @@
                                     "level": "subsection",
                                     "title": "Fibers and Units of Work",
                                     "parentId": "10.1.1.1",
-                                    "explanation": "React does not render your component tree with plain recursion. For every element it keeps a **fiber**, a mutable JavaScript object holding:\n\n- the component type and the key\n- the current and pending props\n- the state (a linked list of hook records for function components)\n- pending updates with their priority\n- pointers to the first child, the next sibling and the parent\n\nA fiber is both a node in the tree and one **unit of work**.\n\nThe reason is control. With recursion the JavaScript call stack holds the progress, and a call stack cannot be paused, resumed or thrown away halfway.\n\nWith fibers, progress is just a variable pointing at the next node. React runs a loop:\n\n1. Take a fiber and begin it: call the component and reconcile its children.\n2. Move to the child.\n3. When there is no child, complete it and move to the sibling or back to the parent.\n\nBetween two units React can stop, let the browser handle input, and continue later. It can also abandon the work and start again with newer data.\n\nReact keeps two versions of the tree:\n\n- The **current tree** matches the screen.\n- A render builds a **work-in-progress tree**, reusing the alternate fiber of each node where it can.\n\nNothing the user sees changes until commit, when the work-in-progress tree becomes current. This **double buffering** is why an interrupted render is harmless.\n\nThe trade-off is memory and bookkeeping: every element has a long-lived object, often two, plus its hooks.\n\nVery large trees cost heap space even when nothing updates, which is one argument for virtualization.\n\nThe edge to remember is **granularity**. React can yield between components, never inside one.\n\nA single component that spends 200 ms filtering an array blocks the main thread for 200 ms no matter how the update was scheduled.\n\nFibers are an implementation detail with no public API. Tools such as React DevTools read them.\n\nApplication code that reaches for internal properties like __reactFiber on a DOM node breaks without warning between versions. Use the knowledge to reason about behavior, not to depend on it.",
+                                    "explanation": "React does not render your component tree with plain recursion. For every element it keeps a **fiber**, a mutable JavaScript object holding:\n\n- the component type and the key\n- the current and pending props\n- the state (a linked list of hook records for function components)\n- pending updates with their priority\n- pointers to the first child, the next sibling and the parent\n\nA fiber is both a node in the tree and one **unit of work**.\n\nThe reason is control. With recursion the JavaScript call stack holds the progress, and a call stack cannot be paused, resumed or thrown away halfway.\n\nWith fibers, progress is just a variable pointing at the next node. React runs a loop:\n\n1. Take a fiber and begin it: call the component and reconcile its children.\n2. Move to the child.\n3. When there is no child, complete it and move to the sibling or back to the parent.\n\nBetween two units React can stop, let the browser handle input, and continue later. It can also abandon the work and start again with newer data.\n\nReact keeps two versions of the tree:\n\n- The **current tree** matches the screen.\n- A render builds a **work-in-progress tree**, reusing the alternate fiber of each node where it can.\n\nNothing the user sees changes until commit, when the work-in-progress tree becomes current. This **double buffering** is why an interrupted render is harmless.\n\nThe trade-off is memory and bookkeeping: every element has a long-lived object, often two, plus its hooks.\n\nVery large trees cost heap space even when nothing updates, which is one argument for virtualization.\n\nThe edge to remember is **granularity**. React can yield between components, never inside one.\n\nA single component that spends 200 ms filtering an array blocks the main thread for 200 ms no matter how the update was scheduled.\n\nFibers are an implementation detail with no public API. Tools such as React DevTools read them.\n\nApplication code that reaches for internal properties like __reactFiber on a DOM node breaks without warning between versions. Use the knowledge to reason about behavior, not to depend on it.\n\n**Find the longest unit of synchronous work**\n\nIn a local React/Vite build, record a browser Performance trace while typing and a React Profiler recording of the same deterministic input sequence. Keep the item order and row count fixed. Compare interaction delay, scripting and commit events. Moving computation into keyed row components gives React boundaries between units. It cannot interrupt an expensive call inside one row, and a large DOM commit still has its own cost. Compare both phases before deciding whether to split, virtualize or move pure calculation to a worker.",
                                     "declarations": [
                                         {
                                             "type": "startTransition",
@@ -52,6 +52,30 @@
                                             "language": "ts",
                                             "code": "type Unit = {\n    name: string;\n    child?: Unit;\n    sibling?: Unit;\n    parent?: Unit;\n};\n\nfunction next(unit: Unit): Unit | undefined {\n    if (unit.child) return unit.child;\n    let node: Unit | undefined = unit;\n    while (node) {\n        if (node.sibling) return node.sibling;\n        node = node.parent;\n    }\n    return undefined;\n}\n\n// Progress is one variable, so the loop can stop and resume\nexport function work(start: Unit, shouldYield: () => boolean) {\n    let current: Unit | undefined = start;\n    while (current && !shouldYield()) {\n        console.log(\"work on\", current.name);\n        current = next(current);\n    }\n    return current;\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Schedule only the result update",
+                                            "language": "ts",
+                                            "code": "// Component body\nconst [pending, startTransition] = useTransition();\nconst change = (value: string) => {\n    setInput(value);\n    startTransition(() => setFilter(value));\n};",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Bound visible work without changing identity",
+                                            "language": "tsx",
+                                            "code": "const visible = reports.slice(start, start + 50);\nreturn visible.map(report => <Result key={report.id} report={report} />);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Split the render into keyed row units",
+                                            "language": "tsx",
+                                            "code": "import { memo } from \"react\";\ntype Report = { id: string; score: number };\nconst Row = memo(function Row({ report }: { report: Report }) { return <li>{report.score.toFixed(2)}</li>; });\nexport function Summary({ reports }: { reports: readonly Report[] }) {\n    return <ul>{reports.map(report => <Row key={report.id} report={report} />)}</ul>;\n}\n// Keep report objects stable for unchanged rows. Try a viewport window or a worker if the trace still shows long tasks.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Run a controlled comparison",
+                                            "language": "text",
+                                            "code": "Generate the same ordered set of 20,000 rows for both runs.\nFirst render all rows, then render only 50 visible rows using the same keys and viewport.\nCompare React actualDuration and browser scripting, DOM activity and layout in the matching interaction.\nRepeat the run; use the trace to distinguish render cost from commit and subsequent browser work.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -60,7 +84,7 @@
                                         "Treating 'React re-rendered' as 'the DOM changed': rendering builds a work-in-progress tree, and commit touches only what differs."
                                     ],
                                     "exercise": {
-                                        "prompt": "A dashboard freezes for 300 ms while typing even though the filter update is wrapped in startTransition. The Profiler shows one component, Summary, taking 290 ms. Restructure it so React has points where it can yield, and say what else you would try.",
+                                        "prompt": "1. A dashboard freezes for 300 ms while typing even though the filter update is wrapped in startTransition. The Profiler shows one component, Summary, taking 290 ms. Restructure it so React has points where it can yield, and say what else you would try.\n\n2. For a fixed 20,000-row fixture, compare rendering every row against rendering a window of 50. State which measurements distinguish render and commit costs.",
                                         "starterCode": "type Row = { id: number; amount: number };\n\nexport function Summary({ rows }: { rows: Row[] }) {\n    const lines = rows.map((row) => {\n        let checksum = 0;\n        for (let i = 0; i < 100_000; i++) checksum = (checksum + row.amount * i) % 97;\n        return <li key={row.id}>{checksum}</li>;\n    });\n    return <ul>{lines}</ul>;\n}",
                                         "hints": [
                                             "Move the per-row work into a child component so each row is its own unit.",
@@ -85,6 +109,14 @@
                                             "url": "https://react.dev/reference/react/useTransition",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Attribute a slow interaction",
+                                            "description": "Separate the event handler, render slices, the DOM commit and browser paint on the same trace.",
+                                            "definition": "flowchart TD\n A[Input task] --> B[Render slice]\n B --> C{Render complete?}\n C -->|No| D[Yield to browser]\n D --> B\n C -->|Yes| E[DOM commit]\n E --> F[Layout and paint]"
+                                        }
                                     ]
                                 },
                                 {
@@ -92,12 +124,36 @@
                                     "level": "subsection",
                                     "title": "Render Trees and Module Trees",
                                     "parentId": "10.1.1.1",
-                                    "explanation": "Two different trees describe a React application. Confusing them leads to wrong conclusions about bundle size and rendering.\n\nThe **render tree** is made of the components that are rendered inside one another during a particular render:\n\n- Its root is the root component and its edges mean \"renders\".\n- It changes with data: a conditional branch or a list adds and removes nodes.\n- Host elements such as div are not part of this picture when you reason about components.\n- The same component can appear many times.\n\nThe **module dependency tree** is made of files connected by import statements:\n\n- It is static: an import is there whether or not the branch that uses it ever runs.\n- Non-component modules such as utilities and data appear here and not in the render tree.\n- Bundlers walk this tree to decide what goes into the JavaScript sent to the browser, so it is the one that explains bundle size.\n\nThe difference matters constantly. A component that is never rendered for most users still ships to all of them if it is statically imported.\n\nA dynamic import with lazy is how you cut that edge. In the other direction, a module imported in one place can be rendered in hundreds.\n\n**Ownership** is a third relation worth separating. The parent in the render tree is where an element ends up; the owner is the component that created the element.\n\nWhen Layout receives a chart through children, Layout is the chart's parent, but the page that wrote the JSX is its owner.\n\nThe owner controls the props. So when Layout's own state changes, React can skip the chart because the element it received is the identical object as last time.\n\nThat is why \"lifting content up\" or passing children fixes many performance problems without memo.\n\n**Server Components** add another boundary. The \"use client\" directive marks a split in the module tree, not the render tree.\n\nA client component can still render server-rendered content that was passed to it as a prop.\n\nWhen you investigate, ask which tree your question is about:\n\n- \"Why did this re-render?\" is a render tree question.\n- \"Why is this library in the main chunk?\" is a module tree question.",
+                                    "explanation": "Two different trees describe a React application. Confusing them leads to wrong conclusions about bundle size and rendering.\n\nThe **render tree** is made of the components that are rendered inside one another during a particular render:\n\n- Its root is the root component and its edges mean \"renders\".\n- It changes with data: a conditional branch or a list adds and removes nodes.\n- Host elements such as div are not part of this picture when you reason about components.\n- The same component can appear many times.\n\nThe **module dependency tree** is made of files connected by import statements:\n\n- It is static: an import is there whether or not the branch that uses it ever runs.\n- Non-component modules such as utilities and data appear here and not in the render tree.\n- Bundlers walk this tree to decide what goes into the JavaScript sent to the browser, so it is the one that explains bundle size.\n\nThe difference matters constantly. A component that is never rendered for most users still ships to all of them if it is statically imported.\n\nA dynamic import with lazy is how you cut that edge. In the other direction, a module imported in one place can be rendered in hundreds.\n\n**Ownership** is a third relation worth separating. The parent in the render tree is where an element ends up; the owner is the component that created the element.\n\nWhen Layout receives a chart through children, Layout is the chart's parent, but the page that wrote the JSX is its owner.\n\nThe owner controls the props. So when Layout's own state changes, React can skip the chart because the element it received is the identical object as last time.\n\nThat is why \"lifting content up\" or passing children fixes many performance problems without memo.\n\n**Server Components** add another boundary. The \"use client\" directive marks a split in the module tree, not the render tree.\n\nA client component can still render server-rendered content that was passed to it as a prop.\n\nWhen you investigate, ask which tree your question is about:\n\n- \"Why did this re-render?\" is a render tree question.\n- \"Why is this library in the main chunk?\" is a module tree question.\n\n**Check reachability in both trees**\n\nA condition in the React render tree does not prevent statically imported JavaScript from entering the module graph. Move the editor across a dynamic import boundary and keep the fallback local to the editor area. Measure an administration run and a normal-user run from a cold cache. Also search eager barrels and prefetch rules for a second path that may cause the editor chunk to load early.",
                                     "codeExamples": [
                                         {
                                             "title": "Parent is not the owner",
                                             "language": "tsx",
                                             "code": "import { useState, type ReactNode } from \"react\";\n\nfunction Chart() {\n    console.log(\"Chart rendered\");\n    return <p>chart</p>;\n}\n\nfunction Panel({ children }: { children: ReactNode }) {\n    const [open, setOpen] = useState(true);\n    // Toggling state here does not re-render Chart:\n    // the element came from Page and did not change\n    return (\n        <section>\n            <button onClick={() => setOpen(!open)}>toggle</button>\n            {open && children}\n        </section>\n    );\n}\n\nexport function Page() {\n    return (\n        <Panel>\n            <Chart />\n        </Panel>\n    );\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Split a feature at the import boundary",
+                                            "language": "ts",
+                                            "code": "import { lazy } from \"react\";\nexport const Reports = lazy(() => import(\"./Reports.js\"));",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Declare a local loading boundary",
+                                            "language": "tsx",
+                                            "code": "import { Suspense } from \"react\";\nexport const slot = <Suspense fallback={<p>Loading settings…</p>}><Settings /></Suspense>;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Load the editor when it is rendered",
+                                            "language": "tsx",
+                                            "code": "import { lazy, Suspense } from \"react\";\nconst Editor = lazy(() => import(\"./Editor.js\")); // Editor has a default export.\nexport function AdminSlot({ admin }: { admin: boolean }) {\n    return admin ? <Suspense fallback={<p>Loading editor…</p>}><Editor /></Suspense> : null;\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Compare separate production sessions",
+                                            "language": "text",
+                                            "code": "Build once and check the editor implementation is in a separate dynamic chunk.\nOpen the normal and admin routes in separate cold-cache sessions with the network panel recording.\nExpect the editor request only when the admin branch renders. Review eager imports or prefetch if it appears earlier.",
                                             "runnable": false
                                         }
                                     ],
@@ -107,7 +163,7 @@
                                         "Reading a component stack as if it were the module graph: two components that render each other may live in very different chunks."
                                     ],
                                     "exercise": {
-                                        "prompt": "The page below ships a heavy editor to every visitor although only admins see it. Change the module tree so the editor is loaded only when it is rendered.",
+                                        "prompt": "1. The page below ships a heavy editor to every visitor although only admins see it. Change the module tree so the editor is loaded only when it is rendered.\n\n2. Explain how to verify in production output that a visitor without editor permission downloads no editor chunk.",
                                         "starterCode": "import { Editor } from \"./Editor\";\n\nexport function Page({ isAdmin }: { isAdmin: boolean }) {\n    return <main>{isAdmin ? <Editor /> : <p>Read only</p>}</main>;\n}",
                                         "hints": [
                                             "lazy takes a function returning a dynamic import of a module with a default export.",
@@ -142,12 +198,36 @@
                                     "level": "subsection",
                                     "title": "How Children Are Matched",
                                     "parentId": "10.1.1.2",
-                                    "explanation": "On every render a component returns a new description of its children. **Reconciliation** is how React decides which existing fibers correspond to which new elements.\n\nA general tree diff is too expensive, so React uses two rules that make it linear:\n\n1. Elements of different types produce different trees.\n2. **Keys** say which children in a list are the same across renders.\n\nFor a single child at a position, React compares key and type:\n\n- Same type and key: keep the fiber, its state and its DOM node, and update the props.\n- Anything different: delete the old subtree, including all state inside it, and create a new one.\n\n\"Type\" means the same function or string by reference. A component declared inside another component is a new function on every render.\n\nSo React sees a new type each time and remounts it, losing focus and state.\n\nFor arrays, React walks old and new children together while keys match. When they stop matching it puts the remaining old fibers in a map by key and looks each new element up.\n\nWithout keys, the index is used. That is correct only when the list never reorders, inserts at the front or deletes from the middle.\n\nOtherwise state and DOM stay at their positions while the data moves: a checked box or typed text appears on the wrong row.\n\n**Moves** are handled by a single forward pass. React keeps the order of items that are already in increasing old positions and moves the others.\n\nSo moving the last item to the front can cause more DOM moves than moving the first item to the end. The result is always correct; only the amount of DOM work differs, and it rarely matters.\n\n**Holes** count:\n\n- In {isAdmin && <Banner />}<Form /> the false still occupies the first position, so Form keeps its state when the banner appears.\n- Returning a different wrapper in two branches, such as a div in one and a section in the other, remounts everything beneath.\n\nKeys are also a tool: changing the key on a component is the direct way to **reset its state**, for example key={userId} on an edit form.\n\nKeys only need to be unique among siblings. Random keys generated during render destroy every item on every render.",
+                                    "explanation": "On every render a component returns a new description of its children. **Reconciliation** is how React decides which existing fibers correspond to which new elements.\n\nA general tree diff is too expensive, so React uses two rules that make it linear:\n\n1. Elements of different types produce different trees.\n2. **Keys** say which children in a list are the same across renders.\n\nFor a single child at a position, React compares key and type:\n\n- Same type and key: keep the fiber, its state and its DOM node, and update the props.\n- Anything different: delete the old subtree, including all state inside it, and create a new one.\n\n\"Type\" means the same function or string by reference. A component declared inside another component is a new function on every render.\n\nSo React sees a new type each time and remounts it, losing focus and state.\n\nFor arrays, React walks old and new children together while keys match. When they stop matching it puts the remaining old fibers in a map by key and looks each new element up.\n\nWithout keys, the index is used. That is correct only when the list never reorders, inserts at the front or deletes from the middle.\n\nOtherwise state and DOM stay at their positions while the data moves: a checked box or typed text appears on the wrong row.\n\n**Moves** are handled by a single forward pass. React keeps the order of items that are already in increasing old positions and moves the others.\n\nSo moving the last item to the front can cause more DOM moves than moving the first item to the end. The result is always correct; only the amount of DOM work differs, and it rarely matters.\n\n**Holes** count:\n\n- In {isAdmin && <Banner />}<Form /> the false still occupies the first position, so Form keeps its state when the banner appears.\n- Returning a different wrapper in two branches, such as a div in one and a section in the other, remounts everything beneath.\n\nKeys are also a tool: changing the key on a component is the direct way to **reset its state**, for example key={userId} on an edit form.\n\nKeys only need to be unique among siblings. Random keys generated during render destroy every item on every render.\n\n**Test key identity with an edited item**\n\nUse a fixture with three notes and edit the second one before deleting the first. A positional key can make React reuse the first input for the second record. The rendered label can still look correct because React supplies new props to the reused input. Use persistent note IDs among siblings, and create those IDs at the data boundary before any sorting or filtering.",
                                     "codeExamples": [
                                         {
                                             "title": "A key that resets a form",
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\n\nfunction ProfileForm({ name }: { name: string }) {\n    // Initial state is read only when the fiber is created\n    const [draft, setDraft] = useState(name);\n    return <input value={draft} onChange={(e) => setDraft(e.target.value)} />;\n}\n\ntype User = { id: string; name: string };\n\nexport function ProfilePage({ user }: { user: User }) {\n    // A new id means a new fiber, so the draft starts over\n    return <ProfileForm key={user.id} name={user.name} />;\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Keep the key with the model",
+                                            "language": "tsx",
+                                            "code": "const sorted = [...notes].sort((a,b) => a.title.localeCompare(b.title));\nreturn sorted.map(note => <NoteRow key={note.id} note={note} />);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Allocate an ID on insertion",
+                                            "language": "ts",
+                                            "code": "type Note = { id: string; initialText: string };\nconst next = (notes: Note[], note: Note) => [...notes, note];\nconsole.assert(next([], { id: \"n1\", initialText: \"\" })[0]?.id === \"n1\");",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Key rows by note identity",
+                                            "language": "tsx",
+                                            "code": "type Note = { id: string; title: string; body: string };\nexport function Notes({notes}: {notes: readonly Note[]}) {\n    return notes.map(note => <label key={note.id}>{note.title}<input defaultValue={note.body} /></label>);\n}\n// Retained IDs keep the DOM input and row-local React state with the note.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Use an edit that differs from defaults",
+                                            "language": "text",
+                                            "code": "Edit note n2 to \"unsaved\" then prepend n0 and sort.\nAssert that n2 still displays \"unsaved\", n0 displays its own default, and all labels match their inputs.\nUse ID keys in the fixed component and rerun with index keys to see the fixture catch misplaced drafts.",
                                             "runnable": false
                                         }
                                     ],
@@ -157,7 +237,7 @@
                                         "Generating keys during render with Math.random or crypto.randomUUID: every row is destroyed and recreated each time."
                                     ],
                                     "exercise": {
-                                        "prompt": "Typing into any note and then removing the first note shows the text on the wrong row. Fix it, and explain why the bug only appears for uncontrolled inputs or row state.",
+                                        "prompt": "1. Typing into any note and then removing the first note shows the text on the wrong row. Fix it, and explain why the bug only appears for uncontrolled inputs or row state.\n\n2. Verify the behavior after prepending a note or sorting the list while a draft is present.",
                                         "starterCode": "import { useState } from \"react\";\n\nconst initial = [\"milk\", \"bread\", \"eggs\"].map((label) => ({ id: label, label }));\n\nexport function Notes() {\n    const [items, setItems] = useState(initial);\n    return (\n        <ul>\n            {items.map((item, index) => (\n                <li key={index}>\n                    {item.label} <input />\n                    <button onClick={() => setItems(items.filter((x) => x !== item))}>remove</button>\n                </li>\n            ))}\n        </ul>\n    );\n}",
                                         "hints": [
                                             "The key must travel with the data, not with the position.",
@@ -188,7 +268,7 @@
                                     "level": "subsection",
                                     "title": "Where State Actually Lives",
                                     "parentId": "10.1.1.2",
-                                    "explanation": "**State** is not stored in your function and not in the element you return. It lives on the fiber that React created for a position in the render tree.\n\nThe function is called again for every render and finds its state because React is working on that particular fiber.\n\nHooks are read in **call order** from a linked list attached to it. This is why hooks cannot be conditional.\n\nA **position** is identified by the parent, the slot or key, and the type. From that follow the preservation rules:\n\n- State survives as long as the same type stays at the same position, even if every prop changes.\n- State is destroyed when the type at the position changes, when the key changes, or when the node is removed.\n- Removal includes the case where a node goes only because a parent wrapper changed type.\n\nThe practical consequences surprise experienced people:\n\n- Two JSX tags in different branches of a ternary that land in the same slot share state: swapping <Counter team=\"a\" /> for <Counter team=\"b\" /> keeps the count.\n- Two identical tags in separate && expressions occupy separate slots and have separate state.\n- Moving a component to a different depth resets it even though \"the same component\" is on screen. An example is a layout switching from one column to two by adding a wrapper.\n\nWhen state must survive such changes you have four honest options:\n\n1. Keep the tree shape stable and hide with CSS.\n2. **Lift the state** above the part that changes.\n3. Store it outside React in a store, the URL or storage.\n4. Wrap the subtree in **Activity**, available since React 19.2, which hides it while keeping state and DOM, and runs Effect cleanups while hidden.\n\nWhere you place state also decides the cost of updating it. An update marks the fiber and re-renders from there down.\n\nSo state held near the root re-renders far more than state held beside the component that uses it. **Colocation** is usually a better first fix than memoization.\n\nA related edge: **refs** are stored the same way. A ref holding a timer id or a socket is lost on remount, and its cleanup must run in an Effect.",
+                                    "explanation": "**State** is not stored in your function and not in the element you return. It lives on the fiber that React created for a position in the render tree.\n\nThe function is called again for every render and finds its state because React is working on that particular fiber.\n\nHooks are read in **call order** from a linked list attached to it. This is why hooks cannot be conditional.\n\nA **position** is identified by the parent, the slot or key, and the type. From that follow the preservation rules:\n\n- State survives as long as the same type stays at the same position, even if every prop changes.\n- State is destroyed when the type at the position changes, when the key changes, or when the node is removed.\n- Removal includes the case where a node goes only because a parent wrapper changed type.\n\nThe practical consequences surprise experienced people:\n\n- Two JSX tags in different branches of a ternary that land in the same slot share state: swapping <Counter team=\"a\" /> for <Counter team=\"b\" /> keeps the count.\n- Two identical tags in separate && expressions occupy separate slots and have separate state.\n- Moving a component to a different depth resets it even though \"the same component\" is on screen. An example is a layout switching from one column to two by adding a wrapper.\n\nWhen state must survive such changes you have four honest options:\n\n1. Keep the tree shape stable and hide with CSS.\n2. **Lift the state** above the part that changes.\n3. Store it outside React in a store, the URL or storage.\n4. Wrap the subtree in **Activity**, available since React 19.2, which hides it while keeping state and DOM, and runs Effect cleanups while hidden.\n\nWhere you place state also decides the cost of updating it. An update marks the fiber and re-renders from there down.\n\nSo state held near the root re-renders far more than state held beside the component that uses it. **Colocation** is usually a better first fix than memoization.\n\nA related edge: **refs** are stored the same way. A ref holding a timer id or a socket is lost on remount, and its cleanup must run in an Effect.\n\n**Separate layout changes from component replacement**\n\nA responsive variant can change classes and surrounding labels while keeping the editor at the same tree position. Test a variant switch while the editor contains unsaved input, and test a record switch separately when remounting is intentional. An explicit record key provides a controlled reset boundary. Giving compact mode its own key makes a visual toggle destroy draft identity.",
                                     "declarations": [
                                         {
                                             "type": "Activity",
@@ -203,6 +283,30 @@
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\n\nfunction Counter({ team }: { team: string }) {\n    const [score, setScore] = useState(0);\n    return <button onClick={() => setScore(score + 1)}>{team}: {score}</button>;\n}\n\nexport function Scoreboard({ home }: { home: boolean }) {\n    return (\n        <>\n            {/* One slot: the score carries over between teams */}\n            {home ? <Counter team=\"home\" /> : <Counter team=\"away\" />}\n\n            {/* Keys make them two different positions */}\n            {home ? <Counter key=\"h\" team=\"home\" /> : <Counter key=\"a\" team=\"away\" />}\n        </>\n    );\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Make a style change with no identity change",
+                                            "language": "tsx",
+                                            "code": "return <Editor className={compact ? \"editor compact\" : \"editor\"} />;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Reset when the active document changes",
+                                            "language": "tsx",
+                                            "code": "return <Editor key={documentId} documentId={documentId} />;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Use the same editor slot in both layouts",
+                                            "language": "tsx",
+                                            "code": "export function EditorPane({compact}: {compact: boolean}) {\n    return <section className={compact ? \"compact\" : \"full\"}>\n        {!compact && <h2>Draft</h2>}\n        <textarea defaultValue=\"\" aria-label=\"Draft\" />\n    </section>;\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Give the document the reset key",
+                                            "language": "tsx",
+                                            "code": "export function EditorPane({compact, documentId}: {compact: boolean; documentId: string}) {\n    return <section className={compact ? \"compact\" : \"full\"}>\n        <textarea key={documentId} aria-label=\"Draft\" />\n    </section>;\n}\n// Switching compact preserves the input; changing documentId replaces it.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -211,7 +315,7 @@
                                         "Hoisting state to the root for convenience: every keystroke then re-renders most of the application."
                                     ],
                                     "exercise": {
-                                        "prompt": "Toggling compact mode clears whatever the user typed. Keep the draft without moving it into global state.",
+                                        "prompt": "1. Toggling compact mode clears whatever the user typed. Keep the draft without moving it into global state.\n\n2. Keep the draft when changing layout but reset it when the document changes.",
                                         "starterCode": "import { useState } from \"react\";\n\nfunction Draft() {\n    const [text, setText] = useState(\"\");\n    return <textarea value={text} onChange={(e) => setText(e.target.value)} />;\n}\n\nexport function Composer({ compact }: { compact: boolean }) {\n    return compact ? (\n        <div>\n            <Draft />\n        </div>\n    ) : (\n        <section>\n            <h2>New message</h2>\n            <Draft />\n        </section>\n    );\n}",
                                         "hints": [
                                             "Make both branches produce the same types at the same positions.",
@@ -237,7 +341,7 @@
                                     "level": "subsection",
                                     "title": "Portals and Event Bubbling",
                                     "parentId": "10.1.1.2",
-                                    "explanation": "**createPortal**(children, domNode) renders children into a DOM node elsewhere in the document while keeping them exactly where they are in the React tree.\n\nModals, tooltips, menus and toasts use it to escape an ancestor's overflow: hidden, transform or stacking context, which CSS alone often cannot do.\n\nOnly DOM placement changes. The portal content still:\n\n- reads context from its React ancestors\n- is caught by the same error and Suspense boundaries\n- is unmounted with its owner\n\n**Events** also propagate along the React tree: a click inside a portal reaches an onClick on a React ancestor even though the DOM node is under document.body.\n\nThis is consistent with composition, because a dropdown is logically part of the component that opened it. But it produces real bugs:\n\n- A modal rendered from inside a clickable table row will trigger the row's handler when the user clicks its Cancel button.\n- A form in a portal inside another form can trigger the outer React submit handler.\n\nThe fix is to stop propagation at the portal's root element. Better still, render the portal higher in the React tree so it is not inside the clickable ancestor at all.\n\nStopping propagation also hides events from analytics or shortcut listeners higher up, so prefer restructuring.\n\n**Native listeners** added with addEventListener follow the DOM tree, not the React tree.\n\nA \"click outside to close\" handler written with containerRef.current.contains(event.target) returns false for a portal that is logically inside. So the menu closes when the user picks an item. Check both nodes, or handle the event through React.\n\nPortals do nothing for **accessibility** by themselves. A portal placed at the end of body is far from its trigger in the tab order, so a dialog needs:\n\n- focus moved into it\n- focus kept inside\n- Escape handling\n- focus restored on close\n\nThe native dialog element with showModal gives much of that and renders in the top layer, which may remove the need for a portal.\n\nOn the **server** there is no DOM node to target. Render portals only on the client, typically after an Effect or behind a client-only check.",
+                                    "explanation": "**createPortal**(children, domNode) renders children into a DOM node elsewhere in the document while keeping them exactly where they are in the React tree.\n\nModals, tooltips, menus and toasts use it to escape an ancestor's overflow: hidden, transform or stacking context, which CSS alone often cannot do.\n\nOnly DOM placement changes. The portal content still:\n\n- reads context from its React ancestors\n- is caught by the same error and Suspense boundaries\n- is unmounted with its owner\n\n**Events** also propagate along the React tree: a click inside a portal reaches an onClick on a React ancestor even though the DOM node is under document.body.\n\nThis is consistent with composition, because a dropdown is logically part of the component that opened it. But it produces real bugs:\n\n- A modal rendered from inside a clickable table row will trigger the row's handler when the user clicks its Cancel button.\n- A form in a portal inside another form can trigger the outer React submit handler.\n\nThe fix is to stop propagation at the portal's root element. Better still, render the portal higher in the React tree so it is not inside the clickable ancestor at all.\n\nStopping propagation also hides events from analytics or shortcut listeners higher up, so prefer restructuring.\n\n**Native listeners** added with addEventListener follow the DOM tree, not the React tree.\n\nA \"click outside to close\" handler written with containerRef.current.contains(event.target) returns false for a portal that is logically inside. So the menu closes when the user picks an item. Check both nodes, or handle the event through React.\n\nPortals do nothing for **accessibility** by themselves. A portal placed at the end of body is far from its trigger in the tab order, so a dialog needs:\n\n- focus moved into it\n- focus kept inside\n- Escape handling\n- focus restored on close\n\nThe native dialog element with showModal gives much of that and renders in the top layer, which may remove the need for a portal.\n\nOn the **server** there is no DOM node to target. Render portals only on the client, typically after an Effect or behind a client-only check.\n\n**Follow the event system that owns the listener**\n\nReact events from a portal follow React ancestry. A native document listener evaluating DOM containment must include the portal container separately. Test clicks on the trigger, on a portal option, and on a separate application region using the same event type that the production listener uses. If dismissal also responds to Escape, implement that separately so it does not compete with pointer selection.",
                                     "declarations": [
                                         {
                                             "type": "createPortal",
@@ -252,6 +356,30 @@
                                             "language": "tsx",
                                             "code": "import { createPortal } from \"react-dom\";\nimport type { ReactNode } from \"react\";\n\nexport function Modal({ children }: { children: ReactNode }) {\n    return createPortal(\n        // Without this, clicks bubble to React ancestors of Modal\n        <div role=\"dialog\" aria-modal=\"true\" onClick={(e) => e.stopPropagation()}>\n            {children}\n        </div>,\n        document.body,\n    );\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Check both physical DOM regions",
+                                            "language": "ts",
+                                            "code": "function hit(target: EventTarget | null, groups: readonly (Element | null)[]) {\n    return target instanceof Node && groups.some(group => group?.contains(target));\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Keep choosing separate from dismissing",
+                                            "language": "tsx",
+                                            "code": "<button onClick={() => { onChoose(option.id); onDismiss(); }}>{option.label}</button>",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Include the portal panel in the containment set",
+                                            "language": "ts",
+                                            "code": "export function listen(trigger: HTMLElement, menu: HTMLElement, close: () => void) {\n    const handle = (event: PointerEvent) => {\n        const node = event.target;\n        if (node instanceof Node && !trigger.contains(node) && !menu.contains(node)) close();\n    };\n    document.addEventListener(\"pointerdown\", handle);\n    return () => document.removeEventListener(\"pointerdown\", handle);\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check 3 containment cases",
+                                            "language": "text",
+                                            "code": "Pointer on trigger: the listener leaves the menu unchanged.\nPointer on portal option: the listener leaves the menu open for the selection callback.\nPointer outside both: the listener dismisses the menu once.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -260,7 +388,7 @@
                                         "Treating a portal as a finished dialog: focus management and keyboard handling are still your job."
                                     ],
                                     "exercise": {
-                                        "prompt": "Choosing an option in this menu closes it before the choice registers, because the outside-click listener treats the portal as outside. Fix the check.",
+                                        "prompt": "1. Choosing an option in this menu closes it before the choice registers, because the outside-click listener treats the portal as outside. Fix the check.\n\n2. Describe the expected result for a native pointer event inside the portal and one outside both registered nodes.",
                                         "starterCode": "import { useEffect, useRef, useState } from \"react\";\nimport { createPortal } from \"react-dom\";\n\nexport function Menu() {\n    const [open, setOpen] = useState(true);\n    const root = useRef<HTMLDivElement>(null);\n\n    useEffect(() => {\n        const close = (e: PointerEvent) => {\n            if (!root.current?.contains(e.target as Node)) setOpen(false);\n        };\n        document.addEventListener(\"pointerdown\", close);\n        return () => document.removeEventListener(\"pointerdown\", close);\n    }, []);\n\n    return (\n        <div ref={root}>\n            Menu\n            {open && createPortal(<button onClick={() => console.log(\"picked\")}>Item</button>, document.body)}\n        </div>\n    );\n}",
                                         "hints": [
                                             "Keep a second ref on the portal content.",
@@ -281,7 +409,7 @@
                                     "level": "subsection",
                                     "title": "Why Commit Cannot Pause",
                                     "parentId": "10.1.1.2",
-                                    "explanation": "An update has two phases with opposite properties:\n\n- **Render** calls components and compares the result with the current tree. It changes nothing visible, so it may be paused, restarted or discarded.\n- **Commit** applies the result: it mutates the DOM, detaches and attaches refs and runs layout Effects. It runs synchronously from start to finish.\n\nThe reason is consistency. If React inserted half the rows of a table, yielded, and let the browser paint, users would see a state that never existed in your data: a new total beside old line items.\n\nRefs and layout Effects would read a half-updated DOM. Unlike render work, DOM mutations cannot be cheaply thrown away, so there is no safe place to stop.\n\nInside commit the order is fixed:\n\n1. React reads what it needs from the old DOM.\n2. It applies mutations, running useInsertionEffect and the cleanups of changed layout Effects and detaching old refs.\n3. It attaches new refs and runs **layout Effects**, when the DOM is complete but not yet painted.\n4. **Passive Effects** (useEffect) are flushed separately afterward, usually after paint.\n\nThe consequences for performance are important. **Time slicing** and transitions only improve the render phase.\n\nA commit that inserts ten thousand nodes is one long task: the style, layout and paint that follow are just as uninterruptible.\n\nA transition around a huge list keeps the input responsive while React prepares the tree and then freezes anyway while the browser lays it out.\n\nThe answers are to commit less at once:\n\n- virtualize or paginate\n- reveal in chunks\n- use content-visibility to skip offscreen rendering work\n\nLayout Effects extend the commit. Anything you do in **useLayoutEffect**, including a state update, happens before the browser can paint.\n\nSo reading layout there and re-rendering costs a second render and commit in the same frame. Use it only when the user would otherwise see a wrong frame, such as positioning a tooltip from its measured size.\n\nIn the **Profiler**, a long gap between a short render time and the frame finally painting usually points at commit and browser layout, not at your components.",
+                                    "explanation": "An update has two phases with opposite properties:\n\n- **Render** calls components and compares the result with the current tree. It changes nothing visible, so it may be paused, restarted or discarded.\n- **Commit** applies the result: it mutates the DOM, detaches and attaches refs and runs layout Effects. It runs synchronously from start to finish.\n\nThe reason is consistency. If React inserted half the rows of a table, yielded, and let the browser paint, users would see a state that never existed in your data: a new total beside old line items.\n\nRefs and layout Effects would read a half-updated DOM. Unlike render work, DOM mutations cannot be cheaply thrown away, so there is no safe place to stop.\n\nInside commit the order is fixed:\n\n1. React reads what it needs from the old DOM.\n2. It applies mutations, running useInsertionEffect and the cleanups of changed layout Effects and detaching old refs.\n3. It attaches new refs and runs **layout Effects**, when the DOM is complete but not yet painted.\n4. **Passive Effects** (useEffect) are flushed separately afterward, usually after paint.\n\nThe consequences for performance are important. **Time slicing** and transitions only improve the render phase.\n\nA commit that inserts ten thousand nodes is one long task: the style, layout and paint that follow are just as uninterruptible.\n\nA transition around a huge list keeps the input responsive while React prepares the tree and then freezes anyway while the browser lays it out.\n\nThe answers are to commit less at once:\n\n- virtualize or paginate\n- reveal in chunks\n- use content-visibility to skip offscreen rendering work\n\nLayout Effects extend the commit. Anything you do in **useLayoutEffect**, including a state update, happens before the browser can paint.\n\nSo reading layout there and re-rendering costs a second render and commit in the same frame. Use it only when the user would otherwise see a wrong frame, such as positioning a tooltip from its measured size.\n\nIn the **Profiler**, a long gap between a short render time and the frame finally painting usually points at commit and browser layout, not at your components.\n\n**Measure the commit as the list grows**\n\nBatching additions can shorten individual commits but the page still retains the full list and later work may grow with it. Profile the last batch, not just the first. Stop scheduling once all rows are visible and release the timer on unmount. If the feature really needs scrolling through a large collection, compare a viewport window with stable keys so total DOM size stays bounded.",
                                     "declarations": [
                                         {
                                             "type": "useLayoutEffect",
@@ -296,6 +424,30 @@
                                             "language": "tsx",
                                             "code": "import { useLayoutEffect, useRef, useState } from \"react\";\n\nexport function Tooltip({ targetTop, text }: { targetTop: number; text: string }) {\n    const ref = useRef<HTMLDivElement>(null);\n    const [height, setHeight] = useState(0);\n\n    useLayoutEffect(() => {\n        // Runs after DOM changes and before the browser paints\n        setHeight(ref.current?.getBoundingClientRect().height ?? 0);\n    }, [text]);\n\n    const above = targetTop - height;\n    return (\n        <div ref={ref} style={{ position: \"fixed\", top: above < 0 ? targetTop : above }}>\n            {text}\n        </div>\n    );\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Cap growth at the last partial batch",
+                                            "language": "ts",
+                                            "code": "const nextCount = (visible: number, total: number) => Math.min(visible + 500, total);\nconsole.assert(nextCount(500, 801) === 801);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Render a bounded range",
+                                            "language": "tsx",
+                                            "code": "return logs.slice(firstVisible, firstVisible + 50).map(log => <li key={log.id}>{log.text}</li>);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Schedule one batch with cleanup",
+                                            "language": "tsx",
+                                            "code": "import { useEffect, useState } from \"react\";\ntype Log = {id: string; text: string};\nexport function Logs({entries}: {entries: readonly Log[]}) {\n    const [visible, setVisible] = useState(500);\n    useEffect(() => {\n        if (visible >= entries.length) return;\n        const timer = setTimeout(() => setVisible(n => Math.min(n + 500, entries.length)), 16);\n        return () => clearTimeout(timer);\n    }, [visible, entries.length]);\n    return <ol>{entries.slice(0, visible).map(entry => <li key={entry.id}>{entry.text}</li>)}</ol>;\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check bounds and compare commits",
+                                            "language": "ts",
+                                            "code": "const next = (n: number, total: number) => Math.min(total, n + 500);\nconsole.assert(next(500, 1001) === 1000 && next(1000, 1001) === 1001 && next(1001, 1001) === 1001);\n// Compare earliest and latest commit events in a browser trace for the same fixture.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -304,7 +456,7 @@
                                         "Reading the DOM during render to measure it: the DOM still shows the previous commit, and the render may be thrown away."
                                     ],
                                     "exercise": {
-                                        "prompt": "Showing all 20 000 log lines at once blocks the page even inside a transition. Reveal them in batches of 500 so each commit stays small.",
+                                        "prompt": "1. Showing all 20 000 log lines at once blocks the page even inside a transition. Reveal them in batches of 500 so each commit stays small.\n\n2. Verify the batch computation stops at the final item and propose a trace to detect late-stage slowdown.",
                                         "starterCode": "export function Log({ lines }: { lines: string[] }) {\n    return (\n        <ol>\n            {lines.map((line, i) => (\n                <li key={i}>{line}</li>\n            ))}\n        </ol>\n    );\n}",
                                         "hints": [
                                             "Keep a visible count in state and grow it from an Effect or on scroll.",
@@ -353,7 +505,7 @@
                                     "level": "subsection",
                                     "title": "Urgent and Transition Lanes",
                                     "parentId": "10.1.2.1",
-                                    "explanation": "Every state update is assigned a **lane**, a bit that records its priority. Lanes are internal, but knowing the main groups explains behavior you can observe.\n\n- Updates from **discrete input** such as click and keydown are the most urgent and are processed synchronously, in a microtask at the latest.\n- **Continuous input** such as pointer moves comes next.\n- Updates from elsewhere, such as a timer, a promise or a WebSocket message, get the **default lane**.\n- Updates inside startTransition, and the deferred value of useDeferredValue, get **transition lanes**.\n- Some work has **idle** priority.\n\nThe important line is between **blocking** and non-blocking. Urgent and default updates render without yielding to the browser: once React starts, it runs to the end.\n\nOnly transition and deferred renders are time sliced and can be interrupted.\n\nA common misconception is that concurrent rendering makes all updates interruptible since React 18; it does not. A large re-render caused by a fetch response blocks the main thread exactly as before unless you mark it as a transition.\n\nPriority decides order, not speed. A transition does the same work, often more, because an interrupted render starts again. What you buy is that urgent work does not wait behind it.\n\nThe API shapes follow from the model. **useTransition** gives you:\n\n- isPending, set urgently so you can show feedback immediately\n- startTransition, which marks every set call made synchronously inside the function\n\nUpdates after an await are no longer marked and need another startTransition.\n\nA controlled text input cannot be updated in a transition, because the typed character would lag behind the key press. Keep two states, or defer the value that drives the expensive part.\n\nUse **useDeferredValue** when you receive a value and cannot wrap the set call.\n\nIt helps only if the expensive subtree can skip rendering while the value is stale, which means memo or React Compiler must be in play.\n\nIn the real world, the typical use is a search screen. The input stays urgent, while the results list, charts or tab content are transitions with a subtle pending style instead of a spinner.",
+                                    "explanation": "Every state update is assigned a **lane**, a bit that records its priority. Lanes are internal, but knowing the main groups explains behavior you can observe.\n\n- Updates from **discrete input** such as click and keydown are the most urgent and are processed synchronously, in a microtask at the latest.\n- **Continuous input** such as pointer moves comes next.\n- Updates from elsewhere, such as a timer, a promise or a WebSocket message, get the **default lane**.\n- Updates inside startTransition, and the deferred value of useDeferredValue, get **transition lanes**.\n- Some work has **idle** priority.\n\nThe important line is between **blocking** and non-blocking. Urgent and default updates render without yielding to the browser: once React starts, it runs to the end.\n\nOnly transition and deferred renders are time sliced and can be interrupted.\n\nA common misconception is that concurrent rendering makes all updates interruptible since React 18; it does not. A large re-render caused by a fetch response blocks the main thread exactly as before unless you mark it as a transition.\n\nPriority decides order, not speed. A transition does the same work, often more, because an interrupted render starts again. What you buy is that urgent work does not wait behind it.\n\nThe API shapes follow from the model. **useTransition** gives you:\n\n- isPending, set urgently so you can show feedback immediately\n- startTransition, which marks every set call made synchronously inside the function\n\nUpdates after an await are no longer marked and need another startTransition.\n\nA controlled text input cannot be updated in a transition, because the typed character would lag behind the key press. Keep two states, or defer the value that drives the expensive part.\n\nUse **useDeferredValue** when you receive a value and cannot wrap the set call.\n\nIt helps only if the expensive subtree can skip rendering while the value is stale, which means memo or React Compiler must be in play.\n\nIn the real world, the typical use is a search screen. The input stays urgent, while the results list, charts or tab content are transitions with a subtle pending style instead of a spinner.\n\n**Give pending feedback an urgent path**\n\nUse the transition for a visual update that can wait while retaining prior content. Keep the click target responsive and place pending feedback where it is visible without changing the old panel’s identity. If the Profiler still shows a long synchronous calculation or the network blocks the route, treat that finding independently. Transition priority does not remove work or guarantee the timing of individual frames.",
                                     "declarations": [
                                         {
                                             "type": "useTransition",
@@ -380,6 +532,30 @@
                                             "language": "tsx",
                                             "code": "import { memo, useDeferredValue, useState } from \"react\";\n\nconst Results = memo(function Results({ query }: { query: string }) {\n    const items = Array.from({ length: 2000 }, (_, i) => `${query} ${i}`);\n    return (\n        <ul>\n            {items.map((item) => (\n                <li key={item}>{item}</li>\n            ))}\n        </ul>\n    );\n});\n\nexport function Search() {\n    const [query, setQuery] = useState(\"\");\n    const deferred = useDeferredValue(query);\n    return (\n        <>\n            <input value={query} onChange={(e) => setQuery(e.target.value)} />\n            <div style={{ opacity: query === deferred ? 1 : 0.6 }}>\n                <Results query={deferred} />\n            </div>\n        </>\n    );\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Keep the text input out of the deferred branch",
+                                            "language": "ts",
+                                            "code": "function change(next: string) {\n    setText(next);\n    startTransition(() => setQuery(next));\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Communicate pending results",
+                                            "language": "tsx",
+                                            "code": "<div aria-busy={pending}>{pending && <p role=\"status\">Updating results…</p>}{results}</div>",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Mark the panel update as a transition",
+                                            "language": "tsx",
+                                            "code": "import { useState, useTransition } from \"react\";\nexport function ReportPicker({render}: {render: (name: string) => React.ReactNode}) {\n    const [tab, setTab] = useState(\"Overview\");\n    const [pending, startTransition] = useTransition();\n    return <><button onClick={() => startTransition(() => setTab(\"Reports\"))}>Reports</button>\n        {pending && <p role=\"status\">Loading reports…</p>}\n        <section aria-busy={pending}>{render(tab)}</section></>;\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Attribute delay to the correct phase",
+                                            "language": "text",
+                                            "code": "In one recording, schedule only the panel state inside startTransition. Click Reports and then another control while pending.\nIn a second recording, add a fixed synchronous computation before setTab. Check the long task in the event handler.\nOnly the first case allows React to prioritize interruptible render work. Move the calculation out of the handler if it dominates.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -388,7 +564,7 @@
                                         "Using useDeferredValue without memoizing the slow child: it still re-renders on the urgent pass."
                                     ],
                                     "exercise": {
-                                        "prompt": "Switching to the Reports tab freezes the tab bar for half a second. Make the click respond immediately and show that the new tab is loading.",
+                                        "prompt": "1. Switching to the Reports tab freezes the tab bar for half a second. Make the click respond immediately and show that the new tab is loading.\n\n2. Compare rapid repeated selections with a synchronous expensive operation performed inside the click handler.",
                                         "starterCode": "import { useState } from \"react\";\n\nfunction Reports() {\n    return <p>Imagine 500 ms of rendering</p>;\n}\n\nexport function Tabs() {\n    const [tab, setTab] = useState<\"home\" | \"reports\">(\"home\");\n    return (\n        <>\n            <button onClick={() => setTab(\"home\")}>Home</button>\n            <button onClick={() => setTab(\"reports\")}>Reports</button>\n            {tab === \"home\" ? <p>Home</p> : <Reports />}\n        </>\n    );\n}",
                                         "hints": [
                                             "useTransition returns isPending and startTransition.",
@@ -419,7 +595,7 @@
                                     "level": "subsection",
                                     "title": "Time Slicing and Yielding",
                                     "parentId": "10.1.2.1",
-                                    "explanation": "The browser runs JavaScript, input handlers, style, layout and paint on one **main thread**. While your code runs, nothing else can.\n\n**Time slicing** is React's way of sharing that thread during a non-blocking render:\n\n1. It processes fibers one at a time.\n2. After a short budget, currently about 5 milliseconds in the scheduler package, it returns control to the browser.\n3. It schedules itself again.\n\nReact uses a **MessageChannel** message to continue. setTimeout is clamped to longer delays when nested, and requestAnimationFrame would tie work to frames and pause in background tabs.\n\nThis is **cooperative scheduling**. Nothing preempts your code, and React can only check the clock between units of work.\n\nSo the guarantee is \"roughly 5 ms plus however long the current component takes\". One 80 ms component produces an 80 ms block; a thousand 1 ms components produce many short slices with gaps where input can be handled.\n\nThe benefit is **latency, not throughput**. A 300 ms transition still takes at least 300 ms, slightly more with yielding, but a keystroke typed in the middle waits only until the next gap.\n\nThe cost is that the data the tree was built from can change between slices. This is the root of tearing for external stores and the reason render functions must be pure.\n\nSlicing also does not apply everywhere:\n\n- Commit, browser layout and paint are not sliced.\n- Neither are blocking updates: clicks and default-priority updates render without yielding.\n\nTo avoid **starving** low-priority work, a lane that has waited too long expires and is then rendered without yielding.\n\nThe wait is a few seconds for transitions in current versions; treat these numbers as internals that may change.\n\nTo get the benefit, make units small:\n\n- Split a heavy component into child components.\n- Keep per-item work inside the item.\n- Memoize what does not change.\n\nFor work that is not rendering, such as parsing a large file in an event handler, React's scheduler does nothing for you. Use scheduler.yield where supported or a web worker.",
+                                    "explanation": "The browser runs JavaScript, input handlers, style, layout and paint on one **main thread**. While your code runs, nothing else can.\n\n**Time slicing** is React's way of sharing that thread during a non-blocking render:\n\n1. It processes fibers one at a time.\n2. After a short budget, currently about 5 milliseconds in the scheduler package, it returns control to the browser.\n3. It schedules itself again.\n\nReact uses a **MessageChannel** message to continue. setTimeout is clamped to longer delays when nested, and requestAnimationFrame would tie work to frames and pause in background tabs.\n\nThis is **cooperative scheduling**. Nothing preempts your code, and React can only check the clock between units of work.\n\nSo the guarantee is \"roughly 5 ms plus however long the current component takes\". One 80 ms component produces an 80 ms block; a thousand 1 ms components produce many short slices with gaps where input can be handled.\n\nThe benefit is **latency, not throughput**. A 300 ms transition still takes at least 300 ms, slightly more with yielding, but a keystroke typed in the middle waits only until the next gap.\n\nThe cost is that the data the tree was built from can change between slices. This is the root of tearing for external stores and the reason render functions must be pure.\n\nSlicing also does not apply everywhere:\n\n- Commit, browser layout and paint are not sliced.\n- Neither are blocking updates: clicks and default-priority updates render without yielding.\n\nTo avoid **starving** low-priority work, a lane that has waited too long expires and is then rendered without yielding.\n\nThe wait is a few seconds for transitions in current versions; treat these numbers as internals that may change.\n\nTo get the benefit, make units small:\n\n- Split a heavy component into child components.\n- Keep per-item work inside the item.\n- Memoize what does not change.\n\nFor work that is not rendering, such as parsing a large file in an event handler, React's scheduler does nothing for you. Use scheduler.yield where supported or a web worker.\n\n**Yield to a task boundary**\n\nBreaking the loop into promises only helps the browser if the continuation actually yields to another task. Awaiting an already-resolved promise schedules microtasks and can still block input or paint. Feature-test the scheduler capability and use a timer fallback. Pick the chunk size using a trace with realistic record cost and check cancellation after every yield.",
                                     "declarations": [
                                         {
                                             "type": "setTimeout",
@@ -434,6 +610,30 @@
                                             "language": "tsx",
                                             "code": "import { startTransition, useState } from \"react\";\n\nfunction Row({ n }: { n: number }) {\n    // One millisecond of work per row, so React can yield between rows\n    const end = performance.now() + 1;\n    while (performance.now() < end);\n    return <li>{n}</li>;\n}\n\nexport function Slow() {\n    const [count, setCount] = useState(0);\n    return (\n        <>\n            <button onClick={() => startTransition(() => setCount(300))}>load</button>\n            <ul>\n                {Array.from({ length: count }, (_, i) => (\n                    <Row key={i} n={i} />\n                ))}\n            </ul>\n        </>\n    );\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Inject a browser task yield",
+                                            "language": "ts",
+                                            "code": "const yieldToBrowser = () => new Promise<void>(resolve => setTimeout(resolve, 0));",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Bound a chunk’s input range",
+                                            "language": "ts",
+                                            "code": "const ranges = (size: number, offset: number) => [offset, Math.min(offset + 250, size)] as const;\nconsole.assert(ranges(720, 500)[1] === 720);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Parse chunks inside a reversible effect",
+                                            "language": "ts",
+                                            "code": "import { useEffect } from \"react\";\ntype Scheduler = {yield?: () => Promise<void>};\nconst scheduler = (globalThis as typeof globalThis & {scheduler?: Scheduler}).scheduler;\nconst pause = () => scheduler?.yield?.() ?? new Promise<void>(resolve => setTimeout(resolve, 0));\nexport function useParsed<T>(rows: readonly string[], parse: (row: string) => T, publish: (rows: T[]) => void) {\n    useEffect(() => {\n        let cancelled = false;\n        async function run() {\n            const output: T[] = [];\n            for (let i = 0; i < rows.length; i += 250) {\n                output.push(...rows.slice(i, i + 250).map(parse));\n                await pause();\n                if (cancelled) return;\n            }\n            publish(output);\n        }\n        void run();\n        return () => { cancelled = true; };\n    }, [rows, parse, publish]);\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify cancellation across the yield",
+                                            "language": "text",
+                                            "code": "Start with 501 valid records and instrument publish with a call counter.\nUnmount after the first 250 records and before releasing the yield.\nAfter the scheduler resumes, expect zero publish calls. Repeat without unmounting and expect one call with 501 records.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -442,7 +642,7 @@
                                         "Assuming React slices work done in your event handlers or Effects: it only slices its own render loop."
                                     ],
                                     "exercise": {
-                                        "prompt": "An Effect parses 50 000 records in one loop and blocks typing. Break the loop into chunks that yield to the browser, without using React state for the loop counter.",
+                                        "prompt": "1. An Effect parses 50 000 records in one loop and blocks typing. Break the loop into chunks that yield to the browser, without using React state for the loop counter.\n\n2. Check that a cancelled run does not publish partial results after its first yield.",
                                         "starterCode": "import { useEffect, useState } from \"react\";\n\nexport function Importer({ records }: { records: string[] }) {\n    const [total, setTotal] = useState(0);\n\n    useEffect(() => {\n        let sum = 0;\n        for (const record of records) sum += (JSON.parse(record) as { n: number }).n;\n        // eslint-disable-next-line react-hooks/set-state-in-effect\n        setTotal(sum);\n    }, [records]);\n\n    return <p>{total}</p>;\n}",
                                         "hints": [
                                             "await between chunks, using scheduler.yield when it exists and a setTimeout promise otherwise.",
@@ -466,6 +666,22 @@
                                             "url": "https://react.dev/reference/react/useTransition",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "chart",
+                                            "chart": "bar",
+                                            "dataKind": "illustrative",
+                                            "title": "Same work with different task lengths",
+                                            "description": "Hypothetical longest task duration in milliseconds for one large batch and several small batches, without counting scheduling overhead.",
+                                            "categories": ["One batch", "Five batches"],
+                                            "series": [
+                                                {
+                                                    "name": "Longest task in ms",
+                                                    "values": [100, 20]
+                                                }
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -473,12 +689,36 @@
                                     "level": "subsection",
                                     "title": "Entangled and Interrupted Renders",
                                     "parentId": "10.1.2.1",
-                                    "explanation": "Concurrent rendering raises a question classic rendering never had: what happens when a new update arrives while another is half rendered?\n\nReact's answers follow from two goals: urgent work first, and never an inconsistent result.\n\nIf a more urgent update, such as a click or a keystroke, arrives during a transition render:\n\n1. React abandons the work-in-progress tree.\n2. It renders and commits the urgent update against the state on screen.\n3. It starts the transition again from the beginning with both applied.\n\nComponents already rendered for the abandoned attempt run again. This is why render must have no **side effects**: the number of calls per commit is not one.\n\nNot every newer update interrupts. A default-priority update, say from a timer, does not throw away a transition that is already rendering; it waits its turn.\n\nState updates are **queued** on the hook, and a render processes only those whose lane it includes.\n\nWhen an urgent update skips an earlier transition update, React remembers the **base state** and replays the queue in insertion order later.\n\nSo take state 1, a transition x => x + 10, then an urgent x => x * 2:\n\n- The screen shows 2 first (only the urgent one).\n- Then it shows 22, which is (1 + 10) * 2, the order in which you called them.\n\n**Updater functions** make this correct; setting a value computed from the rendered variable silently overwrites.\n\n**Entanglement** means lanes that must render together:\n\n- Several pending transitions are currently batched into one render, so a fast transition can be held back by a slow one, a limitation the React documentation calls out.\n- Updates to the same state hook from transitions are tied together so you never see an intermediate transition state.\n- An async **Action** keeps its transition pending until the awaited work finishes, which holds other transitions too.\n\nThe practical failure is **starvation by restart**: if urgent updates arrive faster than the transition can finish, it restarts repeatedly.\n\nExpiry eventually forces it through, but the better fix is to make the deferred render cheaper. For example, memoize subtrees that the urgent update does not affect, so restarted work is mostly skipped.",
+                                    "explanation": "Concurrent rendering raises a question classic rendering never had: what happens when a new update arrives while another is half rendered?\n\nReact's answers follow from two goals: urgent work first, and never an inconsistent result.\n\nIf a more urgent update, such as a click or a keystroke, arrives during a transition render:\n\n1. React abandons the work-in-progress tree.\n2. It renders and commits the urgent update against the state on screen.\n3. It starts the transition again from the beginning with both applied.\n\nComponents already rendered for the abandoned attempt run again. This is why render must have no **side effects**: the number of calls per commit is not one.\n\nNot every newer update interrupts. A default-priority update, say from a timer, does not throw away a transition that is already rendering; it waits its turn.\n\nState updates are **queued** on the hook, and a render processes only those whose lane it includes.\n\nWhen an urgent update skips an earlier transition update, React remembers the **base state** and replays the queue in insertion order later.\n\nSo take state 1, a transition x => x + 10, then an urgent x => x * 2:\n\n- The screen shows 2 first (only the urgent one).\n- Then it shows 22, which is (1 + 10) * 2, the order in which you called them.\n\n**Updater functions** make this correct; setting a value computed from the rendered variable silently overwrites.\n\n**Entanglement** means lanes that must render together:\n\n- Several pending transitions are currently batched into one render, so a fast transition can be held back by a slow one, a limitation the React documentation calls out.\n- Updates to the same state hook from transitions are tied together so you never see an intermediate transition state.\n- An async **Action** keeps its transition pending until the awaited work finishes, which holds other transitions too.\n\nThe practical failure is **starvation by restart**: if urgent updates arrive faster than the transition can finish, it restarts repeatedly.\n\nExpiry eventually forces it through, but the better fix is to make the deferred render cheaper. For example, memoize subtrees that the urgent update does not affect, so restarted work is mostly skipped.\n\n**Make updater functions safe to replay**\n\nA queued state update can be rebased when React processes work with different priority. Capture immutable action data before scheduling, then apply a pure function to the state supplied by React. In a replay, allocating IDs or performing a write in the updater can duplicate an observable effect even if the final list is right. Generate identifiers or perform messaging at the event boundary.",
                                     "codeExamples": [
                                         {
                                             "title": "Watch the queue rebase",
                                             "language": "tsx",
                                             "code": "import { startTransition, useState } from \"react\";\nimport { flushSync } from \"react-dom\";\n\nexport function Rebase() {\n    const [n, setN] = useState(1);\n    // Logs 1, then 2 (urgent only), then 22 (both, in call order)\n    console.log(\"render\", n);\n    return (\n        <button\n            onClick={() => {\n                startTransition(() => setN((x) => x + 10));\n                flushSync(() => setN((x) => x * 2));\n            }}\n        >\n            {n}\n        </button>\n    );\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Record action data outside the updater",
+                                            "language": "ts",
+                                            "code": "const item = { id: makeId(), label };\nsetItems(previous => [...previous, item]);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Model queued additions as pure transformations",
+                                            "language": "ts",
+                                            "code": "const add = (value: string) => (previous: readonly string[]) => [...previous, value];\nconsole.assert(add(\"b\")(add(\"a\")([])).join(\",\") === \"a,b\");",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Use functional updates for both priorities",
+                                            "language": "ts",
+                                            "code": "import { startTransition, useState } from \"react\";\nexport function useItems() {\n    const [items, setItems] = useState<string[]>([]);\n    const urgent = (item: string) => setItems(previous => [...previous, item]);\n    const deferred = (item: string) => startTransition(() => setItems(previous => [...previous, item]));\n    return {items, urgent, deferred};\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check deterministic evaluation",
+                                            "language": "ts",
+                                            "code": "const increment = (n: number) => n + 1;\nconsole.assert(increment(0) === increment(0));\nconsole.assert(increment(increment(0)) === 2);",
                                             "runnable": false
                                         }
                                     ],
@@ -488,7 +728,7 @@
                                         "Putting unrelated slow and fast updates in transitions and expecting the fast one to commit first: pending transitions are batched."
                                     ],
                                     "exercise": {
-                                        "prompt": "Two buttons add to a list, one urgently and one inside a transition. Make sure no item is ever lost whatever the timing.",
+                                        "prompt": "1. Two buttons add to a list, one urgently and one inside a transition. Make sure no item is ever lost whatever the timing.\n\n2. Demonstrate two queued increments whose result stays correct if React evaluates an updater again.",
                                         "starterCode": "import { startTransition, useState } from \"react\";\n\nexport function Basket() {\n    const [items, setItems] = useState<string[]>([]);\n    return (\n        <>\n            <button onClick={() => startTransition(() => setItems([...items, \"slow\"]))}>slow</button>\n            <button onClick={() => setItems([...items, \"fast\"])}>fast</button>\n            <p>{items.join(\", \")}</p>\n        </>\n    );\n}",
                                         "hints": [
                                             "Both calls capture items from the render in which the handler was created.",
@@ -527,7 +767,7 @@
                                     "level": "subsection",
                                     "title": "flushSync and Its Costs",
                                     "parentId": "10.1.2.2",
-                                    "explanation": "React **batches**: several set calls in the same event, timer or promise callback produce one render, applied after your code finishes. So immediately after setOpen(true) the DOM has not changed.\n\n**flushSync**(callback) from react-dom is the escape hatch. It runs the callback and applies the updates made in it synchronously, so the DOM is current on the next line.\n\nThe legitimate uses involve a browser API that needs the new DOM inside the same task:\n\n- scrolling a freshly appended chat message into view\n- focusing an input that did not exist a line earlier while still inside the user gesture\n- printing from a beforeprint handler\n- capturing the DOM for a native view transition or drag image\n\nThe costs are larger than they look:\n\n- You give up batching, so each flushSync is its own render and commit.\n- It may flush other pending updates, not just yours, when that is necessary.\n- It may run pending Effects and apply the updates they make before returning.\n- If an update inside it **suspends**, an existing Suspense fallback can be shown again, because the work cannot wait.\n- A flushSync in a loop or in a scroll handler turns one render into hundreds.\n\nIt also has a **timing limit**: React cannot flush while it is already rendering or committing.\n\nCalling flushSync inside a component body, a layout Effect or an Effect produces the warning \"flushSync was called from inside a lifecycle method\" and the update is not applied synchronously.\n\nDefer it with queueMicrotask or move the logic into the event handler that caused the change.\n\nOften you do not need it at all:\n\n- To act after an element appears, use a **callback ref**, which runs when the node is attached, or an Effect keyed on the state that created it.\n- To compute the next state from the previous one, use an updater function.\n\nflushSync is not a way to \"read the new state\": the variable in your closure still holds the old value after it returns.\n\nIn review, treat each flushSync as something that needs a comment naming the browser API that forces it.",
+                                    "explanation": "React **batches**: several set calls in the same event, timer or promise callback produce one render, applied after your code finishes. So immediately after setOpen(true) the DOM has not changed.\n\n**flushSync**(callback) from react-dom is the escape hatch. It runs the callback and applies the updates made in it synchronously, so the DOM is current on the next line.\n\nThe legitimate uses involve a browser API that needs the new DOM inside the same task:\n\n- scrolling a freshly appended chat message into view\n- focusing an input that did not exist a line earlier while still inside the user gesture\n- printing from a beforeprint handler\n- capturing the DOM for a native view transition or drag image\n\nThe costs are larger than they look:\n\n- You give up batching, so each flushSync is its own render and commit.\n- It may flush other pending updates, not just yours, when that is necessary.\n- It may run pending Effects and apply the updates they make before returning.\n- If an update inside it **suspends**, an existing Suspense fallback can be shown again, because the work cannot wait.\n- A flushSync in a loop or in a scroll handler turns one render into hundreds.\n\nIt also has a **timing limit**: React cannot flush while it is already rendering or committing.\n\nCalling flushSync inside a component body, a layout Effect or an Effect produces the warning \"flushSync was called from inside a lifecycle method\" and the update is not applied synchronously.\n\nDefer it with queueMicrotask or move the logic into the event handler that caused the change.\n\nOften you do not need it at all:\n\n- To act after an element appears, use a **callback ref**, which runs when the node is attached, or an Effect keyed on the state that created it.\n- To compute the next state from the previous one, use an updater function.\n\nflushSync is not a way to \"read the new state\": the variable in your closure still holds the old value after it returns.\n\nIn review, treat each flushSync as something that needs a comment naming the browser API that forces it.\n\n**Focus when the node becomes available**\n\nA callback ref is the smallest useful hook for focus that belongs to mounting a particular input. Keep its function identity stable so a parent render does not unnecessarily detach and reattach it. Reserve synchronous flushing for an API contract that needs a committed DOM change before a callback returns, and measure whether the forced work harms interaction latency.",
                                     "declarations": [
                                         {
                                             "type": "flushSync",
@@ -542,6 +782,30 @@
                                             "language": "tsx",
                                             "code": "import { useRef, useState } from \"react\";\nimport { flushSync } from \"react-dom\";\n\nexport function Chat() {\n    const [messages, setMessages] = useState<string[]>([]);\n    const list = useRef<HTMLUListElement>(null);\n\n    function send(text: string) {\n        flushSync(() => setMessages((m) => [...m, text]));\n        // The new li is already in the DOM here\n        list.current?.lastElementChild?.scrollIntoView();\n    }\n\n    return (\n        <>\n            <ul ref={list}>\n                {messages.map((m, i) => (\n                    <li key={i}>{m}</li>\n                ))}\n            </ul>\n            <button onClick={() => send(\"hello\")}>send</button>\n        </>\n    );\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Focus inside the attachment callback",
+                                            "language": "ts",
+                                            "code": "const focusInput = (input: HTMLInputElement | null) => { input?.focus(); };",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Scope the imperative edit operation",
+                                            "language": "ts",
+                                            "code": "function openEditor() {\n    flushSync(() => setEditing(true));\n    editor.current?.focus();\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Compare synchronous and mount-driven focus",
+                                            "language": "tsx",
+                                            "code": "import { useCallback, useRef, useState } from \"react\";\nimport { flushSync } from \"react-dom\";\nexport function Edit({sync}: {sync:boolean}) {\n    const [open, setOpen] = useState(false);\n    const input = useRef<HTMLInputElement>(null);\n    const focusOnAttach = useCallback((node: HTMLInputElement | null) => { node?.focus(); }, []);\n    return <><button onClick={() => {\n        if (!sync) { setOpen(true); return; }\n        flushSync(() => setOpen(true));\n        input.current?.focus();\n    }}>Edit</button>{open && <input aria-label=\"Value\" ref={sync ? input : focusOnAttach} />}</>;\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Use a stable callback in the focus test",
+                                            "language": "text",
+                                            "code": "Open Edit with sync disabled and assert focus is on Value.\nMove focus to another field, then trigger a parent render with the same input still mounted.\nAssert the other field retains focus. The stable callback ref does not reattach on that render.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -550,7 +814,7 @@
                                         "Using it inside loops or high-frequency handlers: every call is a full render and commit."
                                     ],
                                     "exercise": {
-                                        "prompt": "Clicking Edit should focus the input that appears. Implement it with flushSync, then rewrite it without flushSync and compare.",
+                                        "prompt": "1. Clicking Edit should focus the input that appears. Implement it with flushSync, then rewrite it without flushSync and compare.\n\n2. Verify that an unrelated parent update does not steal focus back after the user moves to the next control.",
                                         "starterCode": "import { useState } from \"react\";\n\nexport function Title() {\n    const [editing, setEditing] = useState(false);\n    return editing ? <input defaultValue=\"Untitled\" /> : <button onClick={() => setEditing(true)}>Edit</button>;\n}",
                                         "hints": [
                                             "A ref is null until the input exists.",
@@ -577,7 +841,7 @@
                                     "level": "subsection",
                                     "title": "Effect Timing Around Paint",
                                     "parentId": "10.1.2.2",
-                                    "explanation": "Knowing when Effects run relative to **paint** is what separates a fix for a flicker from a guess.\n\nThe order for one commit is:\n\n1. Render.\n2. DOM mutations.\n3. Ref attachment and **useLayoutEffect**.\n4. The browser paints.\n5. **useEffect**.\n\nLayout Effects are synchronous and block paint. The DOM is complete, so you can measure and adjust before the user sees anything. State set inside a layout Effect is rendered and committed before paint too.\n\nThe last step has an important exception. The React documentation says:\n\n- If the update was not caused by an interaction, React generally lets the browser paint before running Effects.\n- For an update caused by a click or similar input it may run the Effect before paint, so that the result is observable by the event system.\n\nIn current versions, **discrete-input** renders flush their passive Effects synchronously at the end of commit. So \"useEffect runs after paint\" is a tendency, not a guarantee.\n\nCode that must run before paint belongs in useLayoutEffect.\n\nCode that must run after paint, such as a blocking alert or a measurement of what the user saw, should be deferred explicitly, with requestAnimationFrame followed by a timeout, for instance.\n\nWithin a commit, order is predictable:\n\n- Effects of **children run before** those of parents, because the tree is completed bottom up.\n- All cleanups for a kind of Effect in a commit run before the new setups, with useInsertionEffect as the exception.\n\nA parent's Effect can therefore rely on the children's refs and subscriptions being ready. A child's Effect must not assume the parent has subscribed to anything yet.\n\nThat last point causes real bugs: a child emits an event on mount that the parent's Effect was going to listen for, and the event is lost.\n\nSubscribe earlier, make the source replay its last value, or pass a callback.\n\nOn the **server** none of these run. useLayoutEffect logic that positions content means server HTML shows the unadjusted layout until hydration. Render a placeholder or use CSS for anything visible on first paint.",
+                                    "explanation": "Knowing when Effects run relative to **paint** is what separates a fix for a flicker from a guess.\n\nThe order for one commit is:\n\n1. Render.\n2. DOM mutations.\n3. Ref attachment and **useLayoutEffect**.\n4. The browser paints.\n5. **useEffect**.\n\nLayout Effects are synchronous and block paint. The DOM is complete, so you can measure and adjust before the user sees anything. State set inside a layout Effect is rendered and committed before paint too.\n\nThe last step has an important exception. The React documentation says:\n\n- If the update was not caused by an interaction, React generally lets the browser paint before running Effects.\n- For an update caused by a click or similar input it may run the Effect before paint, so that the result is observable by the event system.\n\nIn current versions, **discrete-input** renders flush their passive Effects synchronously at the end of commit. So \"useEffect runs after paint\" is a tendency, not a guarantee.\n\nCode that must run before paint belongs in useLayoutEffect.\n\nCode that must run after paint, such as a blocking alert or a measurement of what the user saw, should be deferred explicitly, with requestAnimationFrame followed by a timeout, for instance.\n\nWithin a commit, order is predictable:\n\n- Effects of **children run before** those of parents, because the tree is completed bottom up.\n- All cleanups for a kind of Effect in a commit run before the new setups, with useInsertionEffect as the exception.\n\nA parent's Effect can therefore rely on the children's refs and subscriptions being ready. A child's Effect must not assume the parent has subscribed to anything yet.\n\nThat last point causes real bugs: a child emits an event on mount that the parent's Effect was going to listen for, and the event is lost.\n\nSubscribe earlier, make the source replay its last value, or pass a callback.\n\nOn the **server** none of these run. useLayoutEffect logic that positions content means server HTML shows the unadjusted layout until hydration. Render a placeholder or use CSS for anything visible on first paint.\n\n**Measure only what is needed before the first paint**\n\nA layout effect blocks paint while React applies measurements and any state it sets. Use that timing only for geometry that would otherwise produce visible movement. In a popover, read the anchor and panel geometry together and compute one positioning update. When the layout should follow scrolling or resizing after mount, use a suitable observer or a positioning library with cleanup.",
                                     "declarations": [
                                         {
                                             "type": "useLayoutEffect",
@@ -598,6 +862,30 @@
                                             "language": "tsx",
                                             "code": "import { useEffect, useInsertionEffect, useLayoutEffect } from \"react\";\n\nfunction useTrace(name: string) {\n    useInsertionEffect(() => console.log(name, \"insertion\"));\n    useLayoutEffect(() => console.log(name, \"layout\"));\n    useEffect(() => console.log(name, \"effect\"));\n}\n\nfunction Child() {\n    useTrace(\"child\");\n    return null;\n}\n\n// Insertion child, parent; layout child, parent; effect child, parent\nexport function Parent() {\n    useTrace(\"parent\");\n    return <Child />;\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Choose a position from one geometry read",
+                                            "language": "ts",
+                                            "code": "function position(anchor: Pick<DOMRect, \"left\" | \"bottom\">) {\n    return { left: anchor.left, top: anchor.bottom };\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Start hidden until positioned",
+                                            "language": "tsx",
+                                            "code": "<aside style={{ position: \"fixed\", visibility: position ? \"visible\" : \"hidden\", ...position }} />",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Read the anchor and update before paint",
+                                            "language": "tsx",
+                                            "code": "import { useLayoutEffect, useState } from \"react\";\nexport function Popover({anchor}: {anchor: HTMLElement}) {\n    const [point, setPoint] = useState<{ left:number; top:number }>();\n    useLayoutEffect(() => {\n        const {left, bottom} = anchor.getBoundingClientRect();\n        setPoint({ left, top: bottom });\n    }, [anchor]);\n    return <aside style={{position:\"fixed\", visibility:point ? \"visible\" : \"hidden\", ...point}}>Details</aside>;\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Use viewport coordinates consistently",
+                                            "language": "text",
+                                            "code": "Scroll the page before opening the panel in a fixture.\nCompare the fixed panel's top to anchor.getBoundingClientRect().bottom.\nBoth are viewport-relative; adding window.scrollY would move the panel too far.\nFor a panel that remains open during scroll, recompute on scroll or use a positioning primitive.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -606,7 +894,7 @@
                                         "Emitting from a child's Effect to a listener the parent adds in its own Effect: the child runs first and the message is lost."
                                     ],
                                     "exercise": {
-                                        "prompt": "The popover appears at the top-left corner for one frame, then jumps. Fix it.",
+                                        "prompt": "1. The popover appears at the top-left corner for one frame, then jumps. Fix it.\n\n2. Verify the coordinate system for a fixed panel when the document is scrolled.",
                                         "starterCode": "import { useEffect, useRef, useState } from \"react\";\n\nexport function Popover({ anchorBottom }: { anchorBottom: number }) {\n    const ref = useRef<HTMLDivElement>(null);\n    const [top, setTop] = useState(0);\n\n    useEffect(() => {\n        const height = ref.current?.offsetHeight ?? 0;\n        // eslint-disable-next-line react-hooks/set-state-in-effect\n        setTop(Math.min(anchorBottom, window.innerHeight - height));\n    }, [anchorBottom]);\n\n    return (\n        <div ref={ref} style={{ position: \"fixed\", top }}>\n            Details\n        </div>\n    );\n}",
                                         "hints": ["The measurement and the state update must both happen before paint."]
                                     },
@@ -629,7 +917,7 @@
                                     "level": "subsection",
                                     "title": "useInsertionEffect for Style Libraries",
                                     "parentId": "10.1.2.2",
-                                    "explanation": "**useInsertionEffect** exists for one job: libraries that inject CSS at runtime.\n\nA CSS-in-JS library produces a class name during render and must make sure the matching rule is in the document before anything measures the elements that use it.\n\nEach alternative is wrong in its own way:\n\n- **Injecting during render** is a side effect in a function that React may call many times or abandon. In a concurrent render it forces the browser to recalculate styles repeatedly between slices.\n- **useLayoutEffect or useEffect** is too late: a layout Effect in another component, possibly a child that runs first, may measure an element before its rule exists and read the wrong size.\n\nReact runs all insertion Effects of a commit before any layout Effect, which closes that gap.\n\nBecause it runs in the middle of the **mutation phase**, it is deliberately restricted:\n\n- You cannot update state inside it.\n- Refs are not attached yet.\n- The DOM may or may not have been updated, so you must not rely on either.\n- Cleanup and setup are interleaved component by component, unlike other Effects, where all cleanups run first.\n\nThese limits make it useless for almost anything except inserting style rules.\n\nLike other Effects it does not run on the **server**. A styling library has to collect the rules used during server rendering separately and include them in the HTML, then avoid inserting duplicates on the client.\n\nFor application code the conclusion is: do not use it.\n\nThe interview-worthy point is why **runtime CSS injection** costs performance at all. Every new rule invalidates styles, and doing it during rendering multiplies recalculation.\n\nThe React documentation recommends static CSS files or CSS modules for static styles and inline styles for values that change often. This is why zero-runtime styling tools have become common.\n\nReact 19 also lets you render a **style element** with href and precedence, which React deduplicates and hoists. That covers many cases where a component wants to ship its own rules, with no Effect at all.",
+                                    "explanation": "**useInsertionEffect** exists for one job: libraries that inject CSS at runtime.\n\nA CSS-in-JS library produces a class name during render and must make sure the matching rule is in the document before anything measures the elements that use it.\n\nEach alternative is wrong in its own way:\n\n- **Injecting during render** is a side effect in a function that React may call many times or abandon. In a concurrent render it forces the browser to recalculate styles repeatedly between slices.\n- **useLayoutEffect or useEffect** is too late: a layout Effect in another component, possibly a child that runs first, may measure an element before its rule exists and read the wrong size.\n\nReact runs all insertion Effects of a commit before any layout Effect, which closes that gap.\n\nBecause it runs in the middle of the **mutation phase**, it is deliberately restricted:\n\n- You cannot update state inside it.\n- Refs are not attached yet.\n- The DOM may or may not have been updated, so you must not rely on either.\n- Cleanup and setup are interleaved component by component, unlike other Effects, where all cleanups run first.\n\nThese limits make it useless for almost anything except inserting style rules.\n\nLike other Effects it does not run on the **server**. A styling library has to collect the rules used during server rendering separately and include them in the HTML, then avoid inserting duplicates on the client.\n\nFor application code the conclusion is: do not use it.\n\nThe interview-worthy point is why **runtime CSS injection** costs performance at all. Every new rule invalidates styles, and doing it during rendering multiplies recalculation.\n\nThe React documentation recommends static CSS files or CSS modules for static styles and inline styles for values that change often. This is why zero-runtime styling tools have become common.\n\nReact 19 also lets you render a **style element** with href and precedence, which React deduplicates and hoists. That covers many cases where a component wants to ship its own rules, with no Effect at all.\n\n**Give insertion ownership to the styling library**\n\nInsertion timing is intended for styles supplied by a library before layout effects measure them. Keep DOM rule bookkeeping outside component state and give shared rules an explicit ownership policy. Static stylesheets are easier to cache and reason about where they meet the requirements. A production style runtime also needs server-rendering support and a clear policy for sharing rules across documents.",
                                     "declarations": [
                                         {
                                             "type": "useInsertionEffect",
@@ -644,6 +932,30 @@
                                             "language": "tsx",
                                             "code": "import { useInsertionEffect } from \"react\";\n\nconst inserted = new Set<string>();\n\nexport function useCss(rule: string, className: string) {\n    useInsertionEffect(() => {\n        if (inserted.has(className)) return;\n        inserted.add(className);\n        const style = document.createElement(\"style\");\n        style.textContent = `.${className} { ${rule} }`;\n        document.head.appendChild(style);\n    }, [rule, className]);\n    return className;\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Model shared rule ownership",
+                                            "language": "ts",
+                                            "code": "const counts = new Map<string, number>();\nconst retain = (id: string) => counts.set(id, (counts.get(id) ?? 0) + 1);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Remove only the last registration",
+                                            "language": "ts",
+                                            "code": "const release = (id: string) => {\n    const count = (counts.get(id) ?? 1) - 1;\n    if (count === 0) return counts.delete(id);\n    counts.set(id, count);\n    return false;\n};",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Insert before layout measurement and deduplicate",
+                                            "language": "ts",
+                                            "code": "import { useInsertionEffect } from \"react\";\nconst rules = new Map<string,{ node:HTMLStyleElement; users:number }>();\nexport function useRule(css: string) {\n    useInsertionEffect(() => {\n        let entry = rules.get(css);\n        if (!entry) {\n            const node = document.createElement(\"style\");\n            node.textContent = css;\n            document.head.append(node);\n            entry = {node, users:0};\n            rules.set(css, entry);\n        }\n        entry.users++;\n        return () => {\n            const current = rules.get(css);\n            if (current && --current.users === 0) { current.node.remove(); rules.delete(css); }\n        };\n    }, [css]);\n}\n// This client fixture expects trusted, library-authored CSS.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Exercise ownership across unmounts",
+                                            "language": "text",
+                                            "code": "Mount two components with the same library-authored CSS rule and check one style node exists.\nUnmount the first and check the node remains and the second component still measures the styled width.\nUnmount the second and check the node is removed.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -652,7 +964,7 @@
                                         "Forgetting server rendering: insertion Effects do not run there, so the first HTML is unstyled unless rules are collected."
                                     ],
                                     "exercise": {
-                                        "prompt": "This hook injects a rule in useLayoutEffect, so a child that measures itself can read the unstyled width. Fix the timing and keep the deduplication.",
+                                        "prompt": "1. This hook injects a rule in useLayoutEffect, so a child that measures itself can read the unstyled width. Fix the timing and keep the deduplication.\n\n2. Check that unmounting one of two owners does not remove their shared rule.",
                                         "starterCode": "import { useLayoutEffect } from \"react\";\n\nconst seen = new Set<string>();\n\nexport function useRule(css: string) {\n    useLayoutEffect(() => {\n        if (seen.has(css)) return;\n        seen.add(css);\n        const style = document.createElement(\"style\");\n        style.textContent = css;\n        document.head.appendChild(style);\n    }, [css]);\n}",
                                         "hints": [
                                             "Child layout Effects run before the parent's.",
@@ -695,7 +1007,7 @@
                                     "level": "subsection",
                                     "title": "How External Data Tears",
                                     "parentId": "10.1.3.1",
-                                    "explanation": "**Tearing** is when one screen shows two different values of the same piece of data.\n\nIt cannot happen while rendering is one uninterrupted block, because nothing else runs until the whole tree is built.\n\nWith time slicing it can:\n\n1. React yields in the middle of a tree.\n2. An event or a socket message changes a mutable value outside React.\n3. The components rendered after the gap read the new value, while those rendered before it read the old one.\n4. The commit then contains both.\n\nReact state does not tear, because updates are queued and each render processes a fixed set of them: every component in one render sees the same **snapshot**.\n\nThe problem is specific to data React does not manage:\n\n- module variables or a hand-written store\n- window or navigator properties\n- a mutable cache\n- a ref written by a callback\n\nIt needs three ingredients:\n\n- an **external mutable source**\n- a non-blocking render (transition or deferred)\n- a change landing during a yield\n\nThat is why it survives testing. It depends on timing, shows up on slow devices and under load, and disappears when you add a log and look again.\n\nSymptoms are a header count that disagrees with the list under it, or a row referring to an item its parent no longer has.\n\nThe older pattern of useState plus useEffect that subscribes and calls setState has two weaknesses:\n\n- A change between render and subscription is missed.\n- Components can read the source directly during a concurrent render.\n\n**useSyncExternalStore** was added to solve both. React reads the snapshot during render and checks again that it is unchanged before committing a non-blocking render. If it changed, React renders again synchronously so the whole tree agrees.\n\nThe price is that store updates cannot be **non-blocking**. A mutation of an external store always renders urgently, and a transition that reads the store can be forced into a blocking render.\n\nIf you want interruptible updates for that data, copy it into React state or pass a deferred value down, accepting that it lags.\n\nState libraries such as Redux bindings use this hook internally, so the risk is mainly in your own subscriptions.",
+                                    "explanation": "**Tearing** is when one screen shows two different values of the same piece of data.\n\nIt cannot happen while rendering is one uninterrupted block, because nothing else runs until the whole tree is built.\n\nWith time slicing it can:\n\n1. React yields in the middle of a tree.\n2. An event or a socket message changes a mutable value outside React.\n3. The components rendered after the gap read the new value, while those rendered before it read the old one.\n4. The commit then contains both.\n\nReact state does not tear, because updates are queued and each render processes a fixed set of them: every component in one render sees the same **snapshot**.\n\nThe problem is specific to data React does not manage:\n\n- module variables or a hand-written store\n- window or navigator properties\n- a mutable cache\n- a ref written by a callback\n\nIt needs three ingredients:\n\n- an **external mutable source**\n- a non-blocking render (transition or deferred)\n- a change landing during a yield\n\nThat is why it survives testing. It depends on timing, shows up on slow devices and under load, and disappears when you add a log and look again.\n\nSymptoms are a header count that disagrees with the list under it, or a row referring to an item its parent no longer has.\n\nThe older pattern of useState plus useEffect that subscribes and calls setState has two weaknesses:\n\n- A change between render and subscription is missed.\n- Components can read the source directly during a concurrent render.\n\n**useSyncExternalStore** was added to solve both. React reads the snapshot during render and checks again that it is unchanged before committing a non-blocking render. If it changed, React renders again synchronously so the whole tree agrees.\n\nThe price is that store updates cannot be **non-blocking**. A mutation of an external store always renders urgently, and a transition that reads the store can be forced into a blocking render.\n\nIf you want interruptible updates for that data, copy it into React state or pass a deferred value down, accepting that it lags.\n\nState libraries such as Redux bindings use this hook internally, so the risk is mainly in your own subscriptions.\n\n**Publish immutable external snapshots**\n\nA compliant store produces a consistent snapshot for a committed version and notifies readers after publishing it. Avoid constructing a fresh but identical object on every getSnapshot call. Test an update during a render and check that components reading the same subscription agree. When the store is used for hydration, choose a server snapshot that matches the initial browser hydration snapshot.",
                                     "declarations": [
                                         {
                                             "type": "useSyncExternalStore",
@@ -710,6 +1022,30 @@
                                             "language": "tsx",
                                             "code": "import { useSyncExternalStore } from \"react\";\n\nlet price = 100;\nconst listeners = new Set<() => void>();\n\nexport function setPrice(next: number) {\n    price = next;\n    listeners.forEach((notify) => notify());\n}\n\nfunction subscribe(notify: () => void) {\n    listeners.add(notify);\n    return () => listeners.delete(notify);\n}\n\n// Unsafe: nothing tells React, and a sliced render can mix values\nexport function UnsafePrice() {\n    return <span>{price}</span>;\n}\n\nexport function SafePrice() {\n    const value = useSyncExternalStore(subscribe, () => price);\n    return <span>{value}</span>;\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Reuse the value between publications",
+                                            "language": "ts",
+                                            "code": "let snapshot = Object.freeze({ count: 0 });\nconst read = () => snapshot;\nconsole.assert(Object.is(read(), read()));",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Publish a replacement before notification",
+                                            "language": "ts",
+                                            "code": "function update(next: number) {\n    snapshot = Object.freeze({ count: next });\n    subscribers.forEach(notify => notify());\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Subscribe through React’s external-store contract",
+                                            "language": "ts",
+                                            "code": "import { useSyncExternalStore } from \"react\";\ntype Store = { subscribe(listener: () => void): () => void; getSnapshot(): number };\nexport function useCount(store: Store) {\n    // Stable wrappers for the lifetime of this store are expected from its owner.\n    return useSyncExternalStore(store.subscribe, store.getSnapshot, () => 0);\n}\n// Supply bound or closure-based store methods and use 0 only if the server also rendered 0.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Publish first and notify second",
+                                            "language": "ts",
+                                            "code": "let count = 0;\nconst listeners = new Set<() => void>();\nconst read = () => count;\nfunction commit(value: number) { count = value; listeners.forEach(listener => listener()); }\nlet observed = read();\nlisteners.add(() => { observed = read(); });\ncommit(3);\nconsole.assert(observed === 3);",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -718,7 +1054,7 @@
                                         "Expecting startTransition to make external store updates non-blocking: they render urgently."
                                     ],
                                     "exercise": {
-                                        "prompt": "Replace this hand-written subscription so the component cannot miss a change or tear.",
+                                        "prompt": "1. Replace this hand-written subscription so the component cannot miss a change or tear.\n\n2. Write a small store and assert subscriber reads see the new snapshot before their notification returns.",
                                         "starterCode": "import { useEffect, useState } from \"react\";\n\ntype Store = { get: () => number; subscribe: (cb: () => void) => () => void };\n\nexport function useStore(store: Store) {\n    const [value, setValue] = useState(store.get());\n    useEffect(() => store.subscribe(() => setValue(store.get())), [store]);\n    return value;\n}",
                                         "hints": [
                                             "The hook takes subscribe and getSnapshot.",
@@ -737,6 +1073,19 @@
                                             "url": "https://github.com/facebook/react/tree/main/packages/react-reconciler/src",
                                             "license": "MIT"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "External snapshot invariants",
+                                            "description": "Shows the observation expected at each time in an external store.",
+                                            "columns": ["Moment", "Snapshot expectation"],
+                                            "rows": [
+                                                ["No publication", "Same object or primitive"],
+                                                ["New version", "Replacement published before notifying"],
+                                                ["Hydration", "Initial snapshot matches server markup"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -744,7 +1093,7 @@
                                     "level": "subsection",
                                     "title": "Snapshot Rules for useSyncExternalStore",
                                     "parentId": "10.1.3.1",
-                                    "explanation": "**useSyncExternalStore**(subscribe, getSnapshot, getServerSnapshot) is small, but each argument has rules. Breaking them gives infinite loops, resubscription churn or hydration errors.\n\n**getSnapshot** must return the same value, compared with Object.is, as long as the store has not changed. React calls it often, including an extra time to check consistency.\n\nSuppose it builds a new object or array on every call, such as () => ({ ...state }) or () => list.filter(isDone). Then every check sees a change.\n\nYou get \"The result of getSnapshot should be cached to avoid an infinite loop\" followed by a maximum update depth error.\n\nReturn the stored immutable value, or cache the derived result and rebuild it only when the source changes. Primitives are safe.\n\nThe snapshot must also be **immutable**. A store that mutates an array and returns the same reference never re-renders, because the value looks unchanged. Make a new value on write, not on read.\n\nTo **select** part of a store, return exactly the slice and derive in render, or with useMemo.\n\nThe component re-renders only when the returned value changes, which makes a narrow getSnapshot a cheap selector. That is its advantage over context, where every consumer re-renders.\n\n**subscribe** should be stable. A function declared inside the component is new on every render, so React unsubscribes and resubscribes each time.\n\nDeclare it outside, or wrap it in useCallback when it depends on a prop such as a room id.\n\n**getServerSnapshot** is required for server rendering; without it the server render throws.\n\nIt must return the same value on the server and during hydration on the client, typically a default or data serialized into the page.\n\nFor browser-only facts such as navigator.onLine you choose an assumed value, and React re-renders with the real one after hydration.\n\nFinally, avoid **suspending** on a store value, for example calling use with a promise chosen by the snapshot. A store change cannot be a transition, so the nearest Suspense fallback replaces content already on screen.",
+                                    "explanation": "**useSyncExternalStore**(subscribe, getSnapshot, getServerSnapshot) is small, but each argument has rules. Breaking them gives infinite loops, resubscription churn or hydration errors.\n\n**getSnapshot** must return the same value, compared with Object.is, as long as the store has not changed. React calls it often, including an extra time to check consistency.\n\nSuppose it builds a new object or array on every call, such as () => ({ ...state }) or () => list.filter(isDone). Then every check sees a change.\n\nYou get \"The result of getSnapshot should be cached to avoid an infinite loop\" followed by a maximum update depth error.\n\nReturn the stored immutable value, or cache the derived result and rebuild it only when the source changes. Primitives are safe.\n\nThe snapshot must also be **immutable**. A store that mutates an array and returns the same reference never re-renders, because the value looks unchanged. Make a new value on write, not on read.\n\nTo **select** part of a store, return exactly the slice and derive in render, or with useMemo.\n\nThe component re-renders only when the returned value changes, which makes a narrow getSnapshot a cheap selector. That is its advantage over context, where every consumer re-renders.\n\n**subscribe** should be stable. A function declared inside the component is new on every render, so React unsubscribes and resubscribes each time.\n\nDeclare it outside, or wrap it in useCallback when it depends on a prop such as a room id.\n\n**getServerSnapshot** is required for server rendering; without it the server render throws.\n\nIt must return the same value on the server and during hydration on the client, typically a default or data serialized into the page.\n\nFor browser-only facts such as navigator.onLine you choose an assumed value, and React re-renders with the real one after hydration.\n\nFinally, avoid **suspending** on a store value, for example calling use with a promise chosen by the snapshot. A store change cannot be a transition, so the nearest Suspense fallback replaces content already on screen.\n\n**Match the hydration snapshot on both sides**\n\nA server does not know the current browser media query without additional request data. Pick a deterministic initial value and use CSS for layout when avoiding a client correction matters. Keep subscription identity tied to the query. On a query change, cleanup should remove its listener from the precise MediaQueryList on which it was installed.",
                                     "declarations": [
                                         {
                                             "type": "useSyncExternalStore",
@@ -765,6 +1114,30 @@
                                             "language": "tsx",
                                             "code": "import { useSyncExternalStore } from \"react\";\n\ntype Todo = { id: number; done: boolean };\n\nlet todos: Todo[] = [];\nlet done: Todo[] = [];\nconst listeners = new Set<() => void>();\n\nexport function add(todo: Todo) {\n    todos = [...todos, todo];\n    // Derive on write, so reads return a stable reference\n    done = todos.filter((t) => t.done);\n    listeners.forEach((l) => l());\n}\n\nfunction subscribe(listener: () => void) {\n    listeners.add(listener);\n    return () => listeners.delete(listener);\n}\n\nconst empty: Todo[] = [];\n\nexport function useDone() {\n    return useSyncExternalStore(subscribe, () => done, () => empty);\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "State the server assumption",
+                                            "language": "ts",
+                                            "code": "const getServerSnapshot = () => false;\n// CSS should own responsive first-paint styling when viewport data is unavailable.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Retain one listener for one query",
+                                            "language": "ts",
+                                            "code": "function subscribe(media: MediaQueryList, notify: () => void) {\n    media.addEventListener(\"change\", notify);\n    return () => media.removeEventListener(\"change\", notify);\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Memoize by query and use a deterministic initial snapshot",
+                                            "language": "ts",
+                                            "code": "import { useCallback, useSyncExternalStore } from \"react\";\nconst serverSnapshot = () => false;\nexport function useMediaQuery(query: string) {\n    const subscribe = useCallback((notify: () => void) => {\n        const media = window.matchMedia(query);\n        media.addEventListener(\"change\", notify);\n        return () => media.removeEventListener(\"change\", notify);\n    }, [query]);\n    const read = useCallback(() => window.matchMedia(query).matches, [query]);\n    return useSyncExternalStore(subscribe, read, serverSnapshot);\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Trace server, hydration, and update",
+                                            "language": "text",
+                                            "code": "Server rendering reads false without accessing window.\nThe initial hydration snapshot is also false, so it agrees with the server markup.\nReact reads the live browser snapshot and updates to true. Changing the query releases the old listener.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -773,7 +1146,7 @@
                                         "Omitting getServerSnapshot in a server-rendered component: the server render fails."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write useMediaQuery(query) with useSyncExternalStore. It must not resubscribe on every render and must work during server rendering.",
+                                        "prompt": "1. Write useMediaQuery(query) with useSyncExternalStore. It must not resubscribe on every render and must work during server rendering.\n\n2. Describe what should happen when the viewport matches the query but the server rendered the false snapshot.",
                                         "starterCode": "export function useMediaQuery(query: string): boolean {\n    // Uses window.matchMedia(query) and its change event\n    return query.length === 0;\n}",
                                         "hints": [
                                             "subscribe depends on query, so memoize it with useCallback.",
@@ -803,7 +1176,7 @@
                                     "level": "subsection",
                                     "title": "What Double Invocation Reveals",
                                     "parentId": "10.1.3.2",
-                                    "explanation": "In development, **StrictMode** deliberately does things twice:\n\n- It calls component bodies, state initializers, state updaters, reducers and useMemo calculations an extra time.\n- It mounts, unmounts and remounts Effects once.\n- It attaches, detaches and reattaches callback refs.\n\nProduction does none of this.\n\nThe point is that concurrent React is already allowed to call your code any number of times before committing, and to tear down and rebuild Effects. Activity hiding a subtree or Fast Refresh swapping a module are examples.\n\n**Double invocation** turns a rare timing bug into one you see on every run.\n\nEach doubled call tests one contract:\n\n- **Rendering twice** catches mutation of anything that existed before the call: pushing into a prop array, incrementing a module counter, writing a ref. The second call sees the mutation and the output differs, typically as duplicated list items.\n- **Updaters and reducers** called twice catch mutation of the previous state, the classic prev.push(x); return prev.\n- **Effects** mounted twice catch missing cleanup: two sockets, doubled intervals, duplicate analytics events.\n- **Ref callbacks** called twice catch registrations with no removal.\n\nThe wrong fix is to silence the symptom with a ref such as didRun to skip the second Effect run. It hides the missing cleanup, and the component still leaks on a real unmount.\n\nThe right question is: can setup, cleanup, setup leave the system in the same state as a single setup?\n\n- For work that must happen once per application rather than per mount, such as initializing an SDK, do it at module level or in the entry point.\n- For actions caused by a user, such as sending a purchase, put them in the event handler, not in an Effect.\n\nStrictMode is not exhaustive. It does not simulate interruption at arbitrary points or other timing, so passing it does not prove **purity**.\n\nA practical detail: since React 19 the logs from the second render appear dimmed in the console instead of being hidden. This surprises people who think their data is being fetched or rendered twice in production.",
+                                    "explanation": "In development, **StrictMode** deliberately does things twice:\n\n- It calls component bodies, state initializers, state updaters, reducers and useMemo calculations an extra time.\n- It mounts, unmounts and remounts Effects once.\n- It attaches, detaches and reattaches callback refs.\n\nProduction does none of this.\n\nThe point is that concurrent React is already allowed to call your code any number of times before committing, and to tear down and rebuild Effects. Activity hiding a subtree or Fast Refresh swapping a module are examples.\n\n**Double invocation** turns a rare timing bug into one you see on every run.\n\nEach doubled call tests one contract:\n\n- **Rendering twice** catches mutation of anything that existed before the call: pushing into a prop array, incrementing a module counter, writing a ref. The second call sees the mutation and the output differs, typically as duplicated list items.\n- **Updaters and reducers** called twice catch mutation of the previous state, the classic prev.push(x); return prev.\n- **Effects** mounted twice catch missing cleanup: two sockets, doubled intervals, duplicate analytics events.\n- **Ref callbacks** called twice catch registrations with no removal.\n\nThe wrong fix is to silence the symptom with a ref such as didRun to skip the second Effect run. It hides the missing cleanup, and the component still leaks on a real unmount.\n\nThe right question is: can setup, cleanup, setup leave the system in the same state as a single setup?\n\n- For work that must happen once per application rather than per mount, such as initializing an SDK, do it at module level or in the entry point.\n- For actions caused by a user, such as sending a purchase, put them in the event handler, not in an Effect.\n\nStrictMode is not exhaustive. It does not simulate interruption at arbitrary points or other timing, so passing it does not prove **purity**.\n\nA practical detail: since React 19 the logs from the second render appear dimmed in the console instead of being hidden. This surprises people who think their data is being fetched or rendered twice in production.\n\n**Check cleanup by counting live resources**\n\nStrictMode’s development checks surface incorrect lifetimes by replaying effect setup and cleanup in supported positions of the tree. Instrument active subscriptions instead of counting all historical connections as leaks. Expect one live connection after a completed mount, the old connection gone on a room change, and zero live connections after unmount. A ref that suppresses setup can hide a cleanup bug in this check.",
                                     "declarations": [
                                         {
                                             "type": "StrictMode",
@@ -818,6 +1191,30 @@
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\nexport function Cart({ items }: { items: string[] }) {\n    // Bug: mutates the prop, so each render adds another row\n    items.push(\"free sample\");\n\n    const [log, setLog] = useState<string[]>([]);\n\n    useEffect(() => {\n        const id = setInterval(() => {\n            // Correct: returns a new array instead of pushing\n            setLog((prev) => [...prev, \"tick\"]);\n        }, 1000);\n        return () => clearInterval(id);\n    }, []);\n\n    return <p>{items.length + log.length}</p>;\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Model setup and cleanup as a pair",
+                                            "language": "ts",
+                                            "code": "const rooms = new Set<string>();\nfunction join(id: string) { rooms.add(id); return () => { rooms.delete(id); }; }",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Verify repeated startup is reversible",
+                                            "language": "ts",
+                                            "code": "let live = 0;\nfunction connect() { live++; return () => { live--; }; }\nconnect()();\nconst cleanup = connect();\nconsole.assert(live === 1);\ncleanup();\nconsole.assert(live === 0);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Clean up exactly what setup created",
+                                            "language": "ts",
+                                            "code": "import { useEffect } from \"react\";\ntype Connection = { leave(): void };\nexport function useRoom(roomId: string, join: (id: string) => Connection) {\n    useEffect(() => {\n        const connection = join(roomId);\n        return () => connection.leave();\n    }, [join, roomId]);\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Observe live connections",
+                                            "language": "text",
+                                            "code": "After development replay on mount: one live connection to the initial room.\nAfter changing roomId: no old-room connection and one new-room connection.\nAfter unmount: zero connections. Track connection instances so two simultaneous connections cannot collapse to one entry.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -826,7 +1223,7 @@
                                         "Removing StrictMode to make warnings or doubled logs go away."
                                     ],
                                     "exercise": {
-                                        "prompt": "This component joins a room twice and never leaves. Make it correct under StrictMode without using a ref to skip work.",
+                                        "prompt": "1. This component joins a room twice and never leaves. Make it correct under StrictMode without using a ref to skip work.\n\n2. Write the expected active-connection counts on root StrictMode mount, room change, and unmount.",
                                         "starterCode": "import { useEffect } from \"react\";\n\ndeclare function join(room: string): { leave: () => void };\n\nexport function Room({ id }: { id: string }) {\n    useEffect(() => {\n        join(id);\n    }, [id]);\n    return <p>Room {id}</p>;\n}",
                                         "hints": ["Return a cleanup that undoes exactly what setup did."]
                                     },
@@ -849,7 +1246,7 @@
                                     "level": "subsection",
                                     "title": "Testing Updates with act",
                                     "parentId": "10.1.3.2",
-                                    "explanation": "React does not apply updates on the line that requests them. A test that renders and asserts immediately looks at an empty container, and one that clicks and asserts may see the old state.\n\n**act**(async () => { ... }) marks a unit of interaction. Updates triggered inside are put on a queue that React flushes, together with the Effects they cause, before act resolves. The assertions that follow see the DOM a user would see.\n\n**React Testing Library** already wraps render, rerender, user events and its async utilities in act, so most test code never calls it.\n\nYou need it when something updates React from outside those helpers:\n\n- firing a fake timer\n- emitting from a mocked socket\n- resolving a promise you hold\n- calling a method exposed through a ref\n\nThat is what the warning \"An update to X inside a test was not wrapped in act(...)\" means.\n\nUsually the fix is not to add act around the assertion. Await the visible result with findBy or waitFor, or wrap the thing that triggers the update.\n\nAlways use the **async form** and await it. The synchronous form misses updates scheduled across microtasks and the React documentation says it will be deprecated.\n\nReact only honors act when the global IS_REACT_ACT_ENVIRONMENT is true. Testing libraries set it for you; a custom harness must set it itself.\n\nThe trade-off to understand is that act changes **scheduling**. React drains its own queue instead of using the real scheduler, so time slicing, yielding and interruption do not happen in such tests.\n\nA green test proves the eventual result, not behavior during a slow concurrent render. Tearing and intermediate states need targeted tests in a real browser.\n\nact also does not wait for arbitrary work such as a real network request or a long timeout.\n\nact is only available in **development builds** of React, so running tests against the production build fails with an error saying act is not supported.",
+                                    "explanation": "React does not apply updates on the line that requests them. A test that renders and asserts immediately looks at an empty container, and one that clicks and asserts may see the old state.\n\n**act**(async () => { ... }) marks a unit of interaction. Updates triggered inside are put on a queue that React flushes, together with the Effects they cause, before act resolves. The assertions that follow see the DOM a user would see.\n\n**React Testing Library** already wraps render, rerender, user events and its async utilities in act, so most test code never calls it.\n\nYou need it when something updates React from outside those helpers:\n\n- firing a fake timer\n- emitting from a mocked socket\n- resolving a promise you hold\n- calling a method exposed through a ref\n\nThat is what the warning \"An update to X inside a test was not wrapped in act(...)\" means.\n\nUsually the fix is not to add act around the assertion. Await the visible result with findBy or waitFor, or wrap the thing that triggers the update.\n\nAlways use the **async form** and await it. The synchronous form misses updates scheduled across microtasks and the React documentation says it will be deprecated.\n\nReact only honors act when the global IS_REACT_ACT_ENVIRONMENT is true. Testing libraries set it for you; a custom harness must set it itself.\n\nThe trade-off to understand is that act changes **scheduling**. React drains its own queue instead of using the real scheduler, so time slicing, yielding and interruption do not happen in such tests.\n\nA green test proves the eventual result, not behavior during a slow concurrent render. Tearing and intermediate states need targeted tests in a real browser.\n\nact also does not wait for arbitrary work such as a real network request or a long timeout.\n\nact is only available in **development builds** of React, so running tests against the production build fails with an error saying act is not supported.\n\n**Flush test interactions before asserting**\n\nFake time advances a timer queue and may cause React updates that still need to settle. Await the act boundary around the trigger and check visible behavior after it finishes. Reset timers during cleanup so one test does not leak work into another. If a promise is chained to the timeout, use the timer runner’s async advancement method so the continuation can also run.",
                                     "declarations": [
                                         {
                                             "type": "act",
@@ -864,6 +1261,30 @@
                                             "language": "tsx",
                                             "code": "import { act, useState } from \"react\";\nimport { createRoot } from \"react-dom/client\";\n\nfunction Counter() {\n    const [n, setN] = useState(0);\n    return <button onClick={() => setN(n + 1)}>{n}</button>;\n}\n\nexport async function testCounter() {\n    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });\n    const host = document.body.appendChild(document.createElement(\"div\"));\n    const root = createRoot(host);\n\n    await act(async () => root.render(<Counter />));\n    await act(async () => host.querySelector(\"button\")?.click());\n\n    console.assert(host.textContent === \"1\");\n    await act(async () => root.unmount());\n    host.remove();\n}",
                                             "runnable": false
+                                        },
+                                        {
+                                            "title": "Advance an asynchronous fake timer",
+                                            "language": "ts",
+                                            "code": "import { act } from \"react\";\nimport { vi } from \"vitest\";\nexport async function tick(ms: number) {\n    await act(async () => { await vi.advanceTimersByTimeAsync(ms); });\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Own fake timers at test boundaries",
+                                            "language": "ts",
+                                            "code": "import { afterEach, beforeEach, vi } from \"vitest\";\nbeforeEach(() => vi.useFakeTimers());\nafterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Wrap the timer callback’s update in awaited act",
+                                            "language": "ts",
+                                            "code": "import { act } from \"react\";\nimport { vi } from \"vitest\";\nexport async function advance(ms: number) {\n    await act(async () => { await vi.advanceTimersByTimeAsync(ms); });\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Assert on both sides of the deadline",
+                                            "language": "ts",
+                                            "code": "// In a component fixture whose loading timer is 500 ms:\nawait advance(499);\nexpect(screen.getByRole(\"status\").textContent).toBe(\"Loading\");\nawait advance(1);\nexpect(screen.getByRole(\"status\").textContent).toBe(\"Ready\");",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -872,7 +1293,7 @@
                                         "Believing a passing test proves the UI behaves well while loading: act flushes everything at once."
                                     ],
                                     "exercise": {
-                                        "prompt": "A test uses fake timers and warns that an update was not wrapped in act. Rewrite advance so the warning disappears.",
+                                        "prompt": "1. A test uses fake timers and warns that an update was not wrapped in act. Rewrite advance so the warning disappears.\n\n2. Assert the UI is still pending at 499 ms and updates at 500 ms.",
                                         "starterCode": "declare const vi: { advanceTimersByTime: (ms: number) => void };\n\nexport async function advance(ms: number) {\n    vi.advanceTimersByTime(ms);\n}",
                                         "hints": ["The timer callback is what sets state.", "Import act from react and await it."]
                                     },
