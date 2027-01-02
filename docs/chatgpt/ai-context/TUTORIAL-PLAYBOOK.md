@@ -16,8 +16,8 @@ Follow the [subsection formatting standard](../../../avjn-tutorials/docs/CONTENT
 ## Combined formatting and example-placement pass
 
 1. Use the existing scoped metrics and diagnostics to pin module and tutorial baselines. Reuse the [T06 findings](../../react-v2/T06-Final-Acceptance-Report.md#deferred-findings) to prioritize collapsed prose runs, grouped worked examples, and out-of-order placements.
-2. Review each assigned subsection once. Finalize paragraphs, labels, lists, and inline code first. Assign `linkAfter` in the same review using the final block boundaries. Keep worked examples in reading order, and preserve source array order and solution titles.
-3. Validate and compare each module batch with the existing commands. Check that diffs preserve instructional meaning, code, and stable IDs. Sample both themes and representative desktop and mobile routes for each affected reader pattern, including contextual jumps, collapse, Back to Lesson, and horizontal overflow. Record recurring renderer limitations in the batch report.
+2. Review each assigned subsection once. Use TypeScript M05, S1.1 (`21.1.1.1.1`) as the mobile reference for grouping related sentences under descriptive bold labels and listing parallel runtime responsibilities. Finalize paragraphs, labels, lists, and inline code first. Assign `linkAfter` in the same review using the final block boundaries. Keep worked examples in reading order, and preserve source array order and solution titles.
+3. Validate and compare each module batch with the existing commands. Check that diffs preserve instructional meaning, code, and stable IDs. Sample both themes and representative desktop and mobile routes for each affected reader pattern, including contextual jumps, collapse, Back to Lesson, and horizontal overflow. Read the revised passage at 290 px, 360 px, and desktop widths. Check that headings stay with their first paragraph, related ideas are easy to scan, and list items wrap legibly. Record recurring renderer limitations in the batch report.
 
 ## Commands
 
