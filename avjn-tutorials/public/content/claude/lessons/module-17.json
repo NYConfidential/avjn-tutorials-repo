@@ -35,6 +35,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Search with a hard limit and pause handling",
+                                            "linkAfter": 8,
                                             "language": "csharp",
                                             "code": "using Anthropic;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\n\nList<MessageParam> messages =\n[\n    new UserMessageParam\n    {\n        Content = \"What changed in the latest .NET release?\",\n    },\n];\n\nfor (var turn = 0; turn < 4; turn++)\n{\n    var response = await client.Messages.Create(\n        new MessageCreateParams\n        {\n            Model = \"claude-sonnet-5-6\",\n            MaxTokens = 4096,\n            Messages = messages,\n            Tools = [new WebSearchTool20260318 { MaxUses = 5 }],\n        }\n    );\n\n    messages.Add(\n        new AssistantMessageParam\n        {\n            Content = response\n                .Content.Select(b => new ContentBlockParam(b.Json))\n                .ToList(),\n        }\n    );\n\n    foreach (var block in response.Content)\n    {\n        if (block.TryPickText(out var text))\n        {\n            Console.Write(text.Text);\n        }\n    }\n\n    // Only a paused turn is sent again, with the same tools.\n    if (response.StopReason != StopReason.PauseTurn)\n    {\n        break;\n    }\n}"
                                         }
@@ -75,6 +76,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Fetch one page with citations",
+                                            "linkAfter": 5,
                                             "language": "csharp",
                                             "code": "using Anthropic;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\n\nvar response = await client.Messages.Create(\n    new MessageCreateParams\n    {\n        Model = \"claude-sonnet-5-6\",\n        MaxTokens = 2048,\n        Messages =\n        [\n            new UserMessageParam()\n            {\n                Content =\n                    \"List the breaking changes on https://example.com/changelog\",\n            },\n        ],\n        Tools =\n        [\n            new WebFetchTool20260318\n            {\n                MaxUses = 2,\n                MaxContentTokens = 20000,\n                AllowedDomains = [\"example.com\"],\n                Citations = new() { Enabled = true },\n            },\n        ],\n    }\n);\n\nConsole.WriteLine(response);"
                                         }
@@ -115,6 +117,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Read the counters and restrict domains",
+                                            "linkAfter": 3,
                                             "language": "csharp",
                                             "code": "using Anthropic;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\n\nvar response = await client.Messages.Create(\n    new MessageCreateParams\n    {\n        Model = \"claude-sonnet-5-6\",\n        MaxTokens = 2048,\n        Messages =\n        [\n            new UserMessageParam\n            {\n                Content = \"Is TLS 1.1 still allowed in current .NET?\",\n            },\n        ],\n        Tools =\n        [\n            new WebSearchTool20260318\n            {\n                MaxUses = 3,\n                // Bare ASCII domains; subdomains are included.\n                AllowedDomains =\n                [\n                    \"learn.microsoft.com\",\n                    \"devblogs.microsoft.com\",\n                ],\n                AllowedCallers = [WebSearchTool20260318AllowedCaller.Direct],\n            },\n        ],\n    }\n);\n\nvar searches = response.Usage.ServerToolUse?.WebSearchRequests ?? 0;\nConsole.WriteLine($\"searches={searches}, input={response.Usage.InputTokens}\");"
                                         }
@@ -177,6 +180,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Cite a plain text document",
+                                            "linkAfter": 2,
                                             "language": "csharp",
                                             "code": "using Anthropic;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\n\nvar response = await client.Messages.Create(\n    new MessageCreateParams\n    {\n        Model = \"claude-sonnet-5-6\",\n        MaxTokens = 1024,\n        Messages =\n        [\n            new UserMessageParam()\n            {\n                Content = new List<ContentBlockParam>\n                {\n                    new DocumentBlockParam\n                    {\n                        Source = new PlainTextSource(\n                            \"Refunds are allowed for 30 days. Shipping is not refunded.\"\n                        ),\n                        Title = \"Refund policy\",\n                        Citations = new() { Enabled = true },\n                    },\n                    new TextBlockParam(\"Can I get my shipping cost back?\"),\n                },\n            },\n        ],\n    }\n);\n\nforeach (var block in response.Content)\n{\n    if (!block.TryPickText(out var text))\n    {\n        continue;\n    }\n\n    Console.Write(text.Text);\n    foreach (var citation in text.Citations ?? [])\n    {\n        if (citation.TryPickCitationCharLocation(out var c))\n        {\n            Console.Write(\n                $\" [{c.DocumentTitle} {c.StartCharIndex}-{c.EndCharIndex}]\"\n            );\n        }\n    }\n}"
                                         }
@@ -212,6 +216,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Return search results from your own tool",
+                                            "linkAfter": 1,
                                             "language": "csharp",
                                             "code": "using Anthropic.Models.Messages;\n\n// The result your search tool sends back for one call.\nToolResultBlockParam ToResult(\n    string toolUseId,\n    IEnumerable<(string Id, string Title, string[] Paragraphs)> hits\n) =>\n    new()\n    {\n        ToolUseID = toolUseId,\n        Content = hits.Select(hit =>\n                (Block)\n                    new SearchResultBlockParam\n                    {\n                        Source = $\"kb://{hit.Id}\",\n                        Title = hit.Title,\n                        // One paragraph per block keeps citations precise.\n                        Content = hit\n                            .Paragraphs.Select(p => new TextBlockParam(p))\n                            .ToList(),\n                        Citations = new() { Enabled = true },\n                    }\n            )\n            .ToList(),\n    };\n\nvar result = ToResult(\n    \"toolu_01\",\n    [(\"1234\", \"Password reset (2026-11)\", [\"Links expire after 1 hour.\"])]\n);\nConsole.WriteLine(result);"
                                         }
@@ -279,6 +284,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Ask for a computed answer",
+                                            "linkAfter": 4,
                                             "language": "csharp",
                                             "code": "using Anthropic;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\n\nvar response = await client.Messages.Create(\n    new MessageCreateParams\n    {\n        Model = \"claude-sonnet-5-6\",\n        MaxTokens = 4096,\n        Messages =\n        [\n            new UserMessageParam()\n            {\n                Content =\n                    \"Run code: what is the median and 95th percentile of 12, 15, 18, 22, 310?\",\n            },\n        ],\n        Tools = [new CodeExecutionTool20250825()],\n    }\n);\n\nforeach (var block in response.Content)\n{\n    if (\n        block.TryPickBashCodeExecutionToolResult(out var result)\n        && result.Content.TryPickBashCodeExecutionResultBlock(out var bash)\n    )\n    {\n        Console.WriteLine($\"exit={bash.ReturnCode}: {bash.Stdout}\");\n    }\n    else if (block.TryPickText(out var text))\n    {\n        Console.WriteLine(text.Text);\n    }\n}"
                                         }
@@ -314,6 +320,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Reuse one container across two requests",
+                                            "linkAfter": 4,
                                             "language": "csharp",
                                             "code": "using Anthropic;\nusing Anthropic.Models.Messages;\n\nclass Program\n{\n    static async Task Main()\n    {\n        AnthropicClient client = new();\n\n        Task<Message> Ask(string question, string? containerId) =>\n            client.Messages.Create(\n                new MessageCreateParams\n                {\n                    Model = \"claude-sonnet-5-6\",\n                    MaxTokens = 4096,\n                    Container = containerId is null\n                        ? null\n                        : (MessageCreateParamsContainer)containerId,\n                    Messages = [new UserMessageParam { Content = question }],\n                    Tools = [new CodeExecutionTool20250825()],\n                }\n            );\n\n        var first = await Ask(\"Run code: write 1 to 100 into /tmp/n.txt\", null);\n        var second = await Ask(\n            \"Run code: sum the numbers in /tmp/n.txt\",\n            first.Container?.ID\n        );\n        Console.WriteLine(second);\n    }\n}"
                                         }
@@ -366,6 +373,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "A persistent shell with a sentinel and a timeout",
+                                            "linkAfter": 3,
                                             "language": "csharp",
                                             "code": "using System.Diagnostics;\nusing System.Text;\n\nsealed class Shell : IDisposable\n{\n    private readonly Process process = Process.Start(\n        new ProcessStartInfo(\"bash\")\n        {\n            RedirectStandardInput = true,\n            RedirectStandardOutput = true,\n        }\n    )!;\n\n    public async Task<string> Run(string command)\n    {\n        var marker = $\"END_{Guid.NewGuid():N}\";\n        await process.StandardInput.WriteLineAsync(\n            $\"{{ {command}\\n}} 2>&1; echo {marker}\"\n        );\n\n        // A real tool kills the whole process tree and restarts on timeout.\n        using var timeout = new CancellationTokenSource(\n            TimeSpan.FromSeconds(30)\n        );\n        var output = new StringBuilder();\n        while (\n            await process.StandardOutput.ReadLineAsync(timeout.Token)\n                is { } line\n            && !line.EndsWith(marker)\n        )\n        {\n            if (output.Length < 20_000)\n            {\n                output.AppendLine(line);\n            }\n        }\n\n        return output.ToString().TrimEnd();\n    }\n\n    public void Dispose() => process.Kill(entireProcessTree: true);\n}\n\nclass Program\n{\n    static async Task Main()\n    {\n        using var shell = new Shell();\n        Console.WriteLine(await shell.Run(\"cd /tmp && export GREETING=hello\"));\n        Console.WriteLine(await shell.Run(\"echo $GREETING from $PWD\"));\n    }\n}"
                                         }
@@ -401,6 +409,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "A strict str_replace",
+                                            "linkAfter": 5,
                                             "language": "csharp",
                                             "code": "string StrReplace(string path, string oldText, string newText)\n{\n    var content = File.ReadAllText(path);\n    var matches = content.Split(oldText).Length - 1;\n    if (matches == 0)\n    {\n        return \"Error: No match found for replacement.\";\n    }\n\n    if (matches > 1)\n    {\n        return $\"Error: Found {matches} matches. Add more context to make it unique.\";\n    }\n\n    var temp = path + \".tmp\";\n    File.WriteAllText(temp, content.Replace(oldText, newText));\n    File.Move(temp, path, overwrite: true);\n    return \"Successfully replaced text at exactly one location.\";\n}\n\nFile.WriteAllText(\"demo.txt\", \"a = 1\\nb = 1\\n\");\nConsole.WriteLine(StrReplace(\"demo.txt\", \"= 1\", \"= 2\"));\nConsole.WriteLine(StrReplace(\"demo.txt\", \"b = 1\", \"b = 2\"));",
                                             "expectedOutput": "Error: Found 2 matches. Add more context to make it unique.\nSuccessfully replaced text at exactly one location."
@@ -437,6 +446,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "A locked-down container for one task",
+                                            "linkAfter": 3,
                                             "language": "bash",
                                             "code": "docker run --rm \\\n  --network none \\\n  --user 1000:1000 \\\n  --read-only --tmpfs /tmp:size=64m \\\n  --memory 512m --cpus 1 --pids-limit 128 \\\n  --cap-drop ALL --security-opt no-new-privileges \\\n  -v \"$PWD/workspace:/work\" -w /work \\\n  sandbox-image bash"
                                         }
@@ -504,6 +514,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Declare the toolset and limit the loop",
+                                            "linkAfter": 6,
                                             "language": "csharp",
                                             "code": "using Anthropic;\nusing Anthropic.Models.Messages;\n\nclass Program\n{\n    static (bool, string) RunAction(string name) => (true, \"OK\");\n\n    static async Task Main()\n    {\n        AnthropicClient client = new();\n\n        var response = await client.Messages.Create(\n            new MessageCreateParams\n            {\n                Model = \"claude-sonnet-5-6\",\n                MaxTokens = 4096,\n                Messages =\n                [\n                    new UserMessageParam\n                    {\n                        Content =\n                            \"Open the settings window and read the version.\",\n                    },\n                ],\n                Tools = [new ComputerToolset20260801()],\n            }\n        );\n\n        const string Halt =\n            \"Not executed: an earlier computer action in this turn failed.\";\n        var failed = false;\n        foreach (var block in response.Content)\n        {\n            if (!block.TryPickToolUse(out var call))\n            {\n                continue;\n            }\n\n            // RunAction stands for your own code on the sandbox machine.\n            var (ok, text) = failed ? (false, Halt) : RunAction(call.Name);\n            failed = failed || !ok;\n            Console.WriteLine($\"{call.ID} {call.Name}: error={!ok} {text}\");\n        }\n    }\n}"
                                         }
@@ -539,6 +550,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Scale down, then map clicks back",
+                                            "linkAfter": 4,
                                             "language": "csharp",
                                             "code": "class Program\n{\n    static double Scale(int width, int height) =>\n        Math.Min(1.0, 1280.0 / Math.Max(width, height));\n\n    static (int X, int Y) ToScreen(int x, int y, double factor) =>\n        ((int)Math.Round(x / factor), (int)Math.Round(y / factor));\n\n    static void Main()\n    {\n        var screen = (Width: 3840, Height: 2160);\n        var factor = Scale(screen.Width, screen.Height);\n        var image = (\n            Width: (int)(screen.Width * factor),\n            Height: (int)(screen.Height * factor)\n        );\n\n        var click = ToScreen(x: 640, y: 360, factor);\n        Console.WriteLine($\"send {image.Width}x{image.Height}\");\n        Console.WriteLine($\"click {click.X},{click.Y}\");\n    }\n}",
                                             "expectedOutput": "send 1280x720\nclick 1920,1080"
@@ -575,6 +587,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Gate consequential actions in the executor",
+                                            "linkAfter": 4,
                                             "language": "csharp",
                                             "code": "class Program\n{\n    static void Main()\n    {\n        var approved = new HashSet<string>();\n\n        // The window title comes from your sandbox, not from the model.\n        string Execute(string action, string window) =>\n            window.Contains(\"Payment\")\n            && action != \"scroll\"\n            && !approved.Contains(window)\n                ? $\"blocked: {action} needs approval\"\n                : $\"ran {action}\";\n\n        Console.WriteLine(Execute(\"scroll\", window: \"Reports\"));\n        Console.WriteLine(\n            Execute(\"left_click\", window: \"Payment confirmation\")\n        );\n        approved.Add(\"Payment confirmation\");\n        Console.WriteLine(\n            Execute(\"left_click\", window: \"Payment confirmation\")\n        );\n    }\n}",
                                             "expectedOutput": "ran scroll\nblocked: left_click needs approval\nran left_click"
@@ -633,6 +646,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Validate every navigation",
+                                            "linkAfter": 6,
                                             "language": "csharp",
                                             "code": "class Program\n{\n    static void Main()\n    {\n        string[] allowed = [\"docs.example.com\"];\n\n        string Check(string input)\n        {\n            var text = input.Contains(':') ? input : \"https://\" + input;\n            if (\n                !Uri.TryCreate(text, UriKind.Absolute, out var uri)\n                || (uri.Scheme != \"http\" && uri.Scheme != \"https\")\n            )\n            {\n                return \"refused scheme\";\n            }\n\n            return allowed.Contains(uri.IdnHost) ? \"ok\" : \"refused host\";\n        }\n\n        foreach (\n            var url in new[]\n            {\n                \"docs.example.com/start\",\n                \"file:///etc/passwd\",\n                \"https://docs.example.com.evil.test/x\",\n            }\n        )\n        {\n            Console.WriteLine($\"{url} -> {Check(url)}\");\n        }\n    }\n}",
                                             "expectedOutput": "docs.example.com/start -> ok\nfile:///etc/passwd -> refused scheme\nhttps://docs.example.com.evil.test/x -> refused host"
@@ -669,6 +683,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "The same task through a tool instead of a browser",
+                                            "linkAfter": 2,
                                             "language": "json",
                                             "code": "{\n  \"name\": \"get_order_status\",\n  \"description\": \"Return the status of one order of the signed-in customer. Use this instead of browsing the portal.\",\n  \"input_schema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"order_id\": { \"type\": \"string\", \"description\": \"Order number such as A-1042\" }\n    },\n    \"required\": [\"order_id\"]\n  }\n}"
                                         }
@@ -736,6 +751,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "The request and a first view",
+                                            "linkAfter": 4,
                                             "language": "csharp",
                                             "code": "using Anthropic;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\n\nvar response = await client.Messages.Create(\n    new MessageCreateParams\n    {\n        Model = \"claude-sonnet-5-6\",\n        MaxTokens = 2048,\n        Messages =\n        [\n            new UserMessageParam\n            {\n                Content = \"Help me continue the migration plan.\",\n            },\n        ],\n        Tools = [new MemoryTool20250818()],\n    }\n);\n\nforeach (var block in response.Content)\n{\n    // Expect a call with command=view and path=/memories first.\n    if (block.TryPickToolUse(out var call))\n    {\n        Console.WriteLine(\n            $\"{call.Name}: {string.Join(\", \", call.Input.Select(p => $\"{p.Key}={p.Value}\"))}\"\n        );\n    }\n}"
                                         }
@@ -771,6 +787,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Resolve and check a memory path",
+                                            "linkAfter": 3,
                                             "language": "csharp",
                                             "code": "class Program\n{\n    static void Main()\n    {\n        var root = Path.GetFullPath(Path.Combine(\"store\", \"user-42\"));\n\n        bool TryResolve(string path, out string full)\n        {\n            full = \"\";\n            if (\n                path != \"/memories\"\n                && !path.StartsWith(\"/memories/\", StringComparison.Ordinal)\n            )\n            {\n                return false;\n            }\n\n            full = Path.GetFullPath(\n                Path.Combine(root, path[\"/memories\".Length..].TrimStart('/'))\n            );\n            return full == root\n                || full.StartsWith(\n                    root + Path.DirectorySeparatorChar,\n                    StringComparison.Ordinal\n                );\n        }\n\n        foreach (\n            var path in new[]\n            {\n                \"/memories/notes.txt\",\n                \"/memories/../../secrets.env\",\n                \"/memoriesX/a\",\n            }\n        )\n        {\n            Console.WriteLine(\n                $\"{path} -> {(TryResolve(path, out _) ? \"ok\" : \"refused\")}\"\n            );\n        }\n    }\n}",
                                             "expectedOutput": "/memories/notes.txt -> ok\n/memories/../../secrets.env -> refused\n/memoriesX/a -> refused"
@@ -824,6 +841,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Defer a tool and keep search loaded",
+                                            "linkAfter": 1,
                                             "language": "csharp",
                                             "code": "using System.Text.Json;\nusing Anthropic;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\n\nvar idSchema = new InputSchema\n{\n    Properties = new Dictionary<string, JsonElement>\n    {\n        [\"order_id\"] = JsonSerializer.SerializeToElement(\n            new { type = \"string\" }\n        ),\n    },\n    Required = [\"order_id\"],\n};\n\nvar response = await client.Messages.Create(\n    new MessageCreateParams\n    {\n        Model = \"claude-sonnet-5-6\",\n        MaxTokens = 2048,\n        Messages = [new UserMessageParam { Content = \"Refund order A-1042.\" }],\n        Tools =\n        [\n            new ToolSearchToolBm25_20251119\n            {\n                Type =\n                    ToolSearchToolBm25_20251119Type.ToolSearchToolBm25_20251119,\n            },\n            new Tool\n            {\n                Name = \"billing_refund_order\",\n                Description =\n                    \"Refund a paid order. Use for money back, returns and billing disputes.\",\n                InputSchema = idSchema,\n                DeferLoading = true,\n            },\n        ],\n    }\n);\n\nConsole.WriteLine(response);"
                                         }
@@ -859,6 +877,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Test the regex search against your catalog",
+                                            "linkAfter": 5,
                                             "language": "csharp",
                                             "code": "using System.Text.RegularExpressions;\n\nvar tools = new (string Name, string Description)[]\n{\n    (\n        \"billing_refund_order\",\n        \"Refund a paid order. Money back, returns, disputes.\"\n    ),\n    (\"billing_get_invoice\", \"Get the invoice PDF of an order.\"),\n    (\"calendar_create_event\", \"Create a meeting in the calendar.\"),\n};\n\nforeach (var pattern in new[] { \"money back\", \"^refund\", \"reimburse\" })\n{\n    var hits = tools\n        .Where(t =>\n            Regex.IsMatch(\n                $\"{t.Name} {t.Description}\",\n                pattern,\n                RegexOptions.IgnoreCase\n            )\n        )\n        .Select(t => t.Name)\n        .ToList();\n    Console.WriteLine(\n        $\"{pattern}: {(hits.Count == 0 ? \"none\" : string.Join(\", \", hits))}\"\n    );\n}",
                                             "expectedOutput": "money back: billing_refund_order\n^refund: none\nreimburse: none"
@@ -912,6 +931,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Allow one tool to be called from code",
+                                            "linkAfter": 8,
                                             "language": "csharp",
                                             "code": "using System.Text.Json;\nusing Anthropic;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\n\nvar response = await client.Messages.Create(\n    new MessageCreateParams\n    {\n        Model = \"claude-sonnet-5-6\",\n        MaxTokens = 4096,\n        Messages =\n        [\n            new UserMessageParam\n            {\n                Content = \"Which of our 20 teams exceeded its travel budget?\",\n            },\n        ],\n        Tools =\n        [\n            new CodeExecutionTool20260120(),\n            new Tool\n            {\n                Name = \"get_expenses\",\n                Description =\n                    \"\"\"Expenses of one team. Returns a JSON array of {\"amount\": number, \"budget\": number}.\"\"\",\n                InputSchema = new()\n                {\n                    Properties = new Dictionary<string, JsonElement>\n                    {\n                        [\"team\"] = JsonSerializer.SerializeToElement(\n                            new { type = \"string\" }\n                        ),\n                    },\n                    Required = [\"team\"],\n                },\n                AllowedCallers = [ToolAllowedCaller.CodeExecution20260120],\n            },\n        ],\n    }\n);\n\nConsole.WriteLine(\n    $\"container={response.Container?.ID}, stop={response.StopReason}\"\n);"
                                         }
@@ -960,6 +980,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Declare wait and answer with a running result",
+                                            "linkAfter": 3,
                                             "language": "csharp",
                                             "code": "using Anthropic.Models.Messages;\n\nclass Program\n{\n    static ToolResultBlockParam Running(string toolUseId, string jobId) =>\n        new()\n        {\n            ToolUseID = toolUseId,\n            Content = $\"Started job {jobId}. The tests are still running.\",\n            Status = ToolResultBlockParamStatus.Running,\n        };\n\n    static ToolResultBlockParam Final(string toolUseId, string output) =>\n        new() { ToolUseID = toolUseId, Content = output };\n\n    static void Main()\n    {\n        // Keep this entry in Tools on every request of the conversation.\n        var waitTool = new WaitTool20261101 { MaxWaitSeconds = 600 };\n\n        Console.WriteLine(waitTool);\n        Console.WriteLine(Running(\"toolu_01\", \"12\"));\n        Console.WriteLine(\n            Final(\"toolu_01\", \"227 passed, 1 failed: test_login\")\n        );\n    }\n}"
                                         }
@@ -1000,6 +1021,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "The check lives in the tool, not in the prompt",
+                                            "linkAfter": 7,
                                             "language": "csharp",
                                             "code": "class Program\n{\n    static void Main()\n    {\n        var approvals = new HashSet<string>();\n        var paid = new HashSet<string>();\n\n        // approvals is filled by the approval system, never from model output.\n        string IssueRefund(string refundId) =>\n            !approvals.Contains(refundId) ? \"failed: not approved\"\n            : !paid.Add(refundId) ? \"succeeded: already paid earlier\"\n            : \"succeeded: paid to the account on file\";\n\n        Console.WriteLine(IssueRefund(\"R-7\"));\n        approvals.Add(\"R-7\");\n        Console.WriteLine(IssueRefund(\"R-7\"));\n        Console.WriteLine(IssueRefund(\"R-7\"));\n    }\n}",
                                             "expectedOutput": "failed: not approved\nsucceeded: paid to the account on file\nsucceeded: already paid earlier"
@@ -1068,6 +1090,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Connect one remote server",
+                                            "linkAfter": 1,
                                             "language": "csharp",
                                             "code": "using Anthropic;\nusing Anthropic.Models.Beta.Messages;\n\nAnthropicClient client = new();\n\nvar response = await client.Beta.Messages.Create(\n    new MessageCreateParams\n    {\n        Model = \"claude-sonnet-5-6\",\n        MaxTokens = 2048,\n        Betas = [\"mcp-client-2026-11-21\"],\n        Messages =\n        [\n            new BetaUserMessageParam\n            {\n                Content = \"Which of my tickets are blocked?\",\n            },\n        ],\n        McpServers =\n        [\n            new() { Url = \"https://mcp.example.com/mcp\", Name = \"tickets\" },\n        ],\n        Tools = [new BetaMcpToolset(\"tickets\")],\n    }\n);\n\nforeach (var block in response.Content)\n{\n    // The API already ran these calls, so send no tool_result.\n    if (block.TryPickMcpToolUse(out var call))\n    {\n        Console.WriteLine($\"{call.ServerName}.{call.Name}\");\n    }\n}"
                                         }
@@ -1103,6 +1126,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Allowlist read-only tools",
+                                            "linkAfter": 5,
                                             "language": "json",
                                             "code": "{\n  \"mcp_servers\": [\n    {\n      \"type\": \"url\",\n      \"url\": \"https://mcp.example.com/mcp\",\n      \"name\": \"tickets\",\n      \"authorization_token\": \"TOKEN_OF_THE_CURRENT_USER\"\n    }\n  ],\n  \"tools\": [\n    {\n      \"type\": \"mcp_toolset\",\n      \"mcp_server_name\": \"tickets\",\n      \"default_config\": { \"enabled\": false },\n      \"configs\": {\n        \"search_tickets\": { \"enabled\": true },\n        \"get_ticket\": { \"enabled\": true }\n      }\n    }\n  ]\n}"
                                         }
@@ -1155,6 +1179,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Request a spreadsheet",
+                                            "linkAfter": 2,
                                             "language": "csharp",
                                             "code": "using Anthropic;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\n\nvar response = await client.Messages.Create(\n    new MessageCreateParams\n    {\n        Model = \"claude-sonnet-5-6\",\n        MaxTokens = 8192,\n        Container = new ContainerParams\n        {\n            Skills =\n            [\n                new SkillParams\n                {\n                    Type = SkillParamsType.Anthropic,\n                    SkillID = \"xlsx\",\n                    Version = \"20251013\",\n                },\n            ],\n        },\n        Messages =\n        [\n            new UserMessageParam\n            {\n                Content = \"Make a sheet with a 12-month budget and totals.\",\n            },\n        ],\n        Tools = [new CodeExecutionTool20250825()],\n    }\n);\n\n// The file_id to download sits in a code execution result block.\nConsole.WriteLine(response);"
                                         }
@@ -1200,6 +1225,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "The shape of a custom skill",
+                                            "linkAfter": 1,
                                             "language": "markdown",
                                             "code": "---\nname: quarterly-forecast\ndescription: Build the quarterly revenue forecast workbook from a CSV of orders. Use when the user asks for a forecast, projection or quarterly outlook.\n---\n\n# Quarterly forecast\n\n1. Run scripts/validate.py on the uploaded CSV and stop if it reports errors.\n2. Read reference/assumptions.md for growth rules.\n3. Build the workbook with one sheet per region and a summary sheet with formulas."
                                         }

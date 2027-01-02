@@ -35,6 +35,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Check the stop reason before the content",
+                                            "linkAfter": 7,
                                             "language": "csharp",
                                             "code": "using Anthropic;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\n\nvar response = await client.Messages.Create(\n    new()\n    {\n        Model = Model.ClaudeOpus5_6,\n        MaxTokens = 1024,\n        Messages =\n        [\n            new UserMessageParam\n            {\n                Content = \"How do I prevent buffer overflows in C?\",\n            },\n        ],\n    }\n);\n\nif (response.StopReason == StopReason.Refusal)\n{\n    // Category and explanation can both be null.\n    var details = response.StopDetails;\n    Console.WriteLine(\n        $\"Refused: {details?.Category?.Raw() ?? \"uncategorised\"}\"\n    );\n    return;\n}\n\nforeach (var block in response.Content)\n{\n    if (block.TryPickText(out var text))\n        Console.WriteLine(text.Text);\n}"
                                         }
@@ -85,6 +86,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Turn a refusal into a product state",
+                                            "linkAfter": 1,
                                             "language": "csharp",
                                             "code": "using Anthropic.Models.Messages;\n\npublic record Reply(string Text, bool Declined, bool CanRephrase);\n\npublic static class Replies\n{\n    public static Reply From(Message response)\n    {\n        if (response.StopReason != StopReason.Refusal)\n        {\n            var parts = new List<string>();\n            foreach (var block in response.Content)\n                if (block.TryPickText(out var text))\n                    parts.Add(text.Text);\n            return new Reply(string.Concat(parts), false, false);\n        }\n\n        // Your own wording; partial content is dropped on purpose.\n        return new Reply(\n            \"I can't help with that request. Nothing was changed. \"\n                + \"You can rephrase it, or send it to our support team.\",\n            Declined: true,\n            CanRephrase: true\n        );\n    }\n}"
                                         }
@@ -147,11 +149,13 @@
                                     "codeExamples": [
                                         {
                                             "title": "Server-side fallback",
+                                            "linkAfter": 3,
                                             "language": "csharp",
                                             "code": "using Anthropic;\nusing Anthropic.Models.Beta;\nusing Anthropic.Models.Beta.Messages;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\n\nvar response = await client.Beta.Messages.Create(\n    new()\n    {\n        Model = Model.ClaudeOpus5_6,\n        MaxTokens = 1024,\n        Fallbacks = new Default(),\n        Messages =\n        [\n            new BetaUserMessageParam\n            {\n                Content = \"How do I harden an SSH server?\",\n            },\n        ],\n        Betas = [AnthropicBeta.ServerSideFallback2026_07_01],\n    }\n);\n\n// The model that actually answered, not necessarily the one you asked for.\nConsole.WriteLine($\"{response.Model.Raw()} {response.StopReason?.Raw()}\");"
                                         },
                                         {
                                             "title": "Client-side fallback in the SDK",
+                                            "linkAfter": 3,
                                             "language": "csharp",
                                             "code": "using Anthropic;\nusing Anthropic.Helpers;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new()\n{\n    Handlers =\n    [\n        // Applies to the beta Messages methods of this client.\n        new BetaRefusalFallbackHandler\n        {\n            Fallbacks = [new(Model.ClaudeOpus4_8)],\n        },\n    ],\n};"
                                         }
@@ -212,6 +216,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Record which model served a request",
+                                            "linkAfter": 7,
                                             "language": "csharp",
                                             "code": "using Anthropic.Models.Beta.Messages;\n\npublic static class ServingModel\n{\n    public static string Describe(string requested, BetaMessage response)\n    {\n        var served = response.Model.Raw();\n        var switched = served != requested;\n        var usage = response.Usage;\n\n        return $\"requested={requested} served={served} fallback={switched} \"\n            + $\"cacheRead={usage.CacheReadInputTokens} \"\n            + $\"cacheWrite={usage.CacheCreationInputTokens}\";\n    }\n}"
                                         }
@@ -294,6 +299,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "One object for everything that shapes a call",
+                                            "linkAfter": 6,
                                             "language": "csharp",
                                             "code": "using System.Security.Cryptography;\nusing System.Text;\n\npublic record PromptConfig(\n    string Name,\n    string Model,\n    int MaxTokens,\n    string System\n)\n{\n    public string Version =>\n        Convert.ToHexString(\n            SHA256.HashData(\n                Encoding.UTF8.GetBytes($\"{Model}|{MaxTokens}|{System}\")\n            )\n        )[..12];\n}\n\nclass Program\n{\n    static void Main()\n    {\n        var config = new PromptConfig(\n            Name: \"ticket-triage\",\n            Model: \"claude-sonnet-5-6\",\n            MaxTokens: 1024,\n            System: \"You classify support tickets. Answer with one category name.\"\n        );\n\n        // Log this value with every response.\n        Console.WriteLine($\"{config.Name}@{config.Version}\");\n    }\n}"
                                         }
@@ -334,6 +340,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Stable assignment to a rollout bucket",
+                                            "linkAfter": 5,
                                             "language": "csharp",
                                             "code": "using System.Security.Cryptography;\nusing System.Text;\n\nclass Program\n{\n    static string Pick(string stableId, int percent)\n    {\n        var hash = SHA256.HashData(\n            Encoding.UTF8.GetBytes(\"triage-v2:\" + stableId)\n        );\n        var bucket = BitConverter.ToUInt32(hash) % 100;\n        return bucket < percent ? \"triage@v2\" : \"triage@v1\";\n    }\n\n    static void Main()\n    {\n        // Read the percentage from a flag store so it can change without a deploy.\n        int newPromptPercent = 5;\n\n        Console.WriteLine(Pick(\"customer-4711\", newPromptPercent));\n    }\n}"
                                         }
@@ -391,6 +398,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Fail fast on a model that is no longer available",
+                                            "linkAfter": 2,
                                             "language": "bash",
                                             "code": "# Run in a scheduled job against every model ID in your configuration.\nfor model in claude-sonnet-5-6 claude-haiku-5-5; do\n  # A retired or misspelled ID answers 404.\n  curl -s -o /dev/null -w \"$model %{http_code}\\n\" \\\n    https://api.anthropic.com/v1/models/$model \\\n    -H \"x-api-key: $ANTHROPIC_API_KEY\" \\\n    -H \"anthropic-version: 2026-10-21\"\ndone"
                                         }
@@ -436,6 +444,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Find the regressions between two runs",
+                                            "linkAfter": 8,
                                             "language": "csharp",
                                             "code": "var before = new Dictionary<string, bool>\n{\n    [\"refund\"] = true,\n    [\"sso\"] = false,\n    [\"pdf\"] = true,\n};\nvar after = new Dictionary<string, bool>\n{\n    [\"refund\"] = false,\n    [\"sso\"] = true,\n    [\"pdf\"] = true,\n};\n\nvar regressions = before.Keys.Where(k => before[k] && !after[k]).ToList();\nvar fixes = before.Keys.Where(k => !before[k] && after[k]).ToList();\n\n// Equal totals can hide a change in which cases fail.\nConsole.WriteLine(\n    $\"passed: {before.Values.Count(v => v)} -> {after.Values.Count(v => v)}\"\n);\nConsole.WriteLine($\"regressed: {string.Join(\", \", regressions)}\");\nConsole.WriteLine($\"fixed: {string.Join(\", \", fixes)}\");"
                                         }
@@ -508,6 +517,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Log request ID, usage and latency",
+                                            "linkAfter": 2,
                                             "language": "csharp",
                                             "code": "using System.Diagnostics;\nusing Anthropic;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\nvar watch = Stopwatch.StartNew();\n\nusing var raw = await client.WithRawResponse.Messages.Create(\n    new MessageCreateParams\n    {\n        Model = Model.ClaudeSonnet5_6,\n        MaxTokens = 512,\n        Messages =\n        [\n            new UserMessageParam { Content = \"Summarise our retry policy.\" },\n        ],\n    }\n);\nvar message = await raw.Deserialize();\n\nvar u = message.Usage;\nvar prompt =\n    u.InputTokens\n    + (u.CacheCreationInputTokens ?? 0)\n    + (u.CacheReadInputTokens ?? 0);\nConsole.WriteLine(\n    $\"id={raw.RequestID} model={message.Model.Raw()} stop={message.StopReason?.Raw()} \"\n        + $\"prompt={prompt} output={u.OutputTokens} ms={watch.ElapsedMilliseconds}\"\n);"
                                         }
@@ -553,6 +563,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Spans around a hand-written tool loop",
+                                            "linkAfter": 5,
                                             "language": "csharp",
                                             "code": "using System.Diagnostics;\n\nvar source = new ActivitySource(\"Shop.Assistant\");\nusing var listener = new ActivityListener\n{\n    ShouldListenTo = _ => true,\n    Sample = (ref ActivityCreationOptions<ActivityContext> _) =>\n        ActivitySamplingResult.AllData,\n};\nActivitySource.AddActivityListener(listener);\n\nusing var task = source.StartActivity(\"answer_order_question\");\n\nusing (var tool = source.StartActivity(\"execute_tool get_order\"))\n{\n    tool?.SetTag(\"gen_ai.tool.name\", \"get_order\");\n    tool?.SetTag(\"gen_ai.tool.call.id\", \"toolu_01Example\");\n    // Run the tool here; record failure, not the customer data.\n    tool?.SetStatus(ActivityStatusCode.Ok);\n}\n\ntask?.SetTag(\"agent.iterations\", 2);\ntask?.SetTag(\"agent.ended\", \"end_turn\");\nConsole.WriteLine(task?.TraceId);"
                                         }
@@ -610,6 +621,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Choose what to grade",
+                                            "linkAfter": 1,
                                             "language": "csharp",
                                             "code": "class Program\n{\n    // Store the reason so random and targeted scores are reported separately.\n    static string? SampleReason(bool thumbsDown, bool refused, double roll)\n    {\n        if (thumbsDown)\n            return \"feedback\";\n        if (refused)\n            return \"refusal\";\n        return roll < 0.02 ? \"random\" : null;\n    }\n\n    static void Main()\n    {\n        var rng = new Random(42);\n\n        var reason = SampleReason(\n            thumbsDown: false,\n            refused: false,\n            roll: rng.NextDouble()\n        );\n        Console.WriteLine(reason ?? \"not sampled\");\n    }\n}"
                                         }
@@ -645,6 +657,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Count outcomes with .NET metrics",
+                                            "linkAfter": 9,
                                             "language": "csharp",
                                             "code": "using System.Diagnostics.Metrics;\n\nclass Program\n{\n    static void Main()\n    {\n        var meter = new Meter(\"Shop.Assistant\");\n        var outcomes = meter.CreateCounter<long>(\"llm.requests\");\n        var tokens = meter.CreateCounter<long>(\"llm.tokens\");\n\n        // Keep tag values few: no user IDs or request IDs in metrics.\n        void Record(\n            string feature,\n            string model,\n            string outcome,\n            long cacheRead\n        )\n        {\n            KeyValuePair<string, object?>[] tags =\n            [\n                new(\"feature\", feature),\n                new(\"model\", model),\n                new(\"outcome\", outcome),\n            ];\n            outcomes.Add(1, tags);\n            tokens.Add(\n                cacheRead,\n                new(\"feature\", feature),\n                new(\"kind\", \"cache_read\")\n            );\n        }\n\n        Record(\"search\", \"claude-sonnet-5-6\", \"refusal\", 0);\n        Console.WriteLine(\"recorded\");\n    }\n}"
                                         }
@@ -717,6 +730,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "List workspaces with an admin credential",
+                                            "linkAfter": 7,
                                             "language": "bash",
                                             "code": "# Needs an Admin API key or an org:admin token, never an application key.\ncurl \"https://api.anthropic.com/v1/organizations/workspaces?limit=10\" \\\n  -H \"x-api-key: $ANTHROPIC_ADMIN_KEY\" \\\n  -H \"anthropic-version: 2026-10-21\""
                                         }
@@ -767,6 +781,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Daily tokens by model and workspace",
+                                            "linkAfter": 4,
                                             "language": "bash",
                                             "code": "curl \"https://api.anthropic.com/v1/organizations/analytics/usage?\\\nstarting_at=2026-12-01T00:00:00Z&ending_at=2026-12-08T00:00:00Z&\\\ntime_bucket_width=1d&group_by[]=model&group_by[]=workspace_id\" \\\n  -H \"x-api-key: $ANTHROPIC_ADMIN_KEY\" \\\n  -H \"anthropic-version: 2026-10-21\" \\\n  -H \"anthropic-beta: analytics-usage-cost-2026-08-24\""
                                         }
@@ -829,6 +844,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "GitHub Actions job without a stored key",
+                                            "linkAfter": 2,
                                             "language": "yaml",
                                             "code": "jobs:\n  review:\n    runs-on: ubuntu-latest\n    permissions:\n      # Lets the job request its identity token.\n      id-token: write\n      contents: read\n    env:\n      ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}\n      ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}\n      ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}\n      ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}\n      ANTHROPIC_IDENTITY_TOKEN_FILE: /tmp/identity-token\n    steps:\n      - name: Fetch the identity token\n        run: |\n          curl -sH \"Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN\" \\\n            \"$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com\" \\\n            | jq -r .value > \"$ANTHROPIC_IDENTITY_TOKEN_FILE\""
                                         }
@@ -901,6 +917,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "One application, the client chosen in one place",
+                                            "linkAfter": 3,
                                             "language": "csharp",
                                             "code": "using Anthropic;\nusing Anthropic.Bedrock;\nusing Anthropic.Foundry;\nusing Azure.Identity;\n\nvar platform = Environment.GetEnvironmentVariable(\"LLM_PLATFORM\")\n    ?? \"anthropic\";\n\nIAnthropicClient client = platform switch\n{\n    \"bedrock\" => new AnthropicBedrockMantleClient(\n        new() { AwsRegion = \"eu-central-1\" }\n    ),\n    \"foundry\" => new AnthropicFoundryClient(\n        new AnthropicFoundryIdentityTokenCredentials(\n            new DefaultAzureCredential(),\n            \"example-resource\"\n        )\n    ),\n    _ => new AnthropicClient(),\n};\n\nConsole.WriteLine(client.GetType().Name);"
                                         }
@@ -956,6 +973,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Declare what each platform can do",
+                                            "linkAfter": 3,
                                             "language": "csharp",
                                             "code": "// Checked against the platform pages in December 2026.\nrecord Capabilities(bool Batches, bool ServerWebSearch, bool FilesApi);\n\nclass Program\n{\n    static void Main()\n    {\n        var bedrock = new Capabilities(\n            Batches: false,\n            ServerWebSearch: false,\n            FilesApi: false\n        );\n        var claudeApi = new Capabilities(\n            Batches: true,\n            ServerWebSearch: true,\n            FilesApi: true\n        );\n\n        foreach (\n            var (name, can) in new[]\n            {\n                (\"bedrock\", bedrock),\n                (\"claude-api\", claudeApi),\n            }\n        )\n            Console.WriteLine(\n                $\"{name}: nightly job via {(can.Batches ? \"batch\" : \"queue\")}\"\n            );\n    }\n}"
                                         }
@@ -1011,6 +1029,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "A decision record",
+                                            "linkAfter": 8,
                                             "language": "markdown",
                                             "code": "# Claude platform: decision (December 2026)\n\nChosen: Amazon Bedrock, eu-central-1\n\nHard constraints\n- AWS must be the only processor of request content\n- Inference stays in the EU\n\nAccepted costs\n- No server-side tools; web search runs as our own tool\n- No Batches API; nightly work goes through a queue\n\nRevisit if\n- A required model is not offered in our region\n- The constraint on processors changes"
                                         }

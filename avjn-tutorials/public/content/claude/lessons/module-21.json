@@ -35,6 +35,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "A first bounded agent",
+                                            "linkAfter": 1,
                                             "language": "typescript",
                                             "code": "import { query } from \"@anthropic-ai/claude-agent-sdk\";\n\nfor await (const message of query({\n    prompt: \"Summarize the open TODOs in this repo\",\n    options: {\n        model: \"claude-sonnet-5\",\n        cwd: \"/path/to/repo\",\n        allowedTools: [\"Read\", \"Glob\", \"Grep\"],\n        maxTurns: 8,\n    },\n})) {\n    if (message.type === \"result\" && message.subtype === \"success\" && !message.is_error) {\n        console.log(message.result);\n    }\n}"
                                         }
@@ -80,6 +81,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Handling every outcome",
+                                            "linkAfter": 3,
                                             "language": "typescript",
                                             "code": "import { query } from \"@anthropic-ai/claude-agent-sdk\";\n\nlet sessionId: string | undefined;\n\ntry {\n    for await (const message of query({ prompt: \"Fix the failing test\", options: { maxTurns: 30 } })) {\n        if (message.type === \"assistant\") {\n            for (const block of message.message.content) {\n                if (block.type === \"tool_use\") console.log(\"tool:\", block.name);\n            }\n        }\n        if (message.type === \"result\") {\n            sessionId = message.session_id;\n            if (message.subtype === \"success\" && !message.is_error) console.log(message.result);\n            else console.log(\"stopped:\", message.subtype);\n            console.log(\"estimated cost:\", message.total_cost_usd);\n        }\n    }\n} catch (error) {\n    console.error(\"query ended with an error\", error, \"resume with\", sessionId);\n}"
                                         }
@@ -120,6 +122,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Preset plus your own rules",
+                                            "linkAfter": 5,
                                             "language": "typescript",
                                             "code": "import { query } from \"@anthropic-ai/claude-agent-sdk\";\n\nfor await (const message of query({\n    prompt: \"Triage the open issues in this repo\",\n    options: {\n        settingSources: [\"project\"],\n        systemPrompt: {\n            type: \"preset\",\n            preset: \"claude_code\",\n            append: \"Label issues by component and severity.\",\n            excludeDynamicSections: true,\n        },\n    },\n})) {\n    if (message.type === \"result\") console.log(message.subtype);\n}"
                                         }
@@ -174,6 +177,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "One session, two questions",
+                                            "linkAfter": 1,
                                             "language": "typescript",
                                             "code": "import { query, type SDKUserMessage } from \"@anthropic-ai/claude-agent-sdk\";\n\nlet firstDone!: () => void;\nconst first = new Promise<void>((resolve) => (firstDone = resolve));\n\nconst user = (text: string): SDKUserMessage => ({\n    type: \"user\",\n    message: { role: \"user\", content: text },\n    parent_tool_use_id: null,\n});\n\nasync function* prompts(): AsyncGenerator<SDKUserMessage> {\n    yield user(\"What does this project do?\");\n    await first;\n    yield user(\"Which part would you test first?\");\n}\n\nfor await (const message of query({ prompt: prompts(), options: { includePartialMessages: true } })) {\n    if (message.type === \"stream_event\") {\n        const event = message.event;\n        if (event.type === \"content_block_delta\" && event.delta.type === \"text_delta\") {\n            process.stdout.write(event.delta.text);\n        }\n    } else if (message.type === \"result\") {\n        firstDone();\n    }\n}"
                                         }
@@ -214,6 +218,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Typed result with Zod",
+                                            "linkAfter": 1,
                                             "language": "typescript",
                                             "code": "import { query } from \"@anthropic-ai/claude-agent-sdk\";\nimport { z } from \"zod\";\n\nconst Todos = z.object({\n    todos: z.array(z.object({ file: z.string(), line: z.number(), author: z.string().optional() })),\n});\nconst schema = z.toJSONSchema(Todos, { target: \"draft-7\" });\n\nfor await (const message of query({\n    prompt: \"Find all TODO comments and who added them\",\n    options: { outputFormat: { type: \"json_schema\", schema }, maxTurns: 20 },\n})) {\n    if (message.type !== \"result\") continue;\n    if (message.subtype === \"success\" && !message.is_error && message.structured_output) {\n        const parsed = Todos.safeParse(message.structured_output);\n        if (parsed.success) console.log(parsed.data.todos.length);\n    } else {\n        console.error(\"no structured output:\", message.subtype);\n    }\n}"
                                         }
@@ -276,6 +281,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Capture, resume and fork",
+                                            "linkAfter": 3,
                                             "language": "typescript",
                                             "code": "import { query } from \"@anthropic-ai/claude-agent-sdk\";\n\nasync function ask(prompt: string, resume?: string, fork = false) {\n    let sessionId: string | undefined;\n    for await (const message of query({\n        prompt,\n        options: { resume, forkSession: fork, allowedTools: [\"Read\", \"Grep\", \"Glob\"] },\n    })) {\n        if (message.type === \"result\") sessionId = message.session_id;\n    }\n    return sessionId;\n}\n\nconst main = await ask(\"Analyze the auth module\");\nconst branch = await ask(\"Outline how OAuth2 would work instead\", main, true);\nconst again = await ask(\"Continue with the token design\", main);\nconsole.log({ main, branch, again });"
                                         }
@@ -311,6 +317,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "A minimal adapter",
+                                            "linkAfter": 7,
                                             "language": "typescript",
                                             "code": "import { query, type SessionKey, type SessionStore, type SessionStoreEntry } from \"@anthropic-ai/claude-agent-sdk\";\n\nconst data = new Map<string, SessionStoreEntry[]>();\nconst id = (k: SessionKey) => [k.projectKey, k.sessionId, k.subpath ?? \"\"].join(\"/\");\n\nconst store: SessionStore = {\n    async append(key, entries) {\n        const current = data.get(id(key)) ?? [];\n        const seen = new Set(current.map((e) => e.uuid).filter(Boolean));\n        data.set(id(key), [...current, ...entries.filter((e) => !e.uuid || !seen.has(e.uuid))]);\n    },\n    async load(key) {\n        return data.get(id(key)) ?? null;\n    },\n};\n\nfor await (const message of query({ prompt: \"List the source files\", options: { sessionStore: store } })) {\n    if (message.type === \"system\" && message.subtype === \"mirror_error\") console.error(\"transcript lost\");\n}"
                                         }
@@ -351,6 +358,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Rewind after a run",
+                                            "linkAfter": 3,
                                             "language": "typescript",
                                             "code": "import { query, type Options } from \"@anthropic-ai/claude-agent-sdk\";\n\nconst options: Options = {\n    enableFileCheckpointing: true,\n    permissionMode: \"acceptEdits\",\n    extraArgs: { \"replay-user-messages\": null },\n};\n\nlet checkpoint: string | undefined;\nlet sessionId: string | undefined;\nfor await (const message of query({ prompt: \"Refactor the auth module\", options })) {\n    if (message.type === \"user\" && message.uuid && !checkpoint) checkpoint = message.uuid;\n    if (message.type === \"result\") sessionId = message.session_id;\n}\n\nif (checkpoint && sessionId) {\n    const rewind = query({ prompt: \"\", options: { ...options, resume: sessionId } });\n    for await (const _ of rewind) {\n        await rewind.rewindFiles(checkpoint);\n        break;\n    }\n}"
                                         }
@@ -405,6 +413,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "A locked-down reviewer",
+                                            "linkAfter": 7,
                                             "language": "typescript",
                                             "code": "import { query } from \"@anthropic-ai/claude-agent-sdk\";\n\nfor await (const message of query({\n    prompt: \"Review the changes and run the unit tests\",\n    options: {\n        permissionMode: \"dontAsk\",\n        allowedTools: [\"Read\", \"Glob\", \"Grep\", \"Bash(npm test *)\"],\n        disallowedTools: [\"WebFetch\", \"WebSearch\", \"Bash(git push *)\"],\n    },\n})) {\n    if (message.type === \"result\") console.log(message.subtype);\n}"
                                         }
@@ -445,6 +454,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Approvals and questions",
+                                            "linkAfter": 5,
                                             "language": "typescript",
                                             "code": "import type { CanUseTool } from \"@anthropic-ai/claude-agent-sdk\";\n\ndeclare function confirm(text: string): Promise<boolean>;\ndeclare function choose(question: string, labels: string[]): Promise<string>;\n\nexport const canUseTool: CanUseTool = async (toolName, input) => {\n    if (toolName === \"AskUserQuestion\") {\n        const questions = input.questions as { question: string; options: { label: string }[] }[];\n        const answers: Record<string, string> = {};\n        for (const q of questions) {\n            answers[q.question] = await choose(q.question, q.options.map((o) => o.label));\n        }\n        return { behavior: \"allow\", updatedInput: { questions, answers } };\n    }\n    if (await confirm(`${toolName} ${JSON.stringify(input)}`)) {\n        return { behavior: \"allow\", updatedInput: input };\n    }\n    return { behavior: \"deny\", message: \"The user declined. Propose a read-only alternative.\" };\n};"
                                         }
@@ -502,6 +512,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "A guard that fails closed",
+                                            "linkAfter": 8,
                                             "language": "typescript",
                                             "code": "import { query, type HookCallback } from \"@anthropic-ai/claude-agent-sdk\";\n\nconst protectEnv: HookCallback = async (input) => {\n    if (input.hook_event_name !== \"PreToolUse\") return {};\n    const { file_path } = input.tool_input as { file_path?: string };\n    if (file_path?.split(\"/\").pop()?.toLowerCase() !== \".env\") return {};\n    return {\n        hookSpecificOutput: {\n            hookEventName: \"PreToolUse\",\n            permissionDecision: \"deny\",\n            permissionDecisionReason: \"Environment files are not editable by the agent\",\n        },\n    };\n};\n\nfor await (const message of query({\n    prompt: \"Set up the local configuration\",\n    options: { hooks: { PreToolUse: [{ matcher: \"Write|Edit\", hooks: [protectEnv], onFailure: \"block\" }] } },\n})) {\n    if (message.type === \"result\") console.log(message.subtype);\n}"
                                         }
@@ -542,6 +553,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Non-blocking audit log",
+                                            "linkAfter": 5,
                                             "language": "typescript",
                                             "code": "import type { HookCallback, HookJSONOutput, Options } from \"@anthropic-ai/claude-agent-sdk\";\n\ndeclare function ship(record: object): Promise<void>;\n\nconst audit: HookCallback = async (input, toolUseID): Promise<HookJSONOutput> => {\n    if (input.hook_event_name !== \"PostToolUse\" && input.hook_event_name !== \"PreToolUse\") return {};\n    ship({\n        at: new Date().toISOString(),\n        session: input.session_id,\n        agent: input.agent_id ?? \"main\",\n        event: input.hook_event_name,\n        tool: input.tool_name,\n        toolUseID,\n    }).catch(console.error);\n    return { async: true };\n};\n\nexport const options: Options = {\n    hooks: { PreToolUse: [{ hooks: [audit] }], PostToolUse: [{ hooks: [audit] }] },\n};"
                                         }
@@ -604,6 +616,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "A scoped lookup tool",
+                                            "linkAfter": 1,
                                             "language": "typescript",
                                             "code": "import { createSdkMcpServer, query, tool } from \"@anthropic-ai/claude-agent-sdk\";\nimport { z } from \"zod\";\n\ndeclare function findOrder(customerId: string, orderId: string): Promise<{ status: string } | null>;\n\nexport async function answer(customerId: string, question: string) {\n    const orderStatus = tool(\n        \"order_status\",\n        \"Get the status of one of the current customer's orders\",\n        { orderId: z.string().describe(\"Order number, such as A-1042\") },\n        async ({ orderId }) => {\n            const order = await findOrder(customerId, orderId);\n            if (!order) {\n                return { content: [{ type: \"text\", text: \"No such order for this customer.\" }], isError: true };\n            }\n            return { content: [{ type: \"text\", text: `Status: ${order.status}` }] };\n        },\n        { annotations: { readOnlyHint: true } },\n    );\n    const shop = createSdkMcpServer({ name: \"shop\", version: \"1.0.0\", tools: [orderStatus] });\n    for await (const message of query({\n        prompt: question,\n        options: { tools: [], mcpServers: { shop }, allowedTools: [\"mcp__shop__order_status\"] },\n    })) {\n        if (message.type === \"result\") console.log(message.subtype);\n    }\n}"
                                         }
@@ -639,6 +652,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Remote server with a health check",
+                                            "linkAfter": 5,
                                             "language": "typescript",
                                             "code": "import { query } from \"@anthropic-ai/claude-agent-sdk\";\n\nfor await (const message of query({\n    prompt: \"List the three newest open issues in acme/shop\",\n    options: {\n        mcpServers: {\n            github: {\n                type: \"http\",\n                url: \"https://api.githubcopilot.com/mcp/\",\n                headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` },\n            },\n        },\n        allowedTools: [\"mcp__github__list_issues\"],\n        maxTurns: 10,\n    },\n})) {\n    if (message.type === \"system\" && message.subtype === \"init\") {\n        const bad = message.mcp_servers.filter((s) => s.status === \"failed\" || s.status === \"needs-auth\");\n        if (bad.length) throw new Error(`MCP unavailable: ${bad.map((s) => s.name).join(\", \")}`);\n    }\n    if (message.type === \"result\") console.log(message.subtype);\n}"
                                         }
@@ -696,6 +710,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "A read-only reviewer with limits",
+                                            "linkAfter": 3,
                                             "language": "typescript",
                                             "code": "import { query } from \"@anthropic-ai/claude-agent-sdk\";\n\nfor await (const message of query({\n    prompt: \"Use the security-reviewer agent on src/auth and report its findings in full\",\n    options: {\n        allowedTools: [\"Read\", \"Grep\", \"Glob\", \"Agent\"],\n        maxBudgetUsd: 3,\n        env: { ...process.env, CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH: \"1\" },\n        agents: {\n            \"security-reviewer\": {\n                description: \"Reviews authentication and authorization code for security flaws\",\n                prompt: \"You are a security reviewer. Report each flaw with file, line and a concrete attack.\",\n                tools: [\"Read\", \"Grep\", \"Glob\"],\n                model: \"sonnet\",\n                maxTurns: 20,\n            },\n        },\n    },\n})) {\n    if (message.type === \"result\") console.log(message.subtype, message.total_cost_usd);\n}"
                                         }
@@ -731,6 +746,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Versioned behaviour from the app",
+                                            "linkAfter": 8,
                                             "language": "typescript",
                                             "code": "import { query } from \"@anthropic-ai/claude-agent-sdk\";\nimport { fileURLToPath } from \"node:url\";\n\nconst pluginPath = fileURLToPath(new URL(\"./plugins/support\", import.meta.url));\n\nfor await (const message of query({\n    prompt: \"A customer reports a double charge on order A-1042\",\n    options: {\n        settingSources: [],\n        plugins: [{ type: \"local\", path: pluginPath }],\n        skills: [\"support:billing\"],\n    },\n})) {\n    if (message.type === \"system\" && message.subtype === \"init\") {\n        if (!message.plugins.some((p) => p.name === \"support\")) throw new Error(\"plugin missing\");\n    }\n    if (message.type === \"result\") console.log(message.subtype);\n}"
                                         }
@@ -798,6 +814,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Ephemeral task entry point",
+                                            "linkAfter": 5,
                                             "language": "typescript",
                                             "code": "import { query } from \"@anthropic-ai/claude-agent-sdk\";\n\nconst prompt = process.env.TASK_PROMPT;\nif (!prompt) throw new Error(\"TASK_PROMPT is not set\");\n\nconst abortController = new AbortController();\nconst deadline = setTimeout(() => abortController.abort(), 10 * 60_000);\n\ntry {\n    for await (const message of query({ prompt, options: { maxTurns: 20, abortController } })) {\n        if (message.type === \"result\") console.log(JSON.stringify(message));\n    }\n} catch (error) {\n    console.error(error);\n    process.exitCode = 1;\n} finally {\n    clearTimeout(deadline);\n}"
                                         }
@@ -830,6 +847,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Options for one tenant",
+                                            "linkAfter": 7,
                                             "language": "typescript",
                                             "code": "import type { Options } from \"@anthropic-ai/claude-agent-sdk\";\n\nexport function tenantOptions(tenantId: string): Options {\n    if (!/^[a-z0-9-]+$/.test(tenantId)) throw new Error(\"bad tenant id\");\n    return {\n        cwd: `/work/${tenantId}`,\n        settingSources: [],\n        maxTurns: 25,\n        maxBudgetUsd: 1,\n        env: {\n            ...process.env,\n            CLAUDE_CONFIG_DIR: `/state/${tenantId}`,\n            CLAUDE_CODE_DISABLE_AUTO_MEMORY: \"1\",\n        },\n    };\n}"
                                         }
@@ -879,11 +897,13 @@
                                     "codeExamples": [
                                         {
                                             "title": "A hardened container",
+                                            "linkAfter": 6,
                                             "language": "bash",
                                             "code": "docker run \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --read-only \\\n  --tmpfs /tmp:rw,noexec,nosuid,size=100m \\\n  --tmpfs /home/agent:rw,noexec,nosuid,size=500m \\\n  --network none \\\n  --memory 2g --cpus 2 --pids-limit 600 \\\n  --user 1000:1000 \\\n  -v /path/to/code:/workspace:ro \\\n  -v /var/run/proxy.sock:/var/run/proxy.sock:ro \\\n  agent-image"
                                         },
                                         {
                                             "title": "Skip an untrusted repository's configuration",
+                                            "linkAfter": 7,
                                             "language": "typescript",
                                             "code": "import { query } from \"@anthropic-ai/claude-agent-sdk\";\n\nfor await (const message of query({\n    prompt: \"What files are here?\",\n    options: { cwd: \"/work/untrusted-repo\", settingSources: [] },\n})) {\n    if (message.type === \"result\") console.log(message.subtype);\n}"
                                         }
@@ -919,6 +939,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "A small environment behind a proxy",
+                                            "linkAfter": 8,
                                             "language": "typescript",
                                             "code": "import { query } from \"@anthropic-ai/claude-agent-sdk\";\n\nfor await (const message of query({\n    prompt: \"Run the tests and summarize failures\",\n    options: {\n        env: {\n            PATH: process.env.PATH ?? \"/usr/bin:/bin\",\n            HOME: \"/home/agent\",\n            ANTHROPIC_BASE_URL: \"http://127.0.0.1:8080\",\n            ANTHROPIC_API_KEY: \"placeholder-replaced-by-the-proxy\",\n        },\n    },\n})) {\n    if (message.type === \"result\") console.log(message.subtype);\n}"
                                         }
@@ -976,6 +997,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Cost of one run, recorded on every outcome",
+                                            "linkAfter": 6,
                                             "language": "typescript",
                                             "code": "import { query } from \"@anthropic-ai/claude-agent-sdk\";\n\ndeclare function record(row: { model: string; estimatedUsd: number; cacheRead: number }): void;\n\nexport async function run(prompt: string): Promise<number> {\n    let total = 0;\n    let models: [string, number, number][] = [];\n    try {\n        for await (const message of query({ prompt, options: { maxBudgetUsd: 2 } })) {\n            if (message.type === \"result\" && message.total_cost_usd > 0) {\n                total = message.total_cost_usd;\n                models = Object.entries(message.modelUsage).map(([m, u]) => [m, u.costUSD, u.cacheReadInputTokens]);\n            }\n        }\n    } catch (error) {\n        console.error(error);\n    }\n    for (const [model, estimatedUsd, cacheRead] of models) record({ model, estimatedUsd, cacheRead });\n    return total;\n}"
                                         }
@@ -1008,6 +1030,7 @@
                                     "codeExamples": [
                                         {
                                             "title": "Telemetry per agent",
+                                            "linkAfter": 3,
                                             "language": "typescript",
                                             "code": "import { query } from \"@anthropic-ai/claude-agent-sdk\";\n\nconst telemetry = {\n    CLAUDE_CODE_ENABLE_TELEMETRY: \"1\",\n    CLAUDE_CODE_ENHANCED_TELEMETRY_BETA: \"1\",\n    OTEL_TRACES_EXPORTER: \"otlp\",\n    OTEL_METRICS_EXPORTER: \"otlp\",\n    OTEL_LOGS_EXPORTER: \"otlp\",\n    OTEL_EXPORTER_OTLP_PROTOCOL: \"http/protobuf\",\n    OTEL_EXPORTER_OTLP_ENDPOINT: \"http://collector.example.com:4318\",\n    OTEL_SERVICE_NAME: \"triage-agent\",\n    OTEL_RESOURCE_ATTRIBUTES: `tenant.id=${encodeURIComponent(\"acme corp\")}`,\n};\n\nfor await (const message of query({\n    prompt: \"Triage the new issues\",\n    options: { env: { ...process.env, ...telemetry } },\n})) {\n    if (message.type === \"result\") console.log(message.subtype);\n}"
                                         }
