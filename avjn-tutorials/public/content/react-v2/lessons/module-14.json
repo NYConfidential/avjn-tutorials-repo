@@ -637,13 +637,38 @@
                                     "level": "subsection",
                                     "title": "Clients from OpenAPI",
                                     "parentId": "14.2.1.1",
-                                    "explanation": "When a back end publishes an **OpenAPI** description, hand-written request and response types are a second source of truth that drifts silently.\n\nGenerating from the description makes a renamed field a compile error in the front end instead of undefined at runtime.\n\nThere are two broad styles:\n\n- **Type-only generation** (openapi-typescript) emits a paths type and nothing else. A tiny runtime such as openapi-fetch checks the URL, method, parameters and body against it, and openapi-react-query adds TanStack Query hooks on top. The output is small and the runtime is almost nothing.\n- **Full client generators** (Orval, Hey API, the OpenAPI Generator project) emit functions, hooks and sometimes runtime validators. That is convenient, but you get more generated code to review and you inherit the generator's opinions.\n\nThe important limitation is that types are a **promise, not a check**. The server can send anything: an older deployment, a proxy error page, a null the description forgot.\n\nAt boundaries where wrong data is costly, validate at runtime, either with generated schemas or with a few hand-written ones, and keep it to the fields you actually depend on.\n\nThe quality of the types is the quality of the **description**. Fields that are not listed as required become optional, so a sloppy description produces noise that teams silence with non-null assertions.\n\nFix the description, not the client. Ask that descriptions are produced from the server code or tested against it, so they cannot lie.\n\nMake generation part of the **pipeline**:\n\n- Commit the generated file or generate it in CI.\n- Add a check that regenerating produces no diff, so a stale copy cannot merge.\n- Pin the generator version, since an upgrade can change many lines.\n\n**Errors** deserve attention too. openapi-fetch returns data or error rather than throwing on a 4xx, typed from the description's error responses, while network failures still reject.\n\nDecide in one place how that maps to your error boundaries and retry rules, so every feature does not invent it.",
+                                    "explanation": "When a back end publishes an **OpenAPI** description, hand-written request and response types are a second source of truth that drifts silently.\n\nGenerating from the description makes a renamed field a compile error in the front end instead of undefined at runtime.\n\nThere are two broad styles:\n\n- **Type-only generation** (openapi-typescript) emits a paths type and nothing else. A tiny runtime such as openapi-fetch checks the URL, method, parameters and body against it, and openapi-react-query adds TanStack Query hooks on top. The output is small and the runtime is almost nothing.\n- **Full client generators** (Orval, Hey API, the OpenAPI Generator project) emit functions, hooks and sometimes runtime validators. That is convenient, but you get more generated code to review and you inherit the generator's opinions.\n\nThe important limitation is that types are a **promise, not a check**. The server can send anything: an older deployment, a proxy error page, a null the description forgot.\n\nAt boundaries where wrong data is costly, validate at runtime, either with generated schemas or with a few hand-written ones, and keep it to the fields you actually depend on.\n\nThe quality of the types is the quality of the **description**. Fields that are not listed as required become optional, so a sloppy description produces noise that teams silence with non-null assertions.\n\nFix the description, not the client. Ask that descriptions are produced from the server code or tested against it, so they cannot lie.\n\nMake generation part of the **pipeline**:\n\n- Commit the generated file or generate it in CI.\n- Add a check that regenerating produces no diff, so a stale copy cannot merge.\n- Pin the generator version, since an upgrade can change many lines.\n\n**Errors** deserve attention too. openapi-fetch returns data or error rather than throwing on a 4xx, typed from the description's error responses, while network failures still reject.\n\nDecide in one place how that maps to your error boundaries and retry rules, so every feature does not invent it.\n\n**Test the generated surface at its consumer boundary**\nTreat generated code as one stage of a repeatable build. Commit the generator version in the package lock and the input description at a known revision. If the output changes, make the diff visible before TypeScript errors in the consuming React screen obscure the contract change. Runtime data still arrives as untrusted input. Inspect the required fields at the adapter before the query hands data to components.\n\n**Define the producer and artifact in the same command**\nA freshness check should reproduce the exact generator invocation without relying on a developer machine or an unversioned schema download. Capture the producer output outside the Git index so diffs can compare it with the checked-in file. Make missing output a command failure. Treat generator errors and stale output separately in CI so an unavailable description cannot report a passing check.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "Typed requests from a generated paths type",
                                             "language": "ts",
                                             "code": "import createFetchClient from \"openapi-fetch\";\n\n// Normally generated:\n//   npx openapi-typescript ./api.yaml -o ./src/api/schema.d.ts\ntype paths = {\n    \"/users/{id}\": {\n        parameters: { query?: never; path: { id: string }; header?: never; cookie?: never };\n        get: {\n            parameters: { query?: never; path: { id: string }; header?: never; cookie?: never };\n            responses: {\n                200: {\n                    headers: Record<string, unknown>;\n                    content: { \"application/json\": { id: string; name: string } };\n                };\n                404: {\n                    headers: Record<string, unknown>;\n                    content: { \"application/json\": { message: string } };\n                };\n            };\n        };\n    };\n};\n\nconst api = createFetchClient<paths>({ baseUrl: \"https://api.example.com\" });\n\nexport async function getUserName(id: string): Promise<string> {\n    const { data, error } = await api.GET(\"/users/{id}\", {\n        params: { path: { id } },\n    });\n\n    // A 4xx or 5xx response arrives as error, not as a thrown exception.\n    if (error) {\n        throw new Error(error.message);\n    }\n\n    return data.name;\n}",
-                                            "runnable": true
+                                            "runnable": true,
+                                            "linkAfter": 6
+                                        },
+                                        {
+                                            "title": "Decode a required field from an HTTP response",
+                                            "language": "typescript",
+                                            "code": "export function decodeOrder(value: unknown): { id: string } {\n    if (typeof value !== \"object\" || value === null || !(\"id\" in value) || typeof value.id !== \"string\") {\n        throw new TypeError(\"Order must have a string ID\");\n    }\n    return { id: value.id };\n}\nconsole.assert(decodeOrder({ id: \"42\", extension: true }).id === \"42\");",
+                                            "linkAfter": 13
+                                        },
+                                        {
+                                            "title": "Regenerate the protected contract from a pinned input",
+                                            "language": "bash",
+                                            "code": "npx --no-install openapi-typescript contracts/orders.yaml -o src/generated/orders.d.ts\ngit diff -- src/generated/orders.d.ts",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "bash",
+                                            "code": "#!/usr/bin/env bash\nset -euo pipefail\ntest -f src/generated/orders.d.ts\nnpx --no-install openapi-typescript contracts/orders.yaml -o src/generated/orders.d.ts\ngit diff --exit-code -- src/generated/orders.d.ts",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "export const driftAcceptance = [\n    [\"Clean revision\", \"Generator exits zero and produces no diff\"],\n    [\"Add a required response field without regenerating\", \"Generator exits zero; diff step exits nonzero\"],\n    [\"Remove the schema input\", \"Generator itself exits nonzero\"],\n    [\"Commit the schema and generated changes together\", \"The check passes again with a clean revision\"],\n] as const;",
+                                            "linkAfter": 15
                                         }
                                     ],
                                     "pitfalls": [
@@ -652,11 +677,12 @@
                                         "Silencing optional fields with ! instead of marking them required in the description."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a CI step that fails when the committed API types differ from what the description produces.",
+                                        "prompt": "1. Add a CI step that fails when the committed API types differ from what the description produces.\n\n2. Demonstrate that a one-field schema change causes the freshness check to fail before the consumer is built.",
                                         "starterCode": "# .github/workflows/ci.yml\n# TODO: regenerate and compare",
                                         "hints": [
                                             "Regenerate into the committed path, then ask git whether anything changed.",
-                                            "Pin the generator version in package.json so the output is stable."
+                                            "Pin the generator version in package.json so the output is stable.",
+                                            "Try adding a required string member to the response schema on a disposable checkout."
                                         ]
                                     },
                                     "quiz": [],
@@ -678,13 +704,38 @@
                                     "level": "subsection",
                                     "title": "GraphQL Queries and Code Generation",
                                     "parentId": "14.2.1.1",
-                                    "explanation": "In **GraphQL** the schema describes what exists and each query selects what one screen needs, so a result type depends on the query text, not on a server model.\n\nWriting those types by hand is tedious and wrong the moment a field is removed from the selection.\n\n**GraphQL Code Generator** with the client preset reads your schema and the operations in your source. It gives each graphql() document a TypedDocumentNode, which carries the result and variable types.\n\nClients such as Apollo Client or urql then infer both at the call site.\n\nThe strongest feature is **fragment masking**:\n\n1. A component declares the fields it needs as a fragment.\n2. It receives an opaque prop that it opens with useFragment.\n3. The parent passes the data through without being able to read those fields.\n\nDespite the name, useFragment is a plain type-level unwrap, not a React hook, and some setups rename it to avoid confusing lint rules.\n\nSo a child can add or remove a field without touching the parent, and the parent cannot accidentally depend on data the child happened to request.\n\nIt solves over-fetching drift: fields that nobody uses but nobody dares delete.\n\n**Build-time checks** are half the value. The generator fails when a query asks for a field that does not exist, and a schema diff tool can fail a server change that breaks known operations.\n\nFor public or mobile clients, remember that old operations keep running after you ship new ones.\n\nThe trade-offs are a generation step in development and CI, generated code to keep in sync, and the usual GraphQL concerns that types do not solve:\n\n- Errors can arrive in an **errors** array alongside partial data, with HTTP status 200, so checking the status code is not enough.\n- **Nullability** is wide by default: a nullable field must be handled even if it is never null in practice.\n- A normalized cache also needs stable IDs, or updates from one query do not reach another that shows the same object.",
+                                    "explanation": "In **GraphQL** the schema describes what exists and each query selects what one screen needs, so a result type depends on the query text, not on a server model.\n\nWriting those types by hand is tedious and wrong the moment a field is removed from the selection.\n\n**GraphQL Code Generator** with the client preset reads your schema and the operations in your source. It gives each graphql() document a TypedDocumentNode, which carries the result and variable types.\n\nClients such as Apollo Client or urql then infer both at the call site.\n\nThe strongest feature is **fragment masking**:\n\n1. A component declares the fields it needs as a fragment.\n2. It receives an opaque prop that it opens with useFragment.\n3. The parent passes the data through without being able to read those fields.\n\nDespite the name, useFragment is a plain type-level unwrap, not a React hook, and some setups rename it to avoid confusing lint rules.\n\nSo a child can add or remove a field without touching the parent, and the parent cannot accidentally depend on data the child happened to request.\n\nIt solves over-fetching drift: fields that nobody uses but nobody dares delete.\n\n**Build-time checks** are half the value. The generator fails when a query asks for a field that does not exist, and a schema diff tool can fail a server change that breaks known operations.\n\nFor public or mobile clients, remember that old operations keep running after you ship new ones.\n\nThe trade-offs are a generation step in development and CI, generated code to keep in sync, and the usual GraphQL concerns that types do not solve:\n\n- Errors can arrive in an **errors** array alongside partial data, with HTTP status 200, so checking the status code is not enough.\n- **Nullability** is wide by default: a nullable field must be handled even if it is never null in practice.\n- A normalized cache also needs stable IDs, or updates from one query do not reach another that shows the same object.\n\n**Keep a page selection responsible for layout and routing**\nThe parent operation decides how to find the entity and which child fragments to compose. A summary panel can own currency and amount while a timeline owns date and status. A parent may still request an ID for routing or list keys because it has an independent consumer need. When deleting a field from one panel, check whether the other fragment still requests it. Generator validation should use a production-compatible schema and include operation documents from both children.\n\n**Plan how partial results arrive in the view**\nA typed operation result may be absent on a network failure or coexist with GraphQL execution errors. Decide whether to hide the whole screen or render a partial result based on what fields the view needs. Handle an absent total as unavailable instead of reading zero, which is a plausible price with a different meaning. For a deferred child use its readiness contract before rendering. Write a fixture that gives the summary data but fails to deliver the timeline.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "A colocated fragment",
                                             "language": "tsx",
                                             "code": "// The graphql tag and useFragment come from the generated src/gql folder.\nimport { graphql, useFragment, type FragmentType } from \"./gql\";\n\nconst UserBadge_user = graphql(/* GraphQL */ `\n    fragment UserBadge_user on User {\n        name\n        avatarUrl\n    }\n`);\n\nexport function UserBadge(props: { user: FragmentType<typeof UserBadge_user> }) {\n    // Unwraps the masked prop; only this component can read these fields.\n    const user = useFragment(UserBadge_user, props.user);\n\n    return <img src={user.avatarUrl} alt={user.name} />;\n}",
-                                            "runnable": true
+                                            "runnable": true,
+                                            "linkAfter": 6
+                                        },
+                                        {
+                                            "title": "Give each panel a fragment with its own consumer contract",
+                                            "language": "typescript",
+                                            "code": "import { graphql } from \"./gql\";\nexport const OrderTotalFragment = graphql(\n    \"fragment OrderTotal on Order { totalCents currency }\",\n);\nexport const OrderTimelineFragment = graphql(\n    \"fragment OrderTimeline on Order { status updatedAt }\",\n);",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Choose view state for partial order data",
+                                            "language": "typescript",
+                                            "code": "type View = { order: { totalCents: number; status?: string | null } | null; errors?: string[] };\nexport function timelineLabel(view: View) {\n    return view.order?.status ?? (view.errors?.length ? \"Timeline unavailable\" : \"Waiting for timeline\");\n}\nconsole.assert(timelineLabel({ order: { totalCents: 200 }, errors: [\"lookup failed\"] }) === \"Timeline unavailable\");",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "graphql",
+                                            "code": "# OrderTotal.graphql\nfragment OrderTotal on Order { totalCents currency }\n# OrderTimeline.graphql\nfragment OrderTimeline on Order { status updatedAt }\n# OrderPage.graphql\nquery OrderPage($id: ID!) {\n    order(id: $id) { id ...OrderTotal ...OrderTimeline }\n}\n# Configure the client preset to read all three files. Each child consumes its generated fragment type;\n# callers pass order from OrderPage and use the generated fragment unmasker inside the child.",
+                                            "linkAfter": 16
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "// After removing updatedAt and regenerating, import the generated fragment result type.\nimport type { OrderTimelineFragment } from \"./gql/graphql\";\nexport function timeline(record: OrderTimelineFragment) {\n    const status = record.status;\n    // @ts-expect-error The field was removed from the owning document.\n    record.updatedAt;\n    return status;\n}",
+                                            "linkAfter": 16
                                         }
                                     ],
                                     "pitfalls": [
@@ -693,11 +744,12 @@
                                         "Omitting id from selections: a normalized cache cannot merge the object with the same one elsewhere."
                                     ],
                                     "exercise": {
-                                        "prompt": "Split a page query into two fragments owned by the two child components that render the data.",
+                                        "prompt": "1. Split a page query into two fragments owned by the two child components that render the data.\n\n2. Delete updatedAt from the timeline selection and verify that the generated child no longer exposes that property.",
                                         "starterCode": "const PageQuery = graphql(/* GraphQL */ `\n    query Page {\n        viewer {\n            name\n            avatarUrl\n            plan\n            renewsAt\n        }\n    }\n`);",
                                         "hints": [
                                             "Each component declares only the fields it renders.",
-                                            "The page query spreads both fragments and passes the masked object down."
+                                            "The page query spreads both fragments and passes the masked object down.",
+                                            "Use a compile-time check on the newly generated fragment type."
                                         ]
                                     },
                                     "quiz": [],
@@ -714,13 +766,38 @@
                                     "level": "subsection",
                                     "title": "End-to-End Types with tRPC",
                                     "parentId": "14.2.1.1",
-                                    "explanation": "When client and server are both TypeScript and owned by the same people, **tRPC** removes the description file entirely.\n\nYou define procedures on the server, export only the router's type, and the client infers inputs, outputs and errors from it.\n\nThere is no generation step: change a return shape and the editor underlines every affected call immediately.\n\nThe mechanism is simple and worth understanding:\n\n- The client imports type AppRouter, which is erased at build time, so no server code reaches the bundle.\n- At runtime a call is an HTTP request to a URL derived from the procedure path.\n- **Input validators** such as Zod schemas run on the server and are both the runtime check and the source of the input type.\n\nIn version 11 the recommended React integration produces query and mutation options for TanStack Query itself, rather than wrapping the hooks. So you write useQuery(trpc.user.byId.queryOptions(input)) with the library you already know.\n\nThe trade-off is **coupling**:\n\n- There is no language-neutral contract, so a Swift app or a partner cannot consume it without extra work (an OpenAPI plugin, or a separate public API).\n- Client and server types move together in the repository, but deployments do not: a tab opened yesterday calls today's server, so procedures still need backward-compatible changes.\n- Type inference over very large routers can also slow the editor and type check; splitting routers and measuring helps.\n\n**Errors** are typed but not automatically meaningful. Throw TRPCError with a code, keep internal details out of messages, and do authorization inside procedures or middleware.\n\nNever assume that only your client calls them: every procedure is a public HTTP endpoint.\n\nChoose by **ownership**:\n\n- One team, one TypeScript stack: tRPC or framework server functions cost the least.\n- Several consumers or languages: OpenAPI or GraphQL, where the contract is an artifact that others can read and that you can diff for breaking changes.",
+                                    "explanation": "When client and server are both TypeScript and owned by the same people, **tRPC** removes the description file entirely.\n\nYou define procedures on the server, export only the router's type, and the client infers inputs, outputs and errors from it.\n\nThere is no generation step: change a return shape and the editor underlines every affected call immediately.\n\nThe mechanism is simple and worth understanding:\n\n- The client imports type AppRouter, which is erased at build time, so no server code reaches the bundle.\n- At runtime a call is an HTTP request to a URL derived from the procedure path.\n- **Input validators** such as Zod schemas run on the server and are both the runtime check and the source of the input type.\n\nIn version 11 the recommended React integration produces query and mutation options for TanStack Query itself, rather than wrapping the hooks. So you write useQuery(trpc.user.byId.queryOptions(input)) with the library you already know.\n\nThe trade-off is **coupling**:\n\n- There is no language-neutral contract, so a Swift app or a partner cannot consume it without extra work (an OpenAPI plugin, or a separate public API).\n- Client and server types move together in the repository, but deployments do not: a tab opened yesterday calls today's server, so procedures still need backward-compatible changes.\n- Type inference over very large routers can also slow the editor and type check; splitting routers and measuring helps.\n\n**Errors** are typed but not automatically meaningful. Throw TRPCError with a code, keep internal details out of messages, and do authorization inside procedures or middleware.\n\nNever assume that only your client calls them: every procedure is a public HTTP endpoint.\n\nChoose by **ownership**:\n\n- One team, one TypeScript stack: tRPC or framework server functions cost the least.\n- Several consumers or languages: OpenAPI or GraphQL, where the contract is an artifact that others can read and that you can diff for breaking changes.\n\n**Derive the acting user from server context**\nThe mutation body can name a target account, but the authenticated context owns the actor identity. Compare them on the server before updating the record. Use a strict length constraint for display names and return a projection such as id and name. Model one error for an unauthenticated session and a distinct forbidden case when an authenticated actor attempts to change another account. The client presents a safe message without deciding whether authorization succeeded.\n\n**Exercise the real procedure through a caller**\nA React test that hides Save for someone else does not test enforcement. Create a typed server caller for each actor and invoke the same procedure wired to the UI. The owner case should capture the new name, then a different actor should receive FORBIDDEN and make no write. Include whitespace-only input to make sure a trimmed empty value cannot get stored. Put the same tests alongside the procedure so they follow contract changes.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "A procedure and its typed client",
                                             "language": "ts",
                                             "code": "import { createTRPCClient, httpBatchLink } from \"@trpc/client\";\nimport { initTRPC } from \"@trpc/server\";\nimport { z } from \"zod\";\n\nconst t = initTRPC.create();\n\nconst appRouter = t.router({\n    userById: t.procedure\n        // Checked at runtime on the server and used for the input type.\n        .input(z.object({ id: z.string() }))\n        .query(({ input }) => ({ id: input.id, name: \"Ada\" })),\n});\n\nexport type AppRouter = typeof appRouter;\n\n// In the browser, import only the type: import type { AppRouter } ...\nconst client = createTRPCClient<AppRouter>({\n    links: [httpBatchLink({ url: \"/trpc\" })],\n});\n\nexport async function greet(id: string) {\n    const user = await client.userById.query({ id });\n\n    return `Hello, ${user.name}`;\n}",
-                                            "runnable": true
+                                            "runnable": true,
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Return a precise operation error from the React adapter",
+                                            "language": "typescript",
+                                            "code": "type NameMutationFailure = { data?: { code?: string } };\nexport function mutationMessage(error: NameMutationFailure) {\n    if (error.data?.code === \"UNAUTHORIZED\") return \"Sign in to update your name.\";\n    if (error.data?.code === \"FORBIDDEN\") return \"This profile cannot be edited from your account.\";\n    return \"Could not save your display name.\";\n}",
+                                            "linkAfter": 13
+                                        },
+                                        {
+                                            "title": "Supply a typed owner fixture at the procedure boundary",
+                                            "language": "typescript",
+                                            "code": "type CallerContext = { viewer: { id: string } | null; users: { setName(id: string, name: string): Promise<{ id: string; name: string }> } };\nexport function nameFixture(id: string): CallerContext {\n    return { viewer: { id }, users: { setName: async (target, name) => ({ id: target, name }) } };\n}",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "// router.ts. Install @trpc/server and zod.\nimport { initTRPC, TRPCError } from \"@trpc/server\";\nimport { z } from \"zod\";\ntype Context = {\n    viewer: { id: string } | null;\n    users: { setName(id: string, name: string): Promise<{ id: string; name: string }> };\n};\nconst t = initTRPC.context<Context>().create();\nexport const router = t.router({\n    updateName: t.procedure.input(z.object({ id: z.string().min(1), name: z.string().trim().min(1).max(80) }))\n        .mutation(({ ctx, input }) => {\n            if (!ctx.viewer) throw new TRPCError({ code: \"UNAUTHORIZED\" });\n            if (ctx.viewer.id !== input.id) throw new TRPCError({ code: \"FORBIDDEN\" });\n            return ctx.users.setName(ctx.viewer.id, input.name);\n        }),\n});\nexport type AppRouter = typeof router;",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "import { expect, test, vi } from \"vitest\";\nimport { router } from \"./router\";\ntest(\"only the authenticated owner can write\", async () => {\n    const setName = vi.fn(async (id: string, name: string) => ({ id, name }));\n    const create = (id: string) => router.createCaller({ viewer: { id }, users: { setName } });\n    await expect(create(\"other\").updateName({ id: \"owner\", name: \"Ana\" })).rejects.toMatchObject({ code: \"FORBIDDEN\" });\n    expect(setName).not.toHaveBeenCalled();\n    await expect(create(\"owner\").updateName({ id: \"owner\", name: \" Ana \" })).resolves.toEqual({ id: \"owner\", name: \"Ana\" });\n});",
+                                            "linkAfter": 15
                                         }
                                     ],
                                     "pitfalls": [
@@ -729,11 +806,12 @@
                                         "Renaming a procedure in one release: open tabs still call the old name and fail."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add an updateName mutation with validated input that rejects callers who are not the owner.",
+                                        "prompt": "1. Add an updateName mutation with validated input that rejects callers who are not the owner.\n\n2. Verify that a second user cannot rename the owner, and that the storage adapter receives no write for the denied request.",
                                         "starterCode": "export const userRouter = t.router({\n    updateName: t.procedure.mutation(() => {\n        // TODO: validate input and authorize\n    }),\n});",
                                         "hints": [
                                             "Put the session on the context and compare it with the input ID on the server.",
-                                            "Throw TRPCError with the FORBIDDEN code."
+                                            "Throw TRPCError with the FORBIDDEN code.",
+                                            "Count repository writes in the caller context."
                                         ]
                                     },
                                     "quiz": [],
@@ -758,13 +836,38 @@
                                     "level": "subsection",
                                     "title": "Versioning and Backward Compatibility",
                                     "parentId": "14.2.1.2",
-                                    "explanation": "A web client and its API are never deployed at the same instant. Browser tabs stay open for days, a CDN may serve an older bundle, mobile apps update when users choose, and a rollback can put an old server behind a new client.\n\nSo the question is not whether versions will mix but which mixes you support.\n\nThe default rule is to make changes **additive**. New optional request fields, new response fields and new endpoints are safe when clients ignore what they do not know.\n\nThese are **breaking** changes:\n\n- removing or renaming a field\n- changing a type\n- making an optional input required\n- narrowing accepted values\n- changing a default\n\nAdding a value to an enum in a response is breaking for a client with an exhaustive switch, so clients need a fallback for unknown values.\n\nFor a real breaking change, use **expand and contract**:\n\n1. **Expand:** the server adds the new field and keeps the old one.\n2. **Migrate:** clients move to the new field.\n3. **Contract:** remove the old one once telemetry shows no traffic uses it.\n\nEach step is deployable and reversible on its own. Without usage data, \"nobody calls it any more\" is a guess.\n\n**Explicit versioning** (/v2, a header, or a date) is for when two behaviours must be supported for a long time, usually for external consumers.\n\nIt costs duplicated code and tests, so define a retirement date and announce it, for instance with the Deprecation and Sunset headers. GraphQL favours one evolving schema with deprecated markers; the same discipline applies.\n\nOn the client, be a **tolerant reader**: validate only what you use, do not reject unknown properties, and provide defaults.\n\nDetect **stale clients** deliberately. A response header carrying the minimum supported client version lets the app prompt a reload at a safe moment.\n\nA failed dynamic import after a deploy (the old chunk is gone) should trigger the same path instead of a blank screen.\n\nTest compatibility by running the previous client against the new server in CI for critical flows.",
+                                    "explanation": "A web client and its API are never deployed at the same instant. Browser tabs stay open for days, a CDN may serve an older bundle, mobile apps update when users choose, and a rollback can put an old server behind a new client.\n\nSo the question is not whether versions will mix but which mixes you support.\n\nThe default rule is to make changes **additive**. New optional request fields, new response fields and new endpoints are safe when clients ignore what they do not know.\n\nThese are **breaking** changes:\n\n- removing or renaming a field\n- changing a type\n- making an optional input required\n- narrowing accepted values\n- changing a default\n\nAdding a value to an enum in a response is breaking for a client with an exhaustive switch, so clients need a fallback for unknown values.\n\nFor a real breaking change, use **expand and contract**:\n\n1. **Expand:** the server adds the new field and keeps the old one.\n2. **Migrate:** clients move to the new field.\n3. **Contract:** remove the old one once telemetry shows no traffic uses it.\n\nEach step is deployable and reversible on its own. Without usage data, \"nobody calls it any more\" is a guess.\n\n**Explicit versioning** (/v2, a header, or a date) is for when two behaviours must be supported for a long time, usually for external consumers.\n\nIt costs duplicated code and tests, so define a retirement date and announce it, for instance with the Deprecation and Sunset headers. GraphQL favours one evolving schema with deprecated markers; the same discipline applies.\n\nOn the client, be a **tolerant reader**: validate only what you use, do not reject unknown properties, and provide defaults.\n\nDetect **stale clients** deliberately. A response header carrying the minimum supported client version lets the app prompt a reload at a safe moment.\n\nA failed dynamic import after a deploy (the old chunk is gone) should trigger the same path instead of a blank screen.\n\nTest compatibility by running the previous client against the new server in CI for critical flows.\n\n**Write a two-generation reader before removing a field**\nPublish cents beside the legacy price and choose one source of truth on the server. If both fields exist, derive price from cents at serialization rather than independently computing two values. While the old server remains a valid rollback, a new reader can fall back to dollars when the cents field is absent. Restrict that conversion to an agreed range and precision. Treat malformed cents as evidence of a broken new contract rather than quietly changing the source.\n\n**Test old server and old client independently**\nAn old client plus a new server validates the additive expansion. A new client plus an old server validates rollback during the compatibility window. Running only the new pair discovers neither condition. Define the end of compatibility using client-version telemetry and the oldest supported mobile release. Record how you will inform long-lived clients before removal and which owner authorizes the retirement.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "Tolerating values you do not know yet",
                                             "language": "ts",
                                             "code": "type OrderStatus = \"open\" | \"shipped\" | \"cancelled\";\n\nconst labels: Record<OrderStatus, string> = {\n    open: \"Open\",\n    shipped: \"Shipped\",\n    cancelled: \"Cancelled\",\n};\n\nconst isKnown = (value: string): value is OrderStatus =>\n    Object.hasOwn(labels, value);\n\n// The wire type is string: a newer server may send \"returned\".\nexport function statusLabel(value: string): string {\n    return isKnown(value) ? labels[value] : \"Updating\";\n}",
-                                            "runnable": true
+                                            "runnable": true,
+                                            "linkAfter": 12
+                                        },
+                                        {
+                                            "title": "Decode both supported price representations",
+                                            "language": "typescript",
+                                            "code": "type PricePayload = { priceCents?: number; price?: number };\nexport function cents(payload: PricePayload): number {\n    if (payload.priceCents !== undefined && Number.isSafeInteger(payload.priceCents)) return payload.priceCents;\n    if (payload.priceCents === undefined && Number.isFinite(payload.price)) {\n        const rounded = Math.round(payload.price! * 100);\n        if (Number.isSafeInteger(rounded)) return rounded;\n    }\n    throw Error(\"Unsupported price payload\");\n}",
+                                            "linkAfter": 16
+                                        },
+                                        {
+                                            "title": "Generate the four producer and consumer test combinations",
+                                            "language": "typescript",
+                                            "code": "const versions = [\"legacy\", \"current\"] as const;\nexport const pairs = versions.flatMap((client) => versions.map((server) => ({ client, server })));\nconsole.assert(pairs.length === 4);",
+                                            "linkAfter": 17
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "export const migration = [\n    \"Define integer cents as the server source of truth with a validated migration of stored prices.\",\n    \"Publish priceCents beside price. Derive the legacy field from cents.\",\n    \"Release clients that prefer cents and fall back to dollars during the rollback window.\",\n    \"Verify all supported client/server combinations and track old client volume.\",\n    \"Retire price only after the oldest supported clients no longer depend on it.\",\n] as const;",
+                                            "linkAfter": 18
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "import { cents } from \"./price\";\nif (cents({ price: 19.99 }) !== 1999) throw Error(\"Legacy price failed\");\nif (cents({ price: 19.99, priceCents: 1999 }) !== 1999) throw Error(\"Expanded price failed\");\nif (cents({ price: 0, priceCents: 1999 }) !== 1999) throw Error(\"New source of truth ignored\");",
+                                            "linkAfter": 18
                                         }
                                     ],
                                     "pitfalls": [
@@ -773,11 +876,12 @@
                                         "Removing a deprecated field without measuring who still calls it."
                                     ],
                                     "exercise": {
-                                        "prompt": "Plan the steps to replace a price field (a float in dollars) with priceCents (an integer) without breaking open tabs or a mobile app.",
+                                        "prompt": "1. Plan the steps to replace a price field (a float in dollars) with priceCents (an integer) without breaking open tabs or a mobile app.\n\n2. Given an old server payload and a dual-field payload, verify that the new reader returns the same number of cents before and after rollback.",
                                         "starterCode": "type Product = { id: string; price: number };",
                                         "hints": [
                                             "Add the new field before any client reads it.",
-                                            "Name the signal that tells you the old field is safe to remove."
+                                            "Name the signal that tells you the old field is safe to remove.",
+                                            "Use a value such as 19.99 and include a conflicting dual-field case."
                                         ]
                                     },
                                     "quiz": [],
@@ -816,7 +920,7 @@
                                     "level": "subsection",
                                     "title": "Polling and Server-Sent Events",
                                     "parentId": "14.2.2.1",
-                                    "explanation": "Before reaching for WebSockets, ask what the screen needs: how fresh, how often it changes and in which direction. Many \"real-time\" features only need server-to-client updates a few times a minute.\n\n**Polling** is a request on a timer. It works through every proxy, is stateless, uses your existing auth and caching, and recovers from failure by simply trying again.\n\nIts costs are latency of up to one interval and wasted requests when nothing changed. Reduce both:\n\n- pause when the tab is hidden\n- use conditional requests (ETag with If-None-Match gives a 304 with no body)\n- add **jitter** so that thousands of clients do not align after an outage\n- back off on errors\n\n**Long polling** holds the request open until there is news, trading fewer empty responses for held connections.\n\n**Server-sent events (SSE)** keep one HTTP response open and stream text events. That is a lot of reliability for free:\n\n- The browser's EventSource reconnects automatically.\n- It sends the last received event ID in a Last-Event-ID header, so the server can resume.\n- The server can set the reconnect delay with a retry line.\n\nSSE has limits:\n\n- It is one direction and text only.\n- EventSource cannot set custom headers such as Authorization, so you rely on cookies or a fetch-based reader.\n- Over HTTP/1.1 browsers allow about six connections per origin across all tabs, so a few open streams can starve the site; HTTP/2 multiplexes them.\n- Proxies that buffer responses also break streaming.\n\nSo disable buffering on that route and send periodic comment lines as **heartbeats**, which also keep idle connections from being closed.\n\nA sensible progression is polling, then SSE when latency or server load justifies it, then WebSockets when the client also sends frequently.\n\nWhatever the transport, treat the stream as a **hint** that something changed and keep a way to fetch the current state, because messages sent while the client was away may be lost.",
+                                    "explanation": "Before reaching for WebSockets, ask what the screen needs: how fresh, how often it changes and in which direction. Many \"real-time\" features only need server-to-client updates a few times a minute.\n\n**Polling** is a request on a timer. It works through every proxy, is stateless, uses your existing auth and caching, and recovers from failure by simply trying again.\n\nIts costs are latency of up to one interval and wasted requests when nothing changed. Reduce both:\n\n- pause when the tab is hidden\n- use conditional requests (ETag with If-None-Match gives a 304 with no body)\n- add **jitter** so that thousands of clients do not align after an outage\n- back off on errors\n\n**Long polling** holds the request open until there is news, trading fewer empty responses for held connections.\n\n**Server-sent events (SSE)** keep one HTTP response open and stream text events. That is a lot of reliability for free:\n\n- The browser's EventSource reconnects automatically.\n- It sends the last received event ID in a Last-Event-ID header, so the server can resume.\n- The server can set the reconnect delay with a retry line.\n\nSSE has limits:\n\n- It is one direction and text only.\n- EventSource cannot set custom headers such as Authorization, so you rely on cookies or a fetch-based reader.\n- Over HTTP/1.1 browsers allow about six connections per origin across all tabs, so a few open streams can starve the site; HTTP/2 multiplexes them.\n- Proxies that buffer responses also break streaming.\n\nSo disable buffering on that route and send periodic comment lines as **heartbeats**, which also keep idle connections from being closed.\n\nA sensible progression is polling, then SSE when latency or server load justifies it, then WebSockets when the client also sends frequently.\n\nWhatever the transport, treat the stream as a **hint** that something changed and keep a way to fetch the current state, because messages sent while the client was away may be lost.\n\n**Prevent overlapping polls and keep hidden tabs idle**\nA recurring interval can start a new fetch before the last one completes. Give the effect one controller and schedule the next timeout only after the current poll settles. On visibility changes clear pending work and abort the active fetch. Restart promptly when the tab becomes visible. An aborted poll is a lifecycle event and should not raise the retry delay. Test the delay after a recovered response as well as after repeated failures.\n\n**Keep visibility policy testable without a network**\nTreat the fetcher and poll interval as explicit inputs so a test can hold requests pending, switch visibility and inspect cancellation. In the view keep the last usable snapshot while polling fails, with a stale indicator tied to a timestamp or failure state. Use a stable fetch function identity when calling the hook. An inline function that changes on every render restarts the effect and can defeat polling cadence.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "declarations": [
                                         {
                                             "type": "EventSource",
@@ -829,7 +933,32 @@
                                             "title": "A hook over EventSource",
                                             "language": "tsx",
                                             "code": "import { useEffect, useState } from \"react\";\n\nexport function useLatestPrice(symbol: string) {\n    const [latest, setLatest] = useState<{ symbol: string; price: number }>();\n\n    useEffect(() => {\n        const source = new EventSource(`/prices?symbol=${encodeURIComponent(symbol)}`);\n\n        // The browser reconnects by itself and sends Last-Event-ID.\n        source.onmessage = (event: MessageEvent<string>) => {\n            setLatest({ symbol, price: Number(event.data) });\n        };\n\n        return () => source.close();\n    }, [symbol]);\n\n    // Never show the previous symbol's price under a new name.\n    return latest?.symbol === symbol ? latest.price : undefined;\n}",
-                                            "runnable": true
+                                            "runnable": true,
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Calculate the next bounded delay for a failed poll",
+                                            "language": "typescript",
+                                            "code": "export function retryDelay(current: number, limit: number) {\n    return Math.min(limit, current * 2);\n}\nconsole.assert(retryDelay(8000, 10000) === 10000);",
+                                            "linkAfter": 13
+                                        },
+                                        {
+                                            "title": "Expose the age of the last complete poll",
+                                            "language": "typescript",
+                                            "code": "export function isStale(lastSuccess: number | null, now: number, maxAge: number) {\n    return lastSuccess === null || now - lastSuccess > maxAge;\n}\nconsole.assert(isStale(1000, 5000, 3000));",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "import { useEffect, useState } from \"react\";\nexport function usePolling<T>(load: (signal: AbortSignal) => Promise<T>, base: number, limit: number) {\n    const [value, setValue] = useState<T>();\n    useEffect(() => {\n        let delay = base;\n        let timer: ReturnType<typeof setTimeout> | undefined;\n        let controller: AbortController | undefined;\n        function stop() { clearTimeout(timer); controller?.abort(); }\n        async function poll() {\n            if (document.hidden) return;\n            const active = new AbortController();\n            controller = active;\n            try {\n                const next = await load(active.signal);\n                if (!active.signal.aborted) { setValue(next); delay = base; }\n            } catch {\n                if (!active.signal.aborted) delay = Math.min(limit, delay * 2);\n            } finally {\n                if (!active.signal.aborted && !document.hidden) timer = setTimeout(poll, delay);\n            }\n        }\n        function onVisibility() { stop(); if (!document.hidden) void poll(); }\n        document.addEventListener(\"visibilitychange\", onVisibility);\n        void poll();\n        return () => { stop(); document.removeEventListener(\"visibilitychange\", onVisibility); };\n    }, [load, base, limit]);\n    return value;\n}",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "export const pollingFixture = [\n    { step: \"Start visible with base=1000 and cap=3000\", expect: \"One immediate request\" },\n    { step: \"Hide while the request is pending\", expect: \"Signal aborted and no timer remains\" },\n    { step: \"Become visible\", expect: \"One immediate new request\" },\n    { step: \"Fail twice\", expect: \"Next attempts after 2000 and 3000 ms\" },\n    { step: \"Succeed\", expect: \"Value updates and next attempt is after 1000 ms\" },\n] as const;",
+                                            "linkAfter": 15
                                         }
                                     ],
                                     "pitfalls": [
@@ -838,11 +967,12 @@
                                         "Assuming the stream is complete: events sent while offline are lost unless the server replays from the last ID."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write a polling hook that stops when the tab is hidden and doubles its delay after an error, up to a limit.",
+                                        "prompt": "1. Write a polling hook that stops when the tab is hidden and doubles its delay after an error, up to a limit.\n\n2. Write a deterministic lifecycle check covering hidden abort, resume and capped retry.",
                                         "starterCode": "export function usePolling(load: () => Promise<void>, baseMs: number) {\n    // TODO\n}",
                                         "hints": [
                                             "Schedule the next run only after the previous one settles, so requests never overlap.",
-                                            "Listen for visibilitychange and clear the timer in cleanup."
+                                            "Listen for visibilitychange and clear the timer in cleanup.",
+                                            "Use fake timers or log the timestamps at which the injected fetcher is invoked."
                                         ]
                                     },
                                     "quiz": [],
@@ -864,7 +994,7 @@
                                     "level": "subsection",
                                     "title": "WebSockets and Reconnection",
                                     "parentId": "14.2.2.1",
-                                    "explanation": "A **WebSocket** is a long-lived, two-way, message-based connection, started by an HTTP upgrade. It suits chat, collaboration and trading screens, where the client sends often and latency matters.\n\nThe price is that everything HTTP gave you for free is now yours:\n\n- authentication\n- reconnection and heartbeats\n- backpressure\n- message formats and recovery\n\nThe browser API cannot set request headers, so **authenticate** with cookies or a short-lived token sent in the first message.\n\nAvoid long-lived tokens in the URL, which end up in logs. Cookies bring **cross-site WebSocket hijacking**: the server must check the Origin header.\n\nA connection can be **dead while looking open**, for example after a laptop sleeps or a mobile network changes.\n\nDetect it with application-level ping and pong and a timeout, since the browser API exposes no ping frames. When it closes, code 1006 means it dropped without a closing handshake, and the browser deliberately gives no more detail.\n\nReconnect with **exponential backoff** and random jitter. Without jitter, a server restart is followed by every client returning in the same second, which can knock it over again.\n\n- Cap the delay.\n- Stop when the user logs out or the close code says authentication failed.\n- Try again at once on the online event or when the tab becomes visible.\n\nAfter reconnecting you have a **gap**. Either resume from a sequence number that the server can replay, or refetch a snapshot and then apply newer events.\n\nQueue outgoing messages while disconnected only if they are safe to send late, and give each an ID so the server can ignore repeats.\n\nWatch **bufferedAmount** when sending a lot: send does not block, so a slow link grows memory.\n\nFinally, share one connection per app, not one per component. Consider how many tabs a user opens: a SharedWorker or a leader tab with BroadcastChannel can reduce server load when that matters.",
+                                    "explanation": "A **WebSocket** is a long-lived, two-way, message-based connection, started by an HTTP upgrade. It suits chat, collaboration and trading screens, where the client sends often and latency matters.\n\nThe price is that everything HTTP gave you for free is now yours:\n\n- authentication\n- reconnection and heartbeats\n- backpressure\n- message formats and recovery\n\nThe browser API cannot set request headers, so **authenticate** with cookies or a short-lived token sent in the first message.\n\nAvoid long-lived tokens in the URL, which end up in logs. Cookies bring **cross-site WebSocket hijacking**: the server must check the Origin header.\n\nA connection can be **dead while looking open**, for example after a laptop sleeps or a mobile network changes.\n\nDetect it with application-level ping and pong and a timeout, since the browser API exposes no ping frames. When it closes, code 1006 means it dropped without a closing handshake, and the browser deliberately gives no more detail.\n\nReconnect with **exponential backoff** and random jitter. Without jitter, a server restart is followed by every client returning in the same second, which can knock it over again.\n\n- Cap the delay.\n- Stop when the user logs out or the close code says authentication failed.\n- Try again at once on the online event or when the tab becomes visible.\n\nAfter reconnecting you have a **gap**. Either resume from a sequence number that the server can replay, or refetch a snapshot and then apply newer events.\n\nQueue outgoing messages while disconnected only if they are safe to send late, and give each an ID so the server can ignore repeats.\n\nWatch **bufferedAmount** when sending a lot: send does not block, so a slow link grows memory.\n\nFinally, share one connection per app, not one per component. Consider how many tabs a user opens: a SharedWorker or a leader tab with BroadcastChannel can reduce server load when that matters.\n\n**Give each socket generation its own deadline**\nTrack a local last-seen value for each socket you open. An old socket might fire a close event after a new connection is active, so closing the wrong object can induce a reconnect loop. Stop that socket’s timers when it closes and run the heartbeat only once it has opened. Treat a heartbeat timeout as a transport failure to be managed by the existing backoff policy. After a suspended tab resumes, verify that the socket still represents the current session before resuming a replay.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "declarations": [
                                         {
                                             "type": "WebSocket",
@@ -877,13 +1007,33 @@
                                             "title": "Backoff with full jitter",
                                             "language": "ts",
                                             "code": "export function backoffMs(\n    attempt: number,\n    random: () => number = Math.random,\n): number {\n    const cap = 30_000;\n    const exponential = Math.min(cap, 1000 * 2 ** attempt);\n\n    // Anywhere from zero to the exponential value spreads clients out.\n    return Math.floor(random() * exponential);\n}",
-                                            "runnable": true
+                                            "runnable": true,
+                                            "linkAfter": 9
                                         },
                                         {
                                             "title": "A connection that reconnects and can be closed",
                                             "language": "ts",
                                             "code": "export function connect(url: string, onMessage: (data: string) => void) {\n    let socket: WebSocket;\n    let attempt = 0;\n    let timer: ReturnType<typeof setTimeout> | undefined;\n    let closed = false;\n\n    const open = () => {\n        socket = new WebSocket(url);\n        socket.onopen = () => {\n            attempt = 0;\n        };\n        socket.onmessage = (event) => onMessage(String(event.data));\n        socket.onclose = () => {\n            if (closed) {\n                return;\n            }\n            const delay = Math.random() * Math.min(30_000, 1000 * 2 ** attempt++);\n            timer = setTimeout(open, delay);\n        };\n    };\n\n    open();\n\n    return () => {\n        closed = true;\n        clearTimeout(timer);\n        socket.close();\n    };\n}",
-                                            "runnable": true
+                                            "runnable": true,
+                                            "linkAfter": 10
+                                        },
+                                        {
+                                            "title": "Compute a deadline from a monotonic clock",
+                                            "language": "typescript",
+                                            "code": "export function timedOut(nowMs: number, lastSeenMs: number, timeoutMs = 45_000) {\n    return nowMs - lastSeenMs >= timeoutMs;\n}\nconsole.assert(!timedOut(44_999, 0));\nconsole.assert(timedOut(45_000, 0));",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "// Call once per connection, before open; cleanup on the owning connection's teardown.\nexport function attachHeartbeat(socket: WebSocket, timeout = 45_000) {\n    let idle: ReturnType<typeof setTimeout> | undefined;\n    let ping: ReturnType<typeof setInterval> | undefined;\n    function resetIdle() {\n        clearTimeout(idle);\n        idle = setTimeout(() => {\n            if (socket.readyState === WebSocket.OPEN) socket.close(4000, \"Heartbeat timeout\");\n        }, timeout);\n    }\n    function opened() {\n        resetIdle();\n        ping = setInterval(() => {\n            if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: \"ping\" }));\n        }, 15_000);\n    }\n    function stop() {\n        clearTimeout(idle);\n        clearInterval(ping);\n        socket.removeEventListener(\"open\", opened);\n        socket.removeEventListener(\"message\", resetIdle);\n        socket.removeEventListener(\"close\", stop);\n    }\n    socket.addEventListener(\"open\", opened);\n    socket.addEventListener(\"message\", resetIdle);\n    socket.addEventListener(\"close\", stop);\n    return stop;\n}",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "let lastMessage = 0;\nconst expired = (now: number) => now - lastMessage >= 45_000;\nconsole.assert(!expired(30_000));\nlastMessage = 30_000;\nconsole.assert(!expired(45_000));\nconsole.assert(!expired(74_999));\nconsole.assert(expired(75_000));",
+                                            "linkAfter": 15
                                         }
                                     ],
                                     "pitfalls": [
@@ -892,11 +1042,12 @@
                                         "Assuming readyState OPEN means the peer is reachable: half-open connections need heartbeats."
                                     ],
                                     "exercise": {
-                                        "prompt": "Extend the connect function with a heartbeat that closes the socket if no message arrives for 45 seconds.",
+                                        "prompt": "1. Extend the connect function with a heartbeat that closes the socket if no message arrives for 45 seconds.\n\n2. Use a fake clock to show that a message at 30 seconds postpones an idle deadline to 75 seconds.",
                                         "starterCode": "let lastSeen = Date.now();\n// TODO: check on an interval and close when stale",
                                         "hints": [
                                             "Update the timestamp in onmessage and have the server send pings as messages.",
-                                            "Clear the interval both on close and on teardown."
+                                            "Clear the interval both on close and on teardown.",
+                                            "Record the last message time and evaluate the boundary immediately before and at that deadline."
                                         ]
                                     },
                                     "quiz": [],
@@ -905,6 +1056,14 @@
                                             "name": "WebSocket API (MDN)",
                                             "url": "https://developer.mozilla.org/en-US/docs/Web/API/WebSocket",
                                             "license": "CC BY-SA 2.5"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Socket recovery after inactivity",
+                                            "description": "The connection closes on an idle deadline, applies backoff and restores state before accepting live updates.",
+                                            "definition": "flowchart TD\n A[Connected socket] --> B[Idle timeout]\n B --> C[Close this socket]\n C --> D[Backoff and reconnect]\n D --> E[Replay or refresh]\n E --> A"
                                         }
                                     ]
                                 }
@@ -921,13 +1080,38 @@
                                     "level": "subsection",
                                     "title": "Merging Live Updates into a Cache",
                                     "parentId": "14.2.2.2",
-                                    "explanation": "The hard part of real-time UI is not receiving messages but fitting them into data you already fetched.\n\nIf your screen reads from a **query cache**, live events should update that cache, so there is one source of truth. A second store for \"live\" data soon disagrees with the fetched one.\n\nThere are two strategies:\n\n- **Invalidate:** the event only says that something changed, and you refetch. It is simple, always consistent with server logic (sorting, permissions, computed fields), and costs a request per burst; debounce or batch events if they are frequent.\n- **Patch:** the event carries the new entity and you write it with setQueryData. It is instant and cheap, but you are now reimplementing server rules on the client.\n\nWith patching you must ask: does the updated item still match the filter? Where does it sort? Does a new item belong on page one?\n\nA common hybrid patches the fields that are safe and invalidates lists whose membership may change.\n\nUpdates must be **immutable**. Return a new object for what changed and the same reference for what did not, so that structural sharing and memoization still work. Mutating cached data in place leaves React unaware.\n\nWatch for **races** with fetching. A refetch that started before an event can finish after your patch and overwrite it with older data.\n\nCancel in-flight queries before patching, or compare versions when you apply either one.\n\nPatching a key that nothing has fetched should be ignored rather than creating a partial entry that the UI treats as complete: the updater can return undefined to leave the cache untouched.\n\n**Optimistic mutations** interact with events too. Your own change often comes back over the socket.\n\nIf you already applied it, applying it again must be harmless, which is a reason to prefer \"set to this value\" events over \"increment by one\".\n\nAnd after any reconnect, invalidate everything the channel fed, because you cannot know what you missed.",
+                                    "explanation": "The hard part of real-time UI is not receiving messages but fitting them into data you already fetched.\n\nIf your screen reads from a **query cache**, live events should update that cache, so there is one source of truth. A second store for \"live\" data soon disagrees with the fetched one.\n\nThere are two strategies:\n\n- **Invalidate:** the event only says that something changed, and you refetch. It is simple, always consistent with server logic (sorting, permissions, computed fields), and costs a request per burst; debounce or batch events if they are frequent.\n- **Patch:** the event carries the new entity and you write it with setQueryData. It is instant and cheap, but you are now reimplementing server rules on the client.\n\nWith patching you must ask: does the updated item still match the filter? Where does it sort? Does a new item belong on page one?\n\nA common hybrid patches the fields that are safe and invalidates lists whose membership may change.\n\nUpdates must be **immutable**. Return a new object for what changed and the same reference for what did not, so that structural sharing and memoization still work. Mutating cached data in place leaves React unaware.\n\nWatch for **races** with fetching. A refetch that started before an event can finish after your patch and overwrite it with older data.\n\nCancel in-flight queries before patching, or compare versions when you apply either one.\n\nPatching a key that nothing has fetched should be ignored rather than creating a partial entry that the UI treats as complete: the updater can return undefined to leave the cache untouched.\n\n**Optimistic mutations** interact with events too. Your own change often comes back over the socket.\n\nIf you already applied it, applying it again must be harmless, which is a reason to prefer \"set to this value\" events over \"increment by one\".\n\nAnd after any reconnect, invalidate everything the channel fed, because you cannot know what you missed.\n\n**Patch the exact cache entry you can prove complete**\nDeleting one comment from a complete unpaginated list can update both rows and count from one payload. A paginated list may hold only a subset, so a missing ID does not prove it never existed. If the event carries an authoritative count and version, use those fields under a monotonic version guard. Otherwise invalidate the incomplete lists when the product can refetch. Keep the entity and count in the same update so a renderer cannot show mutually inconsistent values.\n\n**Make a duplicate delete a no-op**\nFilter by the stable identifier and return the existing object if it was already absent. Compute the count from the complete resulting array rather than decrementing a separate counter. This makes a retried notification safe and retains referential equality when there is no change. For an older response arriving after the event, compare versions or cancel the relevant query under the connection’s reconciliation policy.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "Patch an entity and invalidate lists",
                                             "language": "ts",
                                             "code": "import { QueryClient } from \"@tanstack/react-query\";\n\ntype Task = { id: string; title: string; version: number };\n\nexport function applyTaskEvent(client: QueryClient, task: Task) {\n    client.setQueryData<Task>([\"task\", task.id], (old) => {\n        // Nothing cached: leave it, do not invent an entry.\n        if (!old) {\n            return undefined;\n        }\n        // Keep the newer of the two.\n        return task.version > old.version ? task : old;\n    });\n\n    // Sorting and filtering are server rules, so refetch the lists.\n    void client.invalidateQueries({ queryKey: [\"tasks\"] });\n}",
-                                            "runnable": true
+                                            "runnable": true,
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Choose when the delete can be applied without invalidation",
+                                            "language": "typescript",
+                                            "code": "export function deletePolicy(complete: boolean, versionMatches: boolean) {\n    return complete && versionMatches ? \"patch\" : \"invalidate\";\n}\nconsole.assert(deletePolicy(false, true) === \"invalidate\");",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Keep reference equality for an absent item",
+                                            "language": "typescript",
+                                            "code": "export function removeKnown<T extends { id: string }>(rows: readonly T[], id: string) {\n    return rows.some((item) => item.id === id) ? rows.filter((item) => item.id !== id) : rows;\n}\nconst rows = [{ id: \"a\" }];\nconsole.assert(removeKnown(rows, \"b\") === rows);",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "// comments.ts\ntype CommentList = { comments: readonly { id: string; body: string }[]; count: number };\nexport function removeComment(snapshot: CommentList | undefined, id: string) {\n    if (!snapshot?.comments.some((item) => item.id === id)) return snapshot;\n    const comments = snapshot.comments.filter((item) => item.id !== id);\n    return { comments, count: comments.length };\n}\n// Use: client.setQueryData<CommentList>(key, (value) => removeComment(value, id));\n// Apply to a complete comment-list cache only, with older fetches cancelled or version-gated.",
+                                            "linkAfter": 16
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "import { removeComment } from \"./comments\";\nconst original = { comments: [{ id: \"c1\", body: \"Hello\" }], count: 1 };\nconst once = removeComment(original, \"c1\");\nif (!once || once.count !== 0 || once.comments.length !== 0) throw Error(\"Deletion failed\");\nif (removeComment(once, \"c1\") !== once) throw Error(\"Duplicate changed the snapshot\");",
+                                            "linkAfter": 16
                                         }
                                     ],
                                     "pitfalls": [
@@ -936,11 +1120,12 @@
                                         "Ignoring in-flight refetches: an older response can overwrite a newer live value."
                                     ],
                                     "exercise": {
-                                        "prompt": "A socket reports that a comment was deleted. Update the cached comment list and the comment count without a refetch.",
+                                        "prompt": "1. A socket reports that a comment was deleted. Update the cached comment list and the comment count without a refetch.\n\n2. Apply the same deletion twice and check the second call returns the same cache object.",
                                         "starterCode": "type Comment = { id: string; postId: string; text: string };\n// Cache keys: [\"comments\", postId] and [\"post\", postId]",
                                         "hints": [
                                             "Filter into a new array and keep the old one if nothing was removed.",
-                                            "Deleting twice must not decrement twice: derive the change from whether the item was present."
+                                            "Deleting twice must not decrement twice: derive the change from whether the item was present.",
+                                            "Use a complete list whose count equals its length."
                                         ]
                                     },
                                     "quiz": [],
@@ -957,19 +1142,39 @@
                                     "level": "subsection",
                                     "title": "Ordering and Duplicate Messages",
                                     "parentId": "14.2.2.2",
-                                    "explanation": "Networks deliver at most once, at least once, or in an order you did not expect, depending on how the system is built.\n\nA single WebSocket preserves order, but reconnects, multiple server instances, fan-out through a queue and a parallel HTTP fetch all break the assumption. Robust clients make the order and the count of deliveries not matter.\n\n**Versions** solve ordering. If each entity carries a monotonically increasing version assigned by the server, apply an update only when it is newer than what you hold.\n\nDo not use client clocks, and be careful with server timestamps from several machines, which skew.\n\nVersions per entity are enough for \"latest value wins\". A **sequence number** per stream lets you also detect gaps: if you expect 41 and receive 43, something is missing, so request a replay or refetch a snapshot.\n\n**Deduplication** solves repeats. Give every event an ID and remember recently seen ones in a bounded structure, since an unbounded set is a leak in a page open all week.\n\nBetter still, make applying an event **idempotent**: \"status is now paid\" can be applied any number of times, while \"add 5 to the total\" cannot.\n\nThe **snapshot-plus-stream** start-up has its own race. If you fetch first and then subscribe, events in between are lost. Instead:\n\n1. Subscribe first.\n2. Buffer.\n3. Fetch the snapshot with its version.\n4. Apply buffered events newer than it.\n\nFor your **own writes**, send a client-generated ID with the request. The server stores it and returns the original result on a retry, and echoes it in the broadcast.\n\nSo you can match the event to your optimistic entry instead of showing the item twice.\n\nThese rules cost little when designed in and a great deal later, because the symptoms (a status that flips back, a duplicated message) appear only under load or poor networks.\n\nTest them directly: feed your merge function shuffled and duplicated events and assert the same final state.",
+                                    "explanation": "Networks deliver at most once, at least once, or in an order you did not expect, depending on how the system is built.\n\nA single WebSocket preserves order, but reconnects, multiple server instances, fan-out through a queue and a parallel HTTP fetch all break the assumption. Robust clients make the order and the count of deliveries not matter.\n\n**Versions** solve ordering. If each entity carries a monotonically increasing version assigned by the server, apply an update only when it is newer than what you hold.\n\nDo not use client clocks, and be careful with server timestamps from several machines, which skew.\n\nVersions per entity are enough for \"latest value wins\". A **sequence number** per stream lets you also detect gaps: if you expect 41 and receive 43, something is missing, so request a replay or refetch a snapshot.\n\n**Deduplication** solves repeats. Give every event an ID and remember recently seen ones in a bounded structure, since an unbounded set is a leak in a page open all week.\n\nBetter still, make applying an event **idempotent**: \"status is now paid\" can be applied any number of times, while \"add 5 to the total\" cannot.\n\nThe **snapshot-plus-stream** start-up has its own race. If you fetch first and then subscribe, events in between are lost. Instead:\n\n1. Subscribe first.\n2. Buffer.\n3. Fetch the snapshot with its version.\n4. Apply buffered events newer than it.\n\nFor your **own writes**, send a client-generated ID with the request. The server stores it and returns the original result on a retry, and echoes it in the broadcast.\n\nSo you can match the event to your optimistic entry instead of showing the item twice.\n\nThese rules cost little when designed in and a great deal later, because the symptoms (a status that flips back, a duplicated message) appear only under load or poor networks.\n\nTest them directly: feed your merge function shuffled and duplicated events and assert the same final state.\n\n**Keep delete versions for the life of the replay window**\nDropping a deleted entity from the cache also drops its last version unless you retain a tombstone or stream watermark. An older update can then reinsert it. Keep a per-entity tombstone until your replay contract guarantees those versions cannot return. If you compact tombstones, coordinate with a snapshot revision or reset the stream at a known position. Test a delete followed by a delayed add as a separate case from two ordinary updates.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "A merge that ignores order and repeats",
                                             "language": "ts",
                                             "code": "type Item = { id: string; version: number; status: string };\n\nexport function merge(\n    current: ReadonlyMap<string, Item>,\n    incoming: Item,\n): ReadonlyMap<string, Item> {\n    const held = current.get(incoming.id);\n\n    // Older or repeated events change nothing, not even the reference.\n    if (held && held.version >= incoming.version) {\n        return current;\n    }\n\n    return new Map(current).set(incoming.id, incoming);\n}",
-                                            "runnable": true
+                                            "runnable": true,
+                                            "linkAfter": 7
                                         },
                                         {
                                             "title": "Detecting a gap in a stream",
                                             "language": "ts",
                                             "code": "export function createSequencer(onGap: () => void) {\n    let last = 0;\n\n    return (seq: number): boolean => {\n        // Already applied.\n        if (seq <= last) {\n            return false;\n        }\n        // Something is missing, so the caller must resynchronise.\n        if (seq > last + 1) {\n            onGap();\n        }\n        last = seq;\n        return true;\n    };\n}",
-                                            "runnable": true
+                                            "runnable": true,
+                                            "linkAfter": 5
+                                        },
+                                        {
+                                            "title": "Reject an update older than the tombstone",
+                                            "language": "typescript",
+                                            "code": "type Seen = { version: number; deleted: boolean };\nexport function nextSeen(previous: Seen | undefined, incoming: Seen) {\n    return previous && previous.version >= incoming.version ? previous : incoming;\n}\nconst tombstone = { version: 6, deleted: true };\nconsole.assert(nextSeen(tombstone, { version: 4, deleted: false }) === tombstone);",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "// latest.ts\nexport type Update = { id: string; version: number; value: string | null };\nexport function merge(events: readonly Update[]) {\n    const latest = new Map<string, Update>();\n    for (const event of events) {\n        const previous = latest.get(event.id);\n        if (!previous || previous.version < event.version) latest.set(event.id, event);\n    }\n    return Array.from(latest.values()).toSorted((a, b) => a.id.localeCompare(b.id));\n}\n// Contract: repeated copies of one entity version always carry the same payload.",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "import { merge, type Update } from \"./latest\";\nconst a: Update = { id: \"x\", version: 4, value: \"open\" };\nconst b: Update = { id: \"x\", version: 5, value: \"paid\" };\nconst c: Update = { id: \"x\", version: 6, value: null };\nfor (const events of [[a,b,c], [c,a,b,a], [b,c,b,a,c]]) {\n    const latest = merge(events);\n    if (latest.length !== 1 || latest[0].version !== 6 || latest[0].value !== null) throw Error(\"Order-sensitive result\");\n}",
+                                            "linkAfter": 15
                                         }
                                     ],
                                     "pitfalls": [
@@ -978,11 +1183,12 @@
                                         "Fetching the snapshot before subscribing: events in the gap are lost."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write a test that shuffles and duplicates a list of versioned events and checks that merge always ends in the same state.",
+                                        "prompt": "1. Write a test that shuffles and duplicates a list of versioned events and checks that merge always ends in the same state.\n\n2. Add a fixture with an update after a delete in delivery order, but older in version order. Verify the deletion remains authoritative.",
                                         "starterCode": "const events = [\n    { id: \"a\", version: 1, status: \"new\" },\n    { id: \"a\", version: 2, status: \"paid\" },\n];",
                                         "hints": [
                                             "Reduce the events in several permutations and compare the results.",
-                                            "Include a repeat of an old version after the newest one."
+                                            "Include a repeat of an old version after the newest one.",
+                                            "Keep the latest event even when it represents a deletion."
                                         ]
                                     },
                                     "quiz": [],
@@ -1021,13 +1227,38 @@
                                     "level": "subsection",
                                     "title": "Service Workers and Caching Strategies",
                                     "parentId": "14.2.3.1",
-                                    "explanation": "A **service worker** is a script that runs apart from your page and can intercept its network requests. It is what lets an app open with no network.\n\nIt needs HTTPS (localhost is allowed), has no DOM, and can be stopped by the browser at any time, so keep state in the Cache API or IndexedDB, not in variables.\n\nChoose a **strategy per resource**:\n\n- **Cache first** suits files whose name contains a content hash, because they never change.\n- **Network first** suits HTML and data that should be fresh, with the cache as the offline fallback; set a timeout so that a poor connection does not feel worse than no connection.\n- **Stale while revalidate** answers from the cache at once and updates it in the background, good for avatars or catalogues where slightly old is fine.\n- **Network only** suits writes and anything sensitive.\n\n**Precaching** stores the application shell during install, so the first offline load works; tools such as Workbox or vite-plugin-pwa generate the file list with revisions.\n\nThe **lifecycle** is where bugs live. A new worker installs in the background and then waits until every tab controlled by the old one is closed; a reload is not enough.\n\nThat protects you from a page running old code against new caches.\n\nCalling skipWaiting and clients.claim takes over immediately, but then an open page may request chunks that the new cache no longer holds. A safer pattern shows \"a new version is ready\" and activates when the user accepts.\n\n**Plan for removal.** A broken worker that serves cached HTML can trap users on an old release. So:\n\n- serve the worker script with revalidation\n- keep HTML network first\n- be able to deploy a worker that unregisters itself\n\nAlso delete old caches in activate and respect storage quotas.\n\nNever cache **personalised responses** in a shared cache key: the next user on the same device could receive them. Clear them on logout.",
+                                    "explanation": "A **service worker** is a script that runs apart from your page and can intercept its network requests. It is what lets an app open with no network.\n\nIt needs HTTPS (localhost is allowed), has no DOM, and can be stopped by the browser at any time, so keep state in the Cache API or IndexedDB, not in variables.\n\nChoose a **strategy per resource**:\n\n- **Cache first** suits files whose name contains a content hash, because they never change.\n- **Network first** suits HTML and data that should be fresh, with the cache as the offline fallback; set a timeout so that a poor connection does not feel worse than no connection.\n- **Stale while revalidate** answers from the cache at once and updates it in the background, good for avatars or catalogues where slightly old is fine.\n- **Network only** suits writes and anything sensitive.\n\n**Precaching** stores the application shell during install, so the first offline load works; tools such as Workbox or vite-plugin-pwa generate the file list with revisions.\n\nThe **lifecycle** is where bugs live. A new worker installs in the background and then waits until every tab controlled by the old one is closed; a reload is not enough.\n\nThat protects you from a page running old code against new caches.\n\nCalling skipWaiting and clients.claim takes over immediately, but then an open page may request chunks that the new cache no longer holds. A safer pattern shows \"a new version is ready\" and activates when the user accepts.\n\n**Plan for removal.** A broken worker that serves cached HTML can trap users on an old release. So:\n\n- serve the worker script with revalidation\n- keep HTML network first\n- be able to deploy a worker that unregisters itself\n\nAlso delete old caches in activate and respect storage quotas.\n\nNever cache **personalised responses** in a shared cache key: the next user on the same device could receive them. Clear them on logout.\n\n**Match the entry to the purpose of the request**\nAn app shell navigation and a request for an immutable JavaScript chunk have different freshness expectations. Prefer a network-first navigation with an explicit offline shell fallback. Serve immutable, content-hashed chunks cache-first and retain the chunks used by the supported older shells. A public product list may be stale while offline if the UI names the observation time. A private invoice request should stay network-only unless the product has an explicitly designed account-bound offline store.\n\n**Verify more than the first offline load**\nA first offline load proves the currently active shell has its assets. Test a second release while the first still controls an open tab. Use a recorded manifest to identify the chunk requested by the first shell. Confirm it remains reachable or the tab offers a recoverable update path. Also switch accounts in the same browser and verify that an offline invoice request cannot read an earlier account’s response.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "Strategy per request with Workbox",
                                             "language": "ts",
                                             "code": "import { registerRoute } from \"workbox-routing\";\nimport { CacheFirst, NetworkFirst, StaleWhileRevalidate } from \"workbox-strategies\";\n\n// Hashed build assets never change under the same name.\nregisterRoute(\n    ({ url }) => url.pathname.startsWith(\"/assets/\"),\n    new CacheFirst({ cacheName: \"assets\" }),\n);\n\n// Pages: fresh when possible, cached when offline or slow.\nregisterRoute(\n    ({ request }) => request.mode === \"navigate\",\n    new NetworkFirst({ cacheName: \"pages\", networkTimeoutSeconds: 3 }),\n);\n\nregisterRoute(\n    ({ url }) => url.pathname.startsWith(\"/avatars/\"),\n    new StaleWhileRevalidate({ cacheName: \"avatars\" }),\n);",
-                                            "runnable": true
+                                            "runnable": true,
+                                            "linkAfter": 4
+                                        },
+                                        {
+                                            "title": "Classify route strategy without touching sensitive bodies",
+                                            "language": "typescript",
+                                            "code": "type Resource = \"shell\" | \"hashed-script\" | \"public-products\" | \"private-invoices\" | \"write\";\nexport const strategy: Record<Resource, string> = {\n    shell: \"network-first with offline fallback\",\n    \"hashed-script\": \"cache-first\",\n    \"public-products\": \"stale-while-revalidate\",\n    \"private-invoices\": \"network-only\",\n    write: \"network-only\",\n};",
+                                            "linkAfter": 13
+                                        },
+                                        {
+                                            "title": "Describe state transitions as a release fixture",
+                                            "language": "typescript",
+                                            "code": "export const workerFixture = [\n    [\"Open release 1 and populate its offline shell\", \"Release 1 starts offline\"],\n    [\"Install release 2 with the first tab open\", \"Old tab keeps its compatible lazy chunks\"],\n    [\"Accept the upgrade in the old tab\", \"New shell and assets activate together\"],\n] as const;",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "export const rationale = {\n    shell: [\"network-first\", \"Fresh HTML selects the current compatible assets when online\"],\n    scripts: [\"cache-first\", \"Hash in the path identifies immutable content\"],\n    products: [\"stale-while-revalidate\", \"Public records can render with an explicit freshness label\"],\n    invoices: [\"network-only\", \"Account data is not retained in a shared browser cache\"],\n    post: [\"network-only\", \"Writes need an explicit durable intent workflow before they can be retried\"],\n} as const;",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "export const isolationCheck = [\n    [\"Sign in as A and open invoices\", \"A's invoices appear from the network\"],\n    [\"Sign out and sign in as B within the same browser profile\", \"The visible data belongs to B\"],\n    [\"Go offline and visit B's invoice route\", \"No invoice response from A or B is served from Cache API\"],\n    [\"Inspect Cache API keys\", \"No account response URL is cached\"],\n] as const;",
+                                            "linkAfter": 15
                                         }
                                     ],
                                     "pitfalls": [
@@ -1036,11 +1267,12 @@
                                         "Caching authenticated responses and keeping them after logout."
                                     ],
                                     "exercise": {
-                                        "prompt": "Choose a strategy for the app shell, hashed scripts, a product list, a user's invoices and a POST request. Justify each.",
+                                        "prompt": "1. Choose a strategy for the app shell, hashed scripts, a product list, a user's invoices and a POST request. Justify each.\n\n2. Check cache privacy using two accounts on the same browser profile.",
                                         "starterCode": "// shell: ?\n// hashed scripts: ?\n// product list: ?\n// invoices: ?\n// POST /orders: ?",
                                         "hints": [
                                             "Ask what happens to the user if the answer is an hour old.",
-                                            "Writes are not cached; they are queued by a different mechanism."
+                                            "Writes are not cached; they are queued by a different mechanism.",
+                                            "Inspect the Cache API entries in addition to attempting the offline request."
                                         ]
                                     },
                                     "quiz": [],
@@ -1062,13 +1294,38 @@
                                     "level": "subsection",
                                     "title": "Queuing Writes and Resolving Conflicts",
                                     "parentId": "14.2.3.1",
-                                    "explanation": "Offline reading is caching; offline **writing** is distributed systems. A queued write must:\n\n- survive reloads\n- be sent once in effect\n- keep its order where order matters\n- cope with the data having changed in the meantime\n\nStore the queue in IndexedDB as **intentions** (\"rename task 7 to X\"), not as closures, since functions cannot be serialized.\n\nEach entry carries a client-generated **idempotency key**, so a retry after a lost response does not create a second record.\n\nNew entities need a temporary client ID that later entries can refer to, mapped to the server ID when it arrives, or let the client generate the final UUID.\n\nFlush on reconnect and on startup. The **Background Sync API** can flush from a service worker, but browser support is limited (chiefly Chromium), so treat it as an extra.\n\n**TanStack Query** covers much of this:\n\n- With the default network mode, mutations pause when offline.\n- Persisting the cache and registering the mutation function with setMutationDefaults lets them resume after a reload with resumePausedMutations.\n- A scope ID makes related mutations run one at a time.\n\nThe online signal means \"there is a network interface\", not \"the server is reachable\", so failures must still retry with backoff.\n\n**Conflicts** need a product decision, not just code. Send the version you edited (for HTTP, If-Match with an ETag) and let the server reject a stale write with 412 or 409. Then choose:\n\n- **last write wins** (simple, silently loses work)\n- **merge** non-overlapping fields\n- show both and **ask**\n\nData that many people edit concurrently may need **CRDTs** or operational transforms, which libraries such as Yjs or Automerge provide at the cost of size and a different data model.\n\nShow the truth in the UI: mark pending items, let the user see and discard failures, and never drop a permanently rejected write without telling them. A 400 should leave the queue; a 503 should stay and retry.",
+                                    "explanation": "Offline reading is caching; offline **writing** is distributed systems. A queued write must:\n\n- survive reloads\n- be sent once in effect\n- keep its order where order matters\n- cope with the data having changed in the meantime\n\nStore the queue in IndexedDB as **intentions** (\"rename task 7 to X\"), not as closures, since functions cannot be serialized.\n\nEach entry carries a client-generated **idempotency key**, so a retry after a lost response does not create a second record.\n\nNew entities need a temporary client ID that later entries can refer to, mapped to the server ID when it arrives, or let the client generate the final UUID.\n\nFlush on reconnect and on startup. The **Background Sync API** can flush from a service worker, but browser support is limited (chiefly Chromium), so treat it as an extra.\n\n**TanStack Query** covers much of this:\n\n- With the default network mode, mutations pause when offline.\n- Persisting the cache and registering the mutation function with setMutationDefaults lets them resume after a reload with resumePausedMutations.\n- A scope ID makes related mutations run one at a time.\n\nThe online signal means \"there is a network interface\", not \"the server is reachable\", so failures must still retry with backoff.\n\n**Conflicts** need a product decision, not just code. Send the version you edited (for HTTP, If-Match with an ETag) and let the server reject a stale write with 412 or 409. Then choose:\n\n- **last write wins** (simple, silently loses work)\n- **merge** non-overlapping fields\n- show both and **ask**\n\nData that many people edit concurrently may need **CRDTs** or operational transforms, which libraries such as Yjs or Automerge provide at the cost of size and a different data model.\n\nShow the truth in the UI: mark pending items, let the user see and discard failures, and never drop a permanently rejected write without telling them. A 400 should leave the queue; a 503 should stay and retry.\n\n**Coalesce only unclaimed edits**\nAn offline create and a later edit can share one queued operation if the create is still unclaimed. Once a worker has sent the create, its idempotency key must keep the same payload. Enqueue a separate edit referencing the stable note ID and wait for the create acknowledgement. Claim items inside an IndexedDB transaction and make the response transition transactional too. A retry or reload must be able to distinguish confirmed, pending and blocked work.\n\n**Give rejected work a visible terminal state**\nA transient disconnection should leave the intent pending with retry metadata. A permanent validation error should stop automatic retries and appear with a reason and a way to revise or cancel. Keep dependent edits blocked until the create is confirmed. A conflict can be presented with both values and the version that was originally edited. This allows the user to choose how to continue without making the queue pretend it has synchronized.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "Resumable mutations with TanStack Query",
                                             "language": "ts",
                                             "code": "import { QueryClient, onlineManager } from \"@tanstack/react-query\";\n\ntype Rename = { id: string; title: string; key: string };\n\nexport const queryClient = new QueryClient();\n\n// A default function lets a restored mutation run after a reload.\nqueryClient.setMutationDefaults([\"renameTask\"], {\n    mutationFn: async ({ id, title, key }: Rename) => {\n        const res = await fetch(`/tasks/${id}`, {\n            method: \"PUT\",\n            headers: { \"Idempotency-Key\": key },\n            body: JSON.stringify({ title }),\n        });\n        if (!res.ok) {\n            throw new Error(`HTTP ${res.status}`);\n        }\n    },\n    // Renames are sent one at a time, in order.\n    scope: { id: \"tasks\" },\n});\n\nonlineManager.subscribe((online) => {\n    if (online) {\n        void queryClient.resumePausedMutations();\n    }\n});",
-                                            "runnable": true
+                                            "runnable": true,
+                                            "linkAfter": 10
+                                        },
+                                        {
+                                            "title": "Coalesce an edit into a pending create only",
+                                            "language": "typescript",
+                                            "code": "type PendingCreate = { kind: \"create\"; status: \"pending\" | \"inflight\"; noteId: string; text: string };\nexport function editUnsent(item: PendingCreate, text: string) {\n    return item.status === \"pending\" ? { ...item, text } : item;\n}\nconsole.assert(editUnsent({ kind: \"create\", status: \"pending\", noteId: \"n1\", text: \"draft\" }, \"final\").text === \"final\");",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Classify a write result before advancing the queue",
+                                            "language": "typescript",
+                                            "code": "export function classify(status: number) {\n    if (status >= 200 && status < 300) return \"confirmed\";\n    if (status === 409 || status === 412) return \"conflict\";\n    if (status === 429 || status >= 500) return \"retry\";\n    return \"rejected\";\n}\nconsole.assert(classify(412) === \"conflict\");",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "type Intent = { key: string; noteId: string; text: string; after?: string; kind: \"create\" | \"edit\" };\ntype Outcome = \"confirmed\" | \"retry\" | \"blocked\";\nexport async function flushOne(\n    claim: () => Promise<Intent | null>,\n    send: (intent: Intent) => Promise<number>,\n    finish: (key: string, result: Outcome) => Promise<void>,\n) {\n    const entry = await claim(); // Transactionally claim the next eligible intent.\n    if (!entry) return false;\n    let result: Outcome;\n    try {\n        const status = await send(entry); // Send entry.key as the idempotency key.\n        result = status >= 200 && status < 300 ? \"confirmed\" : status === 429 || status >= 500 ? \"retry\" : \"blocked\";\n    } catch {\n        result = \"retry\";\n    }\n    await finish(entry.key, result); // Persist ack, retry schedule or a visible failure.\n    return true;\n}\n// Persist a client-generated noteId. While unclaimed, update the queued create text.\n// After claim, enqueue a new edit whose after field refers to the create key.",
+                                            "linkAfter": 16
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "export const timelines = [\n    { arrival: \"before claim\", sends: [{ key: \"c1\", noteId: \"n1\", text: \"edited\" }] },\n    { arrival: \"after claim\", sends: [\n        { key: \"c1\", noteId: \"n1\", text: \"draft\" },\n        { key: \"e1\", noteId: \"n1\", text: \"edited\", after: \"c1\" },\n    ] },\n] as const;\n// For the after-claim case, a retry of c1 must still send draft. Release e1 only after c1 is confirmed.",
+                                            "linkAfter": 16
                                         }
                                     ],
                                     "pitfalls": [
@@ -1077,11 +1334,12 @@
                                         "Treating navigator.onLine as proof that the server is reachable."
                                     ],
                                     "exercise": {
-                                        "prompt": "Design the queue entry and flush loop for creating a note offline and then editing it before it was ever sent.",
+                                        "prompt": "1. Design the queue entry and flush loop for creating a note offline and then editing it before it was ever sent.\n\n2. Trace two timelines where the edit arrives before claim and after claim. State the keys and dependency in each timeline.",
                                         "starterCode": "type QueueEntry = { op: \"create\" | \"update\" };",
                                         "hints": [
                                             "Give the note its ID on the client.",
-                                            "Stop the loop on a temporary error, and remove the entry only on success or a permanent rejection."
+                                            "Stop the loop on a temporary error, and remove the entry only on success or a permanent rejection.",
+                                            "Keep the in-flight create payload fixed under its original idempotency key."
                                         ]
                                     },
                                     "quiz": [],
