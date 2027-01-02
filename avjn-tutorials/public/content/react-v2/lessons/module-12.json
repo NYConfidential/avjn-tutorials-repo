@@ -672,12 +672,36 @@
                                     "level": "subsection",
                                     "title": "Cookie Sessions",
                                     "parentId": "12.2.1.1",
-                                    "explanation": "In a **cookie session** the server keeps the state and the browser holds only an identifier:\n\n1. At sign-in the server creates a long random ID.\n2. It stores a record: user, creation time, expiry, device.\n3. It sends the ID in a cookie.\n4. Each request looks the record up.\n\nBecause the server owns the truth, **revoking a session is trivial**, as is changing a role or listing devices. The price is a lookup per request and a shared store, usually a database or Redis.\n\nThe ID must be **unguessable and meaningless**: cryptographically random, at least 128 bits. Storing only a hash means a leaked session table cannot be replayed. SHA-256 is right here; slow hashing is for passwords.\n\n**The cookie attributes carry much of the security:**\n\n- **HttpOnly** hides it from JavaScript, so XSS cannot copy it.\n- **Secure** restricts it to HTTPS.\n- **SameSite=Lax or Strict** limits cross-site sending.\n- The **__Host-** prefix insists on Secure, Path=/ and no Domain, stopping subdomain overwrites.\n\n**Always issue a new session ID** at sign-in and privilege changes. Otherwise an attacker who planted an ID shares the session (**session fixation**).\n\n**Lifetime needs two clocks:** an idle timeout that extends with activity, and an absolute limit that does not.\n\nSigning out must delete the server record; clearing the cookie only affects the honest browser.\n\nA variant stores the whole session, encrypted and signed, **inside the cookie**. It needs no store but gives up easy revocation and has about 4 KB of room.",
+                                    "explanation": "In a **cookie session** the server keeps the state and the browser holds only an identifier:\n\n1. At sign-in the server creates a long random ID.\n2. It stores a record: user, creation time, expiry, device.\n3. It sends the ID in a cookie.\n4. Each request looks the record up.\n\nBecause the server owns the truth, **revoking a session is trivial**, as is changing a role or listing devices. The price is a lookup per request and a shared store, usually a database or Redis.\n\nThe ID must be **unguessable and meaningless**: cryptographically random, at least 128 bits. Storing only a hash means a leaked session table cannot be replayed. SHA-256 is right here; slow hashing is for passwords.\n\n**The cookie attributes carry much of the security:**\n\n- **HttpOnly** hides it from JavaScript, so XSS cannot copy it.\n- **Secure** restricts it to HTTPS.\n- **SameSite=Lax or Strict** limits cross-site sending.\n- The **__Host-** prefix insists on Secure, Path=/ and no Domain, stopping subdomain overwrites.\n\n**Always issue a new session ID** at sign-in and privilege changes. Otherwise an attacker who planted an ID shares the session (**session fixation**).\n\n**Lifetime needs two clocks:** an idle timeout that extends with activity, and an absolute limit that does not.\n\nSigning out must delete the server record; clearing the cookie only affects the honest browser.\n\nA variant stores the whole session, encrypted and signed, **inside the cookie**. It needs no store but gives up easy revocation and has about 4 KB of room.\n\n**Keep absolute and idle clocks independent**\n\nThe creation timestamp stays fixed while authorized activity advances last-seen time. If the storage service observes concurrent reads, use a conditional touch that cannot resurrect a revoked session or move its timestamp backward. A user index makes sign-out-everywhere a targeted mutation. Verify timeout boundaries using an injected clock and distinguish expiry from a transient storage error.",
                                     "codeExamples": [
                                         {
                                             "title": "Create a session and its cookie",
                                             "language": "ts",
                                             "code": "import { createHash, randomBytes } from \"node:crypto\";\n\ntype Session = { userId: string; expiresAt: number };\n\nconst sessions = new Map<string, Session>();\nconst hash = (id: string) => createHash(\"sha256\").update(id).digest(\"hex\");\n\nexport function signIn(userId: string): string {\n    // A new ID on every sign-in prevents session fixation\n    const id = randomBytes(32).toString(\"base64url\");\n    sessions.set(hash(id), {\n        userId,\n        expiresAt: Date.now() + 8 * 3_600_000,\n    });\n\n    return `__Host-session=${id}; Path=/; Secure; HttpOnly; SameSite=Lax`;\n}\n\nexport function readSession(id: string): Session | undefined {\n    const session = sessions.get(hash(id));\n    return session && session.expiresAt > Date.now() ? session : undefined;\n}\n\nexport function signOut(id: string): void {\n    sessions.delete(hash(id));\n}"
+                                        },
+                                        {
+                                            "title": "Compare both deadlines with one clock reading",
+                                            "language": "ts",
+                                            "code": "const expired = (created:number,seen:number,now:number) => now-created>=8*60*60_000 || now-seen>=30*60_000;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Represent account-wide revocation explicitly",
+                                            "language": "ts",
+                                            "code": "type RevokeUserSessions = (authenticatedUserId:string) => Promise<number>;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Use a session store with scoped updates",
+                                            "language": "ts",
+                                            "code": "type Session = {id:string;userId:string;createdAt:number;lastSeenAt:number};\nconst idle = 30*60_000, absolute = 8*60*60_000;\ntype Store = {touchIfActive(id:string,now:number,idle:number,absolute:number):Promise<Session|null>; revokeByUser(userId:string):Promise<number>};\nexport const authenticate = (store:Store,id:string,now:number) => store.touchIfActive(id,now,idle,absolute);\nexport const signOutEverywhere = (store:Store,viewer:{id:string}) => store.revokeByUser(viewer.id);\n// touchIfActive atomically checks existence and both limits, then updates lastSeenAt only.\n// revokeByUser uses an index on userId and invalidates any session cache.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check two independent boundaries",
+                                            "language": "ts",
+                                            "code": "const limits = (created:number,seen:number,now:number) => now-created>=8*60*60_000 || now-seen>=30*60_000;\nconsole.assert(limits(0,0,30*60_000));\nconsole.assert(limits(0,8*60*60_000-1,8*60*60_000));",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -686,7 +710,7 @@
                                         "Implementing sign-out by clearing the cookie only, so a copied ID keeps working."
                                     ],
                                     "exercise": {
-                                        "prompt": "Extend the example with an idle timeout of 30 minutes, an absolute limit of 8 hours and a \"sign out everywhere\" function.",
+                                        "prompt": "1. Extend the example with an idle timeout of 30 minutes, an absolute limit of 8 hours and a \"sign out everywhere\" function.\n\n2. Check the exact idle boundary and verify recent activity does not extend the absolute lifetime.",
                                         "starterCode": "type Session = {\n    userId: string;\n    createdAt: number;\n    lastSeenAt: number;\n};\n\nexport const sessions = new Map<string, Session>();",
                                         "hints": [
                                             "Update lastSeenAt on reads, never createdAt.",
@@ -712,7 +736,7 @@
                                     "level": "subsection",
                                     "title": "JWTs and Their Trade-offs",
                                     "parentId": "12.2.1.1",
-                                    "explanation": "A **JSON Web Token (JWT)** is a signed set of claims: header, payload and signature, each base64url-encoded.\n\nA service can verify it with a key alone, which suits many services and third-party APIs. **Encoding is not encryption**, so never put secrets in the payload.\n\n**Verification is more than the signature:**\n\n- Pin accepted algorithms in code, not from the alg header, which allowed \"none\" or key confusion.\n- Check iss (issuer), aud (meant for you), exp and nbf.\n- A typ such as at+jwt stops one kind of token being accepted as another.\n- Use an established library.\n\nWith asymmetric keys, the issuer publishes public keys as a **JWKS**, and the kid header selects one, so keys rotate without downtime.\n\n**The central trade-off is revocation.** A self-contained token stays valid until expiry, even if the user was disabled or signed out. Your options:\n\n- short lifetimes with a refresh token\n- a deny list of token IDs\n- a per-user version number checked per request\n\nThe last two bring back the lookup you wanted to avoid.\n\nClaims also **go stale**: a role removed at 09:10 is still in a token from 09:00. Large permission lists bloat every request.\n\n**Choose by architecture.** One web app with its own backend is usually better with an opaque session ID. JWTs earn their complexity when independent resource servers must verify access.\n\nOn the client, a decoded token is only a **display hint**. Anyone can edit it in DevTools.",
+                                    "explanation": "A **JSON Web Token (JWT)** is a signed set of claims: header, payload and signature, each base64url-encoded.\n\nA service can verify it with a key alone, which suits many services and third-party APIs. **Encoding is not encryption**, so never put secrets in the payload.\n\n**Verification is more than the signature:**\n\n- Pin accepted algorithms in code, not from the alg header, which allowed \"none\" or key confusion.\n- Check iss (issuer), aud (meant for you), exp and nbf.\n- A typ such as at+jwt stops one kind of token being accepted as another.\n- Use an established library.\n\nWith asymmetric keys, the issuer publishes public keys as a **JWKS**, and the kid header selects one, so keys rotate without downtime.\n\n**The central trade-off is revocation.** A self-contained token stays valid until expiry, even if the user was disabled or signed out. Your options:\n\n- short lifetimes with a refresh token\n- a deny list of token IDs\n- a per-user version number checked per request\n\nThe last two bring back the lookup you wanted to avoid.\n\nClaims also **go stale**: a role removed at 09:10 is still in a token from 09:00. Large permission lists bloat every request.\n\n**Choose by architecture.** One web app with its own backend is usually better with an opaque session ID. JWTs earn their complexity when independent resource servers must verify access.\n\nOn the client, a decoded token is only a **display hint**. Anyone can edit it in DevTools.\n\n**Decide what the revocation deadline includes**\n\nJWT signatures authorize a token’s provenance under the configured verifier. They do not convey a change to the account after issuance. A revocation objective needs to include cache TTL, propagation and dependency failures. Measure delay from disabling the account to the last successful policy decision on all serving replicas, with cache hits included.",
                                     "codeExamples": [
                                         {
                                             "title": "Verify with a pinned algorithm",
@@ -725,6 +749,24 @@
                                             "code": "const encode = (value: object) =>\n    Buffer.from(JSON.stringify(value)).toString(\"base64url\");\n\nconst token = [\n    encode({ alg: \"HS256\" }),\n    encode({ sub: \"42\", role: \"admin\" }),\n    \"signature\",\n].join(\".\");\n\nconst payload = token.split(\".\")[1] ?? \"\";\nconsole.log(Buffer.from(payload, \"base64url\").toString()); // Output 1: {\"sub\":\"42\",\"role\":\"admin\"}",
                                             "runnable": true,
                                             "expectedOutput": "{\"sub\":\"42\",\"role\":\"admin\"}"
+                                        },
+                                        {
+                                            "title": "Express freshness as a service objective",
+                                            "language": "ts",
+                                            "code": "type RevocationObjective = {maxSeconds:number; failClosedOnUnavailable:boolean};",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Compare a shared online check and a short-lived version cache",
+                                            "language": "text",
+                                            "code": "Online per request: verify the token with the identity library and check active status or use authorized token introspection. Revocations take effect at the next lookup; each request depends on that service.\nShort cached version: after verification, compare the token's version with active account state cached for a few seconds. Invalidate on disable and bound stale decisions by TTL plus propagation.\nMeasure both under peak load and fail closed for protected operations if fresh authority cannot be established.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Measure across warm replicas",
+                                            "language": "text",
+                                            "code": "Warm the policy cache with a valid fixture account. Disable it at a recorded time while the token expiry remains in the future.\nRepeat the ordinary request from each replica until denied and record the latest permitted decision.\nCompare the result to the agreed seconds-level deadline.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -733,7 +775,7 @@
                                         "Issuing access tokens that live for days because refresh was not built, which makes revocation impossible."
                                     ],
                                     "exercise": {
-                                        "prompt": "A disabled employee can still call the API for up to an hour. Propose two designs that cut this to seconds and compare their cost per request.",
+                                        "prompt": "1. A disabled employee can still call the API for up to an hour. Propose two designs that cut this to seconds and compare their cost per request.\n\n2. Design a fixture that measures revocation latency for a token that remains within its expiry window.",
                                         "starterCode": "declare function verifyAccessToken(\n    token: string,\n): Promise<{ sub: string; ver: number }>;\n\nexport async function authorize(token: string) {\n    const claims = await verifyAccessToken(token);\n    return claims.sub;\n}",
                                         "hints": [
                                             "A per-user token version can be cached briefly.",
@@ -759,12 +801,36 @@
                                     "level": "subsection",
                                     "title": "Where to Keep Tokens",
                                     "parentId": "12.2.1.1",
-                                    "explanation": "Where a browser app keeps credentials decides **what an XSS bug can take away**. No location is safe against script in your origin, but they differ in what the attacker can carry off.\n\n- **localStorage and sessionStorage**: any script can read them. One line copies a token to the attacker. IndexedDB is no different for strings.\n- **Memory**: harder to find and vanishes on reload, but script can wrap fetch and read the Authorization header. A **Web Worker** owning the token isolates it better.\n- **HttpOnly cookie**: script cannot read it. The attacker can still make requests from the open page, but cannot take the credential home. You need CSRF protection.\n\nFor OAuth apps, **RFC 10017** (current best practice) ranks architectures:\n\n1. Strongest: a **backend for frontend**. Tokens stay on the server; the browser holds a session cookie.\n2. Middle: a **token-mediating backend** keeps the refresh token and hands access tokens to the browser.\n3. Weakest: the **browser as OAuth client**. Malicious script can start a fresh authorization flow and get its own tokens.\n\nIf tokens must live in the browser:\n\n- keep access tokens in memory with short lifetimes\n- rotate refresh tokens\n- consider **DPoP**, where a non-extractable key makes a copied token useless elsewhere\n\nThe honest summary: **storage choice limits theft**, while preventing XSS and controlling dependencies prevents the compromise.",
+                                    "explanation": "Where a browser app keeps credentials decides **what an XSS bug can take away**. No location is safe against script in your origin, but they differ in what the attacker can carry off.\n\n- **localStorage and sessionStorage**: any script can read them. One line copies a token to the attacker. IndexedDB is no different for strings.\n- **Memory**: harder to find and vanishes on reload, but script can wrap fetch and read the Authorization header. A **Web Worker** owning the token isolates it better.\n- **HttpOnly cookie**: script cannot read it. The attacker can still make requests from the open page, but cannot take the credential home. You need CSRF protection.\n\nFor OAuth apps, **RFC 10017** (current best practice) ranks architectures:\n\n1. Strongest: a **backend for frontend**. Tokens stay on the server; the browser holds a session cookie.\n2. Middle: a **token-mediating backend** keeps the refresh token and hands access tokens to the browser.\n3. Weakest: the **browser as OAuth client**. Malicious script can start a fresh authorization flow and get its own tokens.\n\nIf tokens must live in the browser:\n\n- keep access tokens in memory with short lifetimes\n- rotate refresh tokens\n- consider **DPoP**, where a non-extractable key makes a copied token useless elsewhere\n\nThe honest summary: **storage choice limits theft**, while preventing XSS and controlling dependencies prevents the compromise.\n\n**Make the credential migration atomic at the server**\n\nA rolling migration can exchange a still-valid legacy credential for a new cookie-backed session through one documented endpoint. The server verifies and consumes the legacy credential and rotates session state as one recoverable operation. Clear in-memory and persisted values after confirmation, handle multiple tabs, and end the compatibility window with a plan for accounts that never migrate.",
                                     "codeExamples": [
                                         {
                                             "title": "An in-memory token with one client",
                                             "language": "ts",
                                             "code": "let accessToken: string | null = null;\n\nexport function setAccessToken(token: string | null): void {\n    accessToken = token;\n}\n\nexport function apiFetch(path: `/${string}`, init: RequestInit = {}) {\n    const headers = new Headers(init.headers);\n    // The token is attached only to this one API, never to other hosts\n    if (accessToken !== null) {\n        headers.set(\"Authorization\", `Bearer ${accessToken}`);\n    }\n    return fetch(`https://api.example.com${path}`, { ...init, headers });\n}"
+                                        },
+                                        {
+                                            "title": "Keep migration states explicit",
+                                            "language": "ts",
+                                            "code": "type Migration = \"pending\" | \"cookie-confirmed\" | \"needs-sign-in\";",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Clear both persistence and volatile state",
+                                            "language": "ts",
+                                            "code": "function clearLegacy(key:string,reset:()=>void) { localStorage.removeItem(key); reset(); }",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Sequence the session transition",
+                                            "language": "text",
+                                            "code": "1. Release a compatible server exchange that validates and consumes an eligible legacy refresh credential and issues the new HttpOnly session.\n2. Allow the upgraded client to perform one exchange and verify the resulting cookie session with a same-origin session probe.\n3. Clear tokens from Redux and persisted state, coordinate tabs, remove token consumers and revoke any remaining legacy family where applicable.\n4. Disable the exchange after the migration window and require ordinary sign-in for unmigrated sessions.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check a lost response without duplicating credentials",
+                                            "language": "text",
+                                            "code": "Success: session probe succeeds and storage is cleared.\nInterrupted exchange: probe because the cookie may already have been set. Clear the retired credential after confirming the session.\nIf neither path establishes a valid session, direct the user to sign in. Ensure a replay never creates a second live refresh family.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -773,7 +839,7 @@
                                         "Saying HttpOnly cookies \"solve XSS\": the script still acts as the user while it runs."
                                     ],
                                     "exercise": {
-                                        "prompt": "Your SPA persists { accessToken, refreshToken } through a Redux persistence layer. Write a migration plan that removes both from browser storage without signing everyone out at once.",
+                                        "prompt": "1. Your SPA persists { accessToken, refreshToken } through a Redux persistence layer. Write a migration plan that removes both from browser storage without signing everyone out at once.\n\n2. Compare storage cleanup after successful exchange and a network interruption.",
                                         "starterCode": "export function loadAuth(): { accessToken: string } | null {\n    const raw = localStorage.getItem(\"auth\");\n    return raw === null ? null : JSON.parse(raw);\n}",
                                         "hints": [
                                             "Exchange the stored token for a session cookie once, then delete it.",
@@ -807,7 +873,7 @@
                                     "level": "subsection",
                                     "title": "Refresh, Rotation and Revocation",
                                     "parentId": "12.2.1.2",
-                                    "explanation": "Short access tokens limit damage, so something must renew them. A **refresh token** is a longer-lived credential sent only to the authorization server, which makes it the more valuable thing to steal.\n\n**Rotation** issues a new refresh token on every use and invalidates the old one.\n\nThe server remembers the **family**, all tokens from one sign-in. If an already used token arrives, someone has a copy, so it revokes the family and forces a new sign-in. That is **reuse detection**.\n\nCurrent guidance requires public clients to use rotation or sender-constrained tokens. Rotation should not extend the maximum lifetime for ever.\n\nRotation has a **sharp edge** in single-page apps: two tabs or five parallel 401s may refresh with the same token, which looks like theft and logs the user out.\n\n- Within a tab, share a single in-flight promise.\n- Across tabs, use the **Web Locks API** so only one refreshes, or move refresh to a server or shared worker.\n- Some providers allow a short overlap window for retries.\n\n**Revocation means three things:**\n\n- revoking a refresh token: stops renewal\n- deleting a server session: stops it at once\n- invalidating access tokens: only possible with a lookup\n\nKnow which your \"sign out all devices\" button does. Revoke on password change, account recovery and suspected theft.\n\nOn the client, a **failed refresh ends the session**: clear user data and cached queries, and send the user to sign in while remembering where they were. Do not retry in a loop.\n\nRefresh a little before expiry, but still handle 401, because client clocks are wrong and tokens can be revoked early.",
+                                    "explanation": "Short access tokens limit damage, so something must renew them. A **refresh token** is a longer-lived credential sent only to the authorization server, which makes it the more valuable thing to steal.\n\n**Rotation** issues a new refresh token on every use and invalidates the old one.\n\nThe server remembers the **family**, all tokens from one sign-in. If an already used token arrives, someone has a copy, so it revokes the family and forces a new sign-in. That is **reuse detection**.\n\nCurrent guidance requires public clients to use rotation or sender-constrained tokens. Rotation should not extend the maximum lifetime for ever.\n\nRotation has a **sharp edge** in single-page apps: two tabs or five parallel 401s may refresh with the same token, which looks like theft and logs the user out.\n\n- Within a tab, share a single in-flight promise.\n- Across tabs, use the **Web Locks API** so only one refreshes, or move refresh to a server or shared worker.\n- Some providers allow a short overlap window for retries.\n\n**Revocation means three things:**\n\n- revoking a refresh token: stops renewal\n- deleting a server session: stops it at once\n- invalidating access tokens: only possible with a lookup\n\nKnow which your \"sign out all devices\" button does. Revoke on password change, account recovery and suspected theft.\n\nOn the client, a **failed refresh ends the session**: clear user data and cached queries, and send the user to sign in while remembering where they were. Do not retry in a loop.\n\nRefresh a little before expiry, but still handle 401, because client clocks are wrong and tokens can be revoked early.\n\n**Collapse refresh requests and only retry replayable work**\n\nSeveral protected reads can fail together. Share one in-flight refresh attempt for that app session and clear it when settled. Use a request factory that can replay the body and only retry mutations when the endpoint has defined safe retry or idempotency behavior. Keep refresh requests outside the wrapper so a 401 from refresh cannot recursively enter it.",
                                     "codeExamples": [
                                         {
                                             "title": "One refresh at a time, across tabs",
@@ -820,6 +886,24 @@
                                             "code": "type Family = { current: string; revoked: boolean };\n\nconst family: Family = { current: \"r1\", revoked: false };\nlet counter = 1;\n\nfunction rotate(presented: string): string {\n    if (family.revoked) return \"revoked\";\n    if (presented !== family.current) {\n        family.revoked = true;\n        return \"reuse detected\";\n    }\n    counter += 1;\n    family.current = `r${counter}`;\n    return family.current;\n}\n\nconsole.log(rotate(\"r1\")); // Output 1: r2\nconsole.log(rotate(\"r1\")); // Output 2: reuse detected\nconsole.log(rotate(\"r2\")); // Output 3: revoked",
                                             "runnable": true,
                                             "expectedOutput": "r2\nreuse detected\nrevoked"
+                                        },
+                                        {
+                                            "title": "Use a request factory for replayable reads",
+                                            "language": "ts",
+                                            "code": "const makeRequest = () => new Request(\"/api/profile\",{credentials:\"same-origin\"});",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Retry at most once with a replayable request factory",
+                                            "language": "ts",
+                                            "code": "export function createFetch(refresh:()=>Promise<boolean>, signOut:()=>void) {\n    let inFlight:Promise<boolean>|undefined;\n    return async (make:()=>Request) => {\n        const first=await fetch(make());\n        if (first.status!==401) return first;\n        const success=await (inFlight ??= Promise.resolve().then(refresh).catch(()=>false).finally(()=>{inFlight=undefined;}));\n        if (!success) { signOut(); return first; }\n        const retry=await fetch(make());\n        if (retry.status===401) signOut();\n        return retry;\n    };\n}\n// Scope to one app session; make signOut idempotent. Supply a factory only for operations eligible for retry.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check the refresh and replay counts",
+                                            "language": "text",
+                                            "code": "Delay refresh so all three 401s arrive before it resolves. Expect one refresh call and at most one replay per original request.\nMake one replay return 401. Expect sign-out and no second refresh for that operation.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -828,7 +912,7 @@
                                         "Revoking refresh tokens at sign-out but assuming already issued access tokens stopped working."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write an apiFetch that, on 401, refreshes once, retries the original request once, and signs the user out if it fails again.",
+                                        "prompt": "1. Write an apiFetch that, on 401, refreshes once, retries the original request once, and signs the user out if it fails again.\n\n2. Check three simultaneous 401 responses and a second 401 after a successful refresh.",
                                         "starterCode": "declare function refreshOnce(): Promise<string>;\ndeclare function signOut(): void;\n\nexport async function apiFetch(url: string, init: RequestInit = {}) {\n    return fetch(url, init);\n}",
                                         "hints": [
                                             "Retry only once, using a flag or a second code path.",
@@ -852,6 +936,14 @@
                                             "url": "https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API",
                                             "license": "CC BY-SA 2.5"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "One refresh and one replay",
+                                            "description": "A successful refresh allows one eligible replay. Failed refresh or replayed 401 ends the session path.",
+                                            "definition": "flowchart TD\n A[Protected request] --> B{Status 401?}\n B -->|No| C[Return response]\n B -->|Yes| D[Join one refresh]\n D --> E{Refresh succeeded?}\n E -->|No| F[End app session]\n E -->|Yes| G[Replay once]\n G --> H{Status 401?}\n H -->|Yes| F\n H -->|No| C"
+                                        }
                                     ]
                                 },
                                 {
@@ -859,7 +951,7 @@
                                     "level": "subsection",
                                     "title": "Logging Out Across Tabs",
                                     "parentId": "12.2.1.2",
-                                    "explanation": "Signing out is **a server action first and a UI action second**.\n\nThe server must delete the session or revoke the refresh token. Then every copy of the app has to stop showing private data.\n\nTabs of one origin can talk through **BroadcastChannel**; the older storage event does the same, firing in other tabs when localStorage changes. Neither reaches other browsers or devices, and neither is a security control: a sleeping or discarded tab may miss the message.\n\n**The server rejecting requests is the control.** So handle 401 everywhere, and check the session when a tab becomes visible.\n\n**Clearing state means more than the user object.** The previous user's data lives in:\n\n- the query cache, Redux store and React context\n- IndexedDB and the service worker's Cache API\n- in-progress requests that may write results back\n\nAbort requests or ignore their answers. The most reliable reset is often a full navigation to the sign-in page.\n\nThe sign-out response can send **Clear-Site-Data** with \"cache\", \"cookies\" and \"storage\". Support differs, so treat it as extra cleanup.\n\nThe **back/forward cache** can restore a private page, so check the session on pageshow when persisted is true.\n\nWith **single sign-on**, your session and the identity provider's are separate. Ending only yours means the next \"Sign in\" succeeds silently. OpenID Connect defines a logout request, and back-channel logout, where the provider calls your server.",
+                                    "explanation": "Signing out is **a server action first and a UI action second**.\n\nThe server must delete the session or revoke the refresh token. Then every copy of the app has to stop showing private data.\n\nTabs of one origin can talk through **BroadcastChannel**; the older storage event does the same, firing in other tabs when localStorage changes. Neither reaches other browsers or devices, and neither is a security control: a sleeping or discarded tab may miss the message.\n\n**The server rejecting requests is the control.** So handle 401 everywhere, and check the session when a tab becomes visible.\n\n**Clearing state means more than the user object.** The previous user's data lives in:\n\n- the query cache, Redux store and React context\n- IndexedDB and the service worker's Cache API\n- in-progress requests that may write results back\n\nAbort requests or ignore their answers. The most reliable reset is often a full navigation to the sign-in page.\n\nThe sign-out response can send **Clear-Site-Data** with \"cache\", \"cookies\" and \"storage\". Support differs, so treat it as extra cleanup.\n\nThe **back/forward cache** can restore a private page, so check the session on pageshow when persisted is true.\n\nWith **single sign-on**, your session and the identity provider's are separate. Ending only yours means the next \"Sign in\" succeeds silently. OpenID Connect defines a logout request, and back-channel logout, where the provider calls your server.\n\n**Treat a tab becoming visible as a session checkpoint**\n\nA restored document or background tab can have stale display state. Check an authenticated session endpoint when the document becomes active. Distinguish expired from unreachable, abort stale checks on cleanup, and make the redirect idempotent. The server still validates every protected request while the tab is idle.",
                                     "declarations": [
                                         {
                                             "type": "BroadcastChannel",
@@ -872,6 +964,30 @@
                                             "title": "Keep tabs in step",
                                             "language": "tsx",
                                             "code": "import { useEffect } from \"react\";\n\nexport function useSignOutSync(onSignedOut: () => void) {\n    useEffect(() => {\n        const channel = new BroadcastChannel(\"auth\");\n        channel.onmessage = (event: MessageEvent<unknown>) => {\n            if (event.data === \"signed-out\") onSignedOut();\n        };\n        return () => channel.close();\n    }, [onSignedOut]);\n}\n\nexport async function signOut() {\n    // The server is the control; the broadcast only tidies other tabs\n    const response = await fetch(\"/auth/logout\", { method: \"POST\" });\n    if (!response.ok) throw new Error(\"Sign-out failed\");\n\n    const channel = new BroadcastChannel(\"auth\");\n    channel.postMessage(\"signed-out\");\n    channel.close();\n    location.assign(\"/signed-out\");\n}"
+                                        },
+                                        {
+                                            "title": "Keep the session probe uncached",
+                                            "language": "ts",
+                                            "code": "const probe = (signal:AbortSignal) => fetch(\"/api/session\",{cache:\"no-store\",credentials:\"same-origin\",signal});",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Check only active documents",
+                                            "language": "ts",
+                                            "code": "const active = () => document.visibilityState === \"visible\";",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Subscribe and clean up both browser events",
+                                            "language": "ts",
+                                            "code": "import {useEffect} from \"react\";\nexport function useSessionCheck(redirect:()=>void) {\n    useEffect(() => {\n        let running:AbortController|undefined;\n        const check = () => {\n            running?.abort();\n            const task = new AbortController();\n            running = task;\n            void fetch(\"/api/session\",{cache:\"no-store\",credentials:\"same-origin\",signal:task.signal})\n                .then(response=>{ if (!task.signal.aborted && response.status===401) redirect(); })\n                .catch(()=>{}); // Transport error leaves state for the next retry.\n        };\n        const onShow = (event:PageTransitionEvent) => { if (event.persisted) check(); };\n        const onVisible = () => { if (document.visibilityState===\"visible\") check(); };\n        window.addEventListener(\"pageshow\",onShow);\n        document.addEventListener(\"visibilitychange\",onVisible);\n        return () => { running?.abort(); window.removeEventListener(\"pageshow\",onShow); document.removeEventListener(\"visibilitychange\",onVisible); };\n    },[redirect]);\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify both response types",
+                                            "language": "text",
+                                            "code": "Simulate a visible transition and reject the network request. Expect no redirect.\nRestore a cached page, return 401 from the session endpoint, and expect one sign-in redirect.\nUnmount during a check and confirm the aborted request cannot redirect the removed owner.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -880,7 +996,7 @@
                                         "Relying on a broadcast to protect data, although tabs can miss it and other devices never get it."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a pageshow and visibilitychange check that redirects to sign-in when the server says the session has ended.",
+                                        "prompt": "1. Add a pageshow and visibilitychange check that redirects to sign-in when the server says the session has ended.\n\n2. Check that a network error does not sign the user out, while expired-session responses do.",
                                         "starterCode": "export async function hasSession(): Promise<boolean> {\n    const response = await fetch(\"/auth/session\", { cache: \"no-store\" });\n    return response.ok;\n}",
                                         "hints": [
                                             "pageshow has a persisted flag for back/forward restores.",
@@ -928,7 +1044,7 @@
                                     "level": "subsection",
                                     "title": "Authorization Code with PKCE",
                                     "parentId": "12.2.2.1",
-                                    "explanation": "**OAuth 2.0** lets an app obtain limited access to an API without seeing the user's password. **OpenID Connect (OIDC)** adds sign-in on top.\n\nFor browser and mobile apps, use the **authorization code flow with PKCE** (Proof Key for Code Exchange):\n\n1. The app redirects to the authorization server.\n2. The user authenticates there.\n3. The server redirects back with a short-lived, one-time code.\n4. The app exchanges the code for tokens in a direct request.\n\nTokens never appear in the address bar, which is why this replaced the implicit flow.\n\nA code in a URL can still leak, and a browser app has no secret. **PKCE** fixes that:\n\n- Before redirecting, the client makes a random **verifier** and sends its SHA-256 hash, the **challenge**.\n- At the exchange it sends the verifier, and the server checks the hash.\n\nA stolen code is useless without it. The server must enforce this and reject downgrades.\n\n**Other values that matter:**\n\n- **state** ties the response to the browser session that started the flow.\n- **nonce** is echoed inside the ID token to stop replay.\n- **redirect_uri** must match a registered value exactly.\n- With several providers, check the **iss** response parameter against mix-up attacks.\n\n**RFC 9700** is the current security guidance. The OAuth 2.1 draft folds it in: PKCE required, implicit and password grants removed, exact redirect matching. It was still a draft in December 2026.\n\nUse a **certified OIDC client library**; hand-written callback handling is where checks go missing. Store the verifier in sessionStorage so it survives the redirect, and delete it after use.",
+                                    "explanation": "**OAuth 2.0** lets an app obtain limited access to an API without seeing the user's password. **OpenID Connect (OIDC)** adds sign-in on top.\n\nFor browser and mobile apps, use the **authorization code flow with PKCE** (Proof Key for Code Exchange):\n\n1. The app redirects to the authorization server.\n2. The user authenticates there.\n3. The server redirects back with a short-lived, one-time code.\n4. The app exchanges the code for tokens in a direct request.\n\nTokens never appear in the address bar, which is why this replaced the implicit flow.\n\nA code in a URL can still leak, and a browser app has no secret. **PKCE** fixes that:\n\n- Before redirecting, the client makes a random **verifier** and sends its SHA-256 hash, the **challenge**.\n- At the exchange it sends the verifier, and the server checks the hash.\n\nA stolen code is useless without it. The server must enforce this and reject downgrades.\n\n**Other values that matter:**\n\n- **state** ties the response to the browser session that started the flow.\n- **nonce** is echoed inside the ID token to stop replay.\n- **redirect_uri** must match a registered value exactly.\n- With several providers, check the **iss** response parameter against mix-up attacks.\n\n**RFC 9700** is the current security guidance. The OAuth 2.1 draft folds it in: PKCE required, implicit and password grants removed, exact redirect matching. It was still a draft in December 2026.\n\nUse a **certified OIDC client library**; hand-written callback handling is where checks go missing. Store the verifier in sessionStorage so it survives the redirect, and delete it after use.\n\n**Keep one-use authorization state with the initiating browser**\n\nUse the identity provider’s supported OAuth or OIDC library for verifier and state creation, challenge derivation and callback validation. Bind the values to a short-lived one-use transaction and use an exact configured redirect URI. After a successful callback, consume the transaction and redirect to a fixed or separately validated local destination.",
                                     "codeExamples": [
                                         {
                                             "title": "The PKCE challenge (RFC 7636 example)",
@@ -936,6 +1052,30 @@
                                             "code": "const base64url = (bytes: Uint8Array) =>\n    btoa(String.fromCharCode(...bytes))\n        .replaceAll(\"+\", \"-\")\n        .replaceAll(\"/\", \"_\")\n        .replaceAll(\"=\", \"\");\n\nexport async function challengeFor(verifier: string): Promise<string> {\n    const data = new TextEncoder().encode(verifier);\n    const digest = await crypto.subtle.digest(\"SHA-256\", data);\n    return base64url(new Uint8Array(digest));\n}\n\nexport const newVerifier = () =>\n    base64url(crypto.getRandomValues(new Uint8Array(32)));\n\nconsole.log(\n    await challengeFor(\"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk\"),\n); // Output 1: E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM\nconsole.log(newVerifier().length); // Output 2: 43",
                                             "runnable": true,
                                             "expectedOutput": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM\n43"
+                                        },
+                                        {
+                                            "title": "Check the configured redirect URI",
+                                            "language": "ts",
+                                            "code": "const callback = new URL(\"/auth/callback\",\"https://app.example.com\");\nconsole.assert(callback.href === \"https://app.example.com/auth/callback\");",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Name the transaction fields",
+                                            "language": "ts",
+                                            "code": "type Transaction = {state:string;verifier:string;expiresAt:number};",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Construct an authorization redirect using a standard client library",
+                                            "language": "ts",
+                                            "code": "import * as oidc from \"openid-client\";\ntype Save = (value:{state:string;verifier:string;expiresAt:number})=>Promise<void>;\nexport async function startSignIn(config:oidc.Configuration,redirectUri:string,save:Save) {\n    const state=oidc.randomState();\n    const verifier=oidc.randomPKCECodeVerifier();\n    const challenge=await oidc.calculatePKCECodeChallenge(verifier);\n    await save({state,verifier,expiresAt:Date.now()+5*60_000});\n    return oidc.buildAuthorizationUrl(config,{\n        response_type:\"code\",redirect_uri:redirectUri,scope:\"openid\",state,\n        code_challenge:challenge,code_challenge_method:\"S256\",\n    });\n}\n// Use a server-side, browser-session-bound transaction store and pass the exact registered redirect URI.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Require an unused, current transaction",
+                                            "language": "text",
+                                            "code": "The callback loads the initiating browser's transaction, rejects expired or previously consumed entries, and validates state.\nThe OIDC client completes the token exchange with the saved verifier and expected provider/redirect configuration.\nCheck that replaying the completed callback cannot create another application session.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -944,7 +1084,7 @@
                                         "Skipping the state or verifier check in the callback, which lets an attacker's code sign the victim in to the attacker's account."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write startSignIn() that creates the verifier and state, stores them and redirects with all required parameters.",
+                                        "prompt": "1. Write startSignIn() that creates the verifier and state, stores them and redirects with all required parameters.\n\n2. Describe checks for a stale or already completed callback.",
                                         "starterCode": "const AUTHORIZE = \"https://auth.example.com/authorize\";\n\ndeclare function newVerifier(): string;\ndeclare function challengeFor(verifier: string): Promise<string>;\n\nexport async function startSignIn() {\n    location.assign(AUTHORIZE);\n}",
                                         "hints": [
                                             "Build the query with URLSearchParams.",
@@ -975,12 +1115,36 @@
                                     "level": "subsection",
                                     "title": "ID Tokens and Access Tokens",
                                     "parentId": "12.2.2.1",
-                                    "explanation": "OIDC and OAuth hand out tokens with **different audiences**, and mixing them up is a common design error.\n\nThe **ID token** is for the client. It is a JWT saying who authenticated, when and how: iss, sub, aud (your client ID), exp, iat and the nonce. The client validates it and establishes its own session. Its job ends there.\n\nThe **access token** is for the API, called the resource server. It grants scopes to whoever presents it. It may be a JWT or opaque, and the client should treat it as opaque.\n\n- **Never send an ID token to your API** as an access token. Its audience is the client, so the API must skip the audience check, and ID tokens from other apps may be accepted.\n- **An access token is not proof of login.** It does not tell the client who the user is. That confusion is why OIDC exists.\n\nIdentify users by the pair **iss and sub**. Email addresses change, get reassigned and may be unverified, so matching on email alone enables account takeover.\n\n**Scopes are not permissions.** orders:read limits what the app may do on the user's behalf; it does not mean this user owns order 17. The API must still check that.\n\nAsk for the narrowest scopes and add more when needed.\n\n**Lifetimes follow purpose:**\n\n- access tokens short\n- refresh tokens longer and rotated\n- ID tokens used once at sign-in\n\nacr, amr and auth_time describe how strong and recent authentication was, so you can require **step-up sign-in** before a sensitive action.",
+                                    "explanation": "OIDC and OAuth hand out tokens with **different audiences**, and mixing them up is a common design error.\n\nThe **ID token** is for the client. It is a JWT saying who authenticated, when and how: iss, sub, aud (your client ID), exp, iat and the nonce. The client validates it and establishes its own session. Its job ends there.\n\nThe **access token** is for the API, called the resource server. It grants scopes to whoever presents it. It may be a JWT or opaque, and the client should treat it as opaque.\n\n- **Never send an ID token to your API** as an access token. Its audience is the client, so the API must skip the audience check, and ID tokens from other apps may be accepted.\n- **An access token is not proof of login.** It does not tell the client who the user is. That confusion is why OIDC exists.\n\nIdentify users by the pair **iss and sub**. Email addresses change, get reassigned and may be unverified, so matching on email alone enables account takeover.\n\n**Scopes are not permissions.** orders:read limits what the app may do on the user's behalf; it does not mean this user owns order 17. The API must still check that.\n\nAsk for the narrowest scopes and add more when needed.\n\n**Lifetimes follow purpose:**\n\n- access tokens short\n- refresh tokens longer and rotated\n- ID tokens used once at sign-in\n\nacr, amr and auth_time describe how strong and recent authentication was, so you can require **step-up sign-in** before a sensitive action.\n\n**Verify token purpose and audience before using claims**\n\nAn API should accept only access tokens intended for that API, using the issuer’s published token profile. The standard verifier checks signature and registered claims under configured metadata. Check access-token purpose through the provider’s supported claim or type and apply authorization scope after verification. An access token for another resource and a login identity token are separate negative fixtures.",
                                     "codeExamples": [
                                         {
                                             "title": "Two checks for two tokens",
                                             "language": "ts",
                                             "code": "type IdClaims = {\n    iss: string;\n    sub: string;\n    aud: string | string[];\n    exp: number;\n    nonce?: string;\n};\n\n// Runs after the signature has been verified by a library\nexport function checkIdClaims(\n    claims: IdClaims,\n    expected: { issuer: string; clientId: string; nonce: string },\n    now = Date.now() / 1000,\n): string {\n    if (claims.iss !== expected.issuer) throw new Error(\"Wrong issuer\");\n    if (![claims.aud].flat().includes(expected.clientId)) {\n        throw new Error(\"Wrong audience\");\n    }\n    if (claims.exp <= now) throw new Error(\"Expired\");\n    if (claims.nonce !== expected.nonce) throw new Error(\"Wrong nonce\");\n\n    // The stable key for this user in your database\n    return `${claims.iss}|${claims.sub}`;\n}"
+                                        },
+                                        {
+                                            "title": "Express the intended resource",
+                                            "language": "ts",
+                                            "code": "const required = {issuer:\"https://issuer.example\",audience:\"orders-api\"} as const;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Limit claims exposed to the app handler",
+                                            "language": "ts",
+                                            "code": "type ApiPrincipal = {subject:string; scopes:readonly string[]};",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Use the issuer’s access-token verification contract",
+                                            "language": "text",
+                                            "code": "Reject an ID token even if issued and signed by the same provider. Reject an access token for a different audience.\nConfigure the supported verifier with the issuer, orders API audience, permitted algorithms and key discovery from trusted metadata.\nCheck token expiration and provider-specific access-token type. Require the route's own permission and tenant relationship after verification.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Separate valid credentials from permission",
+                                            "language": "text",
+                                            "code": "A valid access token intended for orders-api can establish a principal.\nIf it lacks orders:write, deny the write and leave storage unchanged. A fixture can still verify that a permitted read behaves normally.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -989,7 +1153,7 @@
                                         "Reading roles from a decoded access token in the UI and breaking when the provider makes it opaque."
                                     ],
                                     "exercise": {
-                                        "prompt": "An API accepts any JWT signed by the company identity provider. Describe two tokens that should be rejected but are not, and add the checks.",
+                                        "prompt": "1. An API accepts any JWT signed by the company identity provider. Describe two tokens that should be rejected but are not, and add the checks.\n\n2. Document the expected decision for the correct audience with missing write scope.",
                                         "starterCode": "import { createRemoteJWKSet, jwtVerify } from \"jose\";\n\nconst keys = createRemoteJWKSet(new URL(\"https://idp.example.com/jwks\"));\n\nexport const verify = (token: string) => jwtVerify(token, keys);",
                                         "hints": [
                                             "Think of an ID token and a token for another API.",
@@ -1023,12 +1187,36 @@
                                     "level": "subsection",
                                     "title": "Backend for Frontend",
                                     "parentId": "12.2.2.2",
-                                    "explanation": "A **backend for frontend (BFF)** is a small server belonging to one UI.\n\nFor authentication it is the OAuth client: it runs the code exchange, keeps tokens server-side, and gives the browser only a session cookie. The React app calls same-origin paths, and the BFF attaches the access token and forwards.\n\n**It removes whole classes of problems:**\n\n- No token is readable by script.\n- The BFF is a confidential client that can authenticate itself.\n- Refresh has no tab race (several instances need a lock in the session store).\n- CORS disappears.\n- The cookie can be __Host-, HttpOnly and SameSite.\n\nRFC 10017 calls it the most secure browser architecture and strongly recommends it for sensitive data.\n\n**It is not free:**\n\n- All API traffic passes through it, so you run and monitor another service, with an extra hop.\n- CSRF protection is mandatory.\n- XSS can still make requests while the page is open.\n\nA careless proxy creates **server-side request forgery**. Route by a fixed table, forward only intended headers, and never echo the upstream Authorization header.\n\nFrameworks with a server (Next.js route handlers, React Router loaders and actions) can act as the BFF. Every handler still checks session and permission itself.\n\nA middle option, the **token-mediating backend**, gives the browser access tokens to call APIs directly. It saves proxy traffic but exposes tokens to script. Choose it only when proxying is impractical.",
+                                    "explanation": "A **backend for frontend (BFF)** is a small server belonging to one UI.\n\nFor authentication it is the OAuth client: it runs the code exchange, keeps tokens server-side, and gives the browser only a session cookie. The React app calls same-origin paths, and the BFF attaches the access token and forwards.\n\n**It removes whole classes of problems:**\n\n- No token is readable by script.\n- The BFF is a confidential client that can authenticate itself.\n- Refresh has no tab race (several instances need a lock in the session store).\n- CORS disappears.\n- The cookie can be __Host-, HttpOnly and SameSite.\n\nRFC 10017 calls it the most secure browser architecture and strongly recommends it for sensitive data.\n\n**It is not free:**\n\n- All API traffic passes through it, so you run and monitor another service, with an extra hop.\n- CSRF protection is mandatory.\n- XSS can still make requests while the page is open.\n\nA careless proxy creates **server-side request forgery**. Route by a fixed table, forward only intended headers, and never echo the upstream Authorization header.\n\nFrameworks with a server (Next.js route handlers, React Router loaders and actions) can act as the BFF. Every handler still checks session and permission itself.\n\nA middle option, the **token-mediating backend**, gives the browser access tokens to call APIs directly. It saves proxy traffic but exposes tokens to script. Choose it only when proxying is impractical.\n\n**Keep identity-provider credentials behind the BFF**\n\nA same-origin backend for frontend reduces the credential details exposed to browser JavaScript. Store upstream refresh and access tokens server-side, associate them with an opaque application session, and scope forwarding routes to known destinations. Apply request-intent and authorization checks to app writes, and distinguish local session deletion from provider token revocation.",
                                     "codeExamples": [
                                         {
                                             "title": "A proxy with fixed destinations",
                                             "language": "ts",
                                             "code": "const UPSTREAMS = new Map([\n    [\"orders\", \"https://orders.internal.example.com\"],\n    [\"users\", \"https://users.internal.example.com\"],\n]);\n\ndeclare function accessTokenFor(request: Request): Promise<string | null>;\n\n// Handles /api/<service>/<path>\nexport async function proxy(request: Request): Promise<Response> {\n    const url = new URL(request.url);\n    const [, , service = \"\", ...rest] = url.pathname.split(\"/\");\n    const upstream = UPSTREAMS.get(service);\n    if (!upstream) return new Response(\"Not found\", { status: 404 });\n\n    if (request.headers.get(\"X-CSRF\") !== \"1\") {\n        return new Response(\"Forbidden\", { status: 403 });\n    }\n\n    const token = await accessTokenFor(request);\n    if (!token) return new Response(\"Sign in\", { status: 401 });\n\n    // Copy nothing from the browser except what the API needs\n    return fetch(`${upstream}/${rest.join(\"/\")}${url.search}`, {\n        method: request.method,\n        headers: {\n            Authorization: `Bearer ${token}`,\n            \"Content-Type\":\n                request.headers.get(\"Content-Type\") ?? \"application/json\",\n        },\n        body: [\"GET\", \"HEAD\"].includes(request.method)\n            ? undefined\n            : await request.text(),\n    });\n}"
+                                        },
+                                        {
+                                            "title": "Represent the browser session minimally",
+                                            "language": "ts",
+                                            "code": "type BrowserSession = {sessionId:string;expiresAt:number};",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Allow known upstream operations explicitly",
+                                            "language": "ts",
+                                            "code": "const upstream = {listOrders:\"/orders\",profile:\"/profile\"} as const;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Define endpoints and session ownership",
+                                            "language": "text",
+                                            "code": "Sign-in creates a short-lived browser-bound transaction. Callback verifies state and the provider response, rotates the app session, stores provider tokens server-side, and sets a secure HttpOnly cookie.\nBusiness API routes accept only known operations and destinations and verify app session, request intent and resource authorization. The server attaches the appropriate upstream credential.\nSign-out removes the app session, clears its cookie, and requests revocation of the provider credential according to the provider's documented protocol.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Remove local access before upstream recovery",
+                                            "language": "text",
+                                            "code": "Expire the app session and clear its cookie even if the upstream call times out.\nRecord a bounded retry or remediation task for provider revocation without logging credentials.\nVerify subsequent app requests are denied immediately and monitor outstanding revocations through the service's operational path.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1037,7 +1225,7 @@
                                         "Treating the BFF as the only authorization point while upstream APIs trust anything from the internal network."
                                     ],
                                     "exercise": {
-                                        "prompt": "Design the sign-in, API and sign-out endpoints of a BFF for your app. State what is stored where and which request checks each endpoint makes.",
+                                        "prompt": "1. Design the sign-in, API and sign-out endpoints of a BFF for your app. State what is stored where and which request checks each endpoint makes.\n\n2. Explain what a sign-out endpoint should do if upstream token revocation times out.",
                                         "starterCode": "// GET  /auth/login\n// GET  /auth/callback\n// POST /auth/logout\n// ANY  /api/*",
                                         "hints": [
                                             "The callback needs the verifier and state saved for this browser.",
@@ -1051,6 +1239,19 @@
                                             "url": "https://datatracker.ietf.org/doc/rfc10017/",
                                             "license": "IETF Trust"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "BFF credential ownership",
+                                            "description": "The browser holds an application session while the backend owns provider credentials.",
+                                            "columns": ["Value", "Owner", "Lifetime"],
+                                            "rows": [
+                                                ["App cookie", "Browser and BFF", "App session"],
+                                                ["State and verifier", "BFF transaction", "Single authorization attempt"],
+                                                ["Provider tokens", "BFF storage", "Provider token policy"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -1058,12 +1259,36 @@
                                     "level": "subsection",
                                     "title": "Passkeys and Multi-Factor Sign-In",
                                     "parentId": "12.2.2.2",
-                                    "explanation": "**Passwords fail** because they are shared secrets: guessed, reused, leaked or typed into a fake page.\n\n**Multi-factor authentication (MFA)** adds a second proof, but factors differ:\n\n- SMS codes can be intercepted or moved by a SIM swap.\n- Authenticator codes and push approvals are better, yet a phishing site can relay them, and repeated prompts wear people into approving.\n\n**Passkeys**, built on WebAuthn, are **phishing-resistant**:\n\n1. At registration the authenticator creates a key pair for your domain.\n2. The server stores the public key; the private key never leaves the authenticator or its encrypted sync.\n3. At sign-in the server sends a fresh challenge, and the authenticator signs it.\n\nThe browser offers a passkey only to the matching domain, so a look-alike gets nothing, and a breach yields only public keys.\n\n**The server must verify:**\n\n- the challenge (single use, short-lived)\n- the origin and RP ID hash\n- the signature\n- the user verification flag, if required\n\nUse a maintained library. A PIN or biometric makes one passkey two factors, and the biometric stays on the device.\n\n**Synced passkeys** survive a lost phone. **Device-bound** keys cannot be copied: NIST SP 800-63B-4 accepts synced passkeys at assurance level 2, not 3.\n\n**The hard parts are product parts:**\n\n- Offer passkeys beside existing sign-in, several per account.\n- Use autofill (conditional mediation).\n- Account recovery sets the real security level: a fallback email link or SMS is the attacker's route.\n- Require step-up authentication before adding or removing a credential.",
+                                    "explanation": "**Passwords fail** because they are shared secrets: guessed, reused, leaked or typed into a fake page.\n\n**Multi-factor authentication (MFA)** adds a second proof, but factors differ:\n\n- SMS codes can be intercepted or moved by a SIM swap.\n- Authenticator codes and push approvals are better, yet a phishing site can relay them, and repeated prompts wear people into approving.\n\n**Passkeys**, built on WebAuthn, are **phishing-resistant**:\n\n1. At registration the authenticator creates a key pair for your domain.\n2. The server stores the public key; the private key never leaves the authenticator or its encrypted sync.\n3. At sign-in the server sends a fresh challenge, and the authenticator signs it.\n\nThe browser offers a passkey only to the matching domain, so a look-alike gets nothing, and a breach yields only public keys.\n\n**The server must verify:**\n\n- the challenge (single use, short-lived)\n- the origin and RP ID hash\n- the signature\n- the user verification flag, if required\n\nUse a maintained library. A PIN or biometric makes one passkey two factors, and the biometric stays on the device.\n\n**Synced passkeys** survive a lost phone. **Device-bound** keys cannot be copied: NIST SP 800-63B-4 accepts synced passkeys at assurance level 2, not 3.\n\n**The hard parts are product parts:**\n\n- Offer passkeys beside existing sign-in, several per account.\n- Use autofill (conditional mediation).\n- Account recovery sets the real security level: a fallback email link or SMS is the attacker's route.\n- Require step-up authentication before adding or removing a credential.\n\n**Roll out recovery before retiring the old factor**\n\nPasskey adoption depends on a usable enrollment and recovery journey across devices. Only let an authenticated user enroll a new credential after the required proof for that account, and require the same quality of proof when recovering or removing a credential. Use WebAuthn libraries behind configured relying-party settings and avoid storing sensitive authenticator payloads in frontend logs.",
                                     "codeExamples": [
                                         {
                                             "title": "Sign in with a passkey from autofill",
                                             "language": "ts",
                                             "code": "export async function passkeySignIn(signal: AbortSignal) {\n    if (!(await PublicKeyCredential.isConditionalMediationAvailable?.())) {\n        return;\n    }\n\n    // The server creates and remembers the random challenge\n    const json = await (await fetch(\"/auth/passkey/options\")).json();\n    const credential = await navigator.credentials.get({\n        publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(json),\n        mediation: \"conditional\",\n        signal,\n    });\n\n    if (credential instanceof PublicKeyCredential) {\n        await fetch(\"/auth/passkey/verify\", {\n            method: \"POST\",\n            headers: { \"Content-Type\": \"application/json\" },\n            body: JSON.stringify(credential.toJSON()),\n        });\n    }\n}"
+                                        },
+                                        {
+                                            "title": "Enable conditional UI where supported",
+                                            "language": "tsx",
+                                            "code": "<input name=\"username\" autoComplete=\"username webauthn\" aria-label=\"Username\" />",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Define factor lifecycle states",
+                                            "language": "ts",
+                                            "code": "type Rollout = \"optional-enrollment\" | \"preferred\" | \"passwordless-eligible\";",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Sequence enrollment and password retirement",
+                                            "language": "text",
+                                            "code": "1. Add passkey enrollment from an authenticated session with step-up verification and enrollment notifications.\n2. Let users name and remove credentials, enroll a second device and rehearse the approved recovery flow.\n3. Offer supported conditional UI with username webauthn autocomplete and retain existing sign-in for users without a supported credential.\n4. Make passkeys preferred as rollout data supports it. Remove legacy passwords only where multiple credentials or strong recovery meets policy.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Rehearse recovery before removing the old factor",
+                                            "language": "text",
+                                            "code": "Use a fixture account with one passkey. Simulate losing access.\nApply the approved recovery proof and alert the user about recovery. After replacement enrollment, revoke the old credential.\nVerify the old credential no longer grants access and the new one works on a separate session.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1072,7 +1297,7 @@
                                         "Allowing a new passkey to be added by any live session without re-authentication."
                                     ],
                                     "exercise": {
-                                        "prompt": "Plan the rollout of passkeys for an app with password plus TOTP today. Cover enrolment, multiple devices, recovery and the removal of passwords.",
+                                        "prompt": "1. Plan the rollout of passkeys for an app with password plus TOTP today. Cover enrolment, multiple devices, recovery and the removal of passwords.\n\n2. Describe a recovery test for a user who loses their only enrolled device.",
                                         "starterCode": "<input type=\"text\" name=\"username\" autocomplete=\"username\" />",
                                         "hints": [
                                             "Autofill needs \"webauthn\" in the autocomplete value.",
@@ -1120,7 +1345,7 @@
                                     "level": "subsection",
                                     "title": "Roles, Attributes and Permission Checks",
                                     "parentId": "12.2.3.1",
-                                    "explanation": "**Authentication** says who the user is; **authorization** says what they may do.\n\n- **RBAC** gives users roles that carry permissions. Simple to audit, but struggles with \"editors may edit their own drafts\".\n- **ABAC** decides from attributes: owner, department, status, time. More expressive, harder to reason about.\n- **ReBAC** answers \"is this user connected to this object?\", for shared documents.\n\nReal systems mix them.\n\nIn the UI, **check permissions, not role names**. user.role === \"admin\" scattered through components means a new role touches dozens of files. A can(user, action, resource) function, or capabilities from the server, keeps the policy in one place.\n\nThe UI check is **only a convenience**. The server must decide again on every request, for the specific object.\n\nMissing that object check is the most common serious API flaw: the endpoint checks you are signed in, then returns invoice 1002 to anyone (**insecure direct object reference**). The same applies to fields: accepting the whole body lets a user set isAdmin.\n\n- **Deny by default**: an unknown action or missing attribute means no.\n- Permissions change while a page is open, so handle 403 gracefully and refetch.\n- Do not duplicate complex rules in two languages.\n\nA good pattern: the API returns **allowedActions** on each record; the client renders from it and the server enforces with the same policy code.\n\nDistinguish **401** (not authenticated) from **403** (not allowed). Sometimes return 404 so others cannot learn a record exists.",
+                                    "explanation": "**Authentication** says who the user is; **authorization** says what they may do.\n\n- **RBAC** gives users roles that carry permissions. Simple to audit, but struggles with \"editors may edit their own drafts\".\n- **ABAC** decides from attributes: owner, department, status, time. More expressive, harder to reason about.\n- **ReBAC** answers \"is this user connected to this object?\", for shared documents.\n\nReal systems mix them.\n\nIn the UI, **check permissions, not role names**. user.role === \"admin\" scattered through components means a new role touches dozens of files. A can(user, action, resource) function, or capabilities from the server, keeps the policy in one place.\n\nThe UI check is **only a convenience**. The server must decide again on every request, for the specific object.\n\nMissing that object check is the most common serious API flaw: the endpoint checks you are signed in, then returns invoice 1002 to anyone (**insecure direct object reference**). The same applies to fields: accepting the whole body lets a user set isAdmin.\n\n- **Deny by default**: an unknown action or missing attribute means no.\n- Permissions change while a page is open, so handle 403 gracefully and refetch.\n- Do not duplicate complex rules in two languages.\n\nA good pattern: the API returns **allowedActions** on each record; the client renders from it and the server enforces with the same policy code.\n\nDistinguish **401** (not authenticated) from **403** (not allowed). Sometimes return 404 so others cannot learn a record exists.\n\n**Treat UI capabilities as a snapshot**\n\nA React Can component can simplify rendering based on server-supplied capabilities. The list can be stale or influenced by client code, so it is a user-interface decision only. Check actor, tenant, record ownership and record state during every protected call. Return a useful denied state for cases where capability changes after the page loads.",
                                     "codeExamples": [
                                         {
                                             "title": "One policy function, deny by default",
@@ -1128,6 +1353,30 @@
                                             "code": "type User = { id: string; roles: readonly (\"editor\" | \"admin\")[] };\ntype Doc = { ownerId: string; status: \"draft\" | \"published\" };\ntype Action = \"edit\" | \"delete\";\n\nconst rules: Record<Action, (user: User, doc: Doc) => boolean> = {\n    edit: (user, doc) =>\n        user.roles.includes(\"admin\") ||\n        (user.roles.includes(\"editor\") &&\n            doc.ownerId === user.id &&\n            doc.status === \"draft\"),\n    delete: (user) => user.roles.includes(\"admin\"),\n};\n\nexport const can = (user: User, action: Action, doc: Doc) =>\n    rules[action](user, doc);\n\nconst ana: User = { id: \"u1\", roles: [\"editor\"] };\nconsole.log(can(ana, \"edit\", { ownerId: \"u1\", status: \"draft\" })); // Output 1: true\nconsole.log(can(ana, \"edit\", { ownerId: \"u1\", status: \"published\" })); // Output 2: false\nconsole.log(can(ana, \"delete\", { ownerId: \"u1\", status: \"draft\" })); // Output 3: false",
                                             "runnable": true,
                                             "expectedOutput": "true\nfalse\nfalse"
+                                        },
+                                        {
+                                            "title": "Represent capabilities as a closed set",
+                                            "language": "ts",
+                                            "code": "type Action = \"view\" | \"edit\" | \"archive\";\nexport type {Action};",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Make the membership test explicit",
+                                            "language": "ts",
+                                            "code": "const can = (list:readonly string[],action:string) => list.includes(action);\nconsole.assert(!can([\"view\"],\"edit\"));",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Render the server-supplied capability and safe fallback",
+                                            "language": "ts",
+                                            "code": "import type {ReactNode} from \"react\";\ntype Action = \"view\" | \"edit\" | \"archive\";\nexport function Can({allowed,required,children,fallback=null}:{allowed:readonly Action[];required:Action;children:ReactNode;fallback?:ReactNode}) {\n    return allowed.includes(required) ? children : fallback;\n}\n// The server still checks active session, tenant membership, current record state, and the required permission.\n",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Handle capability revocation during a session",
+                                            "language": "text",
+                                            "code": "The previously rendered button can be stale. A new save must be denied using current server policy.\nKeep the record unchanged. Refresh the capability display and explain the permission change to the viewer.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1136,7 +1385,7 @@
                                         "Passing the request body straight to an update, which lets callers change protected fields."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write a Can component that renders its children only when the server-provided list of allowed actions contains the one required. Then list what the server still has to check.",
+                                        "prompt": "1. Write a Can component that renders its children only when the server-provided list of allowed actions contains the one required. Then list what the server still has to check.\n\n2. Describe what happens after a viewer loses edit permission while an edit button remains on screen.",
                                         "starterCode": "type Invoice = { id: string; allowedActions: readonly string[] };\n\nexport function DeleteButton({ invoice }: { invoice: Invoice }) {\n    return <button>Delete {invoice.id}</button>;\n}",
                                         "hints": [
                                             "Children and an optional fallback are enough for the component.",
@@ -1157,7 +1406,7 @@
                                     "level": "subsection",
                                     "title": "Guarding Routes Without Trusting Them",
                                     "parentId": "12.2.3.1",
-                                    "explanation": "A **route guard** decides what to render or where to redirect. It is **user experience, not security**.\n\nAll client code can be downloaded and changed: a user can flip isAdmin in DevTools or call your API without the app. So the protection is that **the API refuses**, and no secret is compiled into the client. Lazy loading an admin chunk saves bytes; it does not hide it.\n\n**Model the session as three states:**\n\n- loading\n- signed in\n- signed out\n\nTreating \"unknown\" as signed out bounces users to login on reload; treating it as signed in flashes private layout. In a data router, check in a loader or middleware and throw a redirect before rendering, which also avoids child data requests that will fail.\n\nA **returnTo** parameter used as is becomes an open redirect, a useful tool for phishing. Accept only a path on your own origin; //evil.example leaves your site.\n\n**Server Functions are public endpoints**: anyone can call them with any arguments. Each must authenticate, authorize and validate, as must route handlers.\n\nDo not rely only on middleware or a layout check:\n\n- Layouts do not rerun on every client navigation in some frameworks.\n- A 2025 Next.js flaw (CVE-2025-29927) let a crafted header skip middleware.\n\n**Put the check next to the data access.**\n\nData passed from a Server Component to a Client Component reaches the browser, even fields not shown. Return only what the screen needs.",
+                                    "explanation": "A **route guard** decides what to render or where to redirect. It is **user experience, not security**.\n\nAll client code can be downloaded and changed: a user can flip isAdmin in DevTools or call your API without the app. So the protection is that **the API refuses**, and no secret is compiled into the client. Lazy loading an admin chunk saves bytes; it does not hide it.\n\n**Model the session as three states:**\n\n- loading\n- signed in\n- signed out\n\nTreating \"unknown\" as signed out bounces users to login on reload; treating it as signed in flashes private layout. In a data router, check in a loader or middleware and throw a redirect before rendering, which also avoids child data requests that will fail.\n\nA **returnTo** parameter used as is becomes an open redirect, a useful tool for phishing. Accept only a path on your own origin; //evil.example leaves your site.\n\n**Server Functions are public endpoints**: anyone can call them with any arguments. Each must authenticate, authorize and validate, as must route handlers.\n\nDo not rely only on middleware or a layout check:\n\n- Layouts do not rerun on every client navigation in some frameworks.\n- A 2025 Next.js flaw (CVE-2025-29927) let a crafted header skip middleware.\n\n**Put the check next to the data access.**\n\nData passed from a Server Component to a Client Component reaches the browser, even fields not shown. Return only what the screen needs.\n\n**Enforce tenant scope in the write itself**\n\nA server mutation accepts claims from the caller about the requested object. Obtain the viewer and active tenant from trusted request state. Include that tenant and the current authorization predicates in the delete operation so a record that moved or changed state cannot be deleted under outdated assumptions.",
                                     "codeExamples": [
                                         {
                                             "title": "A safe return path",
@@ -1170,6 +1419,24 @@
                                             "title": "A guard with three states",
                                             "language": "tsx",
                                             "code": "import type { ReactNode } from \"react\";\n\ntype Session =\n    | { status: \"loading\" }\n    | { status: \"signedOut\" }\n    | { status: \"signedIn\"; permissions: ReadonlySet<string> };\n\nexport function Guard(props: {\n    session: Session;\n    permission: string;\n    children: ReactNode;\n}) {\n    const { session } = props;\n    if (session.status === \"loading\") return <p>Loading…</p>;\n    if (session.status === \"signedOut\") return <p>Please sign in.</p>;\n    if (!session.permissions.has(props.permission)) {\n        return <p>You do not have access.</p>;\n    }\n    return props.children;\n}"
+                                        },
+                                        {
+                                            "title": "Describe a tenant-scoped deletion contract",
+                                            "language": "ts",
+                                            "code": "type Delete = (args:{tenantId:string;viewerId:string;projectId:string})=>Promise<boolean>;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Put current tenant and permission checks on the server",
+                                            "language": "ts",
+                                            "code": "\"use server\";\nexport async function removeProject(projectId:unknown) {\n    const viewer = await requireSession();\n    if (typeof projectId !== \"string\" || !projectId.trim()) return {ok:false} as const;\n    const deleted = await projectStore.deleteIfPermitted({tenantId:viewer.tenantId,viewerId:viewer.id,projectId});\n    return {ok:deleted};\n}\n// The store applies current permission, stored tenant, and deletable state in one transaction.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Assert durable outcomes",
+                                            "language": "text",
+                                            "code": "Create independent same-tenant allowed, same-tenant denied, and other-tenant project fixtures.\nRun the mutation as the test viewer and verify only the allowed record disappears.\nReturn a generic failure for unavailable records and record authorization decisions separately without exposing them to the caller.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1178,7 +1445,7 @@
                                         "Accepting any returnTo value, or only checking that it starts with \"/\"."
                                     ],
                                     "exercise": {
-                                        "prompt": "A Server Function deletes a project given its id, and only the page that shows the button checks the role. Rewrite it safely.",
+                                        "prompt": "1. A Server Function deletes a project given its id, and only the page that shows the button checks the role. Rewrite it safely.\n\n2. Test allowed same-tenant deletion, denied same-tenant role, and denied cross-tenant deletion.",
                                         "starterCode": "declare const db: { projects: { delete(id: string): Promise<void> } };\n\nexport async function deleteProject(id: string) {\n    \"use server\";\n    await db.projects.delete(id);\n}",
                                         "hints": [
                                             "Read the user from the session, never from the arguments.",
