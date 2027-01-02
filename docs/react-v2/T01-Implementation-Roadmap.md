@@ -36,8 +36,9 @@ T02D has added modules 29–32 with 19,148 instructional words, completing the 1
 | T03A      | M02 Components and Props                                                                 |                         5,860 | Integrated at `2c8c83b`. Covers 4 lessons and 64 subsections, with 192 examples, 128 solved exercises, 9 visuals, 141 quiz questions and 78 interview questions.                                   |
 | T03A      | M03 State and Events                                                                     |                         5,668 | Integrated at `2c8c83b`. Covers 4 lessons and 69 subsections, with 207 examples, 138 solved exercises, 7 visuals, 152 quiz questions and 84 interview questions.                                   |
 | T03A.2    | M04 Hooks                                                                                |                         6,497 | 5 lessons, 81 subsections, 243 examples, 162 solved exercises, 12 visuals, 167 quiz questions and 90 interview questions. See the [completion report](T03A-Completion-Report.md#react-m04--hooks). |
+| T03B      | M05–M08 Intermediate React                                                               |                        18,759 | Completed 14 lessons and 265 subsections. See the [completion report](T03B-Completion-Report.md).                                                                                                  |
 
-T03A covers M01–M04. React V2 reaches 211,684 instructional words on the T01 ledger, with 61,529 remaining toward 273,213. The M04 addition uses 6,497 words of the 17,000-word M04–M06 planning allocation. The roadmap treats phase allocations as estimates and uses each module’s gaps to set its scope.
+T03 now covers M01–M08. React V2 reaches 230,443 instructional words on the T01 ledger, with 42,770 remaining toward 273,213. M04–M06 added 17,073 words against an estimated 17,000, and M07–M08 added 8,183 against an estimated 7,000. The final course target remains 273,213 words.
 
 ## Validation for each assignment
 
