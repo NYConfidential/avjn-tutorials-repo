@@ -23,7 +23,7 @@ Reusable visuals (reviewed baseline commit adds them) live in `src/features/visu
 
 ## Tutorial-specific presentation (targeted review)
 
-The registry in `src/app/tutorials.json` defines the optional `exampleJumps` capability. C# V2, React TypeScript V2 and TypeScript Tutorial use the shared numbered links. React TypeScript V2 and TypeScript Tutorial each use static loading and topic practice. The tutorial query parameter selects the content root and namespaces bookmarks and assessment progress. A moved TypeScript link keeps the same hash and uses `tutorial=typescript`. Reader state saved under `react-v2` stays in that storage namespace. See [DATA-CONTRACTS.md](DATA-CONTRACTS.md) for examples and navigation contracts. T02S checked these behaviors against app source at `3090fc217cc78b409836f801c19ec39bbd011e40`.
+The registry in `src/app/tutorials.json` defines the optional `exampleJumps` capability. All five registered tutorials use the shared numbered links. Claude and ChatGPT read the placements from static lesson files. React TypeScript V2 and TypeScript Tutorial each use static loading and topic practice. The tutorial query parameter selects the content root and namespaces bookmarks and assessment progress. A moved TypeScript link keeps the same hash and uses `tutorial=typescript`. Reader state saved under `react-v2` stays in that storage namespace. See [DATA-CONTRACTS.md](DATA-CONTRACTS.md) for examples and navigation contracts. T02S checked these behaviors against app source at `3090fc217cc78b409836f801c19ec39bbd011e40`.
 
 ## Boundaries to preserve
 

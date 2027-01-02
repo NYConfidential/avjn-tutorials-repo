@@ -7,10 +7,10 @@ Source baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e` (dev); commit messag
 | ID         | Display name     | Source and capabilities                   |
 | ---------- | ---------------- | ----------------------------------------- |
 | csharp-v2  | C#               | Static, numbered examples                 |
-| claude     | Claude           | API with static fallback                  |
+| claude     | Claude           | Static, numbered examples                 |
 | react-v2   | React TypeScript | Static, topic practice, numbered examples |
 | typescript | TypeScript       | Static, topic practice, numbered examples |
-| chatgpt-v3 | ChatGPT          | Static, topic practice                    |
+| chatgpt-v3 | ChatGPT          | Static, topic practice, numbered examples |
 
 The registry is `avjn-tutorials/src/app/tutorials.json`. See the [T07 retirement record](../T07-Legacy-Tutorial-Retirement.md) for the pre-removal revision and counts.
 
@@ -35,15 +35,16 @@ For an authorized deployment, the assignment ends at successful dev push and wor
 Keep knowledge separate from runtime files; do not duplicate existing guides. Use focused validation proportional to the change. Recheck target ref, relevant source and workflow filters before an implementation or release. Update affected knowledge files with reviewed source revision and limitations. No standing authorization is granted by this document.
 
 <!-- BEGIN GENERATED AI CONTEXT -->
+
 ## Generated tutorial registry and commands
 
-| ID | Title | Flags |
-| --- | --- | --- |
-| csharp-v2 | C# | staticOnly |
-| claude | Claude | Default |
-| react-v2 | React TypeScript | staticOnly, topicPractice |
-| typescript | TypeScript | staticOnly, topicPractice |
-| chatgpt-v3 | ChatGPT | staticOnly, topicPractice |
+| ID         | Title            | Flags                     |
+| ---------- | ---------------- | ------------------------- |
+| csharp-v2  | C#               | staticOnly                |
+| claude     | Claude           | Default                   |
+| react-v2   | React TypeScript | staticOnly, topicPractice |
+| typescript | TypeScript       | staticOnly, topicPractice |
+| chatgpt-v3 | ChatGPT          | staticOnly, topicPractice |
 
 ### npm commands
 
@@ -136,4 +137,5 @@ Keep knowledge separate from runtime files; do not duplicate existing guides. Us
 - `vite`: `^8.4.3`
 - `vitest`: `^5.1.2`
 - `wait-on`: `^9.5.1`
+
 <!-- END GENERATED AI CONTEXT -->
