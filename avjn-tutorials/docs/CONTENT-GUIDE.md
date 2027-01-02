@@ -63,7 +63,7 @@ Each topic has its own quiz and interview questions: the React tutorial is marke
 - Mix the kinds: `single` (shown as "Multiple choice"), `output` ("Predict the output") and `bug` ("Spot the bug": the faulty code in `code`, the options say what is wrong), with an occasional `multiple`.
 - The first entry of `relatedIds` is the subsection (or section) of the topic that the question tests. It is the label above the question, and it puts the "Quiz" and "Interview" buttons at the end of that subsection.
 - IDs keep the module's pattern (`1-quiz-3`, `1-quiz-3-q2`, `1-iq-12`), numbered through the file in topic order. A module that moved from the old module-wide files starts its new numbers at 101 where the old ones must not be reused.
-- Copy `public/content/react/quizzes/module-01.json` and `interview/module-01.json`.
+- Copy `public/content/react-v2/quizzes/module-01.json` and `interview/module-01.json`.
 - Check every `output` program by rendering it, and every `bug` by type-checking or running it.
 
 ## Audience and level
@@ -80,7 +80,7 @@ The reader is a **senior software engineer** preparing for interviews. Write for
 ## Files and wiring
 
 ```
-public/content/csharp/
+public/content/csharp-v2/
   curriculum.json            each module has "quizFile" and "interviewFile"
   quizzes/module-NN.json     QuizFile
   interview/module-NN.json   InterviewFile

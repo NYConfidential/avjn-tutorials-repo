@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 const list = vi.hoisted(() => ({ source: "files", setUseApi: vi.fn() }));
 vi.mock("./useTutorialList", () => ({
     useTutorialList: () => ({
-        tutorials: [{ id: "csharp", title: "C#", description: "The language." }],
+        tutorials: [{ id: "csharp-v2", title: "C#", description: "The language." }],
         source: list.source,
         useApi: false,
         setUseApi: list.setUseApi,
@@ -24,8 +24,11 @@ function show(source: ListSource) {
 describe("HomePage", () => {
     it("links to each tutorial and switches where the list comes from", async () => {
         show("files");
-        expect(screen.getByRole("link", { name: /C#/ })).toHaveAttribute("href", "/?tutorial=csharp");
-        expect(await screen.findByText("card csharp")).toBeInTheDocument();
+        const header = screen.getByText("C#", { selector: "summary" });
+        expect(screen.queryByRole("link", { name: "Open C#" })).toBeNull();
+        fireEvent.click(header);
+        expect(screen.getByRole("link", { name: "Open C#" })).toHaveAttribute("href", "/?tutorial=csharp-v2");
+        expect(await screen.findByText("card csharp-v2")).toBeInTheDocument();
         expect(screen.queryByRole("status")).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "API" }));
         expect(list.setUseApi).toHaveBeenCalledWith(true);

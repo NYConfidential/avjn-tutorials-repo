@@ -8,11 +8,11 @@ export default defineConfig({
     define: {
         __APP_VERSION__: JSON.stringify("test"),
         __BUILD_TIME__: JSON.stringify("2026-01-01T00:00:00Z"),
-        __CONTENT_HASHES__: JSON.stringify({ csharp: "a", claude: "b", react: "c" }),
+        __CONTENT_HASHES__: JSON.stringify({ "csharp-v2": "a", claude: "b", "react-v2": "c" }),
         __CONTENT_FILES__: JSON.stringify({
-            csharp: { "public/content/csharp/lessons/module-01.json": "1" },
+            "csharp-v2": { "public/content/csharp-v2/lessons/module-01.json": "1" },
             claude: { "public/content/claude/lessons/module-01.json": "1" },
-            react: {},
+            "react-v2": {},
         }),
     },
     test: {

@@ -60,7 +60,7 @@ for (const width of [290, 360, 820, 1280]) {
         await page
             .context()
             .route("https://*.azurewebsites.net/api/**", (route) =>
-                route.fulfill({ json: [{ id: "csharp", contentHash: null }] }),
+                route.fulfill({ json: [{ id: "claude", contentHash: null }] }),
             );
         await page.setViewportSize({ width, height: 800 });
         await page.goto("/");
@@ -80,23 +80,21 @@ for (const width of [290, 360, 820, 1280]) {
 }
 
 for (const width of [290, 360, 820, 1280]) {
-    test(`a tutorial that is behind has a sign centred on its card's title at ${width}px`, async ({ page }) => {
+    test(`a tutorial that is behind has a warning in its expanded controls at ${width}px`, async ({ page }) => {
         await page
             .context()
             .route("https://*.azurewebsites.net/api/**", (route) =>
-                route.fulfill({ json: [{ id: "react", contentHash: "old", contentFiles: {} }] }),
+                route.fulfill({ json: [{ id: "claude", contentHash: "old", contentFiles: {} }] }),
             );
         await page.setViewportSize({ width, height: 800 });
         await page.goto("/");
-        const sign = page.getByRole("button", { name: "Warnings for React TypeScript Tutorial" });
+        const sign = page.getByRole("button", { name: "Warnings for Claude" });
+        await expect(sign).toBeHidden();
+        await page.getByText("Claude", { exact: true }).click();
         await expect(sign).toBeVisible();
-        const title = page.locator(".tutorial-card-title", { hasText: "React TypeScript Tutorial" });
-        const [box, head] = [(await sign.boundingBox())!, (await title.boundingBox())!];
-
-        expect(Math.abs(box.y + box.height / 2 - (head.y + head.height / 2))).toBeLessThan(3);
         await sign.click();
         const dialog = page.getByRole("dialog", { name: "Warnings" });
-        await expect(dialog).toContainText("1. Getting Started: lesson new");
-        await expect(dialog).not.toContainText("C# Tutorial");
+        await expect(dialog).toContainText("Claude");
+        await expect(dialog).toContainText("lesson new");
     });
 }

@@ -36,30 +36,21 @@ export interface Tutorial {
 export const TUTORIALS: Tutorial[] = list;
 
 const PARAM = "tutorial";
-/** Links made before the app had a front page name no tutorial; they lead to this one. */
-const ORIGINAL_ID = "csharp";
 
 /** The address of a tutorial's start, or of the front page. */
 export function tutorialUrl(id: string | null): string {
     return `${window.location.pathname}${id ? `?${PARAM}=${id}` : ""}`;
 }
 
-function chosenTutorial(): Tutorial | null {
-    const { search, hash } = window.location;
-    const id = new URLSearchParams(search).get(PARAM);
+const id = new URLSearchParams(window.location.search).get(PARAM);
+const chosen = TUTORIALS.find((entry) => entry.id === id);
 
-    if (id === null && hash.startsWith("#/")) {
-        window.history.replaceState(window.history.state, "", `${tutorialUrl(ORIGINAL_ID)}${hash}`);
-        return TUTORIALS.find((t) => t.id === ORIGINAL_ID) ?? null;
-    }
-
-    return TUTORIALS.find((t) => t.id === id) ?? null;
-}
-
-const chosen = chosenTutorial();
+/** Links without a tutorial predate the catalog and addressed the original C# edition. */
+export const retiredTutorialName =
+    id === "csharp" || (id === null && window.location.hash.startsWith("#/")) ? "C#" : id === "react" ? "React TypeScript" : null;
 
 /** Whether the address names no tutorial, so the app shows the front page. */
-export const onFrontPage = chosen === null;
+export const onFrontPage = chosen === undefined;
 
 /** The tutorial the address names. On the front page, where nothing uses it, the first one stands in. */
 export const tutorial: Tutorial = chosen ?? TUTORIALS[0];

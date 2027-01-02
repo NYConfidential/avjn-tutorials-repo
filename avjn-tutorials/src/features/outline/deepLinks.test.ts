@@ -41,9 +41,9 @@ describe("parseDeepLink", () => {
 
 describe("deepLinkUrl", () => {
     it("keeps the address's tutorial", () => {
-        window.history.replaceState(null, "", "/?tutorial=react#/1.1");
+        window.history.replaceState(null, "", "/?tutorial=react-v2#/1.1");
 
-        expect(deepLinkUrl("2.3")).toBe(`${window.location.origin}/?tutorial=react#/2.3`);
+        expect(deepLinkUrl("2.3")).toBe(`${window.location.origin}/?tutorial=react-v2#/2.3`);
     });
 });
 

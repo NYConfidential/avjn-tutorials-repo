@@ -6,7 +6,7 @@ describe("loading from the files", () => {
         const fetch = vi.spyOn(window, "fetch").mockResolvedValue(new Response('{"modules":[]}'));
 
         await expect(loadCurriculumFromJson()).resolves.toEqual({ modules: [] });
-        expect(fetch).toHaveBeenCalledWith("/content/csharp/curriculum.json");
+        expect(fetch).toHaveBeenCalledWith("/content/csharp-v2/curriculum.json");
         expect(tutorialListFromJson.map((t) => t.id)).toContain("csharp");
     });
 });

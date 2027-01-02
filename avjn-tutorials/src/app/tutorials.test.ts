@@ -10,9 +10,9 @@ beforeEach(() => window.history.replaceState(null, "", "/"));
 
 describe("the tutorial the address names", () => {
     it("is the one in ?tutorial", async () => {
-        const { tutorial, onFrontPage } = await open("/?tutorial=react#/1.1");
+        const { tutorial, onFrontPage } = await open("/?tutorial=react-v2#/1.1");
 
-        expect(tutorial.id).toBe("react");
+        expect(tutorial.id).toBe("react-v2");
         expect(onFrontPage).toBe(false);
     });
 
@@ -21,11 +21,16 @@ describe("the tutorial the address names", () => {
         expect((await open("/?tutorial=cobol")).onFrontPage).toBe(true);
     });
 
-    it("is C# for a link made before there was a front page, and the address says so from then on", async () => {
-        const { tutorial } = await open("/#/13.5");
+    it.each([
+        ["/?tutorial=csharp#/13.5", "C#"],
+        ["/?tutorial=react#/1.1", "React TypeScript"],
+        ["/#/13.5", "C#"],
+    ])("shows the catalog without remapping the retired address %s", async (address, name) => {
+        const { onFrontPage, retiredTutorialName } = await open(address);
 
-        expect(tutorial.id).toBe("csharp");
-        expect(window.location.search + window.location.hash).toBe("?tutorial=csharp#/13.5");
+        expect(onFrontPage).toBe(true);
+        expect(retiredTutorialName).toBe(name);
+        expect(window.location.search + window.location.hash).toBe(address.slice(1));
     });
 
     it("builds the address of a tutorial and of the front page", async () => {

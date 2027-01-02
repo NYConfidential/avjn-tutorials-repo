@@ -44,7 +44,7 @@ export function Warnings() {
     );
 }
 
-/** The sign on the card of a tutorial that something is wrong with. */
+/** The sign in the selection controls of a tutorial that something is wrong with. */
 export function CardWarning({ id }: { id: string }) {
     const { warnings, answer } = useWarnings();
     const [open, setOpen] = useState(false);

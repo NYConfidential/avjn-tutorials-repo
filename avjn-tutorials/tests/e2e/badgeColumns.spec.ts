@@ -12,7 +12,7 @@ const places = [
 
 for (const place of places) {
     test(`badges line up: ${place.name}`, async ({ page }) => {
-        await page.goto(`/?tutorial=csharp#/${place.id}`);
+        await page.goto(`/?tutorial=csharp-v2#/${place.id}`);
         await expect(page.locator(".app-main .topic-open").first()).toBeVisible();
 
         const columns = () =>

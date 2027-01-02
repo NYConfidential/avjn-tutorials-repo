@@ -39,7 +39,7 @@ for (const installed of [false, true]) {
             await asInstalled(page);
         }
 
-        await page.goto("/?tutorial=csharp");
+        await page.goto("/?tutorial=csharp-v2");
         await openMenu(page);
         await page.locator('[role=treeitem][data-id="2"] > .tree-row .tree-title').click();
         await page.locator(".app-main .topic-open").first().click();
@@ -110,7 +110,7 @@ for (const [place, id] of [
         if (id) {
             await openPlace(page, id);
         } else {
-            await page.goto("/?tutorial=csharp");
+            await page.goto("/?tutorial=csharp-v2");
         }
 
         await page.getByRole("button", { name: "Search", exact: true }).click();

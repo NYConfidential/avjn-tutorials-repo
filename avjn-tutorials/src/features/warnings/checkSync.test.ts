@@ -26,8 +26,8 @@ describe("the out-of-sync check", () => {
 
         const answer = await sync.askApi();
 
-        expect(answer.behind).toEqual(["claude", "react"]);
-        expect(answer.database).toEqual({ claude: { f: "0" }, react: "no-tutorial" });
+        expect(answer.behind).toEqual(["claude"]);
+        expect(answer.database).toEqual({ claude: { f: "0" } });
         expect(sync.keptAnswer()).toEqual(answer);
     });
 

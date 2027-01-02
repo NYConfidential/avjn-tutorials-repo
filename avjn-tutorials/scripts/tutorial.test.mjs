@@ -13,11 +13,7 @@ test("T01 tokenization retains prose labels and excludes URLs, fenced code and i
     assert.equal(countWords("First\n~~~js\nextra words\n~~~\nLast"), 2);
 });
 
-test("published React baseline, module scoping and exercise conventions", () => {
-    const react = readMetrics("react", []);
-    assert.equal(react.scopeTotals.counts.instructionalWords, 247616);
-    assert.deepEqual(react.scopeTotals.buckets.react, { proseWords: 171561, instructionalWords: 188423 });
-
+test("module scoping and exercise conventions", () => {
     const typescript = readMetrics("typescript", []);
     assert.equal(typescript.scopeTotals.measuredWords, typescript.scopeTotals.counts.proseWords);
 

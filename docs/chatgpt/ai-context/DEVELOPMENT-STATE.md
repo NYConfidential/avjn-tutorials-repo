@@ -2,19 +2,17 @@
 
 Source baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e` (dev); commit message: Add reusable tutorial visuals and pilot C# threading lessons. This snapshot is not a live branch inventory or release certificate.
 
-## Verified catalog (including the T02S registry update)
+## Tutorial catalog after T07
 
-| ID | Title | Source flag |
-| --- | --- | --- |
-| csharp | C# Tutorial | API/static choice |
-| csharp-v2 | C# Tutorial V2 | staticOnly, exampleJumps |
-| claude | Claude Tutorial | API/static choice |
-| react | React TypeScript Tutorial | topicPractice |
-| react-v2 | React TypeScript V2 | staticOnly, topicPractice, exampleJumps |
-| typescript | TypeScript Tutorial | staticOnly, topicPractice, exampleJumps |
-| chatgpt-v3 | ChatGPT Tutorial | staticOnly, topicPractice |
+| ID         | Display name     | Source and capabilities                   |
+| ---------- | ---------------- | ----------------------------------------- |
+| csharp-v2  | C#               | Static, numbered examples                 |
+| claude     | Claude           | API with static fallback                  |
+| react-v2   | React TypeScript | Static, topic practice, numbered examples |
+| typescript | TypeScript       | Static, topic practice, numbered examples |
+| chatgpt-v3 | ChatGPT          | Static, topic practice                    |
 
-Registry: `avjn-tutorials/src/app/tutorials.json`. Previous tutorial versions and feature-branch work must be checked separately; absence from this catalog is not proof of deletion across all refs. See the [T02S report](../../react-v2/T02S-Completion-Report.md) for the focused runtime check of both static tutorials.
+The registry is `avjn-tutorials/src/app/tutorials.json`. See the [T07 retirement record](../T07-Legacy-Tutorial-Retirement.md) for the pre-removal revision and counts.
 
 ## Local workflow
 
@@ -37,17 +35,18 @@ For an authorized deployment, the assignment ends at successful dev push and wor
 Keep knowledge separate from runtime files; do not duplicate existing guides. Use focused validation proportional to the change. Recheck target ref, relevant source and workflow filters before an implementation or release. Update affected knowledge files with reviewed source revision and limitations. No standing authorization is granted by this document.
 
 <!-- BEGIN GENERATED AI CONTEXT -->
+
 ## Generated tutorial registry and commands
 
-| ID | Title | Flags |
-| --- | --- | --- |
-| csharp | C# Tutorial | Default |
-| csharp-v2 | C# Tutorial V2 | staticOnly |
-| claude | Claude Tutorial | Default |
-| react | React TypeScript Tutorial | topicPractice |
-| react-v2 | React TypeScript V2 | staticOnly, topicPractice |
-| typescript | TypeScript Tutorial | staticOnly, topicPractice |
-| chatgpt-v3 | ChatGPT Tutorial | staticOnly, topicPractice |
+| ID         | Title                     | Flags                     |
+| ---------- | ------------------------- | ------------------------- |
+| csharp     | C# Tutorial               | Default                   |
+| csharp-v2  | C# Tutorial V2            | staticOnly                |
+| claude     | Claude Tutorial           | Default                   |
+| react      | React TypeScript Tutorial | topicPractice             |
+| react-v2   | React TypeScript V2       | staticOnly, topicPractice |
+| typescript | TypeScript Tutorial       | staticOnly, topicPractice |
+| chatgpt-v3 | ChatGPT Tutorial          | staticOnly, topicPractice |
 
 ### npm commands
 
@@ -140,4 +139,5 @@ Keep knowledge separate from runtime files; do not duplicate existing guides. Us
 - `vite`: `^8.4.3`
 - `vitest`: `^5.1.2`
 - `wait-on`: `^9.5.1`
+
 <!-- END GENERATED AI CONTEXT -->

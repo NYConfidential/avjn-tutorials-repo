@@ -2,10 +2,10 @@ import { expect, openPlace, test } from "./fixtures";
 
 test("lists only the current ChatGPT tutorial and renders its operating lesson", async ({ page }) => {
     await page.goto("/?source=static");
-    const cards = page.locator('.tutorial-card[href*="tutorial=chatgpt"]');
-    await expect(cards).toHaveCount(1);
-    await expect(cards.first()).toHaveAttribute("href", /tutorial=chatgpt-v3$/);
-    await expect(cards.first().getByText("ChatGPT Tutorial", { exact: true })).toBeVisible();
+    const header = page.locator("summary", { hasText: "ChatGPT" });
+    await expect(header).toHaveCount(1);
+    await header.click();
+    await expect(page.getByRole("link", { name: "Open ChatGPT", exact: true })).toHaveAttribute("href", /tutorial=chatgpt-v3$/);
 
     await openPlace(page, "1.1.1", "chatgpt-v3");
     const main = page.locator(".app-main .lesson-page");

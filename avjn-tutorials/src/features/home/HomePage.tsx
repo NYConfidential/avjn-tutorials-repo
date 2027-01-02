@@ -1,5 +1,5 @@
 import "./home.css";
-import { tutorialUrl } from "../../app/tutorials";
+import { retiredTutorialName, tutorialUrl } from "../../app/tutorials";
 import { StatusMessage } from "../../components/StatusMessage";
 import { Tag } from "../../components/Tag";
 import { UpdateBar } from "../../components/UpdateBar";
@@ -43,21 +43,33 @@ export function HomePage() {
                     </header>
                 </Tag>
                 <main className="home">
+                    {retiredTutorialName && (
+                        <StatusMessage>
+                            This link opens a retired edition of {retiredTutorialName}. Choose a current tutorial below.
+                        </StatusMessage>
+                    )}
                     {source !== "files" && source !== "api" && (
                         <StatusMessage tone={source === "api-failed" ? "error" : "info"}>{SOURCE_NOTES[source]}</StatusMessage>
                     )}
                     <ul className="tutorial-list">
                         {tutorials.map(({ id, title, description }) => (
                             <li key={id}>
-                                <Tag name="TutorialCard">
-                                    <a className="tutorial-card" href={tutorialUrl(id)}>
-                                        <span className="tutorial-card-title">{title}</span>
-                                        <span className="tutorial-card-text">{description}</span>
-                                    </a>
+                                <Tag name="TutorialSelection">
+                                    <details className="tutorial-selection">
+                                        <summary className="tutorial-selection-title">{title}</summary>
+                                        <div className="tutorial-selection-body">
+                                            <p>{description}</p>
+                                            <div className="tutorial-selection-actions">
+                                                <a className="link-button" href={tutorialUrl(id)}>
+                                                    Open {title}
+                                                </a>
+                                                <Suspense>
+                                                    <CardWarning id={id} />
+                                                </Suspense>
+                                            </div>
+                                        </div>
+                                    </details>
                                 </Tag>
-                                <Suspense>
-                                    <CardWarning id={id} />
-                                </Suspense>
                             </li>
                         ))}
                     </ul>

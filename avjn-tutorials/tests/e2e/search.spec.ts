@@ -2,7 +2,7 @@
 import { expect, openMenu, openPlace, test } from "./fixtures.ts";
 
 test("searches everywhere by default and lists what is picked", async ({ page }) => {
-    await page.goto("/?tutorial=csharp");
+    await page.goto("/?tutorial=csharp-v2");
     await openMenu(page);
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page.getByRole("searchbox", { name: "Search menu items" })).toBeFocused();
@@ -109,7 +109,7 @@ test("over a lesson it searches that page first, then elsewhere", async ({ page 
 });
 
 test("a menu result opens its page at the first match, and coming back keeps the results", async ({ page }) => {
-    await page.goto("/?tutorial=csharp");
+    await page.goto("/?tutorial=csharp-v2");
     await openMenu(page);
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.getByRole("searchbox").fill("runtime");
@@ -129,7 +129,7 @@ test("a menu result opens its page at the first match, and coming back keeps the
 });
 
 test("a search counts matches in the badges, one width a level, until it is closed", async ({ page }) => {
-    await page.goto("/?tutorial=csharp");
+    await page.goto("/?tutorial=csharp-v2");
     await openMenu(page);
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.getByRole("searchbox").fill("runtime");
@@ -158,7 +158,7 @@ test("a search counts matches in the badges, one width a level, until it is clos
 });
 
 test("unticking All leaves nothing to search, and says so until a place is ticked", async ({ page }) => {
-    await page.goto("/?tutorial=csharp");
+    await page.goto("/?tutorial=csharp-v2");
     await openMenu(page);
     await page.getByRole("button", { name: "Search", exact: true }).click();
     const phone = (page.viewportSize()?.width ?? 0) <= 600;
@@ -189,7 +189,7 @@ test("unticking All leaves nothing to search, and says so until a place is ticke
 
 test("a tap on the header brings the search back to the top", async ({ page }) => {
     test.skip((page.viewportSize()?.width ?? 0) <= 600, "a phone's search box has no header");
-    await page.goto("/?tutorial=csharp");
+    await page.goto("/?tutorial=csharp-v2");
     await openMenu(page);
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -290,7 +290,7 @@ test("Menu Search stands in the header while the menu is beside the page, and tr
 });
 
 test("marks the current match with a border, and a search resizes no badge", async ({ page }) => {
-    await page.goto("/?tutorial=csharp");
+    await page.goto("/?tutorial=csharp-v2");
     await openMenu(page);
 
     const width = () =>

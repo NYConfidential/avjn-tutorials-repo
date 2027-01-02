@@ -31,7 +31,7 @@ export const test = base.extend<{ pageErrors: string[] }>({
 export { expect };
 
 /** Opens a place by its deep link, e.g. "1.1.1", and waits for the app to show it. */
-export async function openPlace(page: Page, id: string, tutorial = "csharp") {
+export async function openPlace(page: Page, id: string, tutorial = "csharp-v2") {
     await page.goto(`/?tutorial=${tutorial}#/${id}`);
     await expect(page.locator(".app-main .lesson-page")).toBeVisible();
 }

@@ -16,7 +16,9 @@ vi.mock("../../app/data/api", () => ({
 }));
 
 const listed = [
-    { id: "csharp", title: "From the database" },
+    { id: "claude", title: "Claude Tutorial", description: "From the database" },
+    { id: "csharp", title: "Retired C#" },
+    { id: "react", title: "Retired React" },
     { id: "chatgpt", title: "Retired ChatGPT tutorial" },
     { id: "chatgpt-v2", title: "Retired review edition" },
     { id: "chatgpt-v3", title: "Old database title for the current tutorial" },
@@ -37,10 +39,10 @@ describe("useTutorialList", () => {
         await waitFor(() => expect(result.current.source).toBe("api"));
         // The API's list, then the tutorials that only exist as files.
         const filesOnly = TUTORIALS.filter((entry) => entry.staticOnly).map((entry) => entry.id);
-        expect(result.current.tutorials.map((entry) => entry.id)).toEqual(["csharp", ...filesOnly]);
-        expect(result.current.tutorials[0]).toEqual(listed[0]);
+        expect(result.current.tutorials.map((entry) => entry.id)).toEqual(["claude", ...filesOnly]);
+        expect(result.current.tutorials[0]).toEqual({ ...listed[0], title: "Claude" });
         expect(result.current.tutorials.filter((entry) => entry.id.startsWith("chatgpt"))).toEqual([
-            expect.objectContaining({ id: "chatgpt-v3", title: "ChatGPT Tutorial" }),
+            expect.objectContaining({ id: "chatgpt-v3", title: "ChatGPT" }),
         ]);
     });
 

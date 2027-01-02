@@ -24,7 +24,7 @@ describe("Warnings", () => {
         render(<Warnings />);
         await userEvent.click(await screen.findByRole("button", { name: "Warnings (1)" }));
         const headings = screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent);
-        expect(headings).toEqual(["Claude Tutorial", "React TypeScript Tutorial"]);
+        expect(headings).toEqual(["Claude"]);
     });
 
     test.each([
@@ -41,7 +41,7 @@ describe("Warnings", () => {
     });
 
     test("asks again while the warning is up, and drops it once the database matches", async () => {
-        apiAnswers({ csharp: "old", claude: "b", react: "c" });
+        apiAnswers({ csharp: "a", claude: "old", react: "c" });
         const first = render(<Warnings />);
         await screen.findByRole("button", { name: "Warnings (1)" });
         first.unmount();

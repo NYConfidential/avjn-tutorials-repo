@@ -58,7 +58,10 @@ export function useTutorialList(): TutorialList {
         tutorials: fromApi
             ? [
                   // Only registered tutorials have a reader route; the API can still list retired records.
-                  ...answer.filter((entry) => TUTORIALS.some((local) => !local.staticOnly && local.id === entry.id)),
+                  ...answer.flatMap((entry) => {
+                      const local = TUTORIALS.find((item) => !item.staticOnly && item.id === entry.id);
+                      return local ? [{ ...entry, title: local.title, description: entry.description ?? local.description }] : [];
+                  }),
                   ...TUTORIALS.filter((entry) => entry.staticOnly),
               ]
             : tutorialListFromJson,

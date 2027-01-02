@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures.ts";
 
 test("an example's header comes to the top, stays pinned, and closes its box from there", async ({ page }) => {
-    await page.goto("/?tutorial=csharp#/1.1.1");
+    await page.goto("/?tutorial=csharp-v2#/1.1.1");
     const subsection = page.locator(".subsection").first();
     const header = subsection.locator(":scope > header");
     const caption = subsection.locator(":scope > figure.code-toggle > figcaption").first();

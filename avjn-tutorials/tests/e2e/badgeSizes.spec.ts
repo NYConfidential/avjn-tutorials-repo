@@ -26,7 +26,7 @@ const places = [
 for (const place of places) {
     test(`every badge follows its level's size: ${place.name}`, async ({ page }) => {
         const badges = page.locator(".app-main .level-label");
-        await page.goto(`/?tutorial=csharp#/${place.id}`);
+        await page.goto(`/?tutorial=csharp-v2#/${place.id}`);
         await expect(badges.first()).toBeVisible();
         const before = await heights(page);
 

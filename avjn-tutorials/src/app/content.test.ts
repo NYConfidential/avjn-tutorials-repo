@@ -7,7 +7,7 @@ describe("content files", () => {
 
         await expect(fetchJson("types.json")).resolves.toEqual({ a: 1 });
         expect(fetch).toHaveBeenCalledWith(contentUrl("types.json"));
-        expect(contentUrl("types.json")).toBe("/content/csharp/types.json");
+        expect(contentUrl("types.json")).toBe("/content/csharp-v2/types.json");
     });
 
     it("say which file couldn't be loaded", async () => {

@@ -54,7 +54,7 @@ const places = [
 
 for (const place of places) {
     test(`badges are centred on their text: ${place.name}`, async ({ page }) => {
-        await page.goto(`/?tutorial=csharp#/${place.id}`);
+        await page.goto(`/?tutorial=csharp-v2#/${place.id}`);
         await expect(page.locator(".app-main .level-label").first()).toBeVisible();
         await expect.poll(() => offCentre(page)).toEqual([]);
     });
@@ -70,7 +70,7 @@ test("badges are centred on their text: the contents menu, all open", async ({ p
 
 test("badges are centred on their text: the contents menu during a search", async ({ page }) => {
     // Without a place in the address, the header's Search is the menu's on wide screens too.
-    await page.goto("/?tutorial=csharp");
+    await page.goto("/?tutorial=csharp-v2");
     await openMenu(page);
     await page.locator(".tree-actions-top .tree-action").first().click();
     await page.getByRole("button", { name: "Search", exact: true }).click();

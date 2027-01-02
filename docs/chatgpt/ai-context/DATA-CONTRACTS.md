@@ -6,7 +6,7 @@ Source baseline: see [INDEX.md](INDEX.md). Primary references are frontend `src/
 
 `src/app/tutorials.json` registers tutorials; `public/content/<id>/curriculum.json` defines version, title and ordered module/lesson/topic outlines. Modules link to contentFile, quizFile and interviewFile, and may specify topicPractice, outlineOnly and checked. A module's lesson file is a tree: module → lesson → topic → section → subsection. Stable dotted IDs and parentId connect nodes. Branches have children, optional introduction and lesson goal; the module root parentId is null. Subsections have explanation, codeExamples, pitfalls, exercise, quiz, sources, and optional basic/declarations. Preserve IDs, source references and existing knowledge.
 
-TypeScript Tutorial uses the static content root `public/content/typescript/` and retains module IDs 17–32. The curriculum orders them 1–16, and the module titles carry those reader-facing chapter numbers. TypeScript reader badges and cross-reference labels use the ordered curriculum module number with two digits. Cross-reference targets and saved state use the original IDs. React TypeScript V2 uses its own static root and retains modules 1–16. Both tutorials use topic IDs to associate assessments and the existing example collection to present separately titled exercise solutions. See the [T02S report](../../react-v2/T02S-Completion-Report.md) for inventories and link migration. The static module loader always requests `types.json`. Supply an empty object there and in `descriptions.json` for tutorials with no shared type declarations.
+TypeScript uses the static content root `public/content/typescript/` and retains module IDs 17–32. The curriculum orders them 1–16, and the module titles carry those reader-facing chapter numbers. TypeScript reader badges and cross-reference labels use the ordered curriculum module number with two digits. Cross-reference targets and saved state use the original IDs. React TypeScript uses its own static root and retains modules 1–16. Both tutorials use topic IDs to associate assessments and the existing example collection to present separately titled exercise solutions. See the [T02S report](../../react-v2/T02S-Completion-Report.md) for inventories and link migration. The static module loader always requests `types.json`. Supply an empty object there and in `descriptions.json` for tutorials with no shared type declarations.
 
 ## Assessments
 
@@ -14,7 +14,7 @@ QuizFile: moduleId, quizzes, sources. Quiz: id, optional topicId, title, descrip
 
 ## Example navigation
 
-The optional `exampleJumps` flag in `src/app/tutorials.json` enables numbered jumps and hides the subsection skip button. C# V2, React TypeScript V2 and TypeScript Tutorial enable it. The shared renderer places each jump after the explanation by default. Optional `codeExamples[].linkAfter` places it after a one-based, blank-line-separated explanation block. Static content validation checks the block exists. Example deep links and reader history expand the target. An expanded example uses the Quiz panel's back-badge style for its floating **Back to Lesson** button. The button stays within the example as the reader scrolls and returns them to the jump's saved position. An expanded example that has been visible collapses when it leaves the viewport. That collapse is local to the current view. The navigation implementation was reviewed for T01R against dev at `6f5e0b9581f2e863527d2388d22b0c63bdf45f1f`.
+The optional `exampleJumps` flag in `src/app/tutorials.json` enables numbered jumps and hides the subsection skip button. C#, React TypeScript and TypeScript enable it. The shared renderer places each jump after the explanation by default. Optional `codeExamples[].linkAfter` places it after a one-based, blank-line-separated explanation block. Static content validation checks the block exists. Example deep links and reader history expand the target. An expanded example uses the Quiz panel's back-badge style for its floating **Back to Lesson** button. The button stays within the example as the reader scrolls and returns them to the jump's saved position. An expanded example that has been visible collapses when it leaves the viewport. That collapse is local to the current view. The navigation implementation was reviewed for T01R against dev at `6f5e0b9581f2e863527d2388d22b0c63bdf45f1f`.
 
 ## Visuals
 
@@ -37,6 +37,7 @@ Educational content changes may include JSON and relative SVG/PNG/WebP assets wi
 Use `npm run validate:content` from avjn-tutorials for content and cross-reference checks; consult existing tests and content guide for examples. For database contract changes, consider `dotnet run database/sync/Sync.cs -- --check` from root. Preserve application code for JSON-only assignments unless separately authorized.
 
 <!-- BEGIN GENERATED AI CONTEXT -->
+
 ## Generated contract declaration index
 
 Names detected in exported TypeScript declarations (not a schema parser):
@@ -49,13 +50,14 @@ Names detected in exported TypeScript declarations (not a schema parser):
 
 ### Tutorial content inventory
 
-| Tutorial | Lesson JSON files | Quiz JSON files | Interview JSON files |
-| --- | ---: | ---: | ---: |
-| csharp | 27 | 27 | 27 |
-| csharp-v2 | 30 | 30 | 30 |
-| claude | 23 | 23 | 23 |
-| react | 16 | 16 | 16 |
-| react-v2 | 16 | 16 | 16 |
-| typescript | 16 | 16 | 16 |
-| chatgpt-v3 | 18 | 18 | 18 |
+| Tutorial   | Lesson JSON files | Quiz JSON files | Interview JSON files |
+| ---------- | ----------------: | --------------: | -------------------: |
+| csharp     |                27 |              27 |                   27 |
+| csharp-v2  |                30 |              30 |                   30 |
+| claude     |                23 |              23 |                   23 |
+| react      |                16 |              16 |                   16 |
+| react-v2   |                16 |              16 |                   16 |
+| typescript |                16 |              16 |                   16 |
+| chatgpt-v3 |                18 |              18 |                   18 |
+
 <!-- END GENERATED AI CONTEXT -->
