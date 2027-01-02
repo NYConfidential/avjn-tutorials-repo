@@ -1,19 +1,34 @@
 /**
  * Lesson prose uses a tiny markup: blank lines separate blocks, lines starting with "- " make a bulleted list,
- * lines starting with "1. " a numbered one, and **text** is bold. Everything else is shown as written.
+ * lines starting with "1. " a numbered one, **text** is bold, and single backticks mark inline code.
  */
 
+import { breakable } from "../../components/breakable";
 import { toBlocks } from "../content/richTextBlocks";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 /** Renders one run of prose, bold or not, out of its paragraph or list item. */
 type Run = (text: string, bold: boolean, block: string) => ReactNode;
 
-/** Splitting on the captured markers leaves the bold runs at the odd positions. */
+const INLINE_TOKEN = /(\*\*.+?\*\*|(?<!`)`[^`\n]+`(?!`))/;
+const INLINE_CODE = /(?<!`)`([^`\n]+)`(?!`)/;
+
 function inline(text: string, run: Run) {
-    return text.split(/\*\*(.+?)\*\*/).map((part, i) => {
-        const content = run(part, i % 2 === 1, text);
-        return i % 2 === 0 ? <span key={i}>{content}</span> : <strong key={i}>{content}</strong>;
+    return text.split(INLINE_TOKEN).map((part, i) => {
+        if (i % 2 === 0) {
+            return <span key={i}>{run(part, false, text)}</span>;
+        }
+        if (part.startsWith("`")) {
+            return <code key={i}>{breakable(part.slice(1, -1))}</code>;
+        }
+        const bold = part.slice(2, -2).split(INLINE_CODE);
+        return (
+            <strong key={i}>
+                {bold.map((piece, j) =>
+                    j % 2 === 0 ? <Fragment key={j}>{run(piece, true, text)}</Fragment> : <code key={j}>{breakable(piece)}</code>,
+                )}
+            </strong>
+        );
     });
 }
 

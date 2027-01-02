@@ -8,6 +8,16 @@ Every topic of every module, in all three tutorials, has its own quiz and interv
 
 The working rules are in the repository's root `CLAUDE.md` (every project) and in `tutorial-rules.json` here (tutorials only). Options > Application > Instructions shows both.
 
+## Subsection formatting
+
+Use these conventions in C#, React TypeScript, TypeScript, Claude and ChatGPT.
+
+- Give each paragraph one main idea. Separate paragraphs with a blank line. At a meaningful transition, put a short, descriptive **bold label** in its own block, with a blank line before the following prose. The reader renders bold labels as paragraph text.
+- Use `- ` for related items and consecutive `1. `, `2. ` markers for procedural steps. Keep the items consecutive within the list. A lead-in can share a block with its list so a contextual example follows both.
+- Bold key terminology where it is introduced. Use single backticks for short inline code in the explanation, such as an API name or type expression. Keep multiline sample code in the existing example panels.
+- Put explanations in `explanation`, visual aids in `visuals`, and tasks and hints in `exercise`. Preserve existing facts, code, example order, and IDs when restructuring text.
+- When the tutorial enables numbered jumps, set `linkAfter` after the final paragraph breaks. Anchor each worked example to the concept it demonstrates. If the subsection has reference solutions, preserve their `Solution N` titles, place their jumps together under a final **Reference solutions** label, and identify the corresponding numbered controls in the exercise prompt. The controls still display the example ordinal and the panel displays its authored title when opened.
+
 ## ChatGPT tutorial writing conventions
 
 The ChatGPT tutorial follows the existing `tutorial-rules.json` text format: short paragraphs, `- ` lists for related concepts, `1. ` lists for genuine ordered procedures, and bold key terms. Introduce a concept in a short definition or context paragraph, group supporting facts under a meaningful bold label when helpful, and distinguish engineering implications, checks and failure modes. Use lists for related items rather than long walls of prose. Do not reduce technical depth to achieve brevity, repeat the same generic headings unnecessarily, or replace examples, pitfalls, exercises and assessments with summaries. Preserve permanent IDs and existing cross-reference conventions. For future ChatGPT modules, use authoritative OpenAI documentation and independently verify version-sensitive product and API claims. Examples of generated output must be labeled illustrative rather than guaranteed.

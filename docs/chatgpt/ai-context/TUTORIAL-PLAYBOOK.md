@@ -11,7 +11,13 @@ Start with [PROJECT-INSTRUCTIONS.md](PROJECT-INSTRUCTIONS.md), then use [INDEX.m
 
 For tutorials with example jumps enabled, set `codeExamples[].linkAfter` to the one-based index of the relevant blank-line-separated explanation block. Assign placements by instructional meaning, not equal spacing. Avoid default end-of-explanation grouping unless pedagogically justified. Recheck placements whenever explanation blocks change; preserve example order, stable anchors and back navigation. Distinguish worked examples from exercise solutions in authoring and metrics. If the existing renderer cannot label solutions separately or meet the desired presentation, report the limitation rather than modify application code without authorization.
 
-Apply this rule to newly authored or enriched content within the assigned scope. Correct existing content during the authorized formatting pilot and comprehensive formatting review (T08P/T08); defer any new validation tooling or renderer changes until separately authorized. Review placement during the existing content review, without a redundant audit.
+Follow the [subsection formatting standard](../../../avjn-tutorials/docs/CONTENT-GUIDE.md#subsection-formatting). In TypeScript M05 (`21.1.1.1.1`) and React TypeScript M10 (`10.1.1.1.1`), the worked-example controls follow three distinct concepts. The separately labeled reference-solution row retains the original example ordinals and titled panels. `linkAfter` can target explanation blocks, so use the exercise prompt to identify the related reference-solution controls. For tutorials without example jumps, the example controls remain in their existing panel locations.
+
+## Combined formatting and example-placement pass
+
+1. Use the existing scoped metrics and diagnostics to pin module and tutorial baselines. Reuse the [T06 findings](../../react-v2/T06-Final-Acceptance-Report.md#deferred-findings) to prioritize collapsed prose runs, grouped worked examples, and out-of-order placements.
+2. Review each assigned subsection once. Finalize paragraphs, labels, lists, and inline code first. Assign `linkAfter` in the same review using the final block boundaries. Keep worked examples in reading order, and preserve source array order and solution titles.
+3. Validate and compare each module batch with the existing commands. Check that diffs preserve instructional meaning, code, and stable IDs. Sample both themes and representative desktop and mobile routes for each affected reader pattern, including contextual jumps, collapse, Back to Lesson, and horizontal overflow. Record recurring renderer limitations in the batch report.
 
 ## Commands
 
