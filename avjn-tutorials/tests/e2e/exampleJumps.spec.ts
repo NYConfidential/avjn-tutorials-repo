@@ -145,7 +145,7 @@ test("examples stay collapsed after scrolling away and reopen from either contro
     await expect(heading).toBeInViewport();
 });
 
-test("React V2 uses shared example jumps and preserves React V1 navigation", async ({ page }) => {
+test("React TypeScript uses shared example jumps and restores reading position", async ({ page }) => {
     const topic = "1.1.1";
     const id = "1.1.1.1.1";
     const anchor = `${id}-example-2`;
@@ -195,7 +195,7 @@ test("React V2 uses shared example jumps and preserves React V1 navigation", asy
     await expect(heading).toHaveAttribute("aria-expanded", "true");
 });
 
-test("C# V2 shows authored, default and empty example navigation", async ({ page }) => {
+test("C# shows authored, default and empty example navigation", async ({ page }) => {
     const id = "30.1.2.1.1";
     const topic = id.split(".").slice(0, 3).join(".");
     await openPlace(page, topic, "csharp-v2");
