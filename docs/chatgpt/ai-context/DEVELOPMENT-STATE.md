@@ -35,16 +35,15 @@ For an authorized deployment, the assignment ends at successful dev push and wor
 Keep knowledge separate from runtime files; do not duplicate existing guides. Use focused validation proportional to the change. Recheck target ref, relevant source and workflow filters before an implementation or release. Update affected knowledge files with reviewed source revision and limitations. No standing authorization is granted by this document.
 
 <!-- BEGIN GENERATED AI CONTEXT -->
-
 ## Generated tutorial registry and commands
 
-| ID         | Title            | Flags                     |
-| ---------- | ---------------- | ------------------------- |
-| csharp-v2  | C#               | staticOnly                |
-| claude     | Claude           | Default                   |
-| react-v2   | React TypeScript | staticOnly, topicPractice |
-| typescript | TypeScript       | staticOnly, topicPractice |
-| chatgpt-v3 | ChatGPT          | staticOnly, topicPractice |
+| ID | Title | Flags |
+| --- | --- | --- |
+| csharp-v2 | C# | staticOnly |
+| claude | Claude | staticOnly |
+| react-v2 | React TypeScript | staticOnly, topicPractice |
+| typescript | TypeScript | staticOnly, topicPractice |
+| chatgpt-v3 | ChatGPT | staticOnly, topicPractice |
 
 ### npm commands
 
@@ -137,5 +136,4 @@ Keep knowledge separate from runtime files; do not duplicate existing guides. Us
 - `vite`: `^8.4.3`
 - `vitest`: `^5.1.2`
 - `wait-on`: `^9.5.1`
-
 <!-- END GENERATED AI CONTEXT -->

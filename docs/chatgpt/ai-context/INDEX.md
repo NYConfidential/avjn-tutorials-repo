@@ -38,13 +38,13 @@ Manual review baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e`.
 
 - `.github/workflows/ai-context.yml` — `29ce66bfb3025f9b24b0fff0e25f097645e37fbe`
 - `.github/workflows/deploy.yml` — `63983b8dae5f08d8d4539e2cee11a72db9015c2d`
-- `avjn-tutorials/docs/CONTENT-GUIDE.md` — `8eba225c9f7435f4fb741392b870f4224a981bea`
+- `avjn-tutorials/docs/CONTENT-GUIDE.md` — `be3ac2191ee0eee6cd44795f9afec0e5f0fd43bf`
 - `avjn-tutorials/docs/tutorial-development.json` — `b4113c0fdc58f6bfc5e37d66c219df770cbfd474`
 - `avjn-tutorials/docs/tutorial-rules.json` — `a535056ac9267d2977419ec1a486efaa08bdd5c1`
 - `avjn-tutorials/package-lock.json` — `7670d708934c0dc0e17e3ba793dc8eaff732b6be`
 - `avjn-tutorials/package.json` — `48ae2342e87b448469961bfabb47a4bf89dec758`
 - `avjn-tutorials/src/App.tsx` — `63c31d993f649d6bf4d4286cb2366485aa3b4a46`
-- `avjn-tutorials/src/app/tutorials.json` — `e3793e861e8312015219e17343e95b5e8ae3d327`
+- `avjn-tutorials/src/app/tutorials.json` — `c70fce90452aeb5b20bff7407e1537fe53507ee6`
 - `avjn-tutorials/src/app/tutorials.ts` — `54688045cb201a52b43f4a4d6e7a63b2c2948cc6`
 - `avjn-tutorials/src/components/BackBadge.tsx` — `50594018fbc30917851132da2574cec73c92ae20`
 - `avjn-tutorials/src/features/bookmark/BookmarkLine.tsx` — `a7fe2ccda3db8eb8bd57c267ee0d82568b082b91`
