@@ -891,13 +891,13 @@
                                         {
                                             "title": "Solution 1 — Replace overloads with one mapped result",
                                             "language": "ts",
-                                            "code": "type Schema = { theme: string; retries: number; enabled: boolean };\nconst stored = { theme: \"dark\", retries: \"3\", enabled: \"true\" };\nconst decode: { [K in keyof Schema]: () => Schema[K] } = {\n    theme: () => stored.theme, retries: () => Number(stored.retries), enabled: () => stored.enabled === \"true\",\n};\nexport function read<K extends keyof Schema>(key: K): Schema[K] { return decode[key](); }",
+                                            "code": "type Schema = {count:number; name:string; admin:boolean};\ntype StorageReader = Pick<Storage,\"getItem\">;\nexport function makeReader(storage:StorageReader) {\n    const decoders: { [K in keyof Schema]: (value:string|null)=>Schema[K] } = {\n        count: value => { const parsed=Number(value); return value?.trim() && Number.isFinite(parsed) ? parsed : 0; },\n        name: value => value ?? \"\",\n        admin: value => value === \"true\",\n    };\n    return function read<K extends keyof Schema>(key:K):Schema[K] {\n        return decoders[key](storage.getItem(key));\n    };\n}\n// In the browser, use makeReader(localStorage).",
                                             "runnable": false
                                         },
                                         {
                                             "title": "Solution 2 — Check typed preferences",
                                             "language": "ts",
-                                            "code": "// With read imported from Solution 1:\nconst count: number = read(\"retries\");\nconst enabled: boolean = read(\"enabled\");\nconsole.assert(count === 3 && enabled);\n// @ts-expect-error Unknown setting.\nread(\"compact\");",
+                                            "code": "// With makeReader imported from Solution 1:\nconst fixtures:Record<string,string> = {count:\"3\",admin:\"true\",name:\"Ada\"};\nconst read = makeReader({getItem:key=>fixtures[key] ?? null});\nconst count:number = read(\"count\");\nconst admin:boolean = read(\"admin\");\nconsole.assert(count===3 && admin && read(\"name\")===\"Ada\");\n// @ts-expect-error Unknown key.\nif (false) read(\"compact\");",
                                             "runnable": false
                                         }
                                     ],
@@ -1109,7 +1109,7 @@
                                         {
                                             "title": "Solution 1 — Infer keys from items only",
                                             "language": "ts",
-                                            "code": "export function pickDefault<const T extends string>(items: readonly T[], fallback: NoInfer<T>): T {\n    return items.find(item => item === fallback) ?? fallback;\n}",
+                                            "code": "export function pickDefault<const T extends string>(items: readonly T[], fallback: NoInfer<T>): T {\n    return items[0] ?? fallback;\n}",
                                             "runnable": false
                                         },
                                         {
@@ -1211,7 +1211,7 @@
                                         {
                                             "title": "Solution 1 — Index through the query result",
                                             "language": "ts",
-                                            "code": "type Query = { data?: { rows: { id: string; status: \"ready\" | \"queued\" }[] } };\nexport type Row = NonNullable<Query[\"data\"]>[\"rows\"][number];\nexport type Status = Row[\"status\"];",
+                                            "code": "export type Result = {data?:{rows:{id:number;status:\"open\"|\"closed\"}[]}};\nexport type Row=NonNullable<Result[\"data\"]>[\"rows\"][number];\nexport type Status=Row[\"status\"];",
                                             "runnable": false
                                         },
                                         {
@@ -1290,13 +1290,13 @@
                                         {
                                             "title": "Solution 1 — Omit a property from each variant",
                                             "language": "ts",
-                                            "code": "type Event = { kind: \"edit\"; text: string; timestamp: number } | { kind: \"clear\"; timestamp: number };\ntype DistributivePick<T, K extends PropertyKey> = T extends unknown ? Pick<T, Extract<keyof T, K>> : never;\ntype DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;\nexport type Draft = DistributiveOmit<Event, \"timestamp\">;\nexport type KindOnly = DistributivePick<Event, \"kind\">;",
+                                            "code": "export type AppEvent = {type:\"login\";userId:string;at:number} | {type:\"purchase\";total:number;at:number};\nexport type DistributivePick<T, K extends PropertyKey> = T extends unknown ? Pick<T,Extract<keyof T,K>> : never;\nexport type DistributiveOmit<T,K extends PropertyKey> = T extends unknown ? Omit<T,K> : never;\nexport type Draft = DistributiveOmit<AppEvent,\"at\">;\nexport type TaggedPayload = DistributivePick<AppEvent,\"type\"|\"userId\"|\"total\">;",
                                             "runnable": false
                                         },
                                         {
                                             "title": "Solution 2 — Check completeness of each draft",
                                             "language": "ts",
-                                            "code": "// With Draft imported from Solution 1:\nconst clear: Draft = { kind: \"clear\" };\nconst edit: Draft = { kind: \"edit\", text: \"draft\" };\n// @ts-expect-error Missing payload for an edit.\nconst malformed: Draft = { kind: \"edit\" };\nvoid [clear, edit, malformed];",
+                                            "code": "// With Draft imported from Solution 1:\nconst login:Draft={type:\"login\",userId:\"demo\"};\nconst purchase:Draft={type:\"purchase\",total:25};\n// @ts-expect-error A purchase requires total.\nconst malformed:Draft={type:\"purchase\"};\nvoid [login,purchase,malformed];",
                                             "runnable": false
                                         }
                                     ],
@@ -1306,7 +1306,7 @@
                                         "Forgetting that boolean and any distribute or branch both ways, producing unions you did not expect."
                                     ],
                                     "exercise": {
-                                        "prompt": "1. Write DistributivePick and use it to get a draft of each event without the timestamp but keeping the tag.\n\n2. Check that a draft of the edit case requires text while a clear draft does not.",
+                                        "prompt": "1. Write DistributivePick and use it to get a draft of each event without the timestamp but keeping the tag.\n\n2. Check that a purchase draft requires total and a login draft requires userId.",
                                         "starterCode": "export type AppEvent =\n    | { type: \"login\"; userId: string; at: number }\n    | { type: \"purchase\"; total: number; at: number };\n\nexport type Draft = Omit<AppEvent, \"at\">;",
                                         "hints": [
                                             "Wrap Omit in T extends unknown ? ... : never.",
@@ -1436,13 +1436,13 @@
                                         {
                                             "title": "Solution 1 — Name the exported shape at the override",
                                             "language": "ts",
-                                            "code": "interface Field { id: string; value: string; onChange: (value: string) => void; }\nexport interface QuantityFieldProps extends Omit<Field, \"value\" | \"onChange\"> {\n    value: number;\n    onChange: (value: number) => void;\n}",
+                                            "code": "export interface OptionalChangeFieldProps {\n    label: string;\n    value: string;\n    onChange?: (value: string) => void;\n    disabled?: boolean;\n}\n// Consumer errors can name OptionalChangeFieldProps. The runtime API remains unchanged.",
                                             "runnable": false
                                         },
                                         {
                                             "title": "Solution 2 — Test the consumer contract",
                                             "language": "ts",
-                                            "code": "// With QuantityFieldProps imported from Solution 1:\nconst ok: QuantityFieldProps = { id: \"units\", value: 2, onChange: n => console.assert(n > 0) };\n// @ts-expect-error The value is a number.\nconst bad: QuantityFieldProps = { id: \"units\", value: 2, onChange: (s: string) => console.log(s) };\nok.onChange(2);\nvoid bad;",
+                                            "code": "// With OptionalChangeFieldProps imported from Solution 1:\nconst ok:OptionalChangeFieldProps={label:\"Name\",value:\"Ada\",onChange:value=>console.assert(value===\"Ada\")};\n// @ts-expect-error The callback receives a string.\nconst bad:OptionalChangeFieldProps={label:\"Name\",value:\"Ada\",onChange:(value:number)=>console.log(value)};\nok.onChange?.(ok.value);\nvoid bad;",
                                             "runnable": false
                                         }
                                     ],
@@ -1452,7 +1452,7 @@
                                         "Intersecting conflicting shapes and expecting an error at the declaration: the property just becomes never."
                                     ],
                                     "exercise": {
-                                        "prompt": "1. Turn this props type into something whose hover and errors are readable, and give it a name that says what it is.\n\n2. Check that a replacement number callback is accepted and a string-only callback is rejected.",
+                                        "prompt": "1. Turn this props type into something whose hover and errors are readable, and give it a name that says what it is.\n\n2. Check that the optional string callback is accepted and a number-only callback is rejected.",
                                         "starterCode": "type Field = { label: string; value: string; onChange: (v: string) => void };\n\nexport type P = Omit<Field, \"onChange\"> & Partial<Pick<Field, \"onChange\">> & {\n    disabled?: boolean;\n};",
                                         "hints": [
                                             "Flatten the result at the export.",
@@ -1500,14 +1500,14 @@
                                         },
                                         {
                                             "title": "Solution 1 — Publish two complete prop shapes",
-                                            "language": "ts",
-                                            "code": "export type SelectProps =\n    | { multiple: false; value: string; onChange: (value: string) => void }\n    | { multiple: true; value: readonly string[]; onChange: (value: readonly string[]) => void };\nexport function clearSelection(props: SelectProps) {\n    if (props.multiple) props.onChange([]);\n    else props.onChange(\"\");\n}\n// A missing or incorrect value is reported against the selected branch.",
+                                            "language": "tsx",
+                                            "code": "type Props = {multiple:false;value:string} | {multiple:true;value:readonly string[]};\nexport function Select(props:Props) {\n    return <p>{props.multiple?props.value.join(\", \"):props.value}</p>;\n}\n// Missing value is reported against the caller's chosen multiple branch.",
                                             "runnable": false
                                         },
                                         {
                                             "title": "Solution 2 — Verify mismatched mode fails",
-                                            "language": "ts",
-                                            "code": "// With SelectProps imported from Solution 1:\n// @ts-expect-error Single-selection value must be a string.\nconst invalid: SelectProps = { multiple: false, value: [\"a\"], onChange: () => {} };\nvoid invalid;",
+                                            "language": "tsx",
+                                            "code": "// With Select imported from Solution 1:\nconst good=<Select multiple={false} value=\"a\" />;\n// @ts-expect-error The single-selection branch requires a string.\nconst bad=<Select multiple={false} value={[\"a\"]} />;\nvoid [good,bad];",
                                             "runnable": false
                                         }
                                     ],
@@ -1596,13 +1596,13 @@
                                         {
                                             "title": "Solution 1 — Declare a standard private field",
                                             "language": "ts",
-                                            "code": "export class CacheKey {\n    readonly #key: string;\n    constructor(key: string) { this.#key = key; }\n    matches(candidate: string) { return this.#key === candidate; }\n}",
+                                            "code": "// The starter's format is a classroom placeholder, not a cryptographic signature.\nexport class Signer {\n    readonly #key: string;\n    constructor(key:string) { this.#key=key; }\n    sign(payload:string) { return payload+\".\"+this.#key.length; }\n}",
                                             "runnable": false
                                         },
                                         {
                                             "title": "Solution 2 — Check surface and behavior",
                                             "language": "ts",
-                                            "code": "// With CacheKey imported from Solution 1:\nconst key = new CacheKey(\"draft\");\nconsole.assert(Object.keys(key).length === 0 && key.matches(\"draft\") && !key.matches(\"other\"));",
+                                            "code": "// With Signer imported from Solution 1:\nconst label = new Signer(\"draft\");\nconsole.assert(Object.keys(label).length===0 && label.sign(\"note\")===\"note.5\");",
                                             "runnable": false
                                         }
                                     ],
@@ -1831,7 +1831,7 @@
                                         {
                                             "title": "Solution 1 — Erase the dependency on the API module",
                                             "language": "ts",
-                                            "code": "import type { User } from \"./api.js\";\nexport const userLabel = (user: User) => user.id;\n// No fetchUser import. Check the output for the absence of an import from ./api.js.",
+                                            "code": "import type { User } from \"./api\";\nexport function format(user:User) { return user.name; }",
                                             "runnable": false
                                         },
                                         {
@@ -2271,7 +2271,7 @@
                                         {
                                             "title": "Solution 1 — Extend Window inside a module",
                                             "language": "ts",
-                                            "code": "export {};\ndeclare global { interface Window { readonly __BUILD_ID__: string; } }\nexport function buildLabel() { return window.__BUILD_ID__; }",
+                                            "code": "export {};\ndeclare global { interface Window { readonly __BUILD_ID__: string; } }\nexport function buildLabel() { return \"build \" + window.__BUILD_ID__; }",
                                             "runnable": false
                                         },
                                         {
