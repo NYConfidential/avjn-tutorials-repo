@@ -2,7 +2,7 @@
 import { readCurriculum } from "../outlines.ts";
 import { expect, openMenu, openPlace, test } from "./fixtures.ts";
 
-const [first, second] = readCurriculum("csharp").modules;
+const [first, second] = readCurriculum("csharp-v2").modules;
 const [lesson, nextLesson] = first.lessons;
 
 test("a module's page lists its lessons, and a lesson opens its topics", async ({ page }) => {

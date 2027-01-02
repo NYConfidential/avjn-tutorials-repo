@@ -3,7 +3,7 @@
 import { readCurriculum } from "../outlines.ts";
 import { expect, test } from "./fixtures.ts";
 
-const [first] = readCurriculum("csharp").modules;
+const [first] = readCurriculum("csharp-v2").modules;
 
 const places = [
     { name: "a module's page", id: first.id },

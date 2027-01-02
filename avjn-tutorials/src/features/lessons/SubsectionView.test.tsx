@@ -38,7 +38,7 @@ const plain = { ...CURRICULUM, modules: [{ ...CURRICULUM.modules[0], topicPracti
 describe("SubsectionView", () => {
     it("shows the explanation, examples, pitfalls, exercise and sources", () => {
         show(full);
-        expect(screen.getByText("Example 1")).toBeInTheDocument();
+        expect(screen.getByText("Example 1", { selector: ".example-jump" })).toBeInTheDocument();
         expect(screen.getByText("Popping when empty.")).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Exercise" }));
         expect(screen.getByText("Write one.")).toBeInTheDocument();

@@ -3,7 +3,7 @@ import { readCurriculum } from "../outlines.ts";
 import { expect, test } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 
-const [first] = readCurriculum("csharp").modules;
+const [first] = readCurriculum("csharp-v2").modules;
 const [lesson] = first.lessons;
 
 const levels = ["module", "lesson", "topic", "section", "subsection", "block"];

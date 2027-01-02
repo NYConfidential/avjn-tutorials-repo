@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const PROGRESS = "csharp-tutorial:progress:v1";
+const PROGRESS = "csharp-v2-tutorial:progress:v1";
 const SETTINGS = "csharp-tutorial:font-settings:v4";
 
 beforeEach(() => vi.resetModules());

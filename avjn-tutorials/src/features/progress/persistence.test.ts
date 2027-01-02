@@ -2,7 +2,7 @@ import { loadProgress, saveProgress } from "./persistence";
 import { initialProgressState } from "./progressSlice";
 import { describe, expect, it, vi } from "vitest";
 
-const KEY = "csharp-tutorial:progress:v1";
+const KEY = "csharp-v2-tutorial:progress:v1";
 
 describe("saved progress", () => {
     it("comes back as it was saved", () => {

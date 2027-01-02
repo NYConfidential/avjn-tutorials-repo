@@ -25,8 +25,9 @@ describe("HomePage", () => {
     it("links to each tutorial and switches where the list comes from", async () => {
         show("files");
         const header = screen.getByText("C#", { selector: "summary" });
-        expect(screen.queryByRole("link", { name: "Open C#" })).toBeNull();
-        fireEvent.click(header);
+        const panel = header.closest("details")!;
+        expect(panel.open).toBe(false);
+        panel.open = true;
         expect(screen.getByRole("link", { name: "Open C#" })).toHaveAttribute("href", "/?tutorial=csharp-v2");
         expect(await screen.findByText("card csharp-v2")).toBeInTheDocument();
         expect(screen.queryByRole("status")).not.toBeInTheDocument();

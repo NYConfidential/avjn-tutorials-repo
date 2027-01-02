@@ -1,3 +1,4 @@
+import { TUTORIALS } from "../../app/tutorials";
 import { newerVersionDeployed } from "../../app/updateCheck";
 import { Tag } from "../../components/Tag";
 import { useEffect, useState } from "react";
@@ -10,7 +11,8 @@ interface HistoryEntry {
     detail?: string;
 }
 
-const TUTORIAL_NAMES: Record<string, string> = { csharp: "C#", react: "React", claude: "Claude" };
+// Archive entries can still name either retired edition by its original key.
+const TUTORIAL_NAMES = new Map([["csharp", "C#"], ["react", "React"], ...TUTORIALS.map(({ id, title }) => [id, title] as const)]);
 
 /** In the reader's own time zone. */
 const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
@@ -70,7 +72,7 @@ export function UpdateHistoryPanel() {
                                     <time dateTime={entry.date}>{DATE_FORMAT.format(new Date(entry.date))}</time>
                                     <span className="update-history-title">{entry.title}</span>
                                     <span className="update-history-meta">
-                                        {entry.tutorials.map((id) => TUTORIAL_NAMES[id] ?? id).join(", ")} ·{" "}
+                                        {entry.tutorials.map((id) => TUTORIAL_NAMES.get(id) ?? id).join(", ")} ·{" "}
                                         <code>{entry.version}</code>
                                     </span>
                                     {entry.detail && <span>{entry.detail}</span>}

@@ -15,7 +15,10 @@ const APP = "avjn-tutorials";
 const OLD_APP = "csharp-tutorial";
 const OUTPUT = fileURLToPath(new URL("../public/history.json", import.meta.url));
 const TITLES = new URL("./update-history.json", import.meta.url);
-const ALL = ["csharp", "react", "claude"];
+const ARCHIVE = ["csharp", "react", "claude"];
+const CATALOG = JSON.parse(readFileSync(new URL("../src/app/tutorials.json", import.meta.url), "utf8")).map(({ id }) => id);
+// Use the original attribution for releases through the pre-retirement baseline.
+const PRE_RETIREMENT = "a078462";
 /** The history starts here. */
 const SINCE = "2026-12-23T00:00:00Z";
 
@@ -25,24 +28,26 @@ function renamed(file) {
 }
 
 /** The tutorials a commit's files show in: none when a reader never sees any of them. */
-function tutorialsTouched(files) {
+function tutorialsTouched(files, historical) {
     // Code widths are rebuilt whenever examples change, so they count only when nothing else does.
     const others = files.filter((file) => !file.startsWith(`${APP}/public/code-widths/`));
-    const touched = new Set(others.flatMap(tutorialsOf));
+    const touched = new Set(others.flatMap((file) => tutorialsOf(file, historical)));
     // Code widths are how the C# examples are formatted.
-    if (touched.size === 0 && others.length < files.length) touched.add("csharp");
-    return ALL.filter((id) => touched.has(id));
+    if (touched.size === 0 && others.length < files.length) touched.add(historical ? "csharp" : "csharp-v2");
+    return (historical ? ARCHIVE : CATALOG).filter((id) => touched.has(id));
 }
 
 /** The tutorials one changed file shows in. */
-function tutorialsOf(file) {
-    const content = file.match(new RegExp(`^${APP}/public/content/(csharp|react|claude)/`));
-    if (content) return [content[1]];
+function tutorialsOf(file, historical) {
+    const content = file.match(new RegExp(`^${APP}/public/content/([^/]+)/`));
+    const catalog = historical ? ARCHIVE : CATALOG;
+    if (content && catalog.includes(content[1])) return [content[1]];
+    if (content && !historical) return [];
 
     // The last two are the files the Instructions window shows.
     const shared = [`${APP}/src/`, `${APP}/public/`, `${APP}/index.html`, "api/", `${APP}/docs/tutorial-rules.json`, "CLAUDE.md"];
 
-    return shared.some((path) => file.startsWith(path)) ? ALL : [];
+    return shared.some((path) => file.startsWith(path)) ? catalog : [];
 }
 
 /** "Claude tutorial: add topics." reads as "Add topics". */
@@ -64,13 +69,15 @@ function readEntries() {
 
     const written = JSON.parse(readFileSync(TITLES, "utf8"));
 
+    let historical = false;
     return log
         .split("\x01")
         .filter(Boolean)
         .flatMap((record) => {
             const [version, date, subject, body, files] = record.split("\x02");
+            historical ||= version.startsWith(PRE_RETIREMENT);
             const own = Object.entries(written).find(([hash]) => version.startsWith(hash))?.[1] ?? {};
-            const tutorials = own.tutorials ?? tutorialsTouched(files.split("\n").filter(Boolean).map(renamed));
+            const tutorials = own.tutorials ?? tutorialsTouched(files.split("\n").filter(Boolean).map(renamed), historical);
             const title = own.title ?? trailer(body, "History-Title") ?? cleanSubject(subject);
             const detail = own.detail ?? trailer(body, "History-Detail");
 

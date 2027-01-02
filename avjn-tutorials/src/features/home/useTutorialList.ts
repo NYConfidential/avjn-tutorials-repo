@@ -18,7 +18,7 @@ interface TutorialList {
 
 /**
  * The front page's tutorials, from the files or from the API. With the API, the list from the files shows at once,
- * the API's list replaces it when it arrives, and the files' list stays if it doesn't.
+ * API descriptions augment registered entries when available.
  */
 export function useTutorialList(): TutorialList {
     const [useApi, setUseApi] = useState(apiChosen);
@@ -56,14 +56,10 @@ export function useTutorialList(): TutorialList {
 
     return {
         tutorials: fromApi
-            ? [
-                  // Only registered tutorials have a reader route; the API can still list retired records.
-                  ...answer.flatMap((entry) => {
-                      const local = TUTORIALS.find((item) => !item.staticOnly && item.id === entry.id);
-                      return local ? [{ ...entry, title: local.title, description: entry.description ?? local.description }] : [];
-                  }),
-                  ...TUTORIALS.filter((entry) => entry.staticOnly),
-              ]
+            ? TUTORIALS.map((local) => {
+                  const entry = local.staticOnly ? undefined : answer.find(({ id }) => id === local.id);
+                  return entry ? { ...entry, title: local.title, description: entry.description ?? local.description } : local;
+              })
             : tutorialListFromJson,
         source: !useApi ? "files" : fromApi ? "api" : waiting,
         useApi,

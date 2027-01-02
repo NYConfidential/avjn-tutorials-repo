@@ -1,6 +1,6 @@
 import App from "./App";
 import { nodeSelected } from "./features/curriculum/curriculumSlice";
-import { SEARCH_INPUT_ID, searchOpened } from "./features/search/searchSlice";
+import { SEARCH_INPUT_ID } from "./features/search/searchSlice";
 import { CURRICULUM, loadedStore, renderApp, stubLayout } from "./test/content";
 import { stubObservers } from "./test/hooks";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
@@ -100,13 +100,12 @@ describe("App", () => {
 
     it("hides the menu after a pick on a phone", () => {
         screenIs.stacked = true;
-        const { store } = open("1.1.1");
+        open("1.1.1");
         if (menu().hidden) {
             fireEvent.click(toggle());
         }
         expect(screen.queryByRole("button", { name: "Menu Search" })).not.toBeInTheDocument();
-        act(() => void store.dispatch(searchOpened("page")));
-        fireEvent.click(screen.getAllByRole("button", { name: /go to/, hidden: true })[0]);
+        fireEvent.click(menu().querySelector<HTMLButtonElement>(".tree-title")!);
         expect(menu().hidden).toBe(true);
     });
 

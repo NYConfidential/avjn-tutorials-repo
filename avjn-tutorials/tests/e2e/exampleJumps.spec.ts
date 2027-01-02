@@ -193,10 +193,6 @@ test("React V2 uses shared example jumps and preserves React V1 navigation", asy
     await expect(heading).toHaveAttribute("aria-expanded", "false");
     await heading.click();
     await expect(heading).toHaveAttribute("aria-expanded", "true");
-
-    await openPlace(page, topic, "react");
-    await expect(section.locator(".skip-button")).toBeVisible();
-    await expect(section.locator(".example-jump")).toHaveCount(0);
 });
 
 test("C# V2 shows authored, default and empty example navigation", async ({ page }) => {
@@ -240,9 +236,10 @@ test("C# V2 shows authored, default and empty example navigation", async ({ page
     const withoutExamples = page.locator(`[id="${emptyId}"]`);
     await expect(withoutExamples).toBeAttached();
     await expect(withoutExamples.locator(".skip-button, .example-jump")).toHaveCount(0);
+});
 
-    // The original C# edition still uses its own navigation.
-    await openPlace(page, "1.1.1", "csharp");
+test("Claude still uses subsection skips", async ({ page }) => {
+    await openPlace(page, "1.1.1", "claude");
     await expect(page.locator(".app-main .skip-button").first()).toBeAttached();
     await expect(page.locator(".app-main .example-jump")).toHaveCount(0);
 });

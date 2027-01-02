@@ -7,6 +7,6 @@ describe("loading from the files", () => {
 
         await expect(loadCurriculumFromJson()).resolves.toEqual({ modules: [] });
         expect(fetch).toHaveBeenCalledWith("/content/csharp-v2/curriculum.json");
-        expect(tutorialListFromJson.map((t) => t.id)).toContain("csharp");
+        expect(tutorialListFromJson.map((t) => t.id)).toContain("csharp-v2");
     });
 });

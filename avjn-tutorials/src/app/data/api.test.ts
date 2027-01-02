@@ -18,8 +18,8 @@ describe("calls to the API", () => {
         await api.loadCurriculumFromApi();
 
         expect(fetch.mock.calls.map(([url]) => String(url).split("/api/")[1])).toEqual([
-            "tutorials/csharp/lessons/2",
-            "tutorials/csharp/curriculum",
+            "tutorials/csharp-v2/lessons/2",
+            "tutorials/csharp-v2/curriculum",
         ]);
     });
 

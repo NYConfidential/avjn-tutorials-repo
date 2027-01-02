@@ -3,7 +3,7 @@ import { readCurriculum } from "../outlines.ts";
 import { expect, openMenu, openPlace, test } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 
-const [first] = readCurriculum("csharp").modules;
+const [first] = readCurriculum("csharp-v2").modules;
 
 /** Every visible badge whose middle is more than 2px from the middle of the text it stands beside. */
 function offCentre(page: Page) {
