@@ -1135,12 +1135,37 @@
                                     "level": "subsection",
                                     "title": "Visual Regression Tests",
                                     "parentId": "13.3.1.1",
-                                    "explanation": "Behaviour tests confirm that a button exists and works. They pass happily when a CSS change makes it white on white or pushes it off screen.\n\n**Visual regression testing** renders the UI, compares a screenshot with an approved reference, and fails on a difference.\n\nPlaywright's **toHaveScreenshot** and Vitest browser mode's toMatchScreenshot do this locally. Hosted services such as Chromatic, Percy or Argos add review interfaces and consistent rendering machines.\n\n1. The first run records a **baseline**.\n2. Later runs compare.\n3. An intentional change is accepted by updating the baseline and reviewing the image in the pull request.\n\nThe hard part is **determinism**. Fonts, antialiasing and GPU rendering differ between operating systems, so baselines carry the platform in their file name and should be produced in the same container that CI uses.\n\nThen remove other variation:\n\n- wait for fonts and images\n- disable animations and the blinking caret\n- freeze the clock, and seed or mock data\n- fix the viewport, and mask regions that must vary\n\nTolerances such as maxDiffPixelRatio hide noise but also hide small real regressions, so fix causes before raising them.\n\nBe **selective**. A full page screenshot of every route breaks on each content change, and reviewers soon approve updates without looking, which makes the suite worse than none.\n\nScreenshot design system components in their important states, plus a few key pages. Cover the themes, a narrow viewport and a right-to-left locale that you promise to support.\n\nComponent screenshots localize failures and stay stable when the page around them changes.\n\nVisual tests do not prove accessibility or behaviour, and a wrong baseline is faithfully protected forever. Keep them as one layer: they answer \"did the appearance change?\", and a person still answers \"should it have?\".\n\nWatch **storage** as the suite grows. Binary baselines inflate repository history, so consider Git LFS or a hosted service.",
+                                    "explanation": "Behaviour tests confirm that a button exists and works. They pass happily when a CSS change makes it white on white or pushes it off screen.\n\n**Visual regression testing** renders the UI, compares a screenshot with an approved reference, and fails on a difference.\n\nPlaywright's **toHaveScreenshot** and Vitest browser mode's toMatchScreenshot do this locally. Hosted services such as Chromatic, Percy or Argos add review interfaces and consistent rendering machines.\n\n1. The first run records a **baseline**.\n2. Later runs compare.\n3. An intentional change is accepted by updating the baseline and reviewing the image in the pull request.\n\nThe hard part is **determinism**. Fonts, antialiasing and GPU rendering differ between operating systems, so baselines carry the platform in their file name and should be produced in the same container that CI uses.\n\nThen remove other variation:\n\n- wait for fonts and images\n- disable animations and the blinking caret\n- freeze the clock, and seed or mock data\n- fix the viewport, and mask regions that must vary\n\nTolerances such as maxDiffPixelRatio hide noise but also hide small real regressions, so fix causes before raising them.\n\nBe **selective**. A full page screenshot of every route breaks on each content change, and reviewers soon approve updates without looking, which makes the suite worse than none.\n\nScreenshot design system components in their important states, plus a few key pages. Cover the themes, a narrow viewport and a right-to-left locale that you promise to support.\n\nComponent screenshots localize failures and stay stable when the page around them changes.\n\nVisual tests do not prove accessibility or behaviour, and a wrong baseline is faithfully protected forever. Keep them as one layer: they answer \"did the appearance change?\", and a person still answers \"should it have?\".\n\nWatch **storage** as the suite grows. Binary baselines inflate repository history, so consider Git LFS or a hosted service.\n\n**Freeze the data before opening the page**\nA clock fixture alone is insufficient when the dashboard also loads avatars and a chart. Pin the clock before JavaScript starts, serve local avatar fixtures with fixed dimensions, and intercept the data call with a stable response. Wait for an explicit loaded state and fonts before taking the screenshot. Under reduced motion, verify the chart is still usable in its resting state. Keep a separate behavior test for the clock or updates you deliberately froze.\n\n**Review pixel diffs against a user-visible claim**\nWhen a stable screenshot changes, check which layout rule or design token explains the pixels. A large diff from one avatar is usually failure to fix an input. A small diff on a focus ring or error label can be a real regression. Scope the screenshot to the component when the rest of the dashboard changes independently. Store visual review evidence for each named theme and viewport your test actually covers.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "A stable component screenshot",
                                             "language": "ts",
-                                            "code": "import { expect, test } from \"@playwright/test\";\n\nfor (const theme of [\"light\", \"dark\"] as const) {\n    test(`order card, ${theme}`, async ({ page }) => {\n        await page.emulateMedia({ colorScheme: theme, reducedMotion: \"reduce\" });\n        // A fixed clock keeps relative dates the same on every run\n        await page.clock.setFixedTime(new Date(\"2026-01-15T10:00:00Z\"));\n        await page.route(\"**/api/orders/1\", (route) => route.fulfill({ json: { id: 1, total: 42 } }));\n        await page.goto(\"/orders/1\");\n        await page.evaluate(() => document.fonts.ready);\n\n        await expect(page.getByTestId(\"order-card\")).toHaveScreenshot(`order-card-${theme}.png`, {\n            animations: \"disabled\",\n            mask: [page.getByTestId(\"avatar\")],\n        });\n    });\n}"
+                                            "code": "import { expect, test } from \"@playwright/test\";\n\nfor (const theme of [\"light\", \"dark\"] as const) {\n    test(`order card, ${theme}`, async ({ page }) => {\n        await page.emulateMedia({ colorScheme: theme, reducedMotion: \"reduce\" });\n        // A fixed clock keeps relative dates the same on every run\n        await page.clock.setFixedTime(new Date(\"2026-01-15T10:00:00Z\"));\n        await page.route(\"**/api/orders/1\", (route) => route.fulfill({ json: { id: 1, total: 42 } }));\n        await page.goto(\"/orders/1\");\n        await page.evaluate(() => document.fonts.ready);\n\n        await expect(page.getByTestId(\"order-card\")).toHaveScreenshot(`order-card-${theme}.png`, {\n            animations: \"disabled\",\n            mask: [page.getByTestId(\"avatar\")],\n        });\n    });\n}",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Wait for fonts and the chart readiness signal",
+                                            "language": "typescript",
+                                            "code": "import type { Page } from \"@playwright/test\";\nexport async function waitForDashboard(page: Page) {\n    await page.getByRole(\"heading\", { name: \"Dashboard\" }).waitFor();\n    await page.getByTestId(\"chart-ready\").waitFor();\n    await page.evaluate(() => document.fonts.ready.then(() => undefined));\n}",
+                                            "linkAfter": 14
+                                        },
+                                        {
+                                            "title": "Capture the loaded chart as a bounded region",
+                                            "language": "typescript",
+                                            "code": "import { test, expect } from \"@playwright/test\";\ntest(\"captures the chart panel only\", async ({ page }) => {\n    await page.goto(\"/fixtures/chart?data=steady\");\n    const panel = page.getByRole(\"region\", { name: \"Weekly sales\" });\n    await expect(panel.getByText(\"Seven days loaded\")).toBeVisible();\n    await expect(panel).toHaveScreenshot(\"weekly-sales.png\", { animations: \"disabled\" });\n});",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "import { expect, test } from \"@playwright/test\";\ntest.use({ viewport: { width: 1040, height: 760 }, timezoneId: \"UTC\", reducedMotion: \"reduce\" });\ntest(\"renders fixed dashboard inputs\", async ({ page }) => {\n    await page.clock.setFixedTime(new Date(\"2026-05-04T12:00:00Z\"));\n    await page.route(\"**/api/dashboard\", (route) => route.fulfill({\n        json: { avatars: [\"/fixtures/avatar-1.png\"], series: [4, 5, 6] },\n    }));\n    await page.goto(\"/dashboard\");\n    await expect(page.getByTestId(\"chart-ready\")).toBeVisible();\n    await page.evaluate(() => document.fonts.ready.then(() => undefined));\n    await expect(page).toHaveScreenshot(\"dashboard-stable.png\", { animations: \"disabled\" });\n});",
+                                            "linkAfter": 16
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "import { expect, test } from \"@playwright/test\";\ntest(\"shows recovery when dashboard data is unavailable\", async ({ page }) => {\n    await page.route(\"**/api/dashboard\", (route) => route.fulfill({ status: 503 }));\n    await page.goto(\"/dashboard\");\n    await expect(page.getByRole(\"alert\")).toContainText(\"Dashboard unavailable\");\n    await expect(page.getByRole(\"button\", { name: \"Retry\" })).toBeVisible();\n});",
+                                            "linkAfter": 16
                                         }
                                     ],
                                     "pitfalls": [
@@ -1149,12 +1174,13 @@
                                         "Updating snapshots in bulk without opening the images: the regression becomes the new reference."
                                     ],
                                     "exercise": {
-                                        "prompt": "Make a screenshot test of a dashboard with a live clock, random avatars and an animated chart deterministic.",
+                                        "prompt": "1. Make a screenshot test of a dashboard with a live clock, random avatars and an animated chart deterministic.\n\n2. Demonstrate that a data-loading failure is still visible to tests when the screenshot fixture supplies a stable success response.",
                                         "starterCode": "import { expect, test } from \"@playwright/test\";\n\ntest(\"dashboard\", async ({ page }) => {\n    await page.goto(\"/dashboard\");\n    await expect(page).toHaveScreenshot();\n});",
                                         "hints": [
                                             "Set the clock before navigation.",
                                             "Mock the data request.",
-                                            "Mask what you cannot control and disable animations."
+                                            "Mask what you cannot control and disable animations.",
+                                            "Use a separate fixture with a 503 and assert the visible recovery action."
                                         ]
                                     },
                                     "quiz": [],
@@ -1176,12 +1202,37 @@
                                     "level": "subsection",
                                     "title": "Consumer-Driven Contract Tests",
                                     "parentId": "13.3.1.1",
-                                    "explanation": "A front end that mocks its API can be green while production is broken, because nothing checks that the mock still matches the server.\n\nEnd-to-end tests would catch it but need every service deployed together. **Contract tests** close the gap without that environment.\n\nIn **consumer-driven** contract testing:\n\n1. The consumer's tests run its real client code against a local mock server.\n2. They declare each interaction: given this provider state, when I send this request, I expect a response of this shape.\n3. Running them produces a contract file.\n4. The provider later replays those requests against its real implementation and verifies the responses.\n\n**Pact** is the best known tool, with a broker that stores contracts and records which versions are verified. A can-i-deploy check can then block a release that would break a consumer.\n\nThe value is in what \"consumer-driven\" means. The contract contains only what this client **actually reads**. The provider may add fields or change unused ones freely, and learns exactly who would break if it removed one.\n\nUse **matchers** for types and formats rather than exact values, or the contract becomes a brittle data test. Specify the important error responses too.\n\nThe costs are real:\n\n- Both teams must run and maintain the tests.\n- Provider states need setup code on the server.\n- The process collapses if a failing verification can be ignored.\n\nIt suits internal services with a few known consumers and independent releases.\n\nIt does not suit a public API with unknown clients, where versioning and compatibility checks on an OpenAPI or GraphQL schema are the practical tool.\n\nIf one team owns both sides in one repository, shared types with runtime validation and a small integration suite may be enough.\n\nContract tests verify the **shape** and the agreed cases, not business logic or the full journey.\n\nKeep a thin end-to-end smoke test, and validate responses at runtime in production as described in the data lessons, because reality can still drift.",
+                                    "explanation": "A front end that mocks its API can be green while production is broken, because nothing checks that the mock still matches the server.\n\nEnd-to-end tests would catch it but need every service deployed together. **Contract tests** close the gap without that environment.\n\nIn **consumer-driven** contract testing:\n\n1. The consumer's tests run its real client code against a local mock server.\n2. They declare each interaction: given this provider state, when I send this request, I expect a response of this shape.\n3. Running them produces a contract file.\n4. The provider later replays those requests against its real implementation and verifies the responses.\n\n**Pact** is the best known tool, with a broker that stores contracts and records which versions are verified. A can-i-deploy check can then block a release that would break a consumer.\n\nThe value is in what \"consumer-driven\" means. The contract contains only what this client **actually reads**. The provider may add fields or change unused ones freely, and learns exactly who would break if it removed one.\n\nUse **matchers** for types and formats rather than exact values, or the contract becomes a brittle data test. Specify the important error responses too.\n\nThe costs are real:\n\n- Both teams must run and maintain the tests.\n- Provider states need setup code on the server.\n- The process collapses if a failing verification can be ignored.\n\nIt suits internal services with a few known consumers and independent releases.\n\nIt does not suit a public API with unknown clients, where versioning and compatibility checks on an OpenAPI or GraphQL schema are the practical tool.\n\nIf one team owns both sides in one repository, shared types with runtime validation and a small integration suite may be enough.\n\nContract tests verify the **shape** and the agreed cases, not business logic or the full journey.\n\nKeep a thin end-to-end smoke test, and validate responses at runtime in production as described in the data lessons, because reality can still drift.\n\n**Give absence its own transport outcome**\nA 404 means the provider has answered a specific lookup with absence. It should produce a typed missing state without retrying the same ID automatically. A 503, cold gateway and malformed response represent failures of the lookup and should reach the ordinary error path. Express those outcomes separately before writing the view. A contract that agrees only on the happy-path payload cannot establish what the client does when an order disappears between page load and a later request.\n\n**Model provider state as an input to verification**\nA provider-state name should describe the precondition, such as order 17 does not exist. The provider sets that condition before handling the recorded request. It must work regardless of which other tests the verifier has already run. Confirm that the real HTTP client under test performs the lookup. Calling a mock directly in the assertion can produce a passing contract while the shipped client maps the status incorrectly.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "A consumer test with Pact",
                                             "language": "ts",
-                                            "code": "import { MatchersV3, PactV4 } from \"@pact-foundation/pact\";\nimport { expect, test } from \"vitest\";\n\nconst provider = new PactV4({ consumer: \"web-shop\", provider: \"orders\" });\n\nasync function getOrder(baseUrl: string, id: number): Promise<{ id: number; status: string }> {\n    const response = await fetch(`${baseUrl}/orders/${id}`);\n    return (await response.json()) as { id: number; status: string };\n}\n\ntest(\"reads an order\", async () => {\n    await provider\n        .addInteraction()\n        .given(\"order 7 exists\")\n        .uponReceiving(\"a request for order 7\")\n        .withRequest(\"GET\", \"/orders/7\")\n        .willRespondWith(200, (response) => {\n            // Match types, not particular values\n            response.jsonBody({ id: MatchersV3.integer(7), status: MatchersV3.string(\"shipped\") });\n        })\n        .executeTest(async (mock) => {\n            const order = await getOrder(mock.url, 7);\n            expect(order.id).toBe(7);\n        });\n});"
+                                            "code": "import { MatchersV3, PactV4 } from \"@pact-foundation/pact\";\nimport { expect, test } from \"vitest\";\n\nconst provider = new PactV4({ consumer: \"web-shop\", provider: \"orders\" });\n\nasync function getOrder(baseUrl: string, id: number): Promise<{ id: number; status: string }> {\n    const response = await fetch(`${baseUrl}/orders/${id}`);\n    return (await response.json()) as { id: number; status: string };\n}\n\ntest(\"reads an order\", async () => {\n    await provider\n        .addInteraction()\n        .given(\"order 7 exists\")\n        .uponReceiving(\"a request for order 7\")\n        .withRequest(\"GET\", \"/orders/7\")\n        .willRespondWith(200, (response) => {\n            // Match types, not particular values\n            response.jsonBody({ id: MatchersV3.integer(7), status: MatchersV3.string(\"shipped\") });\n        })\n        .executeTest(async (mock) => {\n            const order = await getOrder(mock.url, 7);\n            expect(order.id).toBe(7);\n        });\n});",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Represent order absence without a magic status string",
+                                            "language": "typescript",
+                                            "code": "type OrderLookup = { found: true; status: string } | { found: false };\nexport function describeOrder(order: OrderLookup) {\n    return order.found ? \"Order: \" + order.status : \"Order unavailable\";\n}\nif (describeOrder({ found: false }) !== \"Order unavailable\") throw Error(\"Missing order text\");",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Declare the absent-order interaction",
+                                            "language": "typescript",
+                                            "code": "import { PactV3 } from \"@pact-foundation/pact\";\nconst pact = new PactV3({ consumer: \"checkout-ui\", provider: \"orders\" });\npact.given(\"order 17 does not exist\").uponReceiving(\"an absent order lookup\")\n    .withRequest({ method: \"GET\", path: \"/orders/17\" })\n    .willRespondWith({ status: 404 });",
+                                            "linkAfter": 16
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "// orders.ts, plus the Pact interaction in the worked example.\nexport type OrderResult = { found: true; status: string } | { found: false };\nexport async function findOrder(baseUrl: string, id: number): Promise<OrderResult> {\n    const response = await fetch(new URL(\"/orders/\" + id, baseUrl));\n    if (response.status === 404) return { found: false };\n    if (!response.ok) throw new Error(\"Order service returned \" + response.status);\n    const body: unknown = await response.json();\n    if (!body || typeof body !== \"object\" || !(\"status\" in body) || typeof body.status !== \"string\") {\n        throw new Error(\"Invalid order response\");\n    }\n    return { found: true, status: body.status };\n}\n// In the Pact test call:\n// await pact.executeTest(async ({ url }) => expect(await findOrder(url, 17)).toEqual({ found: false }));",
+                                            "linkAfter": 17
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "import { expect, test, vi } from \"vitest\";\nimport { findOrder } from \"./orders\";\ntest(\"does not turn a provider failure into an absent order\", async () => {\n    vi.stubGlobal(\"fetch\", vi.fn(async () => new Response(null, { status: 503 })));\n    try {\n        await expect(findOrder(\"https://orders.example\", 17)).rejects.toThrow(\"503\");\n    } finally {\n        vi.unstubAllGlobals();\n    }\n});",
+                                            "linkAfter": 17
                                         }
                                     ],
                                     "pitfalls": [
@@ -1190,12 +1241,13 @@
                                         "Publishing contracts that the provider never verifies in CI: it is documentation, not a test."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add an interaction for a missing order that returns 404, and make the client map it to a typed result.",
+                                        "prompt": "1. Add an interaction for a missing order that returns 404, and make the client map it to a typed result.\n\n2. Verify that a service failure still rejects and never returns the same union member as a missing order.",
                                         "starterCode": "type OrderResult = { found: true; status: string } | { found: false };\n\nexport async function findOrder(baseUrl: string, id: number): Promise<OrderResult> {\n    return { found: false };\n}",
                                         "hints": [
                                             "Use a provider state saying the order does not exist.",
                                             "Check response.status before reading the body.",
-                                            "Assert the typed result, not the raw response."
+                                            "Assert the typed result, not the raw response.",
+                                            "Stub fetch with a 503 response, then restore the stub after the test."
                                         ]
                                     },
                                     "quiz": [],
@@ -1217,17 +1269,37 @@
                                     "level": "subsection",
                                     "title": "Type-Level Tests",
                                     "parentId": "13.3.1.1",
-                                    "explanation": "In a shared library, the types are part of the public API. A generic hook that starts returning any, or a prop that becomes optional, breaks consumers without breaking a single runtime test.\n\n**Type-level tests** assert what the compiler infers and what it rejects.\n\nThe simplest tool is **tsc** itself. A file that compiles is a passing test.\n\nA // @ts-expect-error comment is a negative test: if the next line stops being an error, the comment itself becomes one.\n\nIt is weaker than it looks, because it accepts any error, including a typo. Keep one expectation per line, and add a description so the reader knows which error you meant.\n\n**Assertion helpers** make positive claims precise. expectTypeOf, from the expect-type package and built into Vitest, offers:\n\n- toEqualTypeOf for exact types\n- toExtend for assignability\n\nExactness matters: **any** is assignable to and from nearly everything. So an assignment check such as const x: string = result passes when result has silently become any. toEqualTypeOf catches that.\n\nIn Vitest, files named ***.test-d.ts** are checked by running the compiler when typecheck is enabled; they are not executed.\n\nWithout that setting, expectTypeOf calls in ordinary tests do nothing at runtime and prove nothing, a common source of false confidence. The Vitest documentation still labels type testing experimental.\n\nDecide what deserves a test:\n\n- inference from arguments\n- discriminated props that must forbid combinations\n- overload selection\n- regressions that users reported\n\nDo not restate every interface.\n\nRun the tests against the oldest and newest TypeScript versions you support. Run them against the built **declaration files** rather than the source, because the published .d.ts is what consumers see and generation can change it.\n\nAssertions about error message text are brittle across compiler releases, so assert that something fails, not how it is worded.",
+                                    "explanation": "In a shared library, the types are part of the public API. A generic hook that starts returning any, or a prop that becomes optional, breaks consumers without breaking a single runtime test.\n\n**Type-level tests** assert what the compiler infers and what it rejects.\n\nThe simplest tool is **tsc** itself. A file that compiles is a passing test.\n\nA // @ts-expect-error comment is a negative test: if the next line stops being an error, the comment itself becomes one.\n\nIt is weaker than it looks, because it accepts any error, including a typo. Keep one expectation per line, and add a description so the reader knows which error you meant.\n\n**Assertion helpers** make positive claims precise. expectTypeOf, from the expect-type package and built into Vitest, offers:\n\n- toEqualTypeOf for exact types\n- toExtend for assignability\n\nExactness matters: **any** is assignable to and from nearly everything. So an assignment check such as const x: string = result passes when result has silently become any. toEqualTypeOf catches that.\n\nIn Vitest, files named ***.test-d.ts** are checked by running the compiler when typecheck is enabled; they are not executed.\n\nWithout that setting, expectTypeOf calls in ordinary tests do nothing at runtime and prove nothing, a common source of false confidence. The Vitest documentation still labels type testing experimental.\n\nDecide what deserves a test:\n\n- inference from arguments\n- discriminated props that must forbid combinations\n- overload selection\n- regressions that users reported\n\nDo not restate every interface.\n\nRun the tests against the oldest and newest TypeScript versions you support. Run them against the built **declaration files** rather than the source, because the published .d.ts is what consumers see and generation can change it.\n\nAssertions about error message text are brittle across compiler releases, so assert that something fails, not how it is worded.\n\n**Test both legal branches explicitly**\nAn exclusive union is most useful when callers can discover two legitimate uses. Include one positive assignment for each branch and one negative assignment for overlapping fields. Then test an object with no action, which prevents accidentally making both alternatives optional. Run these checks under the same strictness settings supported by the package. If undefined has meaning in the public API, document whether exactOptionalPropertyTypes is required and pin that compiler option in the consumer fixture.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "Type tests for a typed helper",
                                             "language": "ts",
-                                            "code": "import { expectTypeOf, test } from \"vitest\";\n\nfunction groupBy<T, K extends PropertyKey>(items: T[], key: (item: T) => K): Partial<Record<K, T[]>> {\n    const out: Partial<Record<K, T[]>> = {};\n    for (const item of items) (out[key(item)] ??= []).push(item);\n    return out;\n}\n\ntest(\"keys come from the callback\", () => {\n    const result = groupBy([{ kind: \"a\" as const, n: 1 }], (x) => x.kind);\n\n    expectTypeOf(result).toEqualTypeOf<Partial<Record<\"a\", { kind: \"a\"; n: number }[]>>>();\n\n    // @ts-expect-error a boolean is not a property key\n    groupBy([1, 2], (n) => n > 1);\n});"
+                                            "code": "import { expectTypeOf, test } from \"vitest\";\n\nfunction groupBy<T, K extends PropertyKey>(items: T[], key: (item: T) => K): Partial<Record<K, T[]>> {\n    const out: Partial<Record<K, T[]>> = {};\n    for (const item of items) (out[key(item)] ??= []).push(item);\n    return out;\n}\n\ntest(\"keys come from the callback\", () => {\n    const result = groupBy([{ kind: \"a\" as const, n: 1 }], (x) => x.kind);\n\n    expectTypeOf(result).toEqualTypeOf<Partial<Record<\"a\", { kind: \"a\"; n: number }[]>>>();\n\n    // @ts-expect-error a boolean is not a property key\n    groupBy([1, 2], (n) => n > 1);\n});",
+                                            "linkAfter": 8
                                         },
                                         {
                                             "title": "Turning type checking on",
                                             "language": "ts",
-                                            "code": "import { defineConfig } from \"vitest/config\";\n\nexport default defineConfig({\n    test: {\n        typecheck: {\n            enabled: true,\n            include: [\"**/*.test-d.ts\"],\n        },\n    },\n});"
+                                            "code": "import { defineConfig } from \"vitest/config\";\n\nexport default defineConfig({\n    test: {\n        typecheck: {\n            enabled: true,\n            include: [\"**/*.test-d.ts\"],\n        },\n    },\n});",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Check both valid action variants without widening",
+                                            "language": "typescript",
+                                            "code": "type ActionProps = { href: string; onClick?: never } | { onClick: () => void; href?: never };\nconst examples = [\n    { href: \"/account\" },\n    { onClick: () => { console.log(\"saved\"); } },\n] satisfies ActionProps[];\nexport { examples };",
+                                            "linkAfter": 16
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "// button.test-d.ts. Run tsc --strict --noEmit --exactOptionalPropertyTypes button.test-d.ts.\ntype ButtonProps = { href: string; onClick?: never } | { onClick: () => void; href?: never };\ndeclare function Button(props: ButtonProps): null;\nButton({ href: \"/settings\" });\nButton({ onClick: () => {} });\n// @ts-expect-error An action must have exactly one mode.\nButton({ href: \"/settings\", onClick: () => {} });\n// @ts-expect-error An empty object provides neither action.\nButton({});",
+                                            "linkAfter": 17
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "// Append to button.test-d.ts.\nconst mixed = { href: \"/settings\", onClick: () => {} };\n// @ts-expect-error The exclusive union rejects both fields even on a named variable.\nconst invalid: ButtonProps = mixed;",
+                                            "linkAfter": 17
                                         }
                                     ],
                                     "pitfalls": [
@@ -1236,12 +1308,13 @@
                                         "Stacking several mistakes under one @ts-expect-error: one error satisfies it while the others go unnoticed."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write type tests for a Button whose props allow either href or onClick, never both.",
+                                        "prompt": "1. Write type tests for a Button whose props allow either href or onClick, never both.\n\n2. Extend the type fixture to reject a variable that already contains both action fields, then run tsc with strict and exactOptionalPropertyTypes.",
                                         "starterCode": "type ButtonProps = { href: string; onClick?: never } | { onClick: () => void; href?: never };\n\ndeclare function Button(props: ButtonProps): null;",
                                         "hints": [
                                             "One positive call for each branch.",
                                             "One @ts-expect-error line passing both.",
-                                            "Also reject a call with neither."
+                                            "Also reject a call with neither.",
+                                            "Assign a named mixed object to ButtonProps after giving it valid individual property types."
                                         ]
                                     },
                                     "quiz": [],
@@ -1285,17 +1358,37 @@
                                     "level": "subsection",
                                     "title": "Sharding and Running Only Affected Tests",
                                     "parentId": "13.3.2.1",
-                                    "explanation": "A suite that takes forty minutes gets skipped, merged around or batched, and all three let regressions through.\n\nTwo levers make it fast without deleting tests:\n\n- run it in parallel on more machines\n- run less of it when that is safe\n\n**Sharding** splits the files across CI jobs. Both Playwright and Vitest take --shard=1/4.\n\nEach job writes a blob report, and a final job merges them into one result and one coverage report.\n\n**Balance** matters, since the pipeline is as slow as its slowest shard. Playwright splits by file unless fullyParallel is true, when it can split by individual test.\n\nSharding costs setup time on every machine, so beyond a point more shards add cost and no speed. Cache dependencies and browsers, and build the app once and share the artifact.\n\nSharding also exposes **hidden coupling**: tests that relied on running after each other, or on one shared database account, now fail. Give each worker its own data.\n\n**Affected-only selection** uses the dependency graph:\n\n- vitest --changed origin/main runs test files whose import graph includes a changed file.\n- Playwright has --only-changed.\n- Monorepo tools such as Nx and Turborepo select whole packages.\n\nSelection is a **heuristic**. Static imports cannot see:\n\n- a changed environment variable\n- a JSON fixture read from disk\n- a database migration\n- a CSS or configuration change\n- a server your browser test calls\n\nIn end-to-end tests the application under test is not imported by the spec at all, so changed-file selection there mostly reflects edits to tests and helpers.\n\nSo use it for fast feedback on pull requests, and run the **full suite** on the main branch, on a schedule, or before release.\n\nForce a full run when lockfiles, build configuration or shared setup change. In CI, fetch enough Git history for the comparison, because a shallow clone has no base to diff against.",
+                                    "explanation": "A suite that takes forty minutes gets skipped, merged around or batched, and all three let regressions through.\n\nTwo levers make it fast without deleting tests:\n\n- run it in parallel on more machines\n- run less of it when that is safe\n\n**Sharding** splits the files across CI jobs. Both Playwright and Vitest take --shard=1/4.\n\nEach job writes a blob report, and a final job merges them into one result and one coverage report.\n\n**Balance** matters, since the pipeline is as slow as its slowest shard. Playwright splits by file unless fullyParallel is true, when it can split by individual test.\n\nSharding costs setup time on every machine, so beyond a point more shards add cost and no speed. Cache dependencies and browsers, and build the app once and share the artifact.\n\nSharding also exposes **hidden coupling**: tests that relied on running after each other, or on one shared database account, now fail. Give each worker its own data.\n\n**Affected-only selection** uses the dependency graph:\n\n- vitest --changed origin/main runs test files whose import graph includes a changed file.\n- Playwright has --only-changed.\n- Monorepo tools such as Nx and Turborepo select whole packages.\n\nSelection is a **heuristic**. Static imports cannot see:\n\n- a changed environment variable\n- a JSON fixture read from disk\n- a database migration\n- a CSS or configuration change\n- a server your browser test calls\n\nIn end-to-end tests the application under test is not imported by the spec at all, so changed-file selection there mostly reflects edits to tests and helpers.\n\nSo use it for fast feedback on pull requests, and run the **full suite** on the main branch, on a schedule, or before release.\n\nForce a full run when lockfiles, build configuration or shared setup change. In CI, fetch enough Git history for the comparison, because a shallow clone has no base to diff against.\n\n**Account for the critical path**\nThe lower bound for N identical workers is fixed setup plus divisible test time divided by N. Actual runs include the slowest shard, artifact transfer and queue delay. If a single test file takes six minutes and allocation is by file, adding workers cannot get that shard under six minutes plus setup. Capture durations by test file and rebalance before increasing concurrency. For a release gate record which paths always trigger the full suite so reviewers can audit the selection policy.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "Sharded tests with one merged report",
                                             "language": "bash",
-                                            "code": "# In each of four CI jobs, with SHARD set from 1 to 4\nnpx vitest run --shard=$SHARD/4 --reporter=blob\nnpx playwright test --shard=$SHARD/4 --reporter=blob\n\n# In a final job, after collecting the blob files\nnpx vitest run --merge-reports\nnpx playwright merge-reports --reporter html ./all-blob-reports"
+                                            "code": "# In each of four CI jobs, with SHARD set from 1 to 4\nnpx vitest run --shard=$SHARD/4 --reporter=blob\nnpx playwright test --shard=$SHARD/4 --reporter=blob\n\n# In a final job, after collecting the blob files\nnpx vitest run --merge-reports\nnpx playwright merge-reports --reporter html ./all-blob-reports",
+                                            "linkAfter": 8
                                         },
                                         {
                                             "title": "Quick feedback on a pull request",
                                             "language": "bash",
-                                            "code": "# The base commit must exist locally\ngit fetch origin main\nnpx vitest run --changed origin/main\n\n# Fall back to everything when shared configuration changed\nif ! git diff --quiet origin/main -- package-lock.json vite.config.ts; then\n    npx vitest run\nfi"
+                                            "code": "# The base commit must exist locally\ngit fetch origin main\nnpx vitest run --changed origin/main\n\n# Fall back to everything when shared configuration changed\nif ! git diff --quiet origin/main -- package-lock.json vite.config.ts; then\n    npx vitest run\nfi",
+                                            "linkAfter": 10
+                                        },
+                                        {
+                                            "title": "Estimate an optimistic lower bound for each shard count",
+                                            "language": "typescript",
+                                            "code": "export function minimumMinutes(testMinutes: number, shards: number, setup: number) {\n    if (shards < 1) throw new RangeError(\"At least one shard is required\");\n    return setup + testMinutes / shards;\n}\nconsole.assert(minimumMinutes(30, 5, 2) === 8);\nconsole.assert(minimumMinutes(30, 6, 2) === 7);",
+                                            "linkAfter": 16
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "yaml",
+                                            "code": "# Sketch for a repo with Playwright and an existing setup step on each job.\non: [push, pull_request]\njobs:\n  full-e2e:\n    if: github.ref == 'refs/heads/main'\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        shard: [1, 2, 3, 4, 5, 6]\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 24\n          cache: npm\n      - run: npm ci\n      - run: npx playwright install --with-deps chromium\n      - run: npx playwright test --project=chromium --shard=${{ matrix.shard }}/6\n  pr-smoke:\n    if: github.event_name == 'pull_request'\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 24\n          cache: npm\n      - run: npm ci\n      - run: npx playwright install --with-deps chromium\n      - run: npx playwright test --project=chromium --grep @smoke",
+                                            "linkAfter": 17
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "const setupMinutes = 2;\nconst deadlineMinutes = 8;\nconst testMinutesPerShard = [3.5, 5.4, 6.4, 5.3, 4.6, 4.8];\nconst slowest = Math.max(...testMinutesPerShard);\nconst exceedsBudget = slowest > deadlineMinutes - setupMinutes;\nconsole.assert(exceedsBudget);\n// Inspect the slowest shard's largest file. A single 6.4-minute file\n// exceeds the six-minute test budget on any shard, so split it first.",
+                                            "linkAfter": 17
                                         }
                                     ],
                                     "pitfalls": [
@@ -1304,12 +1397,13 @@
                                         "Running against a shared account across shards: tests overwrite each other's data and look flaky."
                                     ],
                                     "exercise": {
-                                        "prompt": "Design a CI matrix for a 30 minute suite with a target of 8 minutes, stating what runs on pull requests and on main.",
+                                        "prompt": "1. Design a CI matrix for a 30 minute suite with a target of 8 minutes, stating what runs on pull requests and on main.\n\n2. Choose a threshold for when to rebalance or split the slowest test file rather than adding a seventh shard.",
                                         "starterCode": "# jobs:\n#   test:\n#     strategy:\n#       matrix:\n#         shard: [1]",
                                         "hints": [
                                             "Measure setup time first.",
                                             "Include a merge job that runs even when a shard fails.",
-                                            "Decide what forces a full run."
+                                            "Decide what forces a full run.",
+                                            "Measure setup, pure test duration and queue delay separately."
                                         ]
                                     },
                                     "quiz": [],
@@ -1329,6 +1423,19 @@
                                             "url": "https://vitest.dev/guide/cli",
                                             "license": "MIT"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Shard timing estimate for a 30-minute suite",
+                                            "description": "Illustrative lower bound with two minutes of setup per worker, no queuing and perfectly divisible test work.",
+                                            "columns": ["Workers", "Setup per worker", "Earliest completion"],
+                                            "rows": [
+                                                ["4", "2 min", "9.5 min"],
+                                                ["5", "2 min", "8 min"],
+                                                ["6", "2 min", "7 min"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -1336,17 +1443,37 @@
                                     "level": "subsection",
                                     "title": "Quarantining and Fixing Flaky Tests",
                                     "parentId": "13.3.2.1",
-                                    "explanation": "A **flaky test** passes and fails on the same code. Its damage is larger than the lost minutes: people learn to press rerun, and then a real failure gets rerun too.\n\n**Retries** are a detector, not a cure. Playwright marks a test that fails and then passes as flaky, and Vitest has a retry option.\n\nKeep retries low in CI, record every flaky result, and use --fail-on-flaky-tests on a scheduled run so they stay visible. A silent retry hides real race conditions that users will also hit.\n\n**Quarantine** is a controlled exception:\n\n1. Move the test out of the blocking set while still running it and collecting results.\n2. Open a ticket with an owner and a date.\n3. Delete or fix it when the date passes.\n\nWithout the date, quarantine is a slower form of deletion. Agree on this policy as a team; never quietly skip a test to get a build green.\n\nTo find causes, **reproduce first**: run it many times with --repeat-each, in random order, alone and with its neighbours, on a throttled CPU, and read the trace.\n\nThe causes are few:\n\n- **Timing:** a fixed sleep, or asserting before the UI settled; use assertions that retry, such as await expect(locator).toBeVisible, or findBy queries.\n- **Shared state:** module caches, local storage, database rows, mocks not reset.\n- **Time and randomness:** real dates, time zones, unseeded data.\n- **Network:** a real third party call.\n- **Order:** async work from one test finishing during the next, often shown by an act warning.\n- **Animation:** a click lands while an element is still moving.\n\nSometimes the test is right and the **product is wrong**: a double submit, or a response arriving out of order.\n\nBefore stabilising the test, ask whether a fast or slow user could see the same thing. A fix that adds waiting around a real bug converts a warning into a production incident.",
+                                    "explanation": "A **flaky test** passes and fails on the same code. Its damage is larger than the lost minutes: people learn to press rerun, and then a real failure gets rerun too.\n\n**Retries** are a detector, not a cure. Playwright marks a test that fails and then passes as flaky, and Vitest has a retry option.\n\nKeep retries low in CI, record every flaky result, and use --fail-on-flaky-tests on a scheduled run so they stay visible. A silent retry hides real race conditions that users will also hit.\n\n**Quarantine** is a controlled exception:\n\n1. Move the test out of the blocking set while still running it and collecting results.\n2. Open a ticket with an owner and a date.\n3. Delete or fix it when the date passes.\n\nWithout the date, quarantine is a slower form of deletion. Agree on this policy as a team; never quietly skip a test to get a build green.\n\nTo find causes, **reproduce first**: run it many times with --repeat-each, in random order, alone and with its neighbours, on a throttled CPU, and read the trace.\n\nThe causes are few:\n\n- **Timing:** a fixed sleep, or asserting before the UI settled; use assertions that retry, such as await expect(locator).toBeVisible, or findBy queries.\n- **Shared state:** module caches, local storage, database rows, mocks not reset.\n- **Time and randomness:** real dates, time zones, unseeded data.\n- **Network:** a real third party call.\n- **Order:** async work from one test finishing during the next, often shown by an act warning.\n- **Animation:** a click lands while an element is still moving.\n\nSometimes the test is right and the **product is wrong**: a double submit, or a response arriving out of order.\n\nBefore stabilising the test, ask whether a fast or slow user could see the same thing. A fix that adds waiting around a real bug converts a warning into a production incident.\n\n**Wait for the result associated with the current request**\nA retrying assertion can still pass if three stale results were already on screen. Tie test setup to a deterministic response and assert unique details from that response. If the application keeps displaying previous results while loading, it can expose a loading indicator or an updated query summary. Use that signal so the test describes an observable transition. A test with no fixed sleeps can then fail for the genuine product bug of rendering the wrong query’s results.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "From a sleep to a condition",
                                             "language": "ts",
-                                            "code": "import { expect, test } from \"@playwright/test\";\n\ntest(\"saves the profile\", async ({ page }) => {\n    await page.goto(\"/profile\");\n    await page.getByLabel(\"Name\").fill(\"Ana\");\n\n    // Register the wait before the action that triggers the request\n    const saved = page.waitForResponse((r) => r.url().endsWith(\"/api/profile\") && r.ok());\n    await page.getByRole(\"button\", { name: \"Save\" }).click();\n    await saved;\n\n    // Web-first assertions retry until they pass or time out\n    await expect(page.getByRole(\"status\")).toHaveText(\"Saved\");\n});"
+                                            "code": "import { expect, test } from \"@playwright/test\";\n\ntest(\"saves the profile\", async ({ page }) => {\n    await page.goto(\"/profile\");\n    await page.getByLabel(\"Name\").fill(\"Ana\");\n\n    // Register the wait before the action that triggers the request\n    const saved = page.waitForResponse((r) => r.url().endsWith(\"/api/profile\") && r.ok());\n    await page.getByRole(\"button\", { name: \"Save\" }).click();\n    await saved;\n\n    // Web-first assertions retry until they pass or time out\n    await expect(page.getByRole(\"status\")).toHaveText(\"Saved\");\n});",
+                                            "linkAfter": 9
                                         },
                                         {
                                             "title": "Hunting a flake",
                                             "language": "bash",
-                                            "code": "# Repeat one test with a trace for each failure\nnpx playwright test profile.spec.ts --repeat-each=50 --retries=0 --trace=retain-on-failure\n\n# Shuffle unit tests to expose order dependence\nnpx vitest run --sequence.shuffle"
+                                            "code": "# Repeat one test with a trace for each failure\nnpx playwright test profile.spec.ts --repeat-each=50 --retries=0 --trace=retain-on-failure\n\n# Shuffle unit tests to expose order dependence\nnpx vitest run --sequence.shuffle",
+                                            "linkAfter": 7
+                                        },
+                                        {
+                                            "title": "Distinguish a fresh result from old rows",
+                                            "language": "typescript",
+                                            "code": "import { expect, test } from \"@playwright/test\";\ntest(\"shows the search term used for visible results\", async ({ page }) => {\n    await page.goto(\"/search\");\n    await page.getByRole(\"searchbox\").fill(\"react\");\n    await expect(page.getByRole(\"heading\", { name: \"Results for react\" })).toBeVisible();\n    await expect(page.getByRole(\"list\", { name: \"Search results\" })).toBeVisible();\n});",
+                                            "linkAfter": 12
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "import { expect, test } from \"@playwright/test\";\n// Race: the request may complete later than the 300 ms sleep.\ntest(\"search renders three named results for rea\", async ({ page }) => {\n    await page.route(\"**/api/search?*\", (route) => route.fulfill({\n        json: new URL(route.request().url()).searchParams.get(\"q\") === \"rea\"\n            ? [\"React\", \"React Testing Library\", \"React Aria\"] : [],\n    }));\n    await page.goto(\"/search\");\n    await page.getByRole(\"searchbox\").fill(\"rea\");\n    const list = page.getByRole(\"list\", { name: \"Search results\" });\n    await expect(list.getByRole(\"listitem\")).toHaveText([\"React\", \"React Testing Library\", \"React Aria\"]);\n});",
+                                            "linkAfter": 13
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "// Add this assertion to the first solution's fixture before typing the new query.\nimport { expect, type Page } from \"@playwright/test\";\nexport async function checkFreshResults(page: Page) {\n    const list = page.getByRole(\"list\", { name: \"Search results\" });\n    await expect(list.getByRole(\"listitem\")).toHaveText([\"Angular\", \"Angular Material\", \"Angular Router\"]);\n    await page.getByRole(\"searchbox\").fill(\"rea\");\n    await expect(list.getByRole(\"listitem\")).toHaveText([\"React\", \"React Testing Library\", \"React Aria\"]);\n}\n// Serve the Angular response for the initial query and the React response for rea.",
+                                            "linkAfter": 13
                                         }
                                     ],
                                     "pitfalls": [
@@ -1355,12 +1482,13 @@
                                         "Quarantine with no owner or date: the coverage is gone and nobody notices."
                                     ],
                                     "exercise": {
-                                        "prompt": "This test fails one run in ten. Name the race and rewrite it without a timeout.",
+                                        "prompt": "1. This test fails one run in ten. Name the race and rewrite it without a timeout.\n\n2. Make the fixture wait for a controlled response. Verify that a prior result with the same list length cannot satisfy the assertion.",
                                         "starterCode": "test(\"search\", async ({ page }) => {\n    await page.goto(\"/search\");\n    await page.getByRole(\"searchbox\").fill(\"rea\");\n    await page.waitForTimeout(300);\n    expect(await page.getByRole(\"listitem\").count()).toBe(3);\n});",
                                         "hints": [
                                             "count() reads once and does not retry.",
                                             "toHaveCount retries.",
-                                            "Mock the search request if the data varies."
+                                            "Mock the search request if the data varies.",
+                                            "Stub results with distinct names and make the assertion on the named result region."
                                         ]
                                     },
                                     "quiz": [],
@@ -1387,19 +1515,39 @@
                                     "level": "subsection",
                                     "title": "What Coverage Can and Cannot Tell",
                                     "parentId": "13.3.2.1",
-                                    "explanation": "**Coverage** records which code ran during tests. It does not record whether anything was checked.\n\nA test that renders a page and asserts nothing can produce high coverage and catch no bugs beyond crashes.\n\nKnow the metrics:\n\n- **Line and statement** coverage say a line ran.\n- **Branch** coverage says both sides of a condition ran, which is stricter and more useful, since bugs live in the else nobody tried.\n- **Function** coverage says a function was called.\n\nIn Vitest, the v8 provider uses the engine's own counters and istanbul instruments the code. Configure include so that files with no test at all are counted, or the percentage flatters you.\n\nRead it as a map of what is certainly **untested**. An uncovered error handler in payment code is a finding. A covered one is only a maybe.\n\nTurning the number into a **target** invites gaming: snapshot everything, call functions without assertions, or exclude awkward files. A global threshold also lets a well covered utility folder pay for an untested checkout.\n\nBetter rules are local:\n\n- require coverage of changed lines in a pull request\n- set higher thresholds for critical modules\n- ratchet the total so it may not fall\n\nTo measure whether tests detect faults, use **mutation testing**. A tool such as Stryker changes the code, flipping a comparison or removing a call, and reruns the tests.\n\nA surviving mutant means behaviour changed and no test noticed.\n\nIt is far slower than coverage, so run it on important modules or changed files, and accept that some mutants are equivalent to the original and cannot be killed.\n\nCoverage also cannot see **missing code**. A requirement nobody implemented, such as handling an empty cart, has no lines to mark red.\n\nThat comes from reviewing behaviour against requirements, from production signals, and from turning every escaped bug into a test that fails without the fix.",
+                                    "explanation": "**Coverage** records which code ran during tests. It does not record whether anything was checked.\n\nA test that renders a page and asserts nothing can produce high coverage and catch no bugs beyond crashes.\n\nKnow the metrics:\n\n- **Line and statement** coverage say a line ran.\n- **Branch** coverage says both sides of a condition ran, which is stricter and more useful, since bugs live in the else nobody tried.\n- **Function** coverage says a function was called.\n\nIn Vitest, the v8 provider uses the engine's own counters and istanbul instruments the code. Configure include so that files with no test at all are counted, or the percentage flatters you.\n\nRead it as a map of what is certainly **untested**. An uncovered error handler in payment code is a finding. A covered one is only a maybe.\n\nTurning the number into a **target** invites gaming: snapshot everything, call functions without assertions, or exclude awkward files. A global threshold also lets a well covered utility folder pay for an untested checkout.\n\nBetter rules are local:\n\n- require coverage of changed lines in a pull request\n- set higher thresholds for critical modules\n- ratchet the total so it may not fall\n\nTo measure whether tests detect faults, use **mutation testing**. A tool such as Stryker changes the code, flipping a comparison or removing a call, and reruns the tests.\n\nA surviving mutant means behaviour changed and no test noticed.\n\nIt is far slower than coverage, so run it on important modules or changed files, and accept that some mutants are equivalent to the original and cannot be killed.\n\nCoverage also cannot see **missing code**. A requirement nobody implemented, such as handling an empty cart, has no lines to mark red.\n\nThat comes from reviewing behaviour against requirements, from production signals, and from turning every escaped bug into a test that fails without the fix.\n\n**Translate a boundary into a small assertion matrix**\nA predicate such as membership and a minimum amount contains two independent decisions. Use values immediately below, exactly at and immediately above the minimum. Include one nonmember above the limit to establish that membership actually controls eligibility. An assertion that any discount was applied cannot detect a change in the amount. Use expected numbers with a stable representation so the test protects both the threshold and the percentage.\n\n**Reference solutions**\nUse these solutions to compare your implementation and verification steps with the numbered exercise tasks.",
                                     "codeExamples": [
                                         {
                                             "title": "Full coverage, missed bug",
                                             "language": "ts",
                                             "code": "export function discount(total: number, isMember: boolean): number {\n    // Intended: members get 10 percent from 100 upward\n    return isMember && total > 100 ? total * 0.9 : total;\n}\n\n// These two calls cover every line and both branches\nconsole.log(discount(200, true));\nconsole.log(discount(50, false));\n// The boundary is wrong and neither call shows it\nconsole.log(discount(100, true));",
                                             "expectedOutput": "180\n50\n100",
-                                            "runnable": true
+                                            "runnable": true,
+                                            "linkAfter": 4
                                         },
                                         {
                                             "title": "Coverage rules that resist gaming",
                                             "language": "ts",
-                                            "code": "import { defineConfig } from \"vitest/config\";\n\nexport default defineConfig({\n    test: {\n        coverage: {\n            provider: \"v8\",\n            // Count files that no test imports\n            include: [\"src/**/*.{ts,tsx}\"],\n            thresholds: {\n                branches: 70,\n                \"src/payments/**\": { branches: 95 },\n            },\n        },\n    },\n});"
+                                            "code": "import { defineConfig } from \"vitest/config\";\n\nexport default defineConfig({\n    test: {\n        coverage: {\n            provider: \"v8\",\n            // Count files that no test imports\n            include: [\"src/**/*.{ts,tsx}\"],\n            thresholds: {\n                branches: 70,\n                \"src/payments/**\": { branches: 95 },\n            },\n        },\n    },\n});",
+                                            "linkAfter": 9
+                                        },
+                                        {
+                                            "title": "Enumerate boundary inputs before writing the assertion",
+                                            "language": "typescript",
+                                            "code": "export const cases = [\n    { cents: 99, member: true, expected: 99 },\n    { cents: 100, member: true, expected: 90 },\n    { cents: 110, member: true, expected: 99 },\n    { cents: 110, member: false, expected: 110 },\n] as const;",
+                                            "linkAfter": 15
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "typescript",
+                                            "code": "import { expect, test } from \"vitest\";\nimport { discount } from \"./discount\";\ntest.each([[99, true, 99], [100, true, 90], [110, true, 99], [110, false, 110]] as const)(\n    \"discount on %i cents for member %s is %i cents\", (amount, member, expected) => {\n        expect(discount(amount, member)).toBe(expected);\n    },\n);\n// amount > 100 survives the prior 200-cent test. The 100-cent test kills it.",
+                                            "linkAfter": 16
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "typescript",
+                                            "code": "const ignoresMembership = (amount: number) => amount >= 100 ? Math.round(amount * 0.9) : amount;\nconst nonmemberAmount = 110;\nif (ignoresMembership(nonmemberAmount) === 110) throw Error(\"The mutation should be detected\");\n// The asserted nonmember result is 110. The mutant returns 99.",
+                                            "linkAfter": 16
                                         }
                                     ],
                                     "pitfalls": [
@@ -1408,12 +1556,13 @@
                                         "Treating a covered line as verified: execution is not assertion."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write the boundary tests that would catch the discount bug, and say which mutant a mutation tool would report as surviving before they exist.",
+                                        "prompt": "1. Write the boundary tests that would catch the discount bug, and say which mutant a mutation tool would report as surviving before they exist.\n\n2. Demonstrate which case rejects a mutation that ignores membership.",
                                         "starterCode": "import { expect, test } from \"vitest\";\nimport { discount } from \"./discount\";\n\ntest(\"member discount\", () => {\n    expect(discount(200, true)).toBe(180);\n});",
                                         "hints": [
                                             "Test 99, 100 and 101.",
                                             "Changing > to >= should make a test fail.",
-                                            "Test a non member at 200 too."
+                                            "Test a non member at 200 too.",
+                                            "Compare the two rows using 110 cents but different membership flags."
                                         ]
                                     },
                                     "quiz": [],
