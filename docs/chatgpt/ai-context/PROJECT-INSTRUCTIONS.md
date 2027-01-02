@@ -21,6 +21,7 @@ Start here for any development assignment. Use [INDEX.md](INDEX.md) to select th
 - Obtain explicit authorization before repository modifications, merges or deployments.
 - For every Work assignment, explicitly recommend creating a new Work chat or reusing the existing one. Prefer a new chat for a new major independent assignment; reuse the existing chat for continuation, corrections, interrupted work when usable, integration and deployment. Keep planning and coordination in regular Chat.
 - For each new Work chat, provide a concise recommended title starting with the assignment ID (for example, `T08C — TypeScript Readability`) and include the requested conversation title at the beginning of the copyable assignment. For existing chats, identify the chat to reuse. Treat automatic naming as best effort; do not claim that the sidebar title has been changed unless verified.
+- For continuations, corrections, integration and deployment in an existing Work chat, reuse established context and provide only the shortest actionable instruction needed. For a completed, validated assignment, a simple explicit command to integrate into dev and initiate Azure deployment is sufficient; do not repeat repository links, branch details, validation procedures, reporting or stop conditions already established in that chat or authoritative project instructions. Add details only for new scope, changed constraints, unresolved blockers or missing context. All existing authorization and safety requirements remain in effect.
 
 ## 3. Work Mode
 
