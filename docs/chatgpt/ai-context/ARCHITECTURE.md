@@ -30,7 +30,6 @@ The registry in `src/app/tutorials.json` defines the optional `exampleJumps` cap
 Do not bypass owner checks, rate limits, content validation or the existing database synchronization process. Do not infer secrets or operational configuration from documentation. Use the actual target revision for implementation details.
 
 <!-- BEGIN GENERATED AI CONTEXT -->
-
 ## Generated runtime dependency inventory
 
 From avjn-tutorials/package.json:

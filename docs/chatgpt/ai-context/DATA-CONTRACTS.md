@@ -37,7 +37,6 @@ Educational content changes may include JSON and relative SVG/PNG/WebP assets wi
 Use `npm run validate:content` from avjn-tutorials for content and cross-reference checks; consult existing tests and content guide for examples. For database contract changes, consider `dotnet run database/sync/Sync.cs -- --check` from root. Preserve application code for JSON-only assignments unless separately authorized.
 
 <!-- BEGIN GENERATED AI CONTEXT -->
-
 ## Generated contract declaration index
 
 Names detected in exported TypeScript declarations (not a schema parser):
@@ -50,14 +49,11 @@ Names detected in exported TypeScript declarations (not a schema parser):
 
 ### Tutorial content inventory
 
-| Tutorial   | Lesson JSON files | Quiz JSON files | Interview JSON files |
-| ---------- | ----------------: | --------------: | -------------------: |
-| csharp     |                27 |              27 |                   27 |
-| csharp-v2  |                30 |              30 |                   30 |
-| claude     |                23 |              23 |                   23 |
-| react      |                16 |              16 |                   16 |
-| react-v2   |                16 |              16 |                   16 |
-| typescript |                16 |              16 |                   16 |
-| chatgpt-v3 |                18 |              18 |                   18 |
-
+| Tutorial | Lesson JSON files | Quiz JSON files | Interview JSON files |
+| --- | ---: | ---: | ---: |
+| csharp-v2 | 30 | 30 | 30 |
+| claude | 23 | 23 | 23 |
+| react-v2 | 16 | 16 | 16 |
+| typescript | 16 | 16 | 16 |
+| chatgpt-v3 | 18 | 18 | 18 |
 <!-- END GENERATED AI CONTEXT -->

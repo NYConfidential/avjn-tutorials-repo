@@ -34,32 +34,37 @@ For the full project instructions, see [PROJECT-INSTRUCTIONS.md](PROJECT-INSTRUC
 
 Manual review baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e`.
 
-**Semantic review required** — 33 changed input(s) since the manual baseline. Generated facts are current, but architectural/contract prose is not certified.
+**Semantic review required** — 40 changed input(s) since the manual baseline. Generated facts are current, but architectural/contract prose is not certified.
 
 - `.github/workflows/ai-context.yml` — `29ce66bfb3025f9b24b0fff0e25f097645e37fbe`
 - `.github/workflows/deploy.yml` — `63983b8dae5f08d8d4539e2cee11a72db9015c2d`
-- `avjn-tutorials/docs/CONTENT-GUIDE.md` — `84a8d3ad1a53c8a2f9e13a1c32aa1560126efd8f`
-- `avjn-tutorials/docs/tutorial-development.json` — `76793d3d5536b355ea474d734c38a6fb1dada573`
-- `avjn-tutorials/docs/tutorial-rules.json` — `ca54f8fe4dba497d0f903c1187ca307f4e89517e`
+- `avjn-tutorials/docs/CONTENT-GUIDE.md` — `96e3288c263eca65fb1b32212d16729b6e23a579`
+- `avjn-tutorials/docs/tutorial-development.json` — `b4113c0fdc58f6bfc5e37d66c219df770cbfd474`
+- `avjn-tutorials/docs/tutorial-rules.json` — `a535056ac9267d2977419ec1a486efaa08bdd5c1`
 - `avjn-tutorials/package-lock.json` — `7670d708934c0dc0e17e3ba793dc8eaff732b6be`
 - `avjn-tutorials/package.json` — `48ae2342e87b448469961bfabb47a4bf89dec758`
 - `avjn-tutorials/src/App.tsx` — `63c31d993f649d6bf4d4286cb2366485aa3b4a46`
-- `avjn-tutorials/src/app/tutorials.json` — `3f01508b655ce03dc5711d053062b0e4a5a3c655`
-- `avjn-tutorials/src/app/tutorials.ts` — `44682b7ea90d0517f8458dd6028164505d8e6d4b`
+- `avjn-tutorials/src/app/tutorials.json` — `e3793e861e8312015219e17343e95b5e8ae3d327`
+- `avjn-tutorials/src/app/tutorials.ts` — `54688045cb201a52b43f4a4d6e7a63b2c2948cc6`
 - `avjn-tutorials/src/components/BackBadge.tsx` — `50594018fbc30917851132da2574cec73c92ae20`
 - `avjn-tutorials/src/features/bookmark/BookmarkLine.tsx` — `a7fe2ccda3db8eb8bd57c267ee0d82568b082b91`
 - `avjn-tutorials/src/features/code/CodePanel.tsx` — `da9462c9135416581babcb9ced1c345c159e7c69`
 - `avjn-tutorials/src/features/code/useShowBox.ts` — `d2f8ee1abfda1800e37141cc21e41eaee044bc3f`
+- `avjn-tutorials/src/features/home/HomePage.tsx` — `416aa181cc1f8d730bc46a13aca3e6b60a6ab660`
+- `avjn-tutorials/src/features/home/home.css` — `787f425b080f61199306e62055202bf28a46b997`
+- `avjn-tutorials/src/features/home/useTutorialList.ts` — `9808d6e2cfe59bc837594b4b7b851acf704743f7`
 - `avjn-tutorials/src/features/lessons/BackToTop.tsx` — `2555249564fefa24225f39e0bbb4211bf85c5ff2`
 - `avjn-tutorials/src/features/lessons/LessonPage.tsx` — `58802c5ed963f7c157e0bbc65f01e50766d43187`
 - `avjn-tutorials/src/features/lessons/SubsectionView.tsx` — `5aaa06aca07b8a5a982cb7cf2694f5f9c8576193`
 - `avjn-tutorials/src/features/lessons/TopicTypes.tsx` — `9f4e5e2db5438632a9f0311bb5fea01f43101ea1`
 - `avjn-tutorials/src/features/lessons/compact.css` — `e1c7b973320ae54232541cc90cbc7f6701dee274`
 - `avjn-tutorials/src/features/navigation/history.ts` — `6883ab548d806de007a382a766dab636de01ae29`
+- `avjn-tutorials/src/features/options/UpdateHistoryPanel.tsx` — `c5f42df5e051d7c539527de1eaf6f069622e33f1`
 - `avjn-tutorials/src/features/outline/LevelLabel.tsx` — `cf9beeb54ffa6525632e21c6a0764ad23d38708e`
 - `avjn-tutorials/src/features/outline/useModuleNumbers.ts` — `aa8c5a51f092f7977d8a344d82b09ccedc8d0b7d`
 - `avjn-tutorials/src/features/refs/RefText.tsx` — `ab1e0fe5a666d20cb6982476e009b39a745f2c71`
 - `avjn-tutorials/src/features/settings/lines.ts` — `b9fb6e61c6c419d464b217bc6320fa5c170bad0e`
+- `avjn-tutorials/src/features/settings/themeBack.css` — `fd134d4a995f3afe9ab3352a79bf85888cc062a5`
 - `avjn-tutorials/src/features/visuals/TutorialChart.tsx` — `be05b997d2a590865ccd3d4679a7105314c3a421`
 - `avjn-tutorials/src/features/visuals/TutorialDiagram.tsx` — `d40a27ce1998547463898af695a54600625e8e8d`
 - `avjn-tutorials/src/features/visuals/TutorialImage.tsx` — `59bd7c5131f1821f63c1378d586883754ac13dc4`
@@ -68,6 +73,8 @@ Manual review baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e`.
 - `avjn-tutorials/src/features/visuals/VisualScroll.tsx` — `dd8695a865e3da7d7b23d41eb4d408b98258c1a6`
 - `avjn-tutorials/src/features/visuals/visualModel.ts` — `61152309a932ca8a49527e2b2fabf673d435629d`
 - `avjn-tutorials/src/features/visuals/visuals.css` — `1ad0180b4aeede9261f15666c2679c5896ac1766`
+- `avjn-tutorials/src/features/warnings/Warnings.tsx` — `c58bdc1ad3b9ead2263a6066bf71d3412226f60b`
+- `avjn-tutorials/src/features/warnings/warnings.css` — `1e51ddfd972d7b0fadfbaf6efc8a18000d1aa2dd`
 - `avjn-tutorials/src/types/lesson.ts` — `4d52d5c7f0bf0f0d58f6c485ccc7dbeac4ca0679`
 
 Run the refresh/check commands from the application directory. Generated sections are factual inventories, not semantic review. Only an authorized reviewer can advance the manual baseline after checking affected prose.
