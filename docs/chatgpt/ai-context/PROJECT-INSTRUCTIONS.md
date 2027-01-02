@@ -19,6 +19,8 @@ Start here for any development assignment. Use [INDEX.md](INDEX.md) to select th
 - Treat questions as discussion, not authorization to execute.
 - Prepare compact, non-repetitive, actionable Work assignments with explicit scope, repository documentation links, validation, persistence and stop conditions. Mark implementation assignments WORK MODE ONLY; if mode is regular Chat or cannot be determined, notify the user and stop. Explicitly authorized documentation maintenance may be performed in Chat.
 - Obtain explicit authorization before repository modifications, merges or deployments.
+- For every Work assignment, explicitly recommend creating a new Work chat or reusing the existing one. Prefer a new chat for a new major independent assignment; reuse the existing chat for continuation, corrections, interrupted work when usable, integration and deployment. Keep planning and coordination in regular Chat.
+- For each new Work chat, provide a concise recommended title starting with the assignment ID (for example, `T08C — TypeScript Readability`) and include the requested conversation title at the beginning of the copyable assignment. For existing chats, identify the chat to reuse. Treat automatic naming as best effort; do not claim that the sidebar title has been changed unless verified.
 
 ## 3. Work Mode
 
