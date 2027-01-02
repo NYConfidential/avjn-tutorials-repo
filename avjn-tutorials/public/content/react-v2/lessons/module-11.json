@@ -1757,7 +1757,7 @@
                                     "level": "subsection",
                                     "title": "Layouts, Pages and Loading States",
                                     "parentId": "11.3.1.1",
-                                    "explanation": "In the Next.js **App Router**, folders under app define URL segments and special files define what each segment does:\n\n- **page.tsx** makes a route reachable.\n- **layout.tsx** wraps the segment and everything below it.\n- **loading.tsx** gives a fallback.\n- **error.tsx** gives an error boundary and not-found.tsx the missing case.\n\nComponents are Server Components unless a file says otherwise.\n\n**Layouts persist.** On navigation between sibling pages the shared layout does not re-render, so its client state and scroll position survive.\n\nThe price is that a layout cannot read the current search params or pathname, which would go stale. Read those in a page, or in a Client Component with useSearchParams or usePathname.\n\nIf you do want a fresh instance on every navigation, **template.tsx** is the variant that remounts. In current versions params and searchParams are promises that you await.\n\nloading.tsx is a **Suspense boundary** the framework writes for you. It wraps the page and nested layouts, but not the layout in the same folder.\n\nSo an await on cookies or a slow query in that layout is not covered by it, and navigation waits. Move such work into the page or give it its own Suspense boundary.\n\nerror.tsx must be a **Client Component**. It wraps the page, loading and nested segments, not the layout beside it.\n\nSo put it one level up to catch layout errors, and use global-error.tsx for the root.\n\nIn production, errors from Server Components arrive with a generic message and a **digest** that you match against server logs.\n\nDo not treat layouts as **guards**. Because they do not re-render on navigation, a session check placed there will not run again as the user moves between pages.\n\nCheck access where the data is read. The same applies to **proxy.ts**, the file formerly called middleware: good for redirects and headers, not the only authorization.",
+                                    "explanation": "In the Next.js **App Router**, folders under app define URL segments and special files define what each segment does:\n\n- **page.tsx** makes a route reachable.\n- **layout.tsx** wraps the segment and everything below it.\n- **loading.tsx** gives a fallback.\n- **error.tsx** gives an error boundary and not-found.tsx the missing case.\n\nComponents are Server Components unless a file says otherwise.\n\n**Layouts persist.** On navigation between sibling pages the shared layout does not re-render, so its client state and scroll position survive.\n\nThe price is that a layout cannot read the current search params or pathname, which would go stale. Read those in a page, or in a Client Component with useSearchParams or usePathname.\n\nIf you do want a fresh instance on every navigation, **template.tsx** is the variant that remounts. In current versions params and searchParams are promises that you await.\n\nloading.tsx is a **Suspense boundary** the framework writes for you. It wraps the page and nested layouts, but not the layout in the same folder.\n\nSo an await on cookies or a slow query in that layout is not covered by it, and navigation waits. Move such work into the page or give it its own Suspense boundary.\n\nerror.tsx must be a **Client Component**. It wraps the page, loading and nested segments, not the layout beside it.\n\nSo put it one level up to catch layout errors, and use global-error.tsx for the root.\n\nIn production, errors from Server Components arrive with a generic message and a **digest** that you match against server logs.\n\nDo not treat layouts as **guards**. Because they do not re-render on navigation, a session check placed there will not run again as the user moves between pages.\n\nCheck access where the data is read. The same applies to **proxy.ts**, the file formerly called middleware: good for redirects and headers, not the only authorization.\n\n**Place persistent state above replaceable regions**\n\nUse a shop layout for the persistent categories and scroll or selection UI. Put the product loading and failure states below that layout so their replacement does not unmount the sidebar. In the selected framework release, check how nested layouts and error boundaries relate. An error owned by the layout itself needs a boundary above it.",
                                     "declarations": [
                                         {
                                             "type": "Suspense",
@@ -1776,6 +1776,24 @@
                                             "title": "app/products/[id]/error.tsx",
                                             "language": "tsx",
                                             "code": "\"use client\";\n\nexport default function ProductError({\n    error,\n    retry,\n}: {\n    error: Error & { digest?: string };\n    retry: () => void;\n}) {\n    return (\n        <div role=\"alert\">\n            <p>Could not load the product. Code: {error.digest}</p>\n            <button type=\"button\" onClick={retry}>\n                Try again\n            </button>\n        </div>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Give the layout a content slot",
+                                            "language": "tsx",
+                                            "code": "import type {ReactNode} from \"react\";\nexport const layout = (categories:ReactNode,page:ReactNode) => <><aside>{categories}</aside><main>{page}</main></>;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Map persistent and replaceable route files",
+                                            "language": "text",
+                                            "code": "app/shop/layout.tsx                 category sidebar and the route content slot\napp/shop/[slug]/page.tsx            product read and product content\napp/shop/[slug]/loading.tsx         product-shaped skeleton\napp/shop/[slug]/error.tsx           client error boundary UI with a retry control\nThe sidebar remains above the product segment and its fallback.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Test failure inside the child region",
+                                            "language": "text",
+                                            "code": "Open the shop, select a category, then navigate to a product whose lookup throws in a local fixture.\nExpect the product error message and retry control inside main. Expect the same sidebar selection.\nRetry with a recovered lookup and confirm the product content returns without reinitializing the sidebar.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1785,7 +1803,7 @@
                                         "Using params without awaiting it in Next.js 15 and later."
                                     ],
                                     "exercise": {
-                                        "prompt": "Plan the files for a shop section with a persistent category sidebar, a skeleton while a product loads and a friendly error that keeps the sidebar visible.",
+                                        "prompt": "1. Plan the files for a shop section with a persistent category sidebar, a skeleton while a product loads and a friendly error that keeps the sidebar visible.\n\n2. Check that the sidebar remains available after a product loader throws.",
                                         "starterCode": "export const files = [\"app/shop/[id]/page.tsx\"];",
                                         "hints": [
                                             "The sidebar belongs in the shop layout.",
@@ -1821,7 +1839,7 @@
                                     "level": "subsection",
                                     "title": "Route Handlers and Request Data",
                                     "parentId": "11.3.1.1",
-                                    "explanation": "A **route.ts** file exports functions named after HTTP methods and works with the web standard Request and Response objects. Use it for what is not a page:\n\n- webhooks and feeds\n- file downloads and streaming responses\n- APIs for mobile apps or third parties\n\nFor your own forms and buttons a Server Function is usually shorter. A Server Component should call the data layer directly instead of fetching your own route over HTTP, which adds a network hop and fails at build time when no server is running.\n\nThe request is a **NextRequest**, adding parsed cookies and nextUrl to the standard object.\n\nDynamic segments arrive in a second argument whose params property is a promise. cookies and headers from next/headers are async as well. A folder cannot hold both a page and a route at the same segment.\n\nGET handlers are **not cached by default** since Next.js 15. With Cache Components enabled they follow the same prerendering model as pages.\n\nA handler that reads nothing about the request can be prerendered, and cached work goes in a helper marked use cache, not in the route segment exports used by the older model.\n\nA route handler is a raw **public endpoint** and you own everything that a framework would otherwise do:\n\n- parse and validate the body\n- authenticate and authorize\n- choose status codes and set cache headers\n- handle CORS\n\n**Cross-site request forgery** deserves attention for cookie-authenticated POSTs, because the Origin check that Server Actions perform does not apply automatically.\n\nFor **webhooks**:\n\n1. Read the raw text first.\n2. Verify the signature over those exact bytes before parsing.\n3. Answer quickly and make processing idempotent, since providers retry.\n\nFor streaming, return a Response with a ReadableStream, and remember that the platform's maximum duration still limits it.",
+                                    "explanation": "A **route.ts** file exports functions named after HTTP methods and works with the web standard Request and Response objects. Use it for what is not a page:\n\n- webhooks and feeds\n- file downloads and streaming responses\n- APIs for mobile apps or third parties\n\nFor your own forms and buttons a Server Function is usually shorter. A Server Component should call the data layer directly instead of fetching your own route over HTTP, which adds a network hop and fails at build time when no server is running.\n\nThe request is a **NextRequest**, adding parsed cookies and nextUrl to the standard object.\n\nDynamic segments arrive in a second argument whose params property is a promise. cookies and headers from next/headers are async as well. A folder cannot hold both a page and a route at the same segment.\n\nGET handlers are **not cached by default** since Next.js 15. With Cache Components enabled they follow the same prerendering model as pages.\n\nA handler that reads nothing about the request can be prerendered, and cached work goes in a helper marked use cache, not in the route segment exports used by the older model.\n\nA route handler is a raw **public endpoint** and you own everything that a framework would otherwise do:\n\n- parse and validate the body\n- authenticate and authorize\n- choose status codes and set cache headers\n- handle CORS\n\n**Cross-site request forgery** deserves attention for cookie-authenticated POSTs, because the Origin check that Server Actions perform does not apply automatically.\n\nFor **webhooks**:\n\n1. Read the raw text first.\n2. Verify the signature over those exact bytes before parsing.\n3. Answer quickly and make processing idempotent, since providers retry.\n\nFor streaming, return a Response with a ReadableStream, and remember that the platform's maximum duration still limits it.\n\n**Store the webhook durably before acknowledging**\n\nIn the payment handler, verify the untouched request body through the provider’s supported verifier before admitting an event. Use the event identity to enforce a unique durable inbox record and put downstream processing under its own retry policy. A transactional inbox or outbox avoids acknowledging a delivery that was checked but never stored. Keep raw provider payloads out of general-purpose logs.",
                                     "declarations": [
                                         {
                                             "type": "Request",
@@ -1839,6 +1857,30 @@
                                             "title": "app/api/orders/[id]/route.ts",
                                             "language": "ts",
                                             "code": "import type { NextRequest } from \"next/server\";\n\ndeclare function getUserId(token: string): Promise<string | null>;\ndeclare function findOrder(\n    id: string,\n    userId: string,\n): Promise<{ total: number } | null>;\n\nexport async function GET(\n    request: NextRequest,\n    { params }: { params: Promise<{ id: string }> },\n) {\n    const token = request.cookies.get(\"session\")?.value;\n    const userId = token ? await getUserId(token) : null;\n    if (!userId) {\n        return new Response(null, { status: 401 });\n    }\n\n    const { id } = await params;\n    const order = await findOrder(id, userId);\n    if (!order) {\n        return new Response(null, { status: 404 });\n    }\n\n    return Response.json(order, {\n        headers: { \"Cache-Control\": \"private, no-store\" },\n    });\n}"
+                                        },
+                                        {
+                                            "title": "Name the durable inbox interface",
+                                            "language": "ts",
+                                            "code": "type Event = {providerId:string;kind:string};\ntype Admit = (event:Event) => Promise<\"stored\"|\"duplicate\">;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Use ownership-specific handler dependencies",
+                                            "language": "ts",
+                                            "code": "type Verify = (body:string,signature:string) => {providerId:string;kind:string}|null;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Verify first and acknowledge durable results",
+                                            "language": "ts",
+                                            "code": "type Verified = { id:string; kind:string };\nexport function paymentHandler(verify:(body:string,signature:string)=>Verified|null, admit:(event:Verified)=>Promise<void>) {\n    return async (request:Request) => {\n        const signature = request.headers.get(\"payment-signature\");\n        if (!signature) return new Response(null,{status:400});\n        const event = verify(await request.text(),signature);\n        if (!event) return new Response(null,{status:400});\n        try { await admit(event); return new Response(null,{status:204}); }\n        catch { return new Response(null,{status:503}); }\n    };\n}\n// verify uses the provider SDK; admit atomically inserts the unique event into the durable inbox, or confirms it already exists.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Use a provider fixture and count durable rows",
+                                            "language": "text",
+                                            "code": "Deliver a verified sample twice and confirm both requests are acknowledged and the inbox has one event.\nMake storage unavailable before committing a distinct valid event. Expect 503 and no row.\nRestore storage, repeat the delivery, and confirm the new event is stored before 204.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1848,7 +1890,7 @@
                                         "Assuming a GET handler is cached, or that it is not, without checking the version and configuration."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write the outline of a payment webhook handler that survives retries and forged requests.",
+                                        "prompt": "1. Write the outline of a payment webhook handler that survives retries and forged requests.\n\n2. Check a valid delivery repeated twice and a storage outage before acknowledgement.",
                                         "starterCode": "export async function POST(request: Request) {\n    const body = await request.text();\n    return new Response(body.length > 0 ? \"ok\" : \"empty\");\n}",
                                         "hints": [
                                             "Verify, then deduplicate by event ID, then queue the work.",
@@ -1877,12 +1919,36 @@
                                     "level": "subsection",
                                     "title": "Static, Dynamic and Partial Prerendering",
                                     "parentId": "11.3.1.2",
-                                    "explanation": "A route can be rendered at build time, on each request, or as a mix.\n\n- **Static** output is cheap, fast and cacheable at the edge, and is the same for everyone until it is revalidated.\n- **Dynamic** rendering can use cookies, headers and current data, at the cost of server work on every visit and a slower first byte.\n\nIn the classic App Router model the decision is **per route**. A route is prerendered unless something in it needs the request: cookies, headers, searchParams, or an uncached data request.\n\nOne such call in a shared layout can turn a large part of a site dynamic without anyone intending it, so read the build output, which marks each route.\n\n**Cache Components**, the model enabled with cacheComponents and used by new apps in Next.js 16, moves the decision down to the component:\n\n- Next prerenders a static shell.\n- Work marked use cache is included in it, according to its cacheLife.\n- Anything that needs the request or fresh data must sit inside Suspense, where its fallback joins the shell and the result streams in per request.\n\nThis is **Partial Prerendering**. The framework reports uncached access outside a boundary instead of silently making the whole route dynamic, and Math.random or Date.now must be explicitly cached or deferred.\n\nThe design skill is pushing request-dependent work to the **leaves**. Pass the params or cookie promise down and await it in the smallest component, so that everything above stays static.\n\nThe **status code** consequence follows: once a static shell is sent, a later notFound cannot change the 200.\n\nAnd know which model a codebase uses before answering any caching question, because the same code behaves differently. The older segment options such as revalidate and dynamic are not supported with Cache Components.",
+                                    "explanation": "A route can be rendered at build time, on each request, or as a mix.\n\n- **Static** output is cheap, fast and cacheable at the edge, and is the same for everyone until it is revalidated.\n- **Dynamic** rendering can use cookies, headers and current data, at the cost of server work on every visit and a slower first byte.\n\nIn the classic App Router model the decision is **per route**. A route is prerendered unless something in it needs the request: cookies, headers, searchParams, or an uncached data request.\n\nOne such call in a shared layout can turn a large part of a site dynamic without anyone intending it, so read the build output, which marks each route.\n\n**Cache Components**, the model enabled with cacheComponents and used by new apps in Next.js 16, moves the decision down to the component:\n\n- Next prerenders a static shell.\n- Work marked use cache is included in it, according to its cacheLife.\n- Anything that needs the request or fresh data must sit inside Suspense, where its fallback joins the shell and the result streams in per request.\n\nThis is **Partial Prerendering**. The framework reports uncached access outside a boundary instead of silently making the whole route dynamic, and Math.random or Date.now must be explicitly cached or deferred.\n\nThe design skill is pushing request-dependent work to the **leaves**. Pass the params or cookie promise down and await it in the smallest component, so that everything above stays static.\n\nThe **status code** consequence follows: once a static shell is sent, a later notFound cannot change the 200.\n\nAnd know which model a codebase uses before answering any caching question, because the same code behaves differently. The older segment options such as revalidate and dynamic are not supported with Cache Components.\n\n**Key each cache by its ownership and freshness**\n\nFor Next.js 16 Cache Components, use cached components or functions for public data with explicit lifetimes or tags. Keep viewer-specific data request-scoped and under a Suspense boundary, or intentionally fetch it in a client component. A stale public price has business consequences at purchase time, so validate the final charged amount in the checkout mutation.",
                                     "codeExamples": [
                                         {
                                             "title": "A static shell with cached and per-request parts",
                                             "language": "tsx",
                                             "code": "import { cacheLife } from \"next/cache\";\nimport { cookies } from \"next/headers\";\nimport { Suspense } from \"react\";\n\ndeclare function listProducts(): Promise<string[]>;\n\nasync function Catalogue() {\n    \"use cache\";\n    cacheLife(\"hours\");\n    const products = await listProducts();\n    return <p>{products.join(\", \")}</p>;\n}\n\nasync function Greeting() {\n    const name = (await cookies()).get(\"name\")?.value ?? \"guest\";\n    return <p>Hello {name}</p>;\n}\n\nexport default function Page() {\n    return (\n        <>\n            <h1>Shop</h1>\n            <Catalogue />\n            <Suspense fallback={<p>…</p>}>\n                <Greeting />\n            </Suspense>\n        </>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Tag a cached public description",
+                                            "language": "ts",
+                                            "code": "import {cacheLife,cacheTag} from \"next/cache\";\nexport async function readDescription(id:string) {\n    \"use cache\";\n    cacheTag(\"product-description:\" + id);\n    cacheLife(\"days\");\n    return databaseDescription(id);\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Put the viewer badge in a dynamic slot",
+                                            "language": "tsx",
+                                            "code": "<Suspense fallback={<span>Cart</span>}><ViewerCartBadge /></Suspense>",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Assign the three data policies",
+                                            "language": "text",
+                                            "code": "Description: cache the public result by product, invalidate when edited.\nPrice: use a shorter lifetime keyed by product and applicable price scope; verify final purchase price at checkout.\nCart: resolve authenticated session per request within the dynamic Suspense region, with no shared public cache.\nFixture environment: Next.js 16 with cacheComponents enabled.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Compare two sessions against one route",
+                                            "language": "text",
+                                            "code": "Warm the public product content in session A. Visit the same product from session B.\nExpect the same reusable description, different cart counts per viewer, and no viewer-specific data in a shared response.\nUpdate the public description, invalidate its tag and verify fresh content according to the chosen profile.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1892,7 +1958,7 @@
                                         "Not checking the build output, so a page assumed static runs on every request."
                                     ],
                                     "exercise": {
-                                        "prompt": "A product page has a description that changes weekly, a price that changes hourly and a cart badge per user. Assign each a rendering strategy.",
+                                        "prompt": "1. A product page has a description that changes weekly, a price that changes hourly and a cart badge per user. Assign each a rendering strategy.\n\n2. Define an observable test for public description reuse and per-user cart isolation.",
                                         "starterCode": "export const parts = [\"description\", \"price\", \"cart badge\"];",
                                         "hints": [
                                             "Cached parts need a lifetime and perhaps a tag.",
@@ -1905,6 +1971,19 @@
                                             "name": "Next.js: Caching",
                                             "url": "https://nextjs.org/docs/app/getting-started/caching",
                                             "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Product route cache ownership",
+                                            "description": "Public catalog reads and private cart reads have different cache boundaries.",
+                                            "columns": ["Region", "Lifetime", "Owner"],
+                                            "rows": [
+                                                ["Description", "Long, invalidate on edit", "Public product key"],
+                                                ["Price", "Short, recheck at checkout", "Applicable public price key"],
+                                                ["Cart badge", "Request-scoped", "Authenticated viewer"]
+                                            ]
                                         }
                                     ]
                                 }
@@ -1930,7 +2009,7 @@
                                     "level": "subsection",
                                     "title": "Server Loaders and Actions",
                                     "parentId": "11.3.2.1",
-                                    "explanation": "In **framework mode**, a React Router route module exports its data functions beside its component.\n\n- **loader** runs on the server, for the first document request and for later client navigations, which the router fetches for you.\n- **action** handles mutations: a Form or fetcher submission with a non-GET method calls it, and afterwards the router revalidates the loaders of the matched routes.\n\nSo the screen updates without manual cache work. Both are removed from the client bundle, and modules named with .server are never allowed into it.\n\n**Types** are generated per route. You import Route from the local types path and get typed params, loaderData and actionData, so renaming a loader field breaks the component at compile time.\n\nLoaders receive a standard **Request**:\n\n- Return plain data, or wrap it with data() to set a status or headers.\n- throw data() or a redirect to leave early, and let the route's ErrorBoundary render the failure.\n\n**Form** gives a navigation with a new history entry. **useFetcher** submits without navigating, which suits like buttons and inline editing and lets several run at once. Forms work before hydration when rendered on the server.\n\nMatched loaders run **in parallel**, which avoids the nested waterfall. It also means a parent loader cannot protect its children: they are not waiting for it, and each can be requested independently.\n\nAuthenticate and authorize in every loader and action, or in server **middleware** on a shared ancestor. Middleware is always on since version 8 and runs before the loaders it covers.\n\nOptionally, **clientLoader** and clientAction run in the browser, alone or around the server ones, for browser caches or direct API calls.\n\nSet hydrate on a clientLoader to run it during hydration and export HydrateFallback to show meanwhile.",
+                                    "explanation": "In **framework mode**, a React Router route module exports its data functions beside its component.\n\n- **loader** runs on the server, for the first document request and for later client navigations, which the router fetches for you.\n- **action** handles mutations: a Form or fetcher submission with a non-GET method calls it, and afterwards the router revalidates the loaders of the matched routes.\n\nSo the screen updates without manual cache work. Both are removed from the client bundle, and modules named with .server are never allowed into it.\n\n**Types** are generated per route. You import Route from the local types path and get typed params, loaderData and actionData, so renaming a loader field breaks the component at compile time.\n\nLoaders receive a standard **Request**:\n\n- Return plain data, or wrap it with data() to set a status or headers.\n- throw data() or a redirect to leave early, and let the route's ErrorBoundary render the failure.\n\n**Form** gives a navigation with a new history entry. **useFetcher** submits without navigating, which suits like buttons and inline editing and lets several run at once. Forms work before hydration when rendered on the server.\n\nMatched loaders run **in parallel**, which avoids the nested waterfall. It also means a parent loader cannot protect its children: they are not waiting for it, and each can be requested independently.\n\nAuthenticate and authorize in every loader and action, or in server **middleware** on a shared ancestor. Middleware is always on since version 8 and runs before the loaders it covers.\n\nOptionally, **clientLoader** and clientAction run in the browser, alone or around the server ones, for browser caches or direct API calls.\n\nSet hydrate on a clientLoader to run it during hydration and export HydrateFallback to show meanwhile.\n\n**Scope pending state and authorization to a row**\n\nReact Router fetchers can submit a route action without navigating. One fetcher per task row keeps the pending button and failure message tied to the submitted task. The server action must read the session and do an ownership-scoped write, because a task ID submitted by a hidden input provides identity only.",
                                     "declarations": [
                                         {
                                             "type": "Request",
@@ -1943,6 +2022,30 @@
                                             "title": "app/routes/task.tsx",
                                             "language": "tsx",
                                             "code": "import { data, Form, redirect } from \"react-router\";\n\nimport type { Route } from \"./+types/task\";\n\ndeclare function findTask(id: string): Promise<{ title: string } | null>;\ndeclare function saveTask(id: string, title: string): Promise<void>;\n\nexport async function loader({ params }: Route.LoaderArgs) {\n    const task = await findTask(params.id);\n    if (!task) throw data(\"Not found\", { status: 404 });\n    return task;\n}\n\nexport async function action({ request, params }: Route.ActionArgs) {\n    const title = (await request.formData()).get(\"title\");\n    if (typeof title !== \"string\" || !title.trim()) {\n        return data({ error: \"Title required\" }, { status: 400 });\n    }\n    await saveTask(params.id, title.trim());\n    return redirect(\"/tasks\");\n}\n\nexport default function Task({\n    loaderData,\n    actionData,\n}: Route.ComponentProps) {\n    return (\n        <Form method=\"post\">\n            <input name=\"title\" defaultValue={loaderData.title} />\n            <p role=\"alert\">{actionData?.error}</p>\n            <button type=\"submit\">Save</button>\n        </Form>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Check a fetcher’s local state",
+                                            "language": "ts",
+                                            "code": "const pending = fetcher.state !== \"idle\";\nconst label = pending ? \"Deleting…\" : \"Delete\";",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Make the repository operation scoped",
+                                            "language": "ts",
+                                            "code": "type RemoveOwned = (taskId:string, ownerId:string) => Promise<boolean>;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Use a row fetcher and a scoped route action",
+                                            "language": "tsx",
+                                            "code": "import {useFetcher,type ActionFunctionArgs} from \"react-router\";\nexport async function action({request}:ActionFunctionArgs) {\n    const viewer = await requireSession(request);\n    const data = await request.formData();\n    const id = data.get(\"taskId\");\n    if (typeof id !== \"string\" || !await removeOwned(id,viewer.id)) return {ok:false};\n    return {ok:true};\n}\nexport function DeleteTask({id}:{id:string}) {\n    const fetcher = useFetcher<typeof action>();\n    return <fetcher.Form method=\"post\"><input type=\"hidden\" name=\"taskId\" value={id} />\n        <button disabled={fetcher.state !== \"idle\"}>Delete</button>\n        {fetcher.data?.ok === false && <p role=\"status\">Task unavailable</p>}</fetcher.Form>;\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check pending and denied outcomes",
+                                            "language": "text",
+                                            "code": "With delayed fixture responses submit A. Expect A disabled without route navigation; B remains enabled.\nSubmit a task ID owned by another viewer through the action fixture. Expect an unavailable result and verify the record remains.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1952,7 +2055,7 @@
                                         "Using Form for a small in-place toggle and adding history entries the user did not expect."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a delete button to each row of a task list that does not navigate, shows pending state per row and refuses users who do not own the task.",
+                                        "prompt": "1. Add a delete button to each row of a task list that does not navigate, shows pending state per row and refuses users who do not own the task.\n\n2. Verify that deleting one task does not disable another task’s button or allow a cross-owner delete.",
                                         "starterCode": "export async function action() {\n    return { ok: true };\n}",
                                         "hints": ["Give each row its own fetcher.", "Check ownership inside the action."]
                                     },
@@ -1980,7 +2083,7 @@
                                     "level": "subsection",
                                     "title": "Choosing SSR, SPA or Prerendering",
                                     "parentId": "11.3.2.1",
-                                    "explanation": "React Router framework mode can produce three kinds of output from the same route modules, chosen in react-router.config.ts:\n\n- With **ssr** true, the default, the server renders each request.\n- With **prerender**, listed URLs are rendered at build time, loaders running during the build, and served as files.\n- With ssr false and no prerender list you get **SPA mode**: one HTML file containing only the root route, with child routes resolved in the browser.\n\nThe options **combine**. An app can server render most routes and prerender the marketing pages.\n\nIt can also set ssr false and prerender a set of paths. That gives static hosting with real HTML for those and a fallback file for everything else, which the host must be configured to serve instead of a 404.\n\nWithout a **runtime server** the rules tighten, and the build enforces them:\n\n- action and headers exports are not allowed.\n- In SPA mode a loader is allowed only on the root route.\n- With prerendering, loaders are allowed on routes matched by a prerendered path.\n\nData for other routes comes from **clientLoader**, against an API you host elsewhere, which then needs its own CORS and authentication design.\n\nChoose from requirements:\n\n- Public content that must be found and shared favours prerendering when the set of pages is known and changes rarely.\n- It favours SSR when the set is large, personal or fresh.\n- A signed-in tool behind a login gains little from SSR, and SPA mode saves you from running a server, at the cost of a blank first paint until the script loads.\n\n**Migration** is a practical reason too: an existing client-rendered app can adopt framework mode in SPA mode, gaining route modules and type generation, and switch individual concerns to the server later.\n\nNote that server code paths do not exist in the browser build, so switching modes is not only a flag flip.",
+                                    "explanation": "React Router framework mode can produce three kinds of output from the same route modules, chosen in react-router.config.ts:\n\n- With **ssr** true, the default, the server renders each request.\n- With **prerender**, listed URLs are rendered at build time, loaders running during the build, and served as files.\n- With ssr false and no prerender list you get **SPA mode**: one HTML file containing only the root route, with child routes resolved in the browser.\n\nThe options **combine**. An app can server render most routes and prerender the marketing pages.\n\nIt can also set ssr false and prerender a set of paths. That gives static hosting with real HTML for those and a fallback file for everything else, which the host must be configured to serve instead of a 404.\n\nWithout a **runtime server** the rules tighten, and the build enforces them:\n\n- action and headers exports are not allowed.\n- In SPA mode a loader is allowed only on the root route.\n- With prerendering, loaders are allowed on routes matched by a prerendered path.\n\nData for other routes comes from **clientLoader**, against an API you host elsewhere, which then needs its own CORS and authentication design.\n\nChoose from requirements:\n\n- Public content that must be found and shared favours prerendering when the set of pages is known and changes rarely.\n- It favours SSR when the set is large, personal or fresh.\n- A signed-in tool behind a login gains little from SSR, and SPA mode saves you from running a server, at the cost of a blank first paint until the script loads.\n\n**Migration** is a practical reason too: an existing client-rendered app can adopt framework mode in SPA mode, gaining route modules and type generation, and switch individual concerns to the server later.\n\nNote that server code paths do not exist in the browser build, so switching modes is not only a flag flip.\n\n**Match the hosting model to the rendering model**\n\nA static host can serve generated HTML and a configured SPA fallback but cannot execute application server loaders at request time. Prerender the public documentation and fetch account data from an independently authenticated API. Verify the fallback for a direct account navigation and keep signed-in data out of prerendered files.",
                                     "declarations": [
                                         {
                                             "type": "prerender",
@@ -1994,6 +2097,30 @@
                                             "title": "react-router.config.ts: static host with some HTML",
                                             "language": "ts",
                                             "code": "import type { Config } from \"@react-router/dev/config\";\n\ndeclare function getPostSlugs(): Promise<string[]>;\n\nexport default {\n    ssr: false,\n    async prerender() {\n        const slugs = await getPostSlugs();\n        return [\"/\", ...slugs.map((slug) => `/blog/${slug}`)];\n    },\n} satisfies Config;"
+                                        },
+                                        {
+                                            "title": "Return a deliberate list of prerendered paths",
+                                            "language": "ts",
+                                            "code": "const paths = (slugs:string[]) => slugs.map(slug => \"/docs/\" + encodeURIComponent(slug));",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Load account data with a private API policy",
+                                            "language": "ts",
+                                            "code": "export async function clientLoader() {\n    const response = await fetch(\"/api/account\",{credentials:\"same-origin\",cache:\"no-store\"});\n    if (!response.ok) throw new Response(\"Account unavailable\",{status:response.status});\n    return response.json();\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Use React Router framework static mode",
+                                            "language": "ts",
+                                            "code": "// react-router.config.ts\nimport type {Config} from \"@react-router/dev/config\";\nimport {slugs} from \"./app/docs-index\";\nexport default {ssr:false,prerender:[\"/\",...slugs.map(slug=>\"/docs/\"+encodeURIComponent(slug))]} satisfies Config;\n// The account route uses clientLoader and an authenticated API; configure the host's SPA fallback.\n",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify routes without relying on client navigation",
+                                            "language": "text",
+                                            "code": "Fetch a documentation URL directly and verify its generated heading exists in the served HTML.\nOpen a direct /account URL and verify the host returns the configured SPA fallback and loads the route.\nBefore sign-in the API denies access; after sign-in the account data arrives only from the API.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -2003,7 +2130,7 @@
                                         "Prerendering data that changes hourly without a rebuild trigger."
                                     ],
                                     "exercise": {
-                                        "prompt": "Pick the configuration for a documentation site with 300 pages and a signed-in account area, hosted on static hosting only.",
+                                        "prompt": "1. Pick the configuration for a documentation site with 300 pages and a signed-in account area, hosted on static hosting only.\n\n2. Check deep links directly against the final static output and host rewrite rules.",
                                         "starterCode": "export default { ssr: true };",
                                         "hints": [
                                             "The account area can use clientLoader against an API.",
@@ -2046,12 +2173,36 @@
                                     "level": "subsection",
                                     "title": "What Gets Cached Where",
                                     "parentId": "11.3.3.1",
-                                    "explanation": "A request passes several **caches**, and most stale data bugs come from not knowing which one answered. From the user outwards:\n\n1. the browser's **HTTP cache**\n2. the framework's **client router cache** of fetched route payloads\n3. a **CDN** or reverse proxy\n4. the framework's **server cache** of rendered pages and data\n5. React's per-request cache\n6. whatever the database or upstream API caches itself\n\nThey differ in **scope** and lifetime, and scope is what decides safety. A private cache serves one user. A shared cache serves everyone who produces the same cache key, so anything personal must either be excluded or be part of the key.\n\nIn Next.js with Cache Components, **use cache** stores a function's or component's output, keyed by its arguments and the values it captures.\n\nBy default the store is in memory per server instance, so it disappears in serverless environments and differs between instances. use cache: remote moves entries to a shared handler at the price of a network call, which pays off only with a high hit rate.\n\nPrerendered output is stored durably and replaced on deployment. React's cache function is different again: it only deduplicates within one request.\n\nThe **client** keeps its own copy. Next's router reuses prefetched and visited payloads for the stale period, which is why a user can see old data after a change that the server already knows about.\n\nTo debug, identify the layer before clearing anything:\n\n- Check the response headers, such as Age and any CDN hit header.\n- Compare a hard reload with a client navigation.\n- Call the origin directly.\n- Add a timestamp to the cached function's output.\n\nThen decide, for each piece of data, how stale it may be, who may share it and what event invalidates it. If you cannot answer those three, do not cache it yet.",
+                                    "explanation": "A request passes several **caches**, and most stale data bugs come from not knowing which one answered. From the user outwards:\n\n1. the browser's **HTTP cache**\n2. the framework's **client router cache** of fetched route payloads\n3. a **CDN** or reverse proxy\n4. the framework's **server cache** of rendered pages and data\n5. React's per-request cache\n6. whatever the database or upstream API caches itself\n\nThey differ in **scope** and lifetime, and scope is what decides safety. A private cache serves one user. A shared cache serves everyone who produces the same cache key, so anything personal must either be excluded or be part of the key.\n\nIn Next.js with Cache Components, **use cache** stores a function's or component's output, keyed by its arguments and the values it captures.\n\nBy default the store is in memory per server instance, so it disappears in serverless environments and differs between instances. use cache: remote moves entries to a shared handler at the price of a network call, which pays off only with a high hit rate.\n\nPrerendered output is stored durably and replaced on deployment. React's cache function is different again: it only deduplicates within one request.\n\nThe **client** keeps its own copy. Next's router reuses prefetched and visited payloads for the stale period, which is why a user can see old data after a change that the server already knows about.\n\nTo debug, identify the layer before clearing anything:\n\n- Check the response headers, such as Age and any CDN hit header.\n- Compare a hard reload with a client navigation.\n- Call the origin directly.\n- Add a timestamp to the cached function's output.\n\nThen decide, for each piece of data, how stale it may be, who may share it and what event invalidates it. If you cannot answer those three, do not cache it yet.\n\n**Locate stale values without changing every cache**\n\nCompare a client navigation with a cold request and correlate both with the mutation result. Read the durable source or write response first, then identify whether data, route output, browser state or a shared intermediary still holds the old value. In a personalized view, check cache scope before introducing tags or refreshing a global route segment.",
                                     "codeExamples": [
                                         {
                                             "title": "Two different scopes of caching",
                                             "language": "ts",
                                             "code": "import { cacheLife, cacheTag } from \"next/cache\";\nimport { cache } from \"react\";\n\ndeclare function queryProduct(id: string): Promise<{ name: string }>;\ndeclare function querySession(): Promise<{ userId: string }>;\n\n// Shared by all users until revalidated\nexport async function getProduct(id: string) {\n    \"use cache\";\n    cacheLife(\"hours\");\n    cacheTag(`product:${id}`);\n    return queryProduct(id);\n}\n\n// Deduplicated inside one request only\nexport const getSession = cache(() => querySession());"
+                                        },
+                                        {
+                                            "title": "Record cache observations without user data",
+                                            "language": "ts",
+                                            "code": "type Evidence = {route:string; release:string; layer:\"client\"|\"server\"|\"edge\"; epoch:number};",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Use a viewer-specific projection",
+                                            "language": "ts",
+                                            "code": "const display = ({displayName}:{displayName:string}) => ({displayName});",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Walk the write and reader layers",
+                                            "language": "text",
+                                            "code": "1. Confirm the mutation persisted the new value for the correct viewer.\n2. Compare client navigation to a cold reload. Inspect client route state and query data first if only navigation is stale.\n3. Check framework data caching, rendered route output, then browser and intermediary cache headers.\n4. Invalidate or refresh the specific reader and verify another viewer's content remains isolated.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Localize the stale value to the navigation path",
+                                            "language": "text",
+                                            "code": "The cold reload shows that the normal hard-load path can read the new value.\nCheck the client router payload cache and client query cache for the header reader. Capture their timestamps before and after the mutation.\nUpdate the affected reader policy and repeat both navigation and reload.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -2061,7 +2212,7 @@
                                         "Confusing React's cache with a persistent data cache."
                                     ],
                                     "exercise": {
-                                        "prompt": "A user updates their display name but still sees the old one in the header after navigating. List the layers you would check, in order.",
+                                        "prompt": "1. A user updates their display name but still sees the old one in the header after navigating. List the layers you would check, in order.\n\n2. Diagnose the case where a full reload shows the new name but client navigation shows the old name.",
                                         "starterCode": "export const layers = [\"server data cache\", \"client router cache\"];",
                                         "hints": ["Does a full reload show the new name?", "What did the mutation invalidate?"]
                                     },
@@ -2084,12 +2235,36 @@
                                     "level": "subsection",
                                     "title": "Revalidating Stale Data",
                                     "parentId": "11.3.3.1",
-                                    "explanation": "Cached data is refreshed **by time or by event**. Time-based **revalidation** says how old an entry may be.\n\nIn Next.js, **cacheLife** takes a profile such as hours or an object with three values:\n\n- **stale**: how long the client may reuse without asking\n- **revalidate**: after this the server serves the old value and refreshes in the background\n- **expire**: after this a request must wait for fresh data\n\n**On-demand revalidation** reacts to a change. Tag cached work with cacheTag, then after a mutation choose the call by what the user must see:\n\n- **updateTag**, usable only in Server Actions, expires the entry immediately, so the person who made the change reads their own write.\n- **revalidateTag** with the max profile marks it stale and keeps serving the old value while a new one is built. It suits content where a short delay is fine, and it also works in route handlers, for example from a content system webhook.\n- **revalidatePath** invalidates a route when you do not know the tags, but tags are more precise.\n\n**Stale-while-revalidate** has a visible consequence: the first visitor after invalidation still gets old content. Say that to whoever expects instant publishing.\n\nDesign tags around **entities**, such as product:42 and product-list, and invalidate every view that includes the entity; a missed list page is the usual bug.\n\nInvalidate after the write has committed, or a concurrent request can refill the cache with old data.\n\nWith **several instances** and an in-memory store, an invalidation must reach every copy, which needs a shared cache handler or platform support. A CDN in front has its own lifetime that your application's invalidation does not necessarily touch.\n\nReact Router takes a different route for navigation data: after an action it reruns the loaders, and any server caching is yours to invalidate.",
+                                    "explanation": "Cached data is refreshed **by time or by event**. Time-based **revalidation** says how old an entry may be.\n\nIn Next.js, **cacheLife** takes a profile such as hours or an object with three values:\n\n- **stale**: how long the client may reuse without asking\n- **revalidate**: after this the server serves the old value and refreshes in the background\n- **expire**: after this a request must wait for fresh data\n\n**On-demand revalidation** reacts to a change. Tag cached work with cacheTag, then after a mutation choose the call by what the user must see:\n\n- **updateTag**, usable only in Server Actions, expires the entry immediately, so the person who made the change reads their own write.\n- **revalidateTag** with the max profile marks it stale and keeps serving the old value while a new one is built. It suits content where a short delay is fine, and it also works in route handlers, for example from a content system webhook.\n- **revalidatePath** invalidates a route when you do not know the tags, but tags are more precise.\n\n**Stale-while-revalidate** has a visible consequence: the first visitor after invalidation still gets old content. Say that to whoever expects instant publishing.\n\nDesign tags around **entities**, such as product:42 and product-list, and invalidate every view that includes the entity; a missed list page is the usual bug.\n\nInvalidate after the write has committed, or a concurrent request can refill the cache with old data.\n\nWith **several instances** and an in-memory store, an invalidation must reach every copy, which needs a shared cache handler or platform support. A CDN in front has its own lifetime that your application's invalidation does not necessarily touch.\n\nReact Router takes a different route for navigation data: after an action it reruns the loaders, and any server caching is yours to invalidate.\n\n**Choose explicit freshness semantics for publishing**\n\nFor Next.js 16, a tag with the max profile marks public content stale and refreshes it on demand when a subsequent read occurs. A successful webhook does not guarantee the next reader sees fresh content within a minute. For a firm deadline, choose an expiration policy plus bounded refresh, and use a scheduled or explicit read as appropriate to verify the fresh article and index.",
                                     "codeExamples": [
                                         {
                                             "title": "Read your own write, refresh the rest lazily",
                                             "language": "ts",
                                             "code": "\"use server\";\n\nimport { revalidateTag, updateTag } from \"next/cache\";\n\ndeclare function savePrice(id: string, price: number): Promise<void>;\n\nexport async function changePrice(id: string, price: number) {\n    // Authorization checks come first in real code\n    await savePrice(id, price);\n    updateTag(`product:${id}`);\n    revalidateTag(\"product-list\", \"max\");\n}"
+                                        },
+                                        {
+                                            "title": "Name both publication tags",
+                                            "language": "ts",
+                                            "code": "const publicationTags = (slug:string) => [\"article:\" + slug, \"article-index\"] as const;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Expire reading paths after validated publication",
+                                            "language": "ts",
+                                            "code": "import {revalidateTag} from \"next/cache\";\nexport function expirePublication(slug:string) {\n    revalidateTag(\"article:\" + slug,{expire:0});\n    revalidateTag(\"article-index\",{expire:0});\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Verify the provider event, then invalidate the two reads",
+                                            "language": "ts",
+                                            "code": "import {revalidateTag} from \"next/cache\";\nexport function publisher(verify:(request:Request)=>Promise<{slug:string}|null>) {\n    return async (request:Request) => {\n        const event = await verify(request); // Use the provider's supported verification and validate its event schema.\n        if (!event) return new Response(null,{status:400});\n        revalidateTag(\"article:\" + event.slug,{expire:0});\n        revalidateTag(\"article-index\",{expire:0});\n        return new Response(null,{status:204});\n    };\n}\n// Next.js 16; assure the associated reads are tagged. An external CDN or a slow source has its own deadline.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Measure from publication to visibility",
+                                            "language": "text",
+                                            "code": "Publish a new version with a known timestamp in a fixture; send a verified event.\nRequest the article page and index on a fixed polling interval from the intended delivery edge.\nCheck that both reflect the published version within one minute, including invalidation and origin response time.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -2099,7 +2274,7 @@
                                         "Very short revalidate times used as a substitute for invalidation, which load the source for no benefit."
                                     ],
                                     "exercise": {
-                                        "prompt": "Editors publish articles in an external system. Design how the site updates within a minute without rebuilding.",
+                                        "prompt": "1. Editors publish articles in an external system. Design how the site updates within a minute without rebuilding.\n\n2. Verify both the article view and the list update within the service objective.",
                                         "starterCode": "export async function POST(request: Request) {\n    const { slug } = (await request.json()) as { slug: string };\n    return Response.json({ slug });\n}",
                                         "hints": [
                                             "Verify the webhook before acting.",
@@ -2120,12 +2295,36 @@
                                     "level": "subsection",
                                     "title": "CDN Headers and stale-while-revalidate",
                                     "parentId": "11.3.3.1",
-                                    "explanation": "**HTTP caching** is the layer you control with headers, and it works the same for any framework.\n\n- **max-age** says how long a response is fresh.\n- **s-maxage** overrides it for shared caches, so you can keep browsers short and the CDN long.\n- **private** allows only the browser to store it.\n- **no-store** forbids storing at all.\n- **no-cache**, despite its name, allows storage but requires revalidation before each use, typically with an ETag that lets the server answer 304 without a body.\n\n**stale-while-revalidate** lets a cache answer with an expired copy for a further period while it fetches a new one in the background. Visitors get fast responses and the origin gets one refresh, not a stampede.\n\nstale-if-error does the same when the origin is failing. Support varies by CDN, so confirm what yours does, and whether it offers purging by tag.\n\nThe CDN-Cache-Control header, where supported, targets the CDN without changing what browsers do.\n\nA common policy has three parts:\n\n1. Build assets with content hashes in their names get a year and **immutable**, because a change produces a new URL.\n2. HTML gets a short browser lifetime or no-cache, so a deployment is picked up, with s-maxage and stale-while-revalidate at the edge.\n3. Anything personal gets private or no-store.\n\nThe dangerous case is a **personalized response** stored in a shared cache. Do not count on a Set-Cookie header or a CDN default to prevent it: say private explicitly.\n\n**Vary** adds request headers to the cache key. Varying on Cookie destroys the hit rate, and forgetting to vary on something that changes the response, such as language, serves the wrong content.\n\nKeep **old hashed assets** available after a deployment. Cached HTML still points to them, and deleting them produces blank pages for exactly the users whose cache is working.",
+                                    "explanation": "**HTTP caching** is the layer you control with headers, and it works the same for any framework.\n\n- **max-age** says how long a response is fresh.\n- **s-maxage** overrides it for shared caches, so you can keep browsers short and the CDN long.\n- **private** allows only the browser to store it.\n- **no-store** forbids storing at all.\n- **no-cache**, despite its name, allows storage but requires revalidation before each use, typically with an ETag that lets the server answer 304 without a body.\n\n**stale-while-revalidate** lets a cache answer with an expired copy for a further period while it fetches a new one in the background. Visitors get fast responses and the origin gets one refresh, not a stampede.\n\nstale-if-error does the same when the origin is failing. Support varies by CDN, so confirm what yours does, and whether it offers purging by tag.\n\nThe CDN-Cache-Control header, where supported, targets the CDN without changing what browsers do.\n\nA common policy has three parts:\n\n1. Build assets with content hashes in their names get a year and **immutable**, because a change produces a new URL.\n2. HTML gets a short browser lifetime or no-cache, so a deployment is picked up, with s-maxage and stale-while-revalidate at the edge.\n3. Anything personal gets private or no-store.\n\nThe dangerous case is a **personalized response** stored in a shared cache. Do not count on a Set-Cookie header or a CDN default to prevent it: say private explicitly.\n\n**Vary** adds request headers to the cache key. Varying on Cookie destroys the hit rate, and forgetting to vary on something that changes the response, such as language, serves the wrong content.\n\nKeep **old hashed assets** available after a deployment. Cached HTML still points to them, and deleting them produces blank pages for exactly the users whose cache is working.\n\n**Match cache directives to resource identity**\n\nA content-addressed URL can have a long immutable cache lifetime because changes use a new URL. A stable logo URL needs a shorter lifetime or conditional revalidation. Public article responses can tolerate bounded staleness if that agrees with publishing expectations. A personalized invoice should avoid shared caching and use a response policy consistent with its data classification.",
                                     "codeExamples": [
                                         {
                                             "title": "A header policy by kind of response",
                                             "language": "ts",
                                             "code": "type Kind = \"asset\" | \"page\" | \"account\";\n\nconst policies: Record<Kind, string> = {\n    asset: \"public, max-age=31536000, immutable\",\n    page: \"public, max-age=0, s-maxage=60, stale-while-revalidate=600\",\n    account: \"private, no-store\",\n};\n\nexport function withCaching(response: Response, kind: Kind) {\n    const headers = new Headers(response.headers);\n    headers.set(\"Cache-Control\", policies[kind]);\n    return new Response(response.body, {\n        status: response.status,\n        headers,\n    });\n}"
+                                        },
+                                        {
+                                            "title": "Keep private resources private",
+                                            "language": "ts",
+                                            "code": "export const invoice = new Headers({\"Cache-Control\":\"private, no-store\"});",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Give a versioned asset a long lifetime",
+                                            "language": "ts",
+                                            "code": "export const script = new Headers({\"Cache-Control\":\"public, max-age=31536000, immutable\"});",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Assign directives by mutability and audience",
+                                            "language": "text",
+                                            "code": "Logo with fixed name: public, max-age=3600\nHashed script: public, max-age=31536000, immutable\nPublic article: public, max-age=0, s-maxage=60, stale-while-revalidate=30\nInvoice PDF: private, no-store\nConfirm article HTML contains no personalized content before enabling a shared cache.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Test deployment behavior of both URLs",
+                                            "language": "text",
+                                            "code": "The logo keeps its URL, so an already cached copy can persist until its freshness window expires or the cache is purged.\nThe updated script gets a new hash and URL in the document, while the old script remains safely cacheable.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -2135,7 +2334,7 @@
                                         "Removing the previous build's assets while cached pages still reference them."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write the headers for a logo with a fixed file name, a hashed script, a public article and an invoice PDF.",
+                                        "prompt": "1. Write the headers for a logo with a fixed file name, a hashed script, a public article and an invoice PDF.\n\n2. Choose different expectations for a stable logo and a hashed script after each is updated.",
                                         "starterCode": "export const headers = {\n    logo: \"\",\n    script: \"\",\n    article: \"\",\n    invoice: \"\",\n};",
                                         "hints": [
                                             "Only the hashed file can safely be immutable.",
@@ -2154,6 +2353,20 @@
                                             "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Caching",
                                             "license": "CC BY-SA 2.5"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Cache headers by resource identity",
+                                            "description": "Match immutable, public, and private policy to the actual response.",
+                                            "columns": ["Resource", "Shared caching", "Freshness"],
+                                            "rows": [
+                                                ["Hashed script", "Allowed", "Long and immutable"],
+                                                ["Stable logo URL", "Allowed", "Bounded"],
+                                                ["Public article", "Allowed if unpersonalized", "Documented staleness"],
+                                                ["Invoice PDF", "Disallowed", "No store"]
+                                            ]
+                                        }
                                     ]
                                 }
                             ]
@@ -2169,12 +2382,36 @@
                                     "level": "subsection",
                                     "title": "Metadata, Sitemaps and Structured Data",
                                     "parentId": "11.3.3.2",
-                                    "explanation": "**Server rendering** helps search and sharing because the content and its metadata are in the response.\n\nGoogle can run JavaScript, but rendering is deferred, and many other crawlers and link preview bots read only the HTML.\n\nIn the Next.js App Router, export a static **metadata** object or an async generateMetadata function from a page or layout.\n\n- Set metadataBase so relative image and canonical URLs become absolute.\n- Give each page its own title and description.\n- Add a **canonical URL** to merge duplicates from query strings.\n- Add **Open Graph** fields for previews.\n\nData needed by both generateMetadata and the page is fetched once if you wrap the loader in cache.\n\nNext can stream metadata after the shell for browsers, while bots that need it in the head get a blocking render, so keep that function fast. React 19 also supports title and meta elements rendered anywhere in a component, which is enough outside a framework.\n\nA **sitemap** tells crawlers which URLs exist: in Next, a sitemap.ts file returning an array of entries, and robots.ts for crawl rules.\n\n**robots.txt** controls crawling, not indexing or access. Use a noindex tag to keep a page out of results, and authentication to keep it private.\n\n**Structured data** is JSON-LD in a script element describing the thing on the page, such as a product or an article, which can earn richer results. It must match the visible content.\n\nBecause it is injected as raw HTML, escape the less-than sign. JSON.stringify alone lets a value containing a closing script tag break out and run code.\n\nVerify with the **raw response**, not the inspector: View Source or curl shows what a bot receives. Check status codes too, since real 404s and permanent redirects matter as much as any tag.",
+                                    "explanation": "**Server rendering** helps search and sharing because the content and its metadata are in the response.\n\nGoogle can run JavaScript, but rendering is deferred, and many other crawlers and link preview bots read only the HTML.\n\nIn the Next.js App Router, export a static **metadata** object or an async generateMetadata function from a page or layout.\n\n- Set metadataBase so relative image and canonical URLs become absolute.\n- Give each page its own title and description.\n- Add a **canonical URL** to merge duplicates from query strings.\n- Add **Open Graph** fields for previews.\n\nData needed by both generateMetadata and the page is fetched once if you wrap the loader in cache.\n\nNext can stream metadata after the shell for browsers, while bots that need it in the head get a blocking render, so keep that function fast. React 19 also supports title and meta elements rendered anywhere in a component, which is enough outside a framework.\n\nA **sitemap** tells crawlers which URLs exist: in Next, a sitemap.ts file returning an array of entries, and robots.ts for crawl rules.\n\n**robots.txt** controls crawling, not indexing or access. Use a noindex tag to keep a page out of results, and authentication to keep it private.\n\n**Structured data** is JSON-LD in a script element describing the thing on the page, such as a product or an article, which can earn richer results. It must match the visible content.\n\nBecause it is injected as raw HTML, escape the less-than sign. JSON.stringify alone lets a value containing a closing script tag break out and run code.\n\nVerify with the **raw response**, not the inspector: View Source or curl shows what a bot receives. Check status codes too, since real 404s and permanent redirects matter as much as any tag.\n\n**Inspect the crawler’s HTML and image response**\n\nA link preview may come from a client that only reads server-provided metadata. Request exactly the shared URL and follow redirects. Check the final route status, the relevant head fields, and whether a separate unauthenticated fetch can load its absolute image URL. If those are correct, review the preview service’s recrawl or cache behavior.",
                                     "codeExamples": [
                                         {
                                             "title": "Metadata and escaped JSON-LD",
                                             "language": "tsx",
                                             "code": "import type { Metadata } from \"next\";\nimport { cache } from \"react\";\n\ndeclare function queryProduct(id: string): Promise<{ name: string }>;\nconst getProduct = cache((id: string) => queryProduct(id));\n\ntype Props = { params: Promise<{ id: string }> };\n\nexport async function generateMetadata({\n    params,\n}: Props): Promise<Metadata> {\n    const { id } = await params;\n    const product = await getProduct(id);\n    return {\n        title: product.name,\n        alternates: { canonical: `/products/${id}` },\n    };\n}\n\nexport default async function Page({ params }: Props) {\n    const { id } = await params;\n    const product = await getProduct(id);\n    const jsonLd = {\n        \"@context\": \"https://schema.org\",\n        \"@type\": \"Product\",\n        name: product.name,\n    };\n\n    return (\n        <>\n            <script\n                type=\"application/ld+json\"\n                dangerouslySetInnerHTML={{\n                    __html: JSON.stringify(jsonLd).replace(\n                        /</g,\n                        \"\\\\u003c\",\n                    ),\n                }}\n            />\n            <h1>{product.name}</h1>\n        </>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Shape share metadata from a public model",
+                                            "language": "ts",
+                                            "code": "type Share = {title:string;image:URL};\nconst share:Share = {title:\"Blue mug\",image:new URL(\"/image/mug.png\",\"https://shop.example\")};",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Follow redirects in a raw response check",
+                                            "language": "text",
+                                            "code": "curl -LsS https://shop.example/products/blue-mug\ncurl -ILsS https://shop.example/image/mug.png",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Render framework-owned metadata on the server",
+                                            "language": "ts",
+                                            "code": "import type {Metadata} from \"next\";\nexport function productMetadata(title:string,image:URL):Metadata {\n    return {title,openGraph:{title,images:[{url:image.toString()}]}};\n}\n// Call from generateMetadata with public product data, and generate the sitemap from public canonical routes.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check the head, image, and canonical route",
+                                            "language": "text",
+                                            "code": "Follow redirects for the public URL and inspect the raw HTML for og:title and og:image.\nFetch the absolute image without login and confirm a successful image response.\nIf the fields are present only after JavaScript, move them into framework server metadata. Recheck the platform's preview cache when the source is correct.",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -2184,7 +2421,7 @@
                                         "Setting metadata only in the browser, so preview bots never see it."
                                     ],
                                     "exercise": {
-                                        "prompt": "A shared product link shows no image or title in a chat app. Describe how you would diagnose and fix it.",
+                                        "prompt": "1. A shared product link shows no image or title in a chat app. Describe how you would diagnose and fix it.\n\n2. Verify the missing preview independently of client-side navigation.",
                                         "starterCode": "export const metadata = { title: \"Shop\" };",
                                         "hints": [
                                             "Fetch the URL with curl and read the head.",
