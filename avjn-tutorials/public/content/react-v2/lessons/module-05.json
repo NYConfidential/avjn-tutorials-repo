@@ -3,7 +3,7 @@
     "level": "module",
     "title": "Context and State Management",
     "parentId": null,
-    "introduction": "Coming soon",
+    "introduction": "Choose where shared state lives by following its ownership, lifetime and update frequency. Start with composition and context, build a feature reducer, then compare selector-based stores using the same kinds of updates.",
     "children": [
         {
             "id": "5.1",
@@ -11,14 +11,14 @@
             "title": "Context API",
             "goal": "Pass data deep into the tree with context, typed and without needless renders.",
             "parentId": "5",
-            "introduction": "Coming soon",
+            "introduction": "Build a typed provider API, trace which provider each consumer reads, and check the effect of a provider update on nearby and distant consumers.",
             "children": [
                 {
                     "id": "5.1.1",
                     "level": "topic",
                     "title": "Passing Data Deeply",
                     "parentId": "5.1",
-                    "introduction": "Coming soon",
+                    "introduction": "Follow a value through the render tree. Compare forwarding it through props, supplying a finished element and reading it from the nearest provider.",
                     "children": [
                         {
                             "id": "5.1.1.1",
@@ -31,13 +31,33 @@
                                     "level": "subsection",
                                     "title": "Recognizing Prop Drilling",
                                     "parentId": "5.1.1.1",
-                                    "explanation": "**Prop drilling** is passing a value through components that don't use it, only so one further down can have it. The symptom is a prop that appears in several layers' types and is only forwarded. Renaming or retyping it means editing every layer.\n\nThe usual complaint, \"too much typing\", is the weakest one. **The real cost is coupling.** Each intermediate component:\n\n- declares a dependency on data it knows nothing about\n- can't be reused where that data doesn't exist\n- needs an invented value in its tests\n\nA diff adding one field deep down then touches files owned by other people. There is also a **render cost**: when the value changes, every forwarder renders again, and memo can't skip them because their props really changed.\n\n**One or two levels is not a problem.** It is explicit, the compiler checks every step, and you find a value's source by reading the parents. Context gives up that traceability: a consumer's dependency no longer appears in its props, and you search for providers or inspect React DevTools.\n\n**Judge the chain, not the principle.** It is a problem when:\n\n- it is long\n- many unrelated values travel together\n- intermediates forward {...props}, so nobody can tell what they carry\n- a feature deep down forces edits to unrelated components\n\nA typical case is a permissions object handed from a page through a layout, toolbar and menu to one button.\n\nIn an interview, show the **order of escalation**:\n\n1. Keep the props.\n2. Restructure with composition.\n3. Use context for values needed across many branches.\n4. Use a store when readers need only parts of a changing value.",
+                                    "explanation": "**Prop drilling** is passing a value through components that don't use it, only so one further down can have it. The symptom is a prop that appears in several layers' types and is only forwarded. Renaming or retyping it means editing every layer.\n\nThe usual complaint, \"too much typing\", is the weakest one. **The real cost is coupling.** Each intermediate component:\n\n- declares a dependency on data it knows nothing about\n- can't be reused where that data doesn't exist\n- needs an invented value in its tests\n\nA diff adding one field deep down then touches files owned by other people. There is also a **render cost**: when the value changes, every forwarder renders again, and memo can't skip them because their props really changed.\n\n**One or two levels is not a problem.** It is explicit, the compiler checks every step, and you find a value's source by reading the parents. Context gives up that traceability: a consumer's dependency no longer appears in its props, and you search for providers or inspect React DevTools.\n\n**Judge the chain, not the principle.** It is a problem when:\n\n- it is long\n- many unrelated values travel together\n- intermediates forward {...props}, so nobody can tell what they carry\n- a feature deep down forces edits to unrelated components\n\nA typical case is a permissions object handed from a page through a layout, toolbar and menu to one button.\n\nIn an interview, show the **order of escalation**:\n\n1. Keep the props.\n2. Restructure with composition.\n3. Use context for values needed across many branches.\n4. Use a store when readers need only parts of a changing value.\n\n**Trace the actual dependency**\n\nStart at the leaf and find the lowest component that can construct it with the required data. In a report shell, moving the avatar element to that common ancestor leaves navigation and layout responsible only for placement. Inspect each intermediate prop after the change. A component that reads the locale for its own dates still has a legitimate dependency.",
                                     "codeExamples": [
                                         {
                                             "title": "A user name drilled through two layers",
                                             "language": "tsx",
                                             "code": "interface UserProps {\n    userName: string;\n}\n\nfunction Avatar({ userName }: UserProps) {\n    return <span>Signed in as {userName}</span>;\n}\n\n// Header never reads userName, it only forwards it\nfunction Header({ userName }: UserProps) {\n    return (\n        <header>\n            <Avatar userName={userName} />\n        </header>\n    );\n}\n\n// Layout only forwards it too\nfunction Layout({ userName }: UserProps) {\n    return (\n        <div>\n            <Header userName={userName} />\n        </div>\n    );\n}\n\nexport default function App() {\n    return <Layout userName=\"Ada\" />;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Find the forwarding points",
+                                            "language": "text",
+                                            "code": "App owns locale → Layout forwards it → Header forwards it → Avatar formats the label. The dependency reaches three JSX call sites."
+                                        },
+                                        {
+                                            "title": "Keep legitimate consumers explicit",
+                                            "language": "text",
+                                            "code": "Layout formats its own date with locale; Header only places the finished avatar. Layout keeps locale. Header takes an avatar slot."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "type UserProps = { userName: string; locale: string };\nfunction Avatar({ userName, locale }: UserProps) { return <span lang={locale}>{userName}</span>; }\nfunction Header({ userName, locale }: UserProps) { return <header><Avatar userName={userName} locale={locale} /></header>; }\nfunction Layout({ userName, locale }: UserProps) { return <main><Header userName={userName} locale={locale} /></main>; }\nexport const App = () => <Layout userName=\"Ada\" locale=\"fr\" />;\n// One shared type declaration and three affected JSX call sites."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "App constructs <Avatar userName=\"Ada\" locale=\"fr\" />. It supplies that element plus locale to Layout. Layout passes its avatar and locale to Header, because Header formats the date; Header mounts the finished avatar. Header no longer needs userName."
                                         }
                                     ],
                                     "pitfalls": [
@@ -45,7 +65,7 @@
                                         "Hiding the symptom with {...props} spreading, which forwards values nobody can see in the code."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a locale prop that Avatar needs, and count how many type declarations and JSX lines you had to touch.",
+                                        "prompt": "1. Add a locale prop that Avatar needs, and count how many type declarations and JSX lines you had to touch.\n\n2. Header now shows a date in the same locale. Decide which components still need locale as a direct prop after introducing an avatar slot. Explain where the slot is assembled and what Layout forwards.",
                                         "starterCode": "interface UserProps {\n    userName: string;\n    // TODO: add locale and pass it down to Avatar\n}",
                                         "hints": ["Every component between App and Avatar must accept and forward the new prop."]
                                     },
@@ -56,6 +76,14 @@
                                             "url": "https://react.dev/learn/passing-data-deeply-with-context",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Who owns the avatar input?",
+                                            "definition": "flowchart TD\nOwner[Page owns locale] --> Slot[Page creates avatar]\nSlot --> Layout[Layout places slot]\nLayout --> Avatar[Avatar formats label]",
+                                            "description": "The page supplies a configured avatar element. Layout carries the element to its visual position without needing the locale."
+                                        }
                                     ]
                                 },
                                 {
@@ -63,7 +91,7 @@
                                     "level": "subsection",
                                     "title": "Trying Composition First",
                                     "parentId": "5.1.1.1",
-                                    "explanation": "**Try composition before context.** Instead of handing data to a layout component so it can build its children, let the parent that owns the data build them and pass them in, as children or other ReactNode props. The layout renders slots and knows nothing about the data.\n\nThis works because **a JSX expression is evaluated where it is written**. header={<Avatar userName={userName} />} is created in App, closing over App's variables. Layout receives a finished description and only decides where to put it. Context and Hooks inside still behave by where the element is finally rendered.\n\nThere is a **performance side effect**. When Layout re-renders from its own state, the elements it received are the same objects, so React can skip them. Moving fast-changing state into a wrapper that takes children often beats memo.\n\n**The limit is ownership.**\n\n- Composition works when the data's holder can also describe the elements needing it.\n- It fails when consumers sit deep in branches the owner doesn't render, such as every button needing the theme.\n- It strains when the layout must pass something back, such as whether the sidebar is collapsed. A **render prop** covers that while keeping the data visible.\n\nWatch the API as it grows. A component with ten slot props is hard to use. Splitting it into small parts the caller arranges, called **compound components**, scales better. A dialog taking title, body and footer stays reusable; one taking userName and onDeleteAccount is tied to one feature.",
+                                    "explanation": "**Try composition before context.** Instead of handing data to a layout component so it can build its children, let the parent that owns the data build them and pass them in, as children or other ReactNode props. The layout renders slots and knows nothing about the data.\n\nThis works because **a JSX expression is evaluated where it is written**. header={<Avatar userName={userName} />} is created in App, closing over App's variables. Layout receives a finished description and only decides where to put it. Context and Hooks inside still behave by where the element is finally rendered.\n\nThere is a **performance side effect**. When Layout re-renders from its own state, the elements it received are the same objects, so React can skip them. Moving fast-changing state into a wrapper that takes children often beats memo.\n\n**The limit is ownership.**\n\n- Composition works when the data's holder can also describe the elements needing it.\n- It fails when consumers sit deep in branches the owner doesn't render, such as every button needing the theme.\n- It strains when the layout must pass something back, such as whether the sidebar is collapsed. A **render prop** covers that while keeping the data visible.\n\nWatch the API as it grows. A component with ten slot props is hard to use. Splitting it into small parts the caller arranges, called **compound components**, scales better. A dialog taking title, body and footer stays reusable; one taking userName and onDeleteAccount is tied to one feature.\n\n**Keep state with the caller that owns the action**\n\nA slot is data in the form of a rendered element. Passing a footer element lets the parent decide whether Save is visible and what its click means. Card still owns the spacing and placement. Add a second caller with a link instead of a button to verify that the design is reusable without competing Boolean props.",
                                     "declarations": [
                                         {
                                             "type": "ReactNode",
@@ -78,6 +106,26 @@
                                             "language": "tsx",
                                             "code": "import type { ReactNode } from \"react\";\n\ninterface LayoutProps {\n    header: ReactNode;\n    children: ReactNode;\n}\n\n// Layout has no idea that a user exists\nfunction Layout({ header, children }: LayoutProps) {\n    return (\n        <div>\n            <header>{header}</header>\n            <main>{children}</main>\n        </div>\n    );\n}\n\nfunction Avatar({ userName }: { userName: string }) {\n    return <span>Signed in as {userName}</span>;\n}\n\nexport default function App() {\n    const userName = \"Ada\";\n\n    return (\n        <Layout header={<Avatar userName={userName} />}>\n            <p>Dashboard</p>\n        </Layout>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "A link in the same slot",
+                                            "language": "tsx",
+                                            "code": "export const HelpCard = ({ Card }: { Card: React.ComponentType<{ footer?: React.ReactNode }> }) => <Card footer={<a href=\"/help\">Help</a>} />;"
+                                        },
+                                        {
+                                            "title": "Omit the region when no footer is supplied",
+                                            "language": "tsx",
+                                            "code": "function Footer({ content }: { content?: React.ReactNode }) {\n    return content == null ? null : <footer>{content}</footer>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import type { ReactNode } from \"react\";\nfunction Card({ children, footer }: { children: ReactNode; footer?: ReactNode }) {\n    return <article>{children}{footer == null ? null : <footer>{footer}</footer>}</article>;\n}\nexport const App = () => <Card footer={<button onClick={() => console.log(\"saved\")}>Save</button>}>Draft</Card>;"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "tsx",
+                                            "code": "import type { ReactNode } from \"react\";\nfunction Card({ footer }: { footer?: ReactNode }) { return <article><h2>Guide</h2>{footer == null ? null : <footer>{footer}</footer>}</article>; }\nexport function DocumentCard({ draft, publish }: { draft: boolean; publish: () => void }) {\n    return <Card footer={draft ? <button onClick={publish}>Publish</button> : undefined} />;\n}"
                                         }
                                     ],
                                     "pitfalls": [
@@ -85,7 +133,7 @@
                                         "Turning a component into a long list of slot props. Split it into smaller components instead."
                                     ],
                                     "exercise": {
-                                        "prompt": "Give the Card below a footer slot so that the parent can put a button with its own click handler there, without Card knowing about the handler.",
+                                        "prompt": "1. Give the Card below a footer slot so that the parent can put a button with its own click handler there, without Card knowing about the handler.\n\n2. Draft and published cards share the same layout. Render a Publish button for a draft and omit the entire footer for published content, while keeping the handler at the call site.",
                                         "starterCode": "import type { ReactNode } from \"react\";\n\ninterface CardProps {\n    title: string;\n    children: ReactNode;\n    // TODO: add a footer slot\n}\n\nexport function Card({ title, children }: CardProps) {\n    return (\n        <section>\n            <h2>{title}</h2>\n            {children}\n        </section>\n    );\n}",
                                         "hints": [
                                             "Make the slot optional with footer?: ReactNode.",
@@ -114,7 +162,7 @@
                                     "level": "subsection",
                                     "title": "createContext with a Type",
                                     "parentId": "5.1.1.2",
-                                    "explanation": "**createContext(defaultValue)** makes a context object. It holds no state: it is a **channel** a provider writes to and components below read from. React identifies it by object identity, so create it once, at module level.\n\nThat identity rule explains a family of bugs:\n\n- A context created during render is a new channel each time, so the provider remounts its subtree and consumers never see the value.\n- A bundle with two copies of the module (a library installed twice, or loaded as both ESM and CommonJS) gives provider and consumer different objects, and the consumer silently gets the default.\n\nTypeScript **infers the type from the default**, fine for a plain string. For narrower or richer types, give the argument: createContext<Settings>(defaultSettings) or createContext<\"light\" | \"dark\">(\"light\"). Without it, \"light\" widens to string and accepts any text.\n\n**The type is a promise enforced on providers, not reality.** A cast such as {} as Settings makes it lie: every consumer type-checks, and the failure appears later as an undefined property.\n\nWith **React Server Components**, createContext belongs on the client. A server component can't create or read context. So export a provider from a small \"use client\" module and render it from a server layout, passing serializable values.\n\nTreat the context as part of module design: decide who may import it, its DevTools name (set displayName if unhelpful) and which file owns it.",
+                                    "explanation": "**createContext(defaultValue)** makes a context object. It holds no state: it is a **channel** a provider writes to and components below read from. React identifies it by object identity, so create it once, at module level.\n\nThat identity rule explains a family of bugs:\n\n- A context created during render is a new channel each time, so the provider remounts its subtree and consumers never see the value.\n- A bundle with two copies of the module (a library installed twice, or loaded as both ESM and CommonJS) gives provider and consumer different objects, and the consumer silently gets the default.\n\nTypeScript **infers the type from the default**, fine for a plain string. For narrower or richer types, give the argument: createContext<Settings>(defaultSettings) or createContext<\"light\" | \"dark\">(\"light\"). Without it, \"light\" widens to string and accepts any text.\n\n**The type is a promise enforced on providers, not reality.** A cast such as {} as Settings makes it lie: every consumer type-checks, and the failure appears later as an undefined property.\n\nWith **React Server Components**, createContext belongs on the client. A server component can't create or read context. So export a provider from a small \"use client\" module and render it from a server layout, passing serializable values.\n\nTreat the context as part of module design: decide who may import it, its DevTools name (set displayName if unhelpful) and which file owns it.\n\n**Separate the type contract from the default**\n\nA literal argument can be widened during inference. Give createContext the allowed union explicitly so both the reader and provider see the same finite set. For values read from storage, perform a runtime check first. A type assertion on an arbitrary stored string would bypass the provider's compile-time safeguard.",
                                     "declarations": [
                                         {
                                             "type": "createContext",
@@ -129,6 +177,26 @@
                                             "language": "tsx",
                                             "code": "import { createContext } from \"react\";\n\nexport type Theme = \"light\" | \"dark\";\n\nexport interface Settings {\n    currency: string;\n    decimals: number;\n}\n\n// The type argument stops \"light\" widening to string\nexport const ThemeContext = createContext<Theme>(\"light\");\n\nexport const SettingsContext = createContext<Settings>({\n    currency: \"EUR\",\n    decimals: 2,\n});",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Narrow persisted input",
+                                            "language": "ts",
+                                            "code": "type Language = \"en\" | \"de\" | \"fr\";\nexport function decodeLanguage(value: unknown): Language {\n    return value === \"de\" || value === \"fr\" ? value : \"en\";\n}"
+                                        },
+                                        {
+                                            "title": "Allow a valid override",
+                                            "language": "tsx",
+                                            "code": "import { createContext } from \"react\";\nconst Language = createContext<\"en\" | \"de\" | \"fr\">(\"en\");\nexport function Report() { return <Language value=\"fr\"><h1>Rapport</h1></Language>; }"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import { createContext, useContext } from \"react\";\ntype Language = \"en\" | \"de\" | \"fr\";\nconst LanguageContext = createContext<Language>(\"en\");\nexport function Locale() { return <output>{useContext(LanguageContext)}</output>; }"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "tsx",
+                                            "code": "import { createContext, useContext } from \"react\";\nconst Language = createContext<\"en\" | \"de\" | \"fr\">(\"en\");\nfunction ReportLanguage() { return <output>{useContext(Language)}</output>; }\nexport function Report({ stored }: { stored: unknown }) {\n    const value = stored === \"de\" || stored === \"fr\" ? stored : \"en\";\n    return <Language value={value}><ReportLanguage /></Language>;\n}\n// fr yields fr. es and null yield en from the explicit provider."
                                         }
                                     ],
                                     "pitfalls": [
@@ -136,7 +204,7 @@
                                         "Casting the default with {} as Settings. Reading it without a provider then crashes later, far from the cause."
                                     ],
                                     "exercise": {
-                                        "prompt": "Create a context for a language setting that allows only \"en\", \"de\" and \"fr\", with English as the default.",
+                                        "prompt": "1. Create a context for a language setting that allows only \"en\", \"de\" and \"fr\", with English as the default.\n\n2. Build a reader for an untrusted preference, providing the accepted value to a child. Verify the result for fr, es and null, and explain the difference between the fallback and the supplied provider value.",
                                         "starterCode": "import { createContext } from \"react\";\n\n// TODO: declare the Language type and export LanguageContext",
                                         "hints": ["Declare the union first, then pass it as the type argument."]
                                     },
@@ -159,7 +227,7 @@
                                     "level": "subsection",
                                     "title": "Providing a Value",
                                     "parentId": "5.1.1.2",
-                                    "explanation": "A **provider** makes a value available to everything inside it. In React 19 you render the context object itself: <ThemeContext value={theme}>. The older <ThemeContext.Provider> still works but will be deprecated, and a codemod can rewrite it.\n\nThe value is type checked and can be any JavaScript value, often state. **The provider stores nothing and watches no mutation.** On each render of its parent it compares the new value with the previous one by **Object.is**. If they differ, React renders the components below that read it. Mutating an object and passing the same reference updates nobody.\n\nA provider **affects only its own subtree**. Place it as low as possible while covering every reader:\n\n- it limits who can depend on the value\n- it ties lifetime to a screen or feature\n- two parts of a page can hold different values\n\nTheme or locale, needed everywhere, belong near the root.\n\n**Scope follows the React tree, not the DOM.** A createPortal dialog in document.body still reads providers above it in JSX. A second createRoot root, as some toast or map popup code uses, sees none of them, a classic reason for a library widget showing defaults.\n\n**No provider differs from an empty provider.** The default applies only with no provider at all. value={undefined}, often because data hasn't loaded, delivers undefined. Decide whether to delay the subtree or model loading in the value.",
+                                    "explanation": "A **provider** makes a value available to everything inside it. In React 19 you render the context object itself: <ThemeContext value={theme}>. The older <ThemeContext.Provider> still works but will be deprecated, and a codemod can rewrite it.\n\nThe value is type checked and can be any JavaScript value, often state. **The provider stores nothing and watches no mutation.** On each render of its parent it compares the new value with the previous one by **Object.is**. If they differ, React renders the components below that read it. Mutating an object and passing the same reference updates nobody.\n\nA provider **affects only its own subtree**. Place it as low as possible while covering every reader:\n\n- it limits who can depend on the value\n- it ties lifetime to a screen or feature\n- two parts of a page can hold different values\n\nTheme or locale, needed everywhere, belong near the root.\n\n**Scope follows the React tree, not the DOM.** A createPortal dialog in document.body still reads providers above it in JSX. A second createRoot root, as some toast or map popup code uses, sees none of them, a classic reason for a library widget showing defaults.\n\n**No provider differs from an empty provider.** The default applies only with no provider at all. value={undefined}, often because data hasn't loaded, delivers undefined. Decide whether to delay the subtree or model loading in the value.\n\n**Scope the override to the display that needs it**\n\nPut the currency provider around the report region that requires USD. Walk upward from each Price instance to confirm whether it inherits USD or the enclosing region's default. Place a second instance beside the override during debugging. If it also changes, the provider is too high or the values still come from a shared mutable variable.",
                                     "declarations": [
                                         {
                                             "type": "Context<T>",
@@ -174,6 +242,26 @@
                                             "language": "tsx",
                                             "code": "import { createContext, useState } from \"react\";\n\ntype Theme = \"light\" | \"dark\";\n\nconst ThemeContext = createContext<Theme>(\"light\");\n\nexport default function App() {\n    const [theme, setTheme] = useState<Theme>(\"dark\");\n\n    return (\n        <ThemeContext value={theme}>\n            <button\n                type=\"button\"\n                onClick={() => setTheme(theme === \"dark\" ? \"light\" : \"dark\")}\n            >\n                Current theme: {theme}\n            </button>\n        </ThemeContext>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Two prices with independent ancestors",
+                                            "language": "text",
+                                            "code": "Catalog using EUR\n  Price(12) → €12.00\n  Export preview using USD\n    Price(12) → $12.00 with locale en-US"
+                                        },
+                                        {
+                                            "title": "Keep currency and amount separate",
+                                            "language": "ts",
+                                            "code": "export const formatPrice = (amount: number, currency: \"EUR\" | \"USD\") =>\n    new Intl.NumberFormat(\"en-US\", { style: \"currency\", currency }).format(amount);"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import { createContext, useContext } from \"react\";\nconst Currency = createContext<\"EUR\" | \"USD\">(\"EUR\");\nfunction Price({ amount }: { amount: number }) {\n    const currency = useContext(Currency);\n    return <span>{new Intl.NumberFormat(\"en-US\", { style: \"currency\", currency }).format(amount)}</span>;\n}\nexport const App = () => <Currency value=\"USD\"><Price amount={12} /></Currency>;"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Render the catalog Price as a sibling of <Currency value=\"USD\"><Price amount={12} /></Currency>. In en-US they display €12.00 and $12.00 respectively. Moving the USD provider above both changes both prices to USD."
                                         }
                                     ],
                                     "pitfalls": [
@@ -181,7 +269,7 @@
                                         "Expecting a provider to affect its parent or its siblings. Only its descendants see the value."
                                     ],
                                     "exercise": {
-                                        "prompt": "Wrap the Price component in a provider so that it shows the amount in US dollars.",
+                                        "prompt": "1. Wrap the Price component in a provider so that it shows the amount in US dollars.\n\n2. Add an invoice preview that shows USD while the surrounding catalog uses EUR. Identify the effect of moving the USD wrapper to the top of the catalog.",
                                         "starterCode": "import { createContext, useContext } from \"react\";\n\nconst CurrencyContext = createContext(\"EUR\");\n\nfunction Price() {\n    return <p>10 {useContext(CurrencyContext)}</p>;\n}\n\nexport default function App() {\n    // TODO: provide \"USD\"\n    return <Price />;\n}",
                                         "hints": ["The provider is <CurrencyContext value=\"USD\">."]
                                     },
@@ -199,7 +287,7 @@
                                     "level": "subsection",
                                     "title": "Reading with useContext",
                                     "parentId": "5.1.1.2",
-                                    "explanation": "**useContext(SomeContext)** returns the value from the closest provider above the component, or the default. The result has the context's type, so no casts.\n\n**\"Above\" means above the calling component.** A provider the component renders in its own JSX doesn't count, because it is only a child. This is the most common cause of \"my context is always the default\". Read in a child, or use the variable you already have.\n\n**Calling the Hook subscribes the component.** When the value changes by Object.is, it renders again, even if a memoized parent skipped and even if the part it uses is unchanged. There is no property tracking: reading value.name subscribes to the whole value.\n\nReading is cheap; context's cost lies in **updates** with many consumers. Call useContext at the top level, never conditionally. use(SomeContext) lifts that restriction (later in this lesson).\n\n**Debugging an unexpected value**, check in order:\n\n1. Is the reader really a descendant in the DevTools tree?\n2. Is a closer provider of the same context overriding it?\n3. Is it rendered in a separate root?\n4. Do both files import the same context object, or are there two copies?\n\nLogging and comparing the two references settles the last. In tests, the usual cause is rendering without the wrapper.",
+                                    "explanation": "**useContext(SomeContext)** returns the value from the closest provider above the component, or the default. The result has the context's type, so no casts.\n\n**\"Above\" means above the calling component.** A provider the component renders in its own JSX doesn't count, because it is only a child. This is the most common cause of \"my context is always the default\". Read in a child, or use the variable you already have.\n\n**Calling the Hook subscribes the component.** When the value changes by Object.is, it renders again, even if a memoized parent skipped and even if the part it uses is unchanged. There is no property tracking: reading value.name subscribes to the whole value.\n\nReading is cheap; context's cost lies in **updates** with many consumers. Call useContext at the top level, never conditionally. use(SomeContext) lifts that restriction (later in this lesson).\n\n**Debugging an unexpected value**, check in order:\n\n1. Is the reader really a descendant in the DevTools tree?\n2. Is a closer provider of the same context overriding it?\n3. Is it rendered in a separate root?\n4. Do both files import the same context object, or are there two copies?\n\nLogging and comparing the two references settles the last. In tests, the usual cause is rendering without the wrapper.\n\n**Read from the rendered ancestry**\n\nReact resolves the provider from the component tree. A JSX provider returned by a component can affect its children, including portaled children, but cannot change a context read made by the returning component itself. In a test, put the probe in a dedicated child and assert the two reads independently.",
                                     "declarations": [
                                         {
                                             "type": "useContext",
@@ -214,6 +302,26 @@
                                             "language": "tsx",
                                             "code": "import { createContext, useContext } from \"react\";\n\nconst UserContext = createContext(\"Guest\");\n\nfunction Greeting() {\n    const name = useContext(UserContext);\n\n    return <p>Hello, {name}</p>;\n}\n\n// Panel passes nothing on, yet Greeting gets the value\nfunction Panel() {\n    return (\n        <section>\n            <Greeting />\n        </section>\n    );\n}\n\nexport default function App() {\n    return (\n        <UserContext value=\"Ada\">\n            <Panel />\n        </UserContext>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "A reader above its own provider",
+                                            "language": "text",
+                                            "code": "Frame calls useContext(PageTitle) → default Home\nFrame returns PageTitle(\"Reports\") → Child calls useContext(PageTitle) → Reports"
+                                        },
+                                        {
+                                            "title": "Read from a separate child",
+                                            "language": "tsx",
+                                            "code": "import { createContext, useContext } from \"react\";\nconst Title = createContext(\"Home\");\nfunction Heading() { return <h1>{useContext(Title)}</h1>; }\nexport const Reports = () => <Title value=\"Reports\"><Heading /></Title>;"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import { createContext, useContext } from \"react\";\nconst PageTitle = createContext(\"Home\");\nfunction Title() { return <h1>{useContext(PageTitle)}</h1>; }\nexport const App = () => <PageTitle value=\"Reports\"><Title /></PageTitle>;"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The portaled child reads Reports because its React parent is still within the provider. A distinct root has separate context ancestry, so its heading reads Home unless that root supplies a value."
                                         }
                                     ],
                                     "pitfalls": [
@@ -221,7 +329,7 @@
                                         "Having two copies of the module that calls createContext, for example through a duplicated package. Provider and consumer then use different objects."
                                     ],
                                     "exercise": {
-                                        "prompt": "Move the provider so that Title shows Reports.",
+                                        "prompt": "1. Move the provider so that Title shows Reports.\n\n2. One Reports heading renders inside a portal and another heading is rendered by a sibling root. Predict their text if only the Reports tree has a provider.",
                                         "starterCode": "import { createContext, useContext } from \"react\";\n\nconst PageContext = createContext(\"Untitled\");\n\nfunction Title() {\n    return <h1>{useContext(PageContext)}</h1>;\n}\n\nexport default function App() {\n    // Title is not inside the provider yet\n    return (\n        <>\n            <Title />\n            <PageContext value=\"Reports\">{null}</PageContext>\n        </>\n    );\n}",
                                         "hints": ["A component reads only providers that are above it in the tree."]
                                     },
@@ -243,7 +351,7 @@
                     "level": "topic",
                     "title": "Typing Context Safely",
                     "parentId": "5.1",
-                    "introduction": "Coming soon",
+                    "introduction": "Choose a usable default or make the provider mandatory. Give consumers a typed API that makes the missing-provider case deliberate.",
                     "children": [
                         {
                             "id": "5.1.2.1",
@@ -256,13 +364,33 @@
                                     "level": "subsection",
                                     "title": "Meaningful Defaults",
                                     "parentId": "5.1.2.1",
-                                    "explanation": "The **default value** is used only when there is no provider above. It is fixed at creation, so it can't depend on props or state. It is not a fallback for a provider passing undefined or null.\n\nA **meaningful default** lets components work without a provider:\n\n- theme \"light\", density \"comfortable\"\n- a translation function returning English\n- a logger writing to the console\n\nThis keeps tests, Storybook stories and reuse simple, and lets a library work out of the box.\n\n**The trade-off: a default hides mistakes.** Forget the provider and nothing fails; the screen behaves a little wrong. Acceptable for density, dangerous for a payment client or signed-in user. A no-op such as setTheme: () => {} is worst: the toggle renders, clicks do nothing, nothing says why. Make default functions warn.\n\n**Ask:** would I ship this value to production if the provider were missing? If yes, give it. If you'd have to invent data, use undefined and check, as next.\n\nA default object is **shared** by every consumer without a provider for the page's life. Never mutate it. A pushed-into default array is hidden global state leaking between tests and server requests.\n\nExample: a Button reads a size context that ButtonGroup provides. The default \"medium\" means a lone button needs nothing.",
+                                    "explanation": "The **default value** is used only when there is no provider above. It is fixed at creation, so it can't depend on props or state. It is not a fallback for a provider passing undefined or null.\n\nA **meaningful default** lets components work without a provider:\n\n- theme \"light\", density \"comfortable\"\n- a translation function returning English\n- a logger writing to the console\n\nThis keeps tests, Storybook stories and reuse simple, and lets a library work out of the box.\n\n**The trade-off: a default hides mistakes.** Forget the provider and nothing fails; the screen behaves a little wrong. Acceptable for density, dangerous for a payment client or signed-in user. A no-op such as setTheme: () => {} is worst: the toggle renders, clicks do nothing, nothing says why. Make default functions warn.\n\n**Ask:** would I ship this value to production if the provider were missing? If yes, give it. If you'd have to invent data, use undefined and check, as next.\n\nA default object is **shared** by every consumer without a provider for the page's life. Never mutate it. A pushed-into default array is hidden global state leaking between tests and server requests.\n\nExample: a Button reads a size context that ButtonGroup provides. The default \"medium\" means a lone button needs nothing.\n\n**Make the default an actual supported experience**\n\nChoose a default density suitable for isolated stories, embedded views and tests. Document it as part of the API, because consumers build expectations around it. Use explicit fixtures for both densities so that fail-open behavior in lightweight displays does not hide a missing provider in a feature that requires one.",
                                     "codeExamples": [
                                         {
                                             "title": "A default that works on its own",
                                             "language": "tsx",
                                             "code": "import { createContext, useContext } from \"react\";\n\ninterface Logger {\n    log: (message: string) => void;\n}\n\n// Without a provider, messages go to the console\nconst LoggerContext = createContext<Logger>({\n    log: (message) => console.log(message),\n});\n\nexport default function SaveButton() {\n    const logger = useContext(LoggerContext);\n\n    return (\n        <button type=\"button\" onClick={() => logger.log(\"saved\")}>\n            Save\n        </button>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Use a provider-free preview",
+                                            "language": "text",
+                                            "code": "Story renders Row without a Density provider → regular row spacing. The default is shared by every provider-free Row."
+                                        },
+                                        {
+                                            "title": "Override one report table",
+                                            "language": "text",
+                                            "code": "Dashboard Density(\"regular\")\n  Summary table → regular\n  Inventory Density(\"compact\") → compact"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import { createContext, useContext } from \"react\";\nconst Density = createContext<\"regular\" | \"compact\">(\"regular\");\nexport function Row() { return <div data-density={useContext(Density)}>Report row</div>; }"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "<Density value=\"compact\"><Row /><Density value=\"regular\"><Row /></Density></Density> yields compact then regular. An isolated Row also yields regular because that's the declared default."
                                         }
                                     ],
                                     "pitfalls": [
@@ -270,7 +398,7 @@
                                         "Expecting the default to apply when a provider passes value={undefined}. The provided undefined wins."
                                     ],
                                     "exercise": {
-                                        "prompt": "Create a density context whose default lets Row render sensibly without a provider.",
+                                        "prompt": "1. Create a density context whose default lets Row render sensibly without a provider.\n\n2. A compact report has a panel that needs regular density. Arrange the providers and state what an isolated Row shows in a story.",
                                         "starterCode": "import { createContext } from \"react\";\n\ntype Density = \"compact\" | \"comfortable\";\n\n// TODO: create DensityContext and a Row component that reads it",
                                         "hints": ["Use a class name or a padding value that depends on the density."]
                                     },
@@ -288,7 +416,7 @@
                                     "level": "subsection",
                                     "title": "Undefined Defaults",
                                     "parentId": "5.1.2.1",
-                                    "explanation": "Many values have **no sensible default**: current user, store instance, API client, form state. Create them with undefined and say so: createContext<Session | undefined>(undefined).\n\nStrict null checks then force readers to handle it. The alternatives move the failure away from the compiler:\n\n- createContext<Session>({} as Session) removes the check and gives undefined errors deep in the UI.\n- useContext(SessionContext)! does the same at each use.\n- A fake object with empty strings renders a plausible, wrong page.\n\nHandling it everywhere is repetitive, so the next step is a **custom Hook** that checks once and returns the non-optional type.\n\n**undefined should mean only \"no provider\".** If the data can be absent, such as nobody signed in, model that inside the value with null or a status field. Otherwise a throwing Hook throws for a legitimate anonymous visitor. createContext<{ user: User | null } | undefined>(undefined) keeps the cases apart.\n\nWhile a session is **loading**, the provider exists, so the value should say \"loading\" and consumers show a placeholder.\n\nIn review, look for the three shortcuts above: each compiles cleanly. They are how type-safe code gets \"cannot read properties of undefined\" on a new, unwrapped route.",
+                                    "explanation": "Many values have **no sensible default**: current user, store instance, API client, form state. Create them with undefined and say so: createContext<Session | undefined>(undefined).\n\nStrict null checks then force readers to handle it. The alternatives move the failure away from the compiler:\n\n- createContext<Session>({} as Session) removes the check and gives undefined errors deep in the UI.\n- useContext(SessionContext)! does the same at each use.\n- A fake object with empty strings renders a plausible, wrong page.\n\nHandling it everywhere is repetitive, so the next step is a **custom Hook** that checks once and returns the non-optional type.\n\n**undefined should mean only \"no provider\".** If the data can be absent, such as nobody signed in, model that inside the value with null or a status field. Otherwise a throwing Hook throws for a legitimate anonymous visitor. createContext<{ user: User | null } | undefined>(undefined) keeps the cases apart.\n\nWhile a session is **loading**, the provider exists, so the value should say \"loading\" and consumers show a placeholder.\n\nIn review, look for the three shortcuts above: each compiles cleanly. They are how type-safe code gets \"cannot read properties of undefined\" on a new, unwrapped route.\n\n**Distinguish a missing provider from a failed request**\n\nUndefined can indicate that nobody supplied a client. Keep it distinct from a present client whose request rejected. For an optional diagnostics widget, render nothing only for the missing client. If loading fails after a client is present, keep that error visible or offer retry instead of treating the widget as unconfigured.",
                                     "declarations": [
                                         {
                                             "type": "createContext",
@@ -309,6 +437,26 @@
                                             "language": "tsx",
                                             "code": "import { createContext, useContext } from \"react\";\n\ninterface Session {\n    userName: string;\n}\n\nconst SessionContext = createContext<Session | undefined>(undefined);\n\nexport default function Welcome() {\n    const session = useContext(SessionContext);\n\n    // Without this check, session.userName does not compile\n    if (!session) {\n        return <p>Please sign in</p>;\n    }\n\n    return <p>Welcome, {session.userName}</p>;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Model availability independently",
+                                            "language": "ts",
+                                            "code": "type Probe = { phase: \"idle\" } | { phase: \"ok\"; label: string } | { phase: \"error\"; message: string };\nexport const initial: Probe = { phase: \"idle\" };"
+                                        },
+                                        {
+                                            "title": "Find a missing provider in an isolated tree",
+                                            "language": "text",
+                                            "code": "ClientProbe with no provider → null. ClientProbe with provider, rejected request → explicit error state. Both conditions yield different output."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import { createContext, useContext } from \"react\";\ntype ApiClient = { get: (id: string) => Promise<unknown> };\nconst Api = createContext<ApiClient | undefined>(undefined);\nexport function ApiBadge() {\n    const client = useContext(Api);\n    return client === undefined ? null : <span>API configured</span>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Keep the optional reader returning ApiClient | undefined. Give AccountPage a required hook that throws when the optional reader returns undefined. Render the widget outside the provider and expect no badge. Mount the account page under an error boundary without the provider and confirm its configuration error. Then render both with a mock client and verify their configured paths."
                                         }
                                     ],
                                     "pitfalls": [
@@ -316,7 +464,7 @@
                                         "Using one marker for both \"nobody is signed in\" and \"no provider\". They need different handling."
                                     ],
                                     "exercise": {
-                                        "prompt": "Type a context for an ApiClient that has no default, and read it in a component that renders nothing when the client is missing.",
+                                        "prompt": "1. Type a context for an ApiClient that has no default, and read it in a component that renders nothing when the client is missing.\n\n2. A required account page accidentally uses the optional reader. Explain how to make its provider failure visible without breaking the optional widget and describe the fixtures for both call paths.",
                                         "starterCode": "import { createContext } from \"react\";\n\ninterface ApiClient {\n    baseUrl: string;\n}\n\n// TODO: create the context and a component that shows the base URL",
                                         "hints": ["The type argument is ApiClient | undefined."]
                                     },
@@ -331,6 +479,26 @@
                                             "name": "Using TypeScript with React",
                                             "url": "https://react.dev/learn/typescript",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Two reasons a client cannot show data",
+                                            "description": "Provider presence and request outcome are independent.",
+                                            "columns": ["Condition", "Reader behavior", "Verification"],
+                                            "rows": [
+                                                [
+                                                    "No configured client",
+                                                    "Hide an optional badge or raise a configuration error",
+                                                    "Render with the provider absent"
+                                                ],
+                                                [
+                                                    "Client request rejects",
+                                                    "Expose a retryable error state",
+                                                    "Supply a client and reject its request"
+                                                ]
+                                            ]
                                         }
                                     ]
                                 }
@@ -347,13 +515,33 @@
                                     "level": "subsection",
                                     "title": "A Hook That Throws Without a Provider",
                                     "parentId": "5.1.2.2",
-                                    "explanation": "A **custom Hook** can turn the optional value into a guaranteed one: read the context, throw a clear error if undefined, return the narrowed type. Consumers work with Session, never Session | undefined.\n\nNarrowing works because TypeScript follows control flow: after the throw only Session remains, so no cast is needed. **The error should name both the Hook and the provider**, because someone who wrote neither will read it. The component stack shows what rendered outside the provider.\n\nThe check runs during render, so failure appears on first render. An error boundary can contain it in production, but fix the tree.\n\n**Test against undefined exactly.** !value also rejects 0, false and \"\", which may be valid values.\n\n- Throwing is right when a missing provider is a programming error.\n- It is wrong for components meant to work inside and outside, such as a field that registers with a surrounding form if any. Return undefined and branch, or offer strict and optional Hooks.\n\nAcross a codebase, a tiny factory **createStrictContext(name)** creates context and Hook together so the check is written once. It returns a tuple with as const.\n\nIn tests, wrap with the real provider through a render helper. Mocking the Hook skips the wiring the error protects.",
+                                    "explanation": "A **custom Hook** can turn the optional value into a guaranteed one: read the context, throw a clear error if undefined, return the narrowed type. Consumers work with Session, never Session | undefined.\n\nNarrowing works because TypeScript follows control flow: after the throw only Session remains, so no cast is needed. **The error should name both the Hook and the provider**, because someone who wrote neither will read it. The component stack shows what rendered outside the provider.\n\nThe check runs during render, so failure appears on first render. An error boundary can contain it in production, but fix the tree.\n\n**Test against undefined exactly.** !value also rejects 0, false and \"\", which may be valid values.\n\n- Throwing is right when a missing provider is a programming error.\n- It is wrong for components meant to work inside and outside, such as a field that registers with a surrounding form if any. Return undefined and branch, or offer strict and optional Hooks.\n\nAcross a codebase, a tiny factory **createStrictContext(name)** creates context and Hook together so the check is written once. It returns a tuple with as const.\n\nIn tests, wrap with the real provider through a render helper. Mocking the Hook skips the wiring the error protects.\n\n**Make the hook report where to look**\n\nA named configuration error shortens the route from a failing consumer to its provider. Create the context once at module scope, and instantiate one helper per dependency. Limit the sentinel to undefined so valid values such as zero and false reach the consumer. A falsy check would incorrectly reject those cases.",
                                     "codeExamples": [
                                         {
                                             "title": "useSession checks once for everyone",
                                             "language": "tsx",
                                             "code": "import { createContext, useContext } from \"react\";\n\ninterface Session {\n    userName: string;\n}\n\nconst SessionContext = createContext<Session | undefined>(undefined);\n\nexport function useSession(): Session {\n    const session = useContext(SessionContext);\n\n    if (!session) {\n        throw new Error(\"useSession needs a <SessionContext> provider\");\n    }\n\n    return session;\n}\n\nfunction Welcome() {\n    // Typed as Session, no check needed\n    const { userName } = useSession();\n\n    return <p>Welcome, {userName}</p>;\n}\n\nexport default function App() {\n    return (\n        <SessionContext value={{ userName: \"Ada\" }}>\n            <Welcome />\n        </SessionContext>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Preserve false as a valid dependency",
+                                            "language": "tsx",
+                                            "code": "import { createContext } from \"react\";\nexport const FeatureFlag = createContext<boolean | undefined>(undefined);\nexport const Disabled = () => <FeatureFlag value={false}>Disabled</FeatureFlag>;"
+                                        },
+                                        {
+                                            "title": "Keep one context identity",
+                                            "language": "text",
+                                            "code": "Feature imports a single Permissions context. Calling a context factory inside each consumer creates separate identities, so consumers read their own defaults even under PermissionsProvider."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import { createContext, useContext } from \"react\";\nexport function requiredContext<T>(name: string) {\n    const Context = createContext<T | undefined>(undefined);\n    function useRequired(): T {\n        const value = useContext(Context);\n        if (value === undefined) throw new Error(`Missing ${name} provider`);\n        return value;\n    }\n    return [Context, useRequired] as const;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "tsx",
+                                            "code": "import { createContext, useContext } from \"react\";\nconst Count = createContext<number | undefined>(undefined);\nexport function Badge() {\n    const value = useContext(Count);\n    if (value === undefined) throw new Error(\"Missing Count provider\");\n    return <output>{value}</output>;\n}\n// An explicit zero renders 0. Missing or undefined values throw."
                                         }
                                     ],
                                     "pitfalls": [
@@ -361,7 +549,7 @@
                                         "Forgetting the provider in tests. Give tests a small render helper that wraps the component."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write a generic helper that creates a context and its throwing hook, so the check is written only once in the project.",
+                                        "prompt": "1. Write a generic helper that creates a context and its throwing hook, so the check is written only once in the project.\n\n2. Use the helper for an initial item count of zero. Predict the outcome for a wrapper with value={0}, no wrapper, and a wrapper that explicitly supplies undefined.",
                                         "starterCode": "import { createContext, useContext } from \"react\";\n\nexport function createStrictContext<T>(name: string) {\n    // TODO: return the context and a hook that throws with the name\n}",
                                         "hints": [
                                             "Return the pair as a tuple with as const.",
@@ -387,13 +575,33 @@
                                     "level": "subsection",
                                     "title": "Hiding the Raw Context",
                                     "parentId": "5.1.2.2",
-                                    "explanation": "With a provider and a Hook, **don't export the context object**. Keep it private. Other files read only through your Hook and set only through your provider.\n\nThis is **encapsulation**. The provider and Hooks are a contract; everything behind may change:\n\n- rename fields or split the context\n- add memoisation\n- swap useState for an external store\n\nNo consumer file changes. It also protects invariants: with the raw context exported, anyone can render a provider with a hand-made value, such as a negative cart count.\n\nFor the same reason, return **named operations**, not raw setters. add and remove state intent and validate in one place; setCount invites each caller to do it differently.\n\nA **tooling wrinkle**: Fast Refresh updates in place only modules exporting components alone. Exporting a provider and a Hook together may force a full reload, and the react-refresh lint rule warns. The usual layout:\n\n- context and types in an internal file\n- the provider component in another\n- Hooks in a third\n- an index re-exporting only public pieces\n\nTests needing unusual state can't inject it directly, so give the provider an optional **initial value** prop.\n\nInterviewers look for this answer: small public interface, private state, freedom to change the implementation.",
+                                    "explanation": "With a provider and a Hook, **don't export the context object**. Keep it private. Other files read only through your Hook and set only through your provider.\n\nThis is **encapsulation**. The provider and Hooks are a contract; everything behind may change:\n\n- rename fields or split the context\n- add memoisation\n- swap useState for an external store\n\nNo consumer file changes. It also protects invariants: with the raw context exported, anyone can render a provider with a hand-made value, such as a negative cart count.\n\nFor the same reason, return **named operations**, not raw setters. add and remove state intent and validate in one place; setCount invites each caller to do it differently.\n\nA **tooling wrinkle**: Fast Refresh updates in place only modules exporting components alone. Exporting a provider and a Hook together may force a full reload, and the react-refresh lint rule warns. The usual layout:\n\n- context and types in an internal file\n- the provider component in another\n- Hooks in a third\n- an index re-exporting only public pieces\n\nTests needing unusual state can't inject it directly, so give the provider an optional **initial value** prop.\n\nInterviewers look for this answer: small public interface, private state, freedom to change the implementation.\n\n**Enforce rules at the write boundary**\n\nExport the action rather than the setter so every caller obeys the same lower bound. Use a functional updater because multiple remove calls may run before a render publishes the next count. Verify a batch containing more removals than items. Every transition should preserve the rule, including a removal that arrives when the cart is already empty.",
                                     "codeExamples": [
                                         {
                                             "title": "Only the provider and the hook are exported",
                                             "language": "tsx",
                                             "code": "import { createContext, useContext, useState, type ReactNode } from \"react\";\n\ninterface Cart {\n    count: number;\n    add: () => void;\n}\n\n// Not exported: nobody can bypass the two functions below\nconst CartContext = createContext<Cart | undefined>(undefined);\n\nexport function CartProvider({ children }: { children: ReactNode }) {\n    const [count, setCount] = useState(0);\n    const cart = { count, add: () => setCount((n) => n + 1) };\n\n    return <CartContext value={cart}>{children}</CartContext>;\n}\n\nexport function useCart(): Cart {\n    const cart = useContext(CartContext);\n\n    if (!cart) throw new Error(\"useCart needs <CartProvider>\");\n\n    return cart;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Apply a burst of removals",
+                                            "language": "text",
+                                            "code": "Start with one item. Call remove twice before the next render. The updater receives 1 then 0 and returns 0 both times."
+                                        },
+                                        {
+                                            "title": "Keep the transition testable",
+                                            "language": "ts",
+                                            "code": "export function removeOne(count: number): number { return Math.max(0, count - 1); }\nif ([1, 2].reduce((count) => removeOne(count), 1) !== 0) throw Error(\"Cart underflow\");"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import { createContext, useContext, useState, type ReactNode } from \"react\";\ntype CartApi = { count: number; add: () => void; remove: () => void };\nconst Cart = createContext<CartApi | undefined>(undefined);\nexport function CartProvider({ children }: { children: ReactNode }) {\n    const [count, setCount] = useState(0);\n    return <Cart value={{ count, add: () => setCount(n => n + 1), remove: () => setCount(n => Math.max(0, n - 1)) }}>{children}</Cart>;\n}\nexport function useCart(): CartApi {\n    const cart = useContext(Cart);\n    if (cart === undefined) throw Error(\"CartProvider required\");\n    return cart;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The queued functional updates run in order, 0 → 1 → 0, so the cart stays empty. Captured-value setters would enqueue 1 and 0, also empty in this case, but would lose repeated additions. Two additions then one removal produce 1 with updaters and 0 with captured-value replacements."
                                         }
                                     ],
                                     "pitfalls": [
@@ -401,7 +609,7 @@
                                         "Returning the raw setter from the hook. Offer named operations so the rules stay in one place."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a remove operation to CartProvider that never lets the count go below zero, without exposing setCount.",
+                                        "prompt": "1. Add a remove operation to CartProvider that never lets the count go below zero, without exposing setCount.\n\n2. Starting from zero, an event adds one item and then removes it before React commits. Predict the final count. Explain how the result changes if both setters read the same captured render value.",
                                         "starterCode": "interface Cart {\n    count: number;\n    add: () => void;\n    // TODO: add remove\n}",
                                         "hints": ["Math.max(0, n - 1) keeps the rule inside the provider."]
                                     },
@@ -423,7 +631,7 @@
                     "level": "topic",
                     "title": "Using Providers",
                     "parentId": "5.1",
-                    "introduction": "Coming soon",
+                    "introduction": "Place providers where the feature owns the value. Check which subtree can override it and how to represent persisted preferences and account status.",
                     "children": [
                         {
                             "id": "5.1.3.1",
@@ -436,7 +644,7 @@
                                     "level": "subsection",
                                     "title": "Provider Components with State",
                                     "parentId": "5.1.3.1",
-                                    "explanation": "The usual way to share changing data is a **provider component**: it owns state with useState or useReducer and passes state and operations through context.\n\n**Where state lives matters.** Because the component receives **children**, a state change doesn't itself re-render them: the parent created their elements, so React can skip them and renders only context readers. If App held the state and rendered the provider around its own JSX, each change would render App and all its elements.\n\nPut only what consumers need in the value, and type children as ReactNode.\n\nIn the example, the value object and increment are recreated on each provider render. That is harmless, since the provider renders only when count changes and consumers must update anyway. It matters if something else re-renders it; the performance lesson returns to this.\n\nUse the **updater form**, setCount((c) => c + 1), in shared operations. It stays correct when called twice or stored by a consumer, and memoises with no dependencies.\n\nA provider is also the natural home for the data's **side effects**: loading, saving, subscribing, with cleanup on unmount. Keep it to one concern. One accumulating unrelated state becomes the slow centre of the app.",
+                                    "explanation": "The usual way to share changing data is a **provider component**: it owns state with useState or useReducer and passes state and operations through context.\n\n**Where state lives matters.** Because the component receives **children**, a state change doesn't itself re-render them: the parent created their elements, so React can skip them and renders only context readers. If App held the state and rendered the provider around its own JSX, each change would render App and all its elements.\n\nPut only what consumers need in the value, and type children as ReactNode.\n\nIn the example, the value object and increment are recreated on each provider render. That is harmless, since the provider renders only when count changes and consumers must update anyway. It matters if something else re-renders it; the performance lesson returns to this.\n\nUse the **updater form**, setCount((c) => c + 1), in shared operations. It stays correct when called twice or stored by a consumer, and memoises with no dependencies.\n\nA provider is also the natural home for the data's **side effects**: loading, saving, subscribing, with cleanup on unmount. Keep it to one concern. One accumulating unrelated state becomes the slow centre of the app.\n\n**Align provider lifetime with feature state**\n\nThe ToggleProvider owns the open flag for as long as that provider instance remains mounted. A trigger and a panel can change positions below it and still share the same state. Giving the provider a new key resets its state and all descendants, which is useful only when switching to a genuinely new feature instance.",
                                     "declarations": [
                                         {
                                             "type": "Context<T>",
@@ -457,6 +665,26 @@
                                             "language": "tsx",
                                             "code": "import { createContext, useContext, useState, type ReactNode } from \"react\";\n\ninterface Counter {\n    count: number;\n    increment: () => void;\n}\n\nconst CounterContext = createContext<Counter | undefined>(undefined);\n\nfunction CounterProvider({ children }: { children: ReactNode }) {\n    const [count, setCount] = useState(0);\n    const value: Counter = { count, increment: () => setCount((c) => c + 1) };\n\n    return <CounterContext value={value}>{children}</CounterContext>;\n}\n\nfunction useCounter() {\n    const counter = useContext(CounterContext);\n    if (!counter) throw new Error(\"useCounter needs <CounterProvider>\");\n    return counter;\n}\n\nfunction Display() {\n    return <p>Count: {useCounter().count}</p>;\n}\n\nfunction Controls() {\n    return (\n        <button type=\"button\" onClick={useCounter().increment}>\n            Add\n        </button>\n    );\n}\n\nexport default function App() {\n    return (\n        <CounterProvider>\n            <Display />\n            <Controls />\n        </CounterProvider>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Two independent panels",
+                                            "language": "text",
+                                            "code": "First ToggleProvider → SummaryButton + SummaryPanel\nSecond ToggleProvider → DetailsButton + DetailsPanel\nClicking SummaryButton leaves DetailsPanel unchanged."
+                                        },
+                                        {
+                                            "title": "Reset on a record switch",
+                                            "language": "text",
+                                            "code": "Record editor keyed by recordId\nrecord A opens its panel → switch key to B → B mounts closed. An unchanged key continues using the existing state."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import { createContext, useContext, useState, type ReactNode } from \"react\";\ntype Toggle = { isOpen: boolean; toggle: () => void };\nconst Context = createContext<Toggle | null>(null);\nexport function ToggleProvider({ children }: { children: ReactNode }) {\n    const [isOpen, setOpen] = useState(false);\n    return <Context value={{ isOpen, toggle: () => setOpen(x => !x) }}>{children}</Context>;\n}\nfunction useToggle() { const v = useContext(Context); if (!v) throw Error(\"ToggleProvider required\"); return v; }\nfunction Trigger() { const {isOpen, toggle} = useToggle(); return <button aria-expanded={isOpen} onClick={toggle}>Details</button>; }\nfunction Panel() { return useToggle().isOpen ? <p>Details are visible</p> : null; }\nexport const App = () => <ToggleProvider><Trigger /><Panel /></ToggleProvider>;"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Wrap each Trigger/Panel pair in its own ToggleProvider. Card one goes closed → open → closed. Card two goes closed → open. With a single provider, all three clicks would toggle the same flag and both panels would end open."
                                         }
                                     ],
                                     "pitfalls": [
@@ -464,7 +692,7 @@
                                         "Calling the provider's hook in the component that renders the provider. It is outside the provider."
                                     ],
                                     "exercise": {
-                                        "prompt": "Build a ToggleProvider that shares an isOpen flag and a toggle function, with a button and a panel as consumers.",
+                                        "prompt": "1. Build a ToggleProvider that shares an isOpen flag and a toggle function, with a button and a panel as consumers.\n\n2. Mount a trigger and panel twice for independent cards. Predict the visible panels after clicking the first trigger twice and the second once. Explain why one shared Provider would differ.",
                                         "starterCode": "import type { ReactNode } from \"react\";\n\nexport function ToggleProvider({ children }: { children: ReactNode }) {\n    // TODO: own the state and provide it\n    return children;\n}",
                                         "hints": ["Follow the CounterProvider shape: state, value, provider, hook."]
                                     },
@@ -482,13 +710,33 @@
                                     "level": "subsection",
                                     "title": "Nesting and Overriding Providers",
                                     "parentId": "5.1.3.1",
-                                    "explanation": "Providers of **different** contexts nest in any order, unless one reads another, so it must be inside. Providers of the **same** context nest too: a component sees the closest, so an inner one overrides its subtree.\n\n**Overriding** helps with:\n\n- a dark sidebar in a light page\n- a right-to-left block in a left-to-right document\n- heading levels increasing with depth\n\nA component can read a context and provide a new value based on it. Section does this, so levels adjust automatically when a block moves.\n\n**React never merges values.** The inner value replaces the outer, so for objects spread the outer one and change the differences, inside useMemo if there are many consumers.\n\nA deep root stack is **provider hell**. Nesting costs little; the real problems are undocumented ordering and tests reproducing the stack. Group app-wide ones in one **AppProviders**, keep feature providers with features, and use AppProviders in the test render helper so they can't drift.\n\n**Order matters** for dependencies: a data client needing the auth token goes inside the auth provider, and an error boundary catching a provider's failure goes outside it. State the order in one place.",
+                                    "explanation": "Providers of **different** contexts nest in any order, unless one reads another, so it must be inside. Providers of the **same** context nest too: a component sees the closest, so an inner one overrides its subtree.\n\n**Overriding** helps with:\n\n- a dark sidebar in a light page\n- a right-to-left block in a left-to-right document\n- heading levels increasing with depth\n\nA component can read a context and provide a new value based on it. Section does this, so levels adjust automatically when a block moves.\n\n**React never merges values.** The inner value replaces the outer, so for objects spread the outer one and change the differences, inside useMemo if there are many consumers.\n\nA deep root stack is **provider hell**. Nesting costs little; the real problems are undocumented ordering and tests reproducing the stack. Group app-wide ones in one **AppProviders**, keep feature providers with features, and use AppProviders in the test render helper so they can't drift.\n\n**Order matters** for dependencies: a data client needing the auth token goes inside the auth provider, and an error boundary catching a provider's failure goes outside it. State the order in one place.\n\n**Compose independent values without inventing a shared owner**\n\nKeep provider order meaningful. If a language provider formats its status using theme values, it must be below the theme provider. For independent providers the order should not change results. An inner theme override affects only theme, so the nested preview keeps the outer language value.",
                                     "codeExamples": [
                                         {
                                             "title": "Each Section provides a deeper level",
                                             "language": "tsx",
                                             "code": "import { createContext, useContext, type ReactNode } from \"react\";\n\nconst LevelContext = createContext(0);\n\nfunction Section({ children }: { children: ReactNode }) {\n    const level = useContext(LevelContext);\n\n    return (\n        <section>\n            <LevelContext value={level + 1}>{children}</LevelContext>\n        </section>\n    );\n}\n\nfunction Heading({ title }: { title: string }) {\n    const level = useContext(LevelContext);\n\n    return <p>{`${\"#\".repeat(level)} ${title}`}</p>;\n}\n\nexport default function App() {\n    return (\n        <Section>\n            <Heading title=\"Guide\" />\n            <Section>\n                <Heading title=\"Setup\" />\n            </Section>\n        </Section>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Override one dependency",
+                                            "language": "text",
+                                            "code": "AppProviders supplies theme dark and language en. Preview supplies theme light. Its readers get light and en; the rest remain dark and en."
+                                        },
+                                        {
+                                            "title": "Diagnose reversed order",
+                                            "language": "text",
+                                            "code": "Locale implementation reads Theme from context → AppProviders must put Theme above Locale. Rendering Locale above Theme causes its internal read to see the outer default."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import { createContext, type ReactNode } from \"react\";\nexport const Theme = createContext<\"light\" | \"dark\">(\"light\");\nexport const Language = createContext<\"en\" | \"fr\">(\"en\");\nexport function AppProviders({children}: {children: ReactNode}) {\n    return <Theme value=\"dark\"><Language value=\"fr\">{children}</Language></Theme>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Use Theme(dark) → Language(fr) → Shell → Theme(light) → Preview. Preview reads fr and light. If Language(fr) wraps only Preview, the shell's language consumers fall back to en, while the preview still reads fr."
                                         }
                                     ],
                                     "pitfalls": [
@@ -496,7 +744,7 @@
                                         "Letting providers pile up in one file. Group app-wide ones in a single AppProviders component."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write an AppProviders component that nests a theme provider and a language provider around its children.",
+                                        "prompt": "1. Write an AppProviders component that nests a theme provider and a language provider around its children.\n\n2. A French application has a light print preview inside a dark shell. Show the wrapper order and identify which read would change if you put the language override around the preview only.",
                                         "starterCode": "import { createContext, type ReactNode } from \"react\";\n\nconst ThemeContext = createContext(\"light\");\nconst LanguageContext = createContext(\"en\");\n\nexport function AppProviders({ children }: { children: ReactNode }) {\n    // TODO: nest both providers around children\n    return children;\n}",
                                         "hints": ["The two contexts are independent, so either order works."]
                                     },
@@ -514,7 +762,7 @@
                                     "level": "subsection",
                                     "title": "Reading Conditionally with use",
                                     "parentId": "5.1.3.1",
-                                    "explanation": "React 19 adds **use(SomeContext)**, which reads like useContext but may be called in if statements and loops, so you read only on the branch that needs it, such as after an early return.\n\nHooks like useState must run in the same order because React matches them by position. Reading context needs no stored slot, so it is allowed anywhere **during rendering**. use still must be called while a component or Hook renders, not in handlers, Effects or callbacks. Read during render and let the handler close over the value.\n\nThe component subscribes only through the call that runs. A branch returning before use has nothing to update, saving renders for usually-empty components.\n\nuse also accepts a **promise**, suspending until it settles. That belongs with Suspense, with its own rules: no try/catch around it, and don't create the promise anew each render. With context, use sees the same provider and default as useContext.\n\n**Type safety is unchanged.** If the type includes undefined you still need the check, so a throwing Hook can call use internally. It isn't available to read context in server components.\n\n- On React 19, either is fine; consistency matters more.\n- Libraries supporting React 18 must keep useContext.\n- A conditional useContext is a bug the lint rule reports; a conditional use is legitimate.",
+                                    "explanation": "React 19 adds **use(SomeContext)**, which reads like useContext but may be called in if statements and loops, so you read only on the branch that needs it, such as after an early return.\n\nHooks like useState must run in the same order because React matches them by position. Reading context needs no stored slot, so it is allowed anywhere **during rendering**. use still must be called while a component or Hook renders, not in handlers, Effects or callbacks. Read during render and let the handler close over the value.\n\nThe component subscribes only through the call that runs. A branch returning before use has nothing to update, saving renders for usually-empty components.\n\nuse also accepts a **promise**, suspending until it settles. That belongs with Suspense, with its own rules: no try/catch around it, and don't create the promise anew each render. With context, use sees the same provider and default as useContext.\n\n**Type safety is unchanged.** If the type includes undefined you still need the check, so a throwing Hook can call use internally. It isn't available to read context in server components.\n\n- On React 19, either is fine; consistency matters more.\n- Libraries supporting React 18 must keep useContext.\n- A conditional useContext is a bug the lint rule reports; a conditional use is legitimate.\n\n**Place the read behind the same display condition**\n\nWith React's use API, the component can read a context only when a feature branch needs it. The read must still occur inside a component or custom Hook. Keep ordinary Hooks such as useState at the top level. Check both branches in the same mounted component to keep the example focused on the conditional dependency.",
                                     "declarations": [
                                         {
                                             "type": "use",
@@ -535,6 +783,26 @@
                                             "language": "tsx",
                                             "code": "import { createContext, use } from \"react\";\n\nconst ThemeContext = createContext<\"light\" | \"dark\">(\"dark\");\n\nfunction Badge({ text }: { text?: string }) {\n    if (!text) {\n        return null;\n    }\n\n    // Allowed after an early return, unlike useContext\n    const theme = use(ThemeContext);\n\n    return <span className={`badge-${theme}`}>{text}</span>;\n}\n\nexport default function App() {\n    return (\n        <>\n            <Badge />\n            <Badge text=\"New\" />\n        </>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "An early return avoids the read",
+                                            "language": "tsx",
+                                            "code": "import { createContext, use } from \"react\";\nconst Unit = createContext(\"kg\");\nexport function Weight({ show }: { show: boolean }) {\n    if (!show) return <span>81</span>;\n    return <span>81 {use(Unit)}</span>;\n}"
+                                        },
+                                        {
+                                            "title": "Trace the boolean change",
+                                            "language": "text",
+                                            "code": "show=false → never read Unit; render 81. Show becomes true under Unit(\"lb\") → render 81 lb. The component's ordinary Hook order never changed."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import { createContext, use } from \"react\";\nconst UnitContext = createContext(\"kg\");\nexport function Amount({ showUnit }: { showUnit: boolean }) {\n    return <span>{showUnit ? `42 ${use(UnitContext)}` : \"42\"}</span>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Call const [note, setNote] = useState(\"\") before any conditional return. Compute showUnit ? use(UnitContext) : \"\" inside the component, then show the amount and note. For false, output 42 and Estimated without a unit. The note's Hook slot is retained across both branches."
                                         }
                                     ],
                                     "pitfalls": [
@@ -542,7 +810,7 @@
                                         "Assuming use replaces the throwing hook. You still need the check when the context can be undefined."
                                     ],
                                     "exercise": {
-                                        "prompt": "Change this component so that it reads UnitContext only when showUnit is true.",
+                                        "prompt": "1. Change this component so that it reads UnitContext only when showUnit is true.\n\n2. The display remembers a note using useState. Outline where the state Hook belongs and where the conditional context read belongs. Give the output when showUnit is false and the note says Estimated.",
                                         "starterCode": "import { createContext, useContext } from \"react\";\n\nconst UnitContext = createContext(\"kg\");\n\nexport function Weight({ value, showUnit }: { value: number; showUnit: boolean }) {\n    const unit = useContext(UnitContext);\n\n    return <p>{showUnit ? `${value} ${unit}` : value}</p>;\n}",
                                         "hints": ["Replace useContext with use and call it inside an if."]
                                     },
@@ -573,13 +841,33 @@
                                     "level": "subsection",
                                     "title": "Theme Context",
                                     "parentId": "5.1.3.2",
-                                    "explanation": "**Theme** is the classic context case: needed at any depth, changes rarely. Provide the current theme and a way to change it, so a toggle anywhere works.\n\n**Most components don't need the theme in JavaScript.** If the provider sets a **data-theme** attribute, CSS custom properties restyle the page with no consumer renders. Context then serves only the toggle and code needing the value, such as a chart or map library taking colours.\n\nA real system stores a **preference** of light, dark or system, and derives the resolved theme. System means reading prefers-color-scheme and listening, which useSyncExternalStore fits. Set CSS color-scheme too, so native controls and scrollbars match.\n\n**Persist** the choice in the provider:\n\n- Read with a lazy initializer, useState(() => readTheme()).\n- Validate what comes back, since users can edit it.\n- Expect storage to throw, for example when blocked.\n\nThe hard part is the **first paint**. The server doesn't know the stored preference, so a light page may turn dark after hydration or mismatch. Use a small blocking script in the head, or a cookie so the server renders correctly.\n\nThe example's default toggle only warns. A silent no-op would hide a forgotten provider.",
+                                    "explanation": "**Theme** is the classic context case: needed at any depth, changes rarely. Provide the current theme and a way to change it, so a toggle anywhere works.\n\n**Most components don't need the theme in JavaScript.** If the provider sets a **data-theme** attribute, CSS custom properties restyle the page with no consumer renders. Context then serves only the toggle and code needing the value, such as a chart or map library taking colours.\n\nA real system stores a **preference** of light, dark or system, and derives the resolved theme. System means reading prefers-color-scheme and listening, which useSyncExternalStore fits. Set CSS color-scheme too, so native controls and scrollbars match.\n\n**Persist** the choice in the provider:\n\n- Read with a lazy initializer, useState(() => readTheme()).\n- Validate what comes back, since users can edit it.\n- Expect storage to throw, for example when blocked.\n\nThe hard part is the **first paint**. The server doesn't know the stored preference, so a light page may turn dark after hydration or mismatch. Use a small blocking script in the head, or a cookie so the server renders correctly.\n\nThe example's default toggle only warns. A silent no-op would hide a forgotten provider.\n\n**Treat storage as an unreliable input**\n\nDecode the stored string into the theme union and choose a default for invalid values. Reading storage can fail under browser privacy restrictions. Keep the UI preference usable in memory. For server rendering, use a shared initial value and apply client storage after hydration, or use a preference supplied by the server to both renders.",
                                     "codeExamples": [
                                         {
                                             "title": "Theme state, a toggle and a CSS hook",
                                             "language": "tsx",
                                             "code": "import { createContext, use, useState, type ReactNode } from \"react\";\n\ntype Theme = \"light\" | \"dark\";\n\ninterface ThemeValue {\n    theme: Theme;\n    toggle: () => void;\n}\n\nconst ThemeContext = createContext<ThemeValue>({\n    theme: \"light\",\n    toggle: () => console.warn(\"No ThemeProvider\"),\n});\n\nfunction ThemeProvider({ children }: { children: ReactNode }) {\n    const [theme, setTheme] = useState<Theme>(\"light\");\n    const toggle = () => setTheme((t) => (t === \"light\" ? \"dark\" : \"light\"));\n\n    return (\n        <ThemeContext value={{ theme, toggle }}>\n            {/* CSS selects on this attribute */}\n            <div data-theme={theme}>{children}</div>\n        </ThemeContext>\n    );\n}\n\nfunction ThemeToggle() {\n    const { theme, toggle } = use(ThemeContext);\n\n    return (\n        <button type=\"button\" onClick={toggle}>\n            Theme: {theme}\n        </button>\n    );\n}\n\nexport default function App() {\n    return (\n        <ThemeProvider>\n            <ThemeToggle />\n        </ThemeProvider>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Decode an old preference",
+                                            "language": "ts",
+                                            "code": "export function themeFromStorage(value: string | null): \"light\" | \"dark\" {\n    return value === \"dark\" ? \"dark\" : \"light\";\n}"
+                                        },
+                                        {
+                                            "title": "Plan a hydration-safe read",
+                                            "language": "text",
+                                            "code": "Server renders light → client first render also light → effect reads dark → UI changes to dark. A cookie can supply dark to both initial renders if the flash is unacceptable."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import { createContext, useEffect, useState, type ReactNode } from \"react\";\ntype Theme = \"light\" | \"dark\";\nexport const ThemeContext = createContext<{ theme: Theme; setTheme: (theme: Theme) => void }>({ theme: \"light\", setTheme() {} });\nexport function ThemeProvider({children}: {children: ReactNode}) {\n    const [theme, updateTheme] = useState<Theme>(\"light\");\n    useEffect(() => { try { updateTheme(localStorage.getItem(\"theme\") === \"dark\" ? \"dark\" : \"light\"); } catch { /* Keep the default. */ } }, []);\n    function setTheme(next: Theme) {\n        updateTheme(next);\n        try { localStorage.setItem(\"theme\", next); } catch { /* Keep the in-memory choice. */ }\n    }\n    return <ThemeContext value={{theme, setTheme}}>{children}</ThemeContext>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The decoder maps solarized to light. A click choosing dark updates React before storage, so the displayed theme changes to dark even when the write fails. A fresh mount still decodes solarized as light. Mock getItem and a throwing setItem to exercise both behaviors."
                                         }
                                     ],
                                     "pitfalls": [
@@ -587,7 +875,7 @@
                                         "Reading localStorage during every render. Use a lazy initializer: useState(() => readTheme())."
                                     ],
                                     "exercise": {
-                                        "prompt": "Extend the provider so that the chosen theme is saved to localStorage and restored on the next visit.",
+                                        "prompt": "1. Extend the provider so that the chosen theme is saved to localStorage and restored on the next visit.\n\n2. Plan a test where storage contains solarized and a later write throws. Give the visible theme after initial read and after choosing dark, plus the result of a fresh mount.",
                                         "starterCode": "type Theme = \"light\" | \"dark\";\n\nfunction readTheme(): Theme {\n    // TODO: return the saved theme, or \"light\"\n    return \"light\";\n}",
                                         "hints": [
                                             "localStorage.getItem returns string | null, so check the value before using it as a Theme.",
@@ -608,13 +896,33 @@
                                     "level": "subsection",
                                     "title": "Current User Context",
                                     "parentId": "5.1.3.2",
-                                    "explanation": "The **signed-in user** is read all over and changes only at sign-in and sign-out, so context suits it. Model it as a **discriminated union**: loading, signed out, or signed in with a user. Then you can't read a name that doesn't exist.\n\n**There really are three states.** With user?: User, \"don't know yet\" looks like \"nobody\", so a signed-in visitor sees the sign-in link flash, or a protected route redirects before the session check ends. A status field also makes impossible combinations unrepresentable, and narrowing gives typed user access. An explicit return type or never check makes a new state a compile error.\n\nPut the union in context with signIn and signOut. The provider:\n\n- checks the session on startup\n- reacts to a 401 from the API\n- ideally reacts to sign-out in another tab, via BroadcastChannel or the storage event\n\n**Sign-out needs care.** Clearing context isn't enough if caches hold the previous person's data. Reset the query cache or store too, or the next user on a shared machine may see it.\n\nAll of this **only chooses what interface to show**. The user controls the browser, so hiding a button protects nothing: the server must authorize every request.\n\nKeep tokens out of context and the rendered tree where you can. An **HttpOnly, Secure, SameSite cookie** keeps the credential away from scripts, leaving the client only the profile to display.\n\nIf many features read only permissions, derive them in a separate Hook so the rule is written once.",
+                                    "explanation": "The **signed-in user** is read all over and changes only at sign-in and sign-out, so context suits it. Model it as a **discriminated union**: loading, signed out, or signed in with a user. Then you can't read a name that doesn't exist.\n\n**There really are three states.** With user?: User, \"don't know yet\" looks like \"nobody\", so a signed-in visitor sees the sign-in link flash, or a protected route redirects before the session check ends. A status field also makes impossible combinations unrepresentable, and narrowing gives typed user access. An explicit return type or never check makes a new state a compile error.\n\nPut the union in context with signIn and signOut. The provider:\n\n- checks the session on startup\n- reacts to a 401 from the API\n- ideally reacts to sign-out in another tab, via BroadcastChannel or the storage event\n\n**Sign-out needs care.** Clearing context isn't enough if caches hold the previous person's data. Reset the query cache or store too, or the next user on a shared machine may see it.\n\nAll of this **only chooses what interface to show**. The user controls the browser, so hiding a button protects nothing: the server must authorize every request.\n\nKeep tokens out of context and the rendered tree where you can. An **HttpOnly, Secure, SameSite cookie** keeps the credential away from scripts, leaving the client only the profile to display.\n\nIf many features read only permissions, derive them in a separate Hook so the rule is written once.\n\n**Represent session failure as a recoverable UI state**\n\nA signed-out user and a session endpoint failure can both lack a user object. Their next steps differ. Render Log in only for the confirmed signed-out state. A failed lookup should offer retry while keeping protected content unmounted. Exhaustively handle the state union in the read sites so missing status handling surfaces during type checking.",
                                     "codeExamples": [
                                         {
                                             "title": "A union for the three states of a session",
                                             "language": "tsx",
                                             "code": "import { createContext, use, useState, type ReactNode } from \"react\";\n\ntype Auth =\n    | { status: \"loading\" }\n    | { status: \"signedOut\" }\n    | { status: \"signedIn\"; user: { name: string } };\n\nconst AuthContext = createContext<Auth>({ status: \"signedOut\" });\n\nfunction AuthProvider({ children }: { children: ReactNode }) {\n    const [auth] = useState<Auth>({\n        status: \"signedIn\",\n        user: { name: \"Ada\" },\n    });\n\n    return <AuthContext value={auth}>{children}</AuthContext>;\n}\n\nfunction UserBadge() {\n    const auth = use(AuthContext);\n\n    switch (auth.status) {\n        case \"loading\":\n            return <span>Loading…</span>;\n        case \"signedOut\":\n            return <a href=\"/login\">Sign in</a>;\n        case \"signedIn\":\n            return <span>{auth.user.name}</span>;\n    }\n}\n\nexport default function App() {\n    return (\n        <AuthProvider>\n            <UserBadge />\n        </AuthProvider>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Make the failure explicit",
+                                            "language": "ts",
+                                            "code": "export type Session = { status: \"loading\" } | { status: \"signOut\" } | { status: \"ready\"; name: string } | { status: \"error\"; message: string };"
+                                        },
+                                        {
+                                            "title": "Diagnose 401 versus 503",
+                                            "language": "text",
+                                            "code": "A verified 401 may put the client into signed-out mode. A 503 leaves the authentication outcome uncertain; render retry and keep account data hidden."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "export type Session = { status: \"loading\" } | { status: \"anonymous\" } | { status: \"signedIn\"; user: { name: string } } | { status: \"error\"; message: string };\nexport function UserMenu({session, retry}: {session: Session; retry: () => void}) {\n    switch (session.status) {\n        case \"loading\": return <p role=\"status\">Checking session</p>;\n        case \"anonymous\": return <a href=\"/login\">Sign in</a>;\n        case \"signedIn\": return <span>{session.user.name}</span>;\n        case \"error\": return <div><p>{session.message}</p><button onClick={retry}>Retry</button></div>;\n        default: { const unreachable: never = session; return unreachable; }\n    }\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "While loading, assert the status Checking session. Reject a lookup and assert the useful error plus Retry, with no Sign in prompt. Retry and return a confirmed signed-out response, then assert the Sign in link. The user's name is absent throughout, so checking only that condition gives false confidence."
                                         }
                                     ],
                                     "pitfalls": [
@@ -622,7 +930,7 @@
                                         "Treating a hidden button as security. The server must authorize the action."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add an error state with a message to the union and let the compiler show you where to handle it.",
+                                        "prompt": "1. Add an error state with a message to the union and let the compiler show you where to handle it.\n\n2. Describe a test sequence that distinguishes loading, failed lookup, and confirmed logout. Explain why testing only for absence of the user's name would miss a bad implementation.",
                                         "starterCode": "type Auth =\n    | { status: \"loading\" }\n    | { status: \"signedOut\" }\n    | { status: \"signedIn\"; user: { name: string } };\n// TODO: add the error state",
                                         "hints": [
                                             "After adding the member, give UserBadge an explicit return type so a missing case is reported."
@@ -651,7 +959,7 @@
                     "level": "topic",
                     "title": "Context Performance",
                     "parentId": "5.1",
-                    "introduction": "Coming soon",
+                    "introduction": "Identify which consumers observe each update. Check value identity and measurement scope before changing how dependencies are shared.",
                     "children": [
                         {
                             "id": "5.1.4.1",
@@ -664,7 +972,7 @@
                                     "level": "subsection",
                                     "title": "Who Re-renders on Change",
                                     "parentId": "5.1.4.1",
-                                    "explanation": "When a provider's value differs by **Object.is**, React renders **every component that reads that context**, wherever it is. There is no built-in way to subscribe to one field.\n\nReact looks below the provider for consumers and marks them and the path to them, so a component between that bails out can't block the update. That is why **memo does not stop it**: memo compares props, and context change isn't a prop. memo does help components between that read nothing.\n\nA consumer renders its children in the usual way. So a high consumer, such as a layout reading user context, can cost far more than the context suggests. **Read as low as possible**, in the small component showing the value.\n\n**Keep \"render\" precise.** Rendering calls your function and compares; the DOM changes only where output differs. Hundreds of cheap renders may be invisible; ten renders of a large chart are not.\n\n**Measure first.** The React DevTools Profiler shows which components rendered, why and how long; its flame graph makes a whole-page context change obvious. Time a production build with profiling, since development distorts.\n\nFixes in order of effort:\n\n1. Keep fast-changing state out of context.\n2. Stabilise the value.\n3. Split the context by what readers use.\n4. Pass only the needed field to a memoized child.\n5. Move to a store with selectors.\n\nReact Compiler memoizes inside components but does not make context subscriptions selective.",
+                                    "explanation": "When a provider's value differs by **Object.is**, React renders **every component that reads that context**, wherever it is. There is no built-in way to subscribe to one field.\n\nReact looks below the provider for consumers and marks them and the path to them, so a component between that bails out can't block the update. That is why **memo does not stop it**: memo compares props, and context change isn't a prop. memo does help components between that read nothing.\n\nA consumer renders its children in the usual way. So a high consumer, such as a layout reading user context, can cost far more than the context suggests. **Read as low as possible**, in the small component showing the value.\n\n**Keep \"render\" precise.** Rendering calls your function and compares; the DOM changes only where output differs. Hundreds of cheap renders may be invisible; ten renders of a large chart are not.\n\n**Measure first.** The React DevTools Profiler shows which components rendered, why and how long; its flame graph makes a whole-page context change obvious. Time a production build with profiling, since development distorts.\n\nFixes in order of effort:\n\n1. Keep fast-changing state out of context.\n2. Stabilise the value.\n3. Split the context by what readers use.\n4. Pass only the needed field to a memoized child.\n5. Move to a store with selectors.\n\nReact Compiler memoizes inside components but does not make context subscriptions selective.\n\n**Separate subscription work from expensive presentation**\n\nA thin reader still renders for every change to its context. Pass a primitive, or a referentially stable selected value, into an expensive memoized child. Compare two updates in the profiler: one that changes the selected field and one that changes another field. Also check independent state in the child, which can schedule it directly.",
                                     "declarations": [
                                         {
                                             "type": "Profiler",
@@ -679,6 +987,26 @@
                                             "language": "tsx",
                                             "code": "import { createContext, memo, use, useState, type ReactNode } from \"react\";\n\nconst CountContext = createContext(0);\n\nfunction CountProvider({ children }: { children: ReactNode }) {\n    const [count, setCount] = useState(0);\n\n    return (\n        <CountContext value={count}>\n            <button type=\"button\" onClick={() => setCount(count + 1)}>\n                Add\n            </button>\n            {children}\n        </CountContext>\n    );\n}\n\n// Re-renders on every change, although it is memoized\nconst Reader = memo(function Reader() {\n    console.log(\"Reader rendered\");\n    return <p>{use(CountContext)}</p>;\n});\n\n// Reads nothing, so a change does not render it again\nconst Bystander = memo(function Bystander() {\n    console.log(\"Bystander rendered\");\n    return <p>Static</p>;\n});\n\nexport default function App() {\n    return (\n        <CountProvider>\n            <Reader />\n            <Bystander />\n        </CountProvider>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Depend on locale only",
+                                            "language": "tsx",
+                                            "code": "import { createContext, memo, useContext } from \"react\";\nconst Settings = createContext({ locale: \"en\", diagnostics: false });\nconst Body = memo(({ locale }: { locale: string }) => <output>{locale}</output>);\nexport const LocaleBody = () => <Body locale={useContext(Settings).locale} />;"
+                                        },
+                                        {
+                                            "title": "Trace two provider updates",
+                                            "language": "text",
+                                            "code": "diagnostics false → true: outer reader runs, memoized locale view may bail out. locale en → fr: both reader and locale view render."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import { createContext, memo, useContext } from \"react\";\ntype Settings = { name: string; theme: \"light\" | \"dark\" };\nconst SettingsContext = createContext<Settings>({name: \"Ada\", theme: \"light\"});\nconst NameView = memo(function NameView({name}: {name: string}) {return <strong>{name}</strong>;});\nexport function NameReader() {\n    const { name } = useContext(SettingsContext);\n    return <NameView name={name} />;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Every wrapper render creates a different object. The default memo comparison uses Object.is on the prop value. Pass a scalar name prop instead. If a structured prop is required, pass a stable object whose identity changes when its meaningful fields change."
                                         }
                                     ],
                                     "pitfalls": [
@@ -686,7 +1014,7 @@
                                         "Optimizing before measuring. Use the React DevTools Profiler to see what renders and how long it takes."
                                     ],
                                     "exercise": {
-                                        "prompt": "A component reads a large context only to get one field. Split it so that an outer component reads the context and a memoized inner one receives just the field.",
+                                        "prompt": "1. A component reads a large context only to get one field. Split it so that an outer component reads the context and a memoized inner one receives just the field.\n\n2. The wrapper passes profile={{ name }} to the memoized child. Explain why changing theme can now cause an expensive render, and show what prop shape fixes it.",
                                         "starterCode": "import { createContext, use } from \"react\";\n\nconst AppContext = createContext({ title: \"Home\", ticks: 0 });\n\nexport function Title() {\n    const { title } = use(AppContext);\n\n    // TODO: move the expensive markup into a memoized child\n    return <h1>{title}</h1>;\n}",
                                         "hints": [
                                             "The outer component still renders, but the memoized child skips when title is unchanged."
@@ -706,7 +1034,7 @@
                                     "level": "subsection",
                                     "title": "Unstable Provider Values",
                                     "parentId": "5.1.4.1",
-                                    "explanation": "React compares provider values with **Object.is**. An inline value={{ user, signOut }} is new on each render of the component rendering the provider, so all consumers render even when user is unchanged.\n\nThat needs the component to render. If it renders only on its own state changes, inline costs nothing extra. The problem appears when a parent re-renders it, such as a provider under a router that renders on every navigation.\n\nThe manual fix has **two parts**:\n\n1. Wrap functions in **useCallback** so identity is stable.\n2. Wrap the object in **useMemo** so it changes only with its contents.\n\nBoth are needed. Memoising the object while a dependency is recreated achieves nothing and looks optimised, which is worse. A setter's updater form lets the callback have no dependencies.\n\n**React Compiler** (stable since 1.0) inserts this automatically for components following the Rules of React. It can skip code it can't prove safe, so check the DevTools badge. Existing useMemo can stay; removing it may change the output, so test.\n\nA **primitive** value needs none of this, since equal primitives are identical. That is why splitting contexts into single values often removes the need.\n\nIn interviews, say how you'd confirm it: record in the Profiler, see consumers render with \"context changed\" while data is the same, stabilise and record again. Don't memoise everywhere on principle.",
+                                    "explanation": "React compares provider values with **Object.is**. An inline value={{ user, signOut }} is new on each render of the component rendering the provider, so all consumers render even when user is unchanged.\n\nThat needs the component to render. If it renders only on its own state changes, inline costs nothing extra. The problem appears when a parent re-renders it, such as a provider under a router that renders on every navigation.\n\nThe manual fix has **two parts**:\n\n1. Wrap functions in **useCallback** so identity is stable.\n2. Wrap the object in **useMemo** so it changes only with its contents.\n\nBoth are needed. Memoising the object while a dependency is recreated achieves nothing and looks optimised, which is worse. A setter's updater form lets the callback have no dependencies.\n\n**React Compiler** (stable since 1.0) inserts this automatically for components following the Rules of React. It can skip code it can't prove safe, so check the DevTools badge. Existing useMemo can stay; removing it may change the output, so test.\n\nA **primitive** value needs none of this, since equal primitives are identical. That is why splitting contexts into single values often removes the need.\n\nIn interviews, say how you'd confirm it: record in the Profiler, see consumers render with \"context changed\" while data is the same, stabilise and record again. Don't memoise everywhere on principle.\n\n**Stabilize dependencies before the aggregate value**\n\nMemoizing the provider object helps only if the values feeding it are also stable on unrelated updates. Build operations with functional updaters and stable callbacks when they need no current render values. Then use the actual state dependencies in useMemo. Inspect changes to value identity in a render where a surrounding panel changes independently.",
                                     "declarations": [
                                         {
                                             "type": "useMemo",
@@ -727,6 +1055,26 @@
                                             "language": "tsx",
                                             "code": "import { createContext, useCallback, useMemo, useState } from \"react\";\nimport type { ReactNode } from \"react\";\n\ninterface Session {\n    user: string;\n    signOut: () => void;\n}\n\nexport const SessionContext = createContext<Session | null>(null);\n\nexport function SessionProvider({ children }: { children: ReactNode }) {\n    const [user, setUser] = useState(\"Ada\");\n\n    // The same function on every render\n    const signOut = useCallback(() => setUser(\"\"), []);\n\n    // A new object only when user changes\n    const value = useMemo(() => ({ user, signOut }), [user, signOut]);\n\n    return <SessionContext value={value}>{children}</SessionContext>;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Why an object memo misses",
+                                            "language": "text",
+                                            "code": "Provider uses useMemo(() => ({ count, add }), [count, add]). add is defined afresh each render → unrelated parent update → memo invalidates → context consumers update."
+                                        },
+                                        {
+                                            "title": "Group the dependencies honestly",
+                                            "language": "tsx",
+                                            "code": "import { useCallback, useMemo, useState } from \"react\";\nexport function useCounterValue() {\n    const [count, setCount] = useState(0);\n    const add = useCallback(() => setCount(c => c + 1), []);\n    return useMemo(() => ({ count, add }), [count, add]);\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import { createContext, useMemo, type ReactNode } from \"react\";\nconst Settings = createContext({ theme: \"light\" });\nexport function SettingsProvider({theme, children}: {theme: string; children: ReactNode}) {\n    const value = useMemo(() => ({ theme }), [theme]);\n    return <Settings value={value}>{children}</Settings>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Use const increment = useCallback(() => setCount(c => c + 1), []) and const value = useMemo(() => ({count, increment}), [count, increment]). Keep count in the dependency array so readers receive updates. Each invocation queues an updater over current state, including repeated calls in the same event."
                                         }
                                     ],
                                     "pitfalls": [
@@ -734,7 +1082,7 @@
                                         "Adding useMemo by hand in a project that already runs the React Compiler, without a measured reason."
                                     ],
                                     "exercise": {
-                                        "prompt": "Make the value of this provider stable.",
+                                        "prompt": "1. Make the value of this provider stable.\n\n2. A provider has count and increment. Memoize its value so a parent-only rerender can reuse it. Which dependency must be left in when count changes, and how do repeated clicks increment correctly?",
                                         "starterCode": "import { createContext, useState, type ReactNode } from \"react\";\n\nexport const ListContext = createContext({\n    items: [] as string[],\n    add: (_item: string) => {},\n});\n\nexport function ListProvider({ children }: { children: ReactNode }) {\n    const [items, setItems] = useState<string[]>([]);\n    const add = (item: string) => setItems([...items, item]);\n\n    return <ListContext value={{ items, add }}>{children}</ListContext>;\n}",
                                         "hints": [
                                             "Use the updater form in add so that it does not depend on items.",
@@ -773,13 +1121,33 @@
                                     "level": "subsection",
                                     "title": "Splitting Contexts",
                                     "parentId": "5.1.4.2",
-                                    "explanation": "A consumer can't subscribe to part of a value, so put data that **changes at different rates** or is read by different components into different contexts.\n\nThe most profitable split is **data in one, change functions in another**. A state setter and dispatch keep the same identity for life, so the second context never changes, and buttons that only trigger changes don't render for data. Your own actions need useCallback and useMemo, or the split achieves nothing.\n\nIn the example, ClearButton is also memoized. The split stops context rendering it, and memo stops a parent's render. Here the parent's elements are passed as children, so memo adds little, but where a parent renders its own buttons it is necessary.\n\n**Split along real usage.** Ask who reads what and how often each changes. An editor might separate document text, changing every keypress, from zoom and theme. Splitting by data type often leaves one consumer reading everything.\n\n**The cost is structural:** more providers, Hooks and places to look. Beyond a handful per feature, or when each list item needs its own subscription, splitting stops scaling, since you can't reasonably create a context per row. Use a **store with selectors** then.\n\nIf raw contexts are private, splitting is internal and consumers call the same Hooks.",
+                                    "explanation": "A consumer can't subscribe to part of a value, so put data that **changes at different rates** or is read by different components into different contexts.\n\nThe most profitable split is **data in one, change functions in another**. A state setter and dispatch keep the same identity for life, so the second context never changes, and buttons that only trigger changes don't render for data. Your own actions need useCallback and useMemo, or the split achieves nothing.\n\nIn the example, ClearButton is also memoized. The split stops context rendering it, and memo stops a parent's render. Here the parent's elements are passed as children, so memo adds little, but where a parent renders its own buttons it is necessary.\n\n**Split along real usage.** Ask who reads what and how often each changes. An editor might separate document text, changing every keypress, from zoom and theme. Splitting by data type often leaves one consumer reading everything.\n\n**The cost is structural:** more providers, Hooks and places to look. Beyond a handful per feature, or when each list item needs its own subscription, splitting stops scaling, since you can't reasonably create a context per row. Use a **store with selectors** then.\n\nIf raw contexts are private, splitting is internal and consumers call the same Hooks.\n\n**Split along the observed update rate**\n\nDocument content may change on every keystroke while the edit capability stays the same for the entire editor session. A toolbar that sends commands can read only dispatch. A button that displays an active format needs a read dependency too, but should subscribe to that value or focused state separately if profiling shows a cost.",
                                     "codeExamples": [
                                         {
                                             "title": "Value and setter in separate contexts",
                                             "language": "tsx",
                                             "code": "import { createContext, memo, use, useState, type ReactNode } from \"react\";\nimport type { Dispatch, SetStateAction } from \"react\";\n\nconst QueryContext = createContext(\"\");\nconst SetQueryContext = createContext<Dispatch<SetStateAction<string>>>(\n    () => {},\n);\n\nfunction QueryProvider({ children }: { children: ReactNode }) {\n    const [query, setQuery] = useState(\"\");\n\n    return (\n        <SetQueryContext value={setQuery}>\n            <QueryContext value={query}>{children}</QueryContext>\n        </SetQueryContext>\n    );\n}\n\n// setQuery never changes, so typing does not re-render this\nconst ClearButton = memo(function ClearButton() {\n    const setQuery = use(SetQueryContext);\n\n    return (\n        <button type=\"button\" onClick={() => setQuery(\"\")}>\n            Clear\n        </button>\n    );\n});\n\nfunction SearchBox() {\n    const query = use(QueryContext);\n    const setQuery = use(SetQueryContext);\n\n    return (\n        <input\n            aria-label=\"Search\"\n            value={query}\n            onChange={(e) => setQuery(e.target.value)}\n        />\n    );\n}\n\nexport default function App() {\n    return (\n        <QueryProvider>\n            <SearchBox />\n            <ClearButton />\n        </QueryProvider>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Dispatch-only path",
+                                            "language": "text",
+                                            "code": "Typing → document value changes → body consumers update. Toolbar reads dispatch context whose value is stable, so no dispatch-context update is scheduled."
+                                        },
+                                        {
+                                            "title": "Keep mixed consumers explicit",
+                                            "language": "text",
+                                            "code": "Toolbar Save button reads only dispatch. Bold toggle reads document format plus dispatch; a format change is supposed to update its aria-pressed state."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import { createContext, useContext, useState, type ReactNode } from \"react\";\nconst Text = createContext(\"\");\nconst SetText = createContext<(value: string) => void>(() => {});\nexport function Editor({children}: {children: ReactNode}) {\n    const [value, setValue] = useState(\"\");\n    return <Text value={value}><SetText value={setValue}>{children}</SetText></Text>;\n}\nexport function Toolbar() { const set = useContext(SetText); return <button onClick={() => set(\"\")}>Clear</button>; }\nexport function Body() { return <p>{useContext(Text)}</p>; }"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Render a separate WordCount consumer as a sibling of a Clear button that reads only dispatch. A keystroke changes text, so WordCount and Body render. The separate command button has no text context subscription, though it can still render if its parent independently updates its props or children."
                                         }
                                     ],
                                     "pitfalls": [
@@ -787,7 +1155,7 @@
                                         "Splitting by data type instead of by who reads what."
                                     ],
                                     "exercise": {
-                                        "prompt": "Split this context so that the toolbar does not re-render when the document text changes.",
+                                        "prompt": "1. Split this context so that the toolbar does not re-render when the document text changes.\n\n2. A toolbar now displays the document word count. Which part needs a read subscription and how can you preserve the command-only button's independence? Describe the expected profiler result on a word change.",
                                         "starterCode": "interface Editor {\n    text: string;\n    zoom: number;\n}\n// TODO: design two contexts and say which component reads which",
                                         "hints": ["The text changes on every key press, the zoom rarely."]
                                     },
@@ -803,6 +1171,14 @@
                                             "url": "https://react.dev/reference/react/useContext",
                                             "license": "CC BY 4.0"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "A keystroke in a split provider",
+                                            "definition": "flowchart TD\nKey[Keystroke] --> Text[Text context changes]\nKey --> Dispatch[Dispatch identity stays stable]\nText --> Body[Body receives new text]\nDispatch --> Toolbar[Toolbar has no dispatch update]",
+                                            "description": "A text update reaches text readers. The stable dispatcher does not itself notify the toolbar."
+                                        }
                                     ]
                                 },
                                 {
@@ -810,7 +1186,7 @@
                                     "level": "subsection",
                                     "title": "Knowing When Context Is Wrong",
                                     "parentId": "5.1.4.2",
-                                    "explanation": "**Context delivers a value; it doesn't manage state.** State still lives in useState, useReducer or outside React. Context has no selectors, middleware, change history or partial updates.\n\n**Good fit:** values many read that rarely change: theme, locale, current user, feature config, and long-lived objects such as an API client or store instance. That last is **dependency injection**: the value never changes, and tests can provide a fake.\n\n**Poor fit:** values changing many times a second (pointer position, scroll, a drag) and large collections where each reader cares about one entry, such as an editable grid. Every change renders every reader.\n\n**Other state has better homes:**\n\n- **Server data** needs caching, deduplication, refetching and errors: a query library.\n- State surviving reload or shared as a link, such as filters and tab: the **URL**.\n- State for one component or two neighbours: **local state** and props.\n\nA typical failure grows gradually: one AppContext starts with the user, gains notifications, filters and a loading flag, and typing in one field renders the whole page. The repair is sorting each field into its home, not adding memo everywhere.\n\nIn interviews, name the deciding questions:\n\n- Who reads it?\n- How often does it change?\n- Where does the truth live?\n- How long must it survive?",
+                                    "explanation": "**Context delivers a value; it doesn't manage state.** State still lives in useState, useReducer or outside React. Context has no selectors, middleware, change history or partial updates.\n\n**Good fit:** values many read that rarely change: theme, locale, current user, feature config, and long-lived objects such as an API client or store instance. That last is **dependency injection**: the value never changes, and tests can provide a fake.\n\n**Poor fit:** values changing many times a second (pointer position, scroll, a drag) and large collections where each reader cares about one entry, such as an editable grid. Every change renders every reader.\n\n**Other state has better homes:**\n\n- **Server data** needs caching, deduplication, refetching and errors: a query library.\n- State surviving reload or shared as a link, such as filters and tab: the **URL**.\n- State for one component or two neighbours: **local state** and props.\n\nA typical failure grows gradually: one AppContext starts with the user, gains notifications, filters and a loading flag, and typing in one field renders the whole page. The repair is sorting each field into its home, not adding memo everywhere.\n\nIn interviews, name the deciding questions:\n\n- Who reads it?\n- How often does it change?\n- Where does the truth live?\n- How long must it survive?\n\n**Choose by source of truth and read patterns**\n\nAsk how the state is restored on reload, shared with a colleague and reconciled after the server changes. A single screen can need four kinds of owner. Each should have one authoritative representation. Subscribe where a feature reads data and avoid an effect that keeps a redundant store copy synchronized with the URL.",
                                     "declarations": [
                                         {
                                             "type": "URL",
@@ -824,6 +1200,26 @@
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\n\n// The position concerns one component, so it stays here\nexport default function Tracker() {\n    const [x, setX] = useState(0);\n\n    return (\n        <div onPointerMove={(e) => setX(Math.round(e.clientX))}>\n            Pointer x: {x}\n        </div>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Classify an inbox screen",
+                                            "language": "text",
+                                            "code": "Draft input → local state. Folder and page → URL. Messages → server cache. Language choice → stable shell context, optionally backed by preferences."
+                                        },
+                                        {
+                                            "title": "Separate global ownership from high-frequency editing",
+                                            "language": "text",
+                                            "code": "A resize drag's pointer coordinate stays local. Persist the final width in a workspace client store only if sibling tools need it or the workspace restores it."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Language: shell context with a persisted preference source. Search filters: URL so navigation restores them. Chat messages: server-backed data cache. A widget's tab: local state if no URL or sharing requirement exists."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Conversation ID belongs in the URL. Draft belongs with the editor unless draft recovery is required. Messages belong in a cache keyed by conversation ID. Locale is a shell preference consumed through context. Back changes the URL directly; a duplicate store field can still select the newer conversation until synchronization runs."
                                         }
                                     ],
                                     "pitfalls": [
@@ -831,7 +1227,7 @@
                                         "Rebuilding selectors and subscriptions on top of context. A store library already does it."
                                     ],
                                     "exercise": {
-                                        "prompt": "For each of these, choose local state, context, a store, a data library or the URL: interface language, search filters, a chat message list from the server, the open tab in one widget.",
+                                        "prompt": "1. For each of these, choose local state, context, a store, a data library or the URL: interface language, search filters, a chat message list from the server, the open tab in one widget.\n\n2. A chat route needs a shareable selected conversation, editable draft, latest messages and a locale menu. Map each to an owner and explain why a duplicated selected-conversation field in a store creates problems on Back.",
                                         "starterCode": "",
                                         "hints": ["Ask who reads it, how often it changes and where the truth lives."]
                                     },
