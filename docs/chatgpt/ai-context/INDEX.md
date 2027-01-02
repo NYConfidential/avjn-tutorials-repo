@@ -34,11 +34,11 @@ For the full project instructions, see [PROJECT-INSTRUCTIONS.md](PROJECT-INSTRUC
 
 Manual review baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e`.
 
-**Semantic review required** — 40 changed input(s) since the manual baseline. Generated facts are current, but architectural/contract prose is not certified.
+**Semantic review required** — 42 changed input(s) since the manual baseline. Generated facts are current, but architectural/contract prose is not certified.
 
 - `.github/workflows/ai-context.yml` — `29ce66bfb3025f9b24b0fff0e25f097645e37fbe`
 - `.github/workflows/deploy.yml` — `63983b8dae5f08d8d4539e2cee11a72db9015c2d`
-- `avjn-tutorials/docs/CONTENT-GUIDE.md` — `96e3288c263eca65fb1b32212d16729b6e23a579`
+- `avjn-tutorials/docs/CONTENT-GUIDE.md` — `b16c4ddadcc411ea014c26e5bc2983d9b779d742`
 - `avjn-tutorials/docs/tutorial-development.json` — `b4113c0fdc58f6bfc5e37d66c219df770cbfd474`
 - `avjn-tutorials/docs/tutorial-rules.json` — `a535056ac9267d2977419ec1a486efaa08bdd5c1`
 - `avjn-tutorials/package-lock.json` — `7670d708934c0dc0e17e3ba793dc8eaff732b6be`
@@ -55,8 +55,10 @@ Manual review baseline: `414bbf05bd60abb0ef5b9cc7d58253c33e07a86e`.
 - `avjn-tutorials/src/features/home/useTutorialList.ts` — `9808d6e2cfe59bc837594b4b7b851acf704743f7`
 - `avjn-tutorials/src/features/lessons/BackToTop.tsx` — `2555249564fefa24225f39e0bbb4211bf85c5ff2`
 - `avjn-tutorials/src/features/lessons/LessonPage.tsx` — `58802c5ed963f7c157e0bbc65f01e50766d43187`
+- `avjn-tutorials/src/features/lessons/RichText.tsx` — `3111630c7cc1286301008254572537516d2344fa`
 - `avjn-tutorials/src/features/lessons/SubsectionView.tsx` — `5aaa06aca07b8a5a982cb7cf2694f5f9c8576193`
 - `avjn-tutorials/src/features/lessons/TopicTypes.tsx` — `9f4e5e2db5438632a9f0311bb5fea01f43101ea1`
+- `avjn-tutorials/src/features/lessons/TypeDescription.tsx` — `68b395e27288f1a4999e27b1b354d977c9a9f711`
 - `avjn-tutorials/src/features/lessons/compact.css` — `e1c7b973320ae54232541cc90cbc7f6701dee274`
 - `avjn-tutorials/src/features/navigation/history.ts` — `6883ab548d806de007a382a766dab636de01ae29`
 - `avjn-tutorials/src/features/options/UpdateHistoryPanel.tsx` — `c5f42df5e051d7c539527de1eaf6f069622e33f1`
