@@ -806,7 +806,7 @@
                                     "level": "subsection",
                                     "title": "Writing Function Overloads",
                                     "parentId": "9.2.1.1",
-                                    "explanation": "An **overload set** is a list of call signatures followed by one implementation.\n\n- Callers see only the signatures.\n- The implementation signature is not callable and must be compatible with all of them.\n- TypeScript takes the first signature that fits, so put specific ones first and general ones last.\n\nOverloads express **relationships** that a single union signature cannot.\n\nA function that returns a string for a string and an array for an array could be typed as (input: string | string[]) => string | string[], but then every caller has to narrow the result, although they know what they passed. Overloads keep that link.\n\nThe costs are real.\n\n- The compiler checks the implementation **loosely**: you can return a number for the string signature and nothing complains. So overloads need tests.\n- A **union argument** does not fit any single signature, so add a signature for the union, placed last.\n- Utility types such as Parameters and ReturnType look only at the last signature of an overloaded function, which surprises people who wrap one. Higher-order functions that forward arguments therefore tend to lose all but one signature.\n- Error messages for overloads list why each candidate failed, or report against the last one tried, which can point far from the real mistake.\n\nIn React:\n\n- **Hooks:** overloads help when the return type depends on an argument, such as a storage hook that returns T when a default is given and T | undefined otherwise.\n- **Components:** a discriminated union of props is usually better, because JSX errors are clearer and props can be passed through.\n\nReach for overloads when the number or meaning of parameters differs, not merely their types.",
+                                    "explanation": "An **overload set** is a list of call signatures followed by one implementation.\n\n- Callers see only the signatures.\n- The implementation signature is not callable and must be compatible with all of them.\n- TypeScript takes the first signature that fits, so put specific ones first and general ones last.\n\nOverloads express **relationships** that a single union signature cannot.\n\nA function that returns a string for a string and an array for an array could be typed as (input: string | string[]) => string | string[], but then every caller has to narrow the result, although they know what they passed. Overloads keep that link.\n\nThe costs are real.\n\n- The compiler checks the implementation **loosely**: you can return a number for the string signature and nothing complains. So overloads need tests.\n- A **union argument** does not fit any single signature, so add a signature for the union, placed last.\n- Utility types such as Parameters and ReturnType look only at the last signature of an overloaded function, which surprises people who wrap one. Higher-order functions that forward arguments therefore tend to lose all but one signature.\n- Error messages for overloads list why each candidate failed, or report against the last one tried, which can point far from the real mistake.\n\nIn React:\n\n- **Hooks:** overloads help when the return type depends on an argument, such as a storage hook that returns T when a default is given and T | undefined otherwise.\n- **Components:** a discriminated union of props is usually better, because JSX errors are clearer and props can be passed through.\n\nReach for overloads when the number or meaning of parameters differs, not merely their types.\n\n**Test the union call at the public boundary**\n\nA component can receive a single ID from one route and a list from another. Include the caller holding the union when reviewing overloads. Keep specific signatures first so callers with a known shape keep a precise return type. If the return correlation matters after a union call, narrow before calling or pair the result with an explicit discriminant.",
                                     "codeExamples": [
                                         {
                                             "title": "Return type follows the input, with a union fallback",
@@ -820,6 +820,24 @@
                                             "language": "tsx",
                                             "code": "import { useState } from \"react\";\n\nexport function useStored(key: string): string | undefined;\nexport function useStored(key: string, fallback: string): string;\nexport function useStored(key: string, fallback?: string) {\n    const [value] = useState(() => localStorage.getItem(key) ?? fallback);\n    return value;\n}\n\nexport function Theme() {\n    const theme = useStored(\"theme\", \"light\");\n    return <p>{theme.toUpperCase()}</p>;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Narrow a route value before formatting",
+                                            "language": "ts",
+                                            "code": "const heading = (ids: string | string[]) => Array.isArray(ids) ? ids.join(\", \") : ids;\nconsole.assert(heading([\"a\",\"b\"]) === \"a, b\");",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Publish three signatures",
+                                            "language": "ts",
+                                            "code": "export function parse(value: string): number;\nexport function parse(value: string[]): number[];\nexport function parse(value: string | string[]): number | number[];\nexport function parse(value: string | string[]): number | number[] {\n    return typeof value === \"string\" ? Number(value) : value.map(Number);\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Exercise the three call sites",
+                                            "language": "ts",
+                                            "code": "// With parse imported from Solution 1:\nconst single: number = parse(\"3\");\nconst multiple: number[] = parse([\"1\",\"2\"]);\nconst checkUnion = (x: string | string[]) => parse(x);\nconsole.assert(single === 3 && multiple.join(\",\") === \"1,2\" && checkUnion(\"0\") === 0);",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -828,7 +846,7 @@
                                         "Wrapping an overloaded function with Parameters<typeof fn>: only the last signature survives."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add overloads to parse so that parse(\"3\") returns number and parse([\"1\",\"2\"]) returns number[], including a call with a variable of type string | string[].",
+                                        "prompt": "1. Add overloads to parse so that parse(\"3\") returns number and parse([\"1\",\"2\"]) returns number[], including a call with a variable of type string | string[].\n\n2. Show that a single, an array and a union-typed input each compile, then assert the array result.",
                                         "starterCode": "export function parse(input: string | string[]): number | number[] {\n    return Array.isArray(input) ? input.map(Number) : Number(input);\n}",
                                         "hints": [
                                             "Write three signatures above the implementation.",
@@ -849,7 +867,7 @@
                                     "level": "subsection",
                                     "title": "Overloads or Generics",
                                     "parentId": "9.2.1.1",
-                                    "explanation": "Overloads, generics and unions overlap, and choosing well decides how pleasant an API is.\n\n- A **generic** links types: whatever goes in determines what comes out.\n- An **overload** lists separate cases.\n- A **union** says several inputs are accepted and the output does not depend on which.\n\nStart with the simplest that is true.\n\n- **Output does not depend on input type:** use a union parameter, len(x: string | unknown[]). Two overloads that differ only in one parameter type are strictly worse, because a caller holding the union cannot call them.\n- **Output is built from the input type:** use a generic. first<T>(items: T[]): T | undefined handles every element type in one line.\n\nUse overloads when the relationship is a finite table that a type parameter cannot express cleanly: a different number of parameters, or unrelated input and output pairs.\n\nA **conditional return type** can express the same table in one signature: <T>(x: T) => T extends string ? number : boolean.\n\n- The implementation then cannot be checked, so you end up asserting each return.\n- It also resolves badly for unions unless you want distribution.\n- Overloads or a lookup interface are often clearer.\n\nA **lookup map** is the third option when the discriminator is a string: get<K extends keyof Events>(name: K): Events[K].\n\nOne signature, any number of cases, new cases added by editing the map, and good completion for the caller. This is how addEventListener is typed.\n\nA useful review test:\n\n- A type parameter that appears only once links nothing and can be replaced by its constraint. log<T>(value: T): void is log(value: unknown).\n- A parameter used only in the return type is worse: parse<T>(json: string): T is an assertion dressed as a generic.\n\nReturn unknown and make the caller narrow, or take a validator and infer T from it.",
+                                    "explanation": "Overloads, generics and unions overlap, and choosing well decides how pleasant an API is.\n\n- A **generic** links types: whatever goes in determines what comes out.\n- An **overload** lists separate cases.\n- A **union** says several inputs are accepted and the output does not depend on which.\n\nStart with the simplest that is true.\n\n- **Output does not depend on input type:** use a union parameter, len(x: string | unknown[]). Two overloads that differ only in one parameter type are strictly worse, because a caller holding the union cannot call them.\n- **Output is built from the input type:** use a generic. first<T>(items: T[]): T | undefined handles every element type in one line.\n\nUse overloads when the relationship is a finite table that a type parameter cannot express cleanly: a different number of parameters, or unrelated input and output pairs.\n\nA **conditional return type** can express the same table in one signature: <T>(x: T) => T extends string ? number : boolean.\n\n- The implementation then cannot be checked, so you end up asserting each return.\n- It also resolves badly for unions unless you want distribution.\n- Overloads or a lookup interface are often clearer.\n\nA **lookup map** is the third option when the discriminator is a string: get<K extends keyof Events>(name: K): Events[K].\n\nOne signature, any number of cases, new cases added by editing the map, and good completion for the caller. This is how addEventListener is typed.\n\nA useful review test:\n\n- A type parameter that appears only once links nothing and can be replaced by its constraint. log<T>(value: T): void is log(value: unknown).\n- A parameter used only in the return type is worse: parse<T>(json: string): T is an assertion dressed as a generic.\n\nReturn unknown and make the caller narrow, or take a validator and infer T from it.\n\n**Make runtime conversion part of the lookup**\n\nA key-to-value map gives a control its specific output type without multiplying overloads. Pair the type map with a checked decoder per key. If a new preference is added, a mapped registry can require its decoder immediately. An assertion that casts a raw settings value to the mapped type leaves the conversion unchecked and can send a string to a component expecting a boolean.",
                                     "codeExamples": [
                                         {
                                             "title": "A lookup map instead of many overloads",
@@ -863,6 +881,24 @@
                                             "code": "type Parser<T> = (raw: unknown) => T;\n\nfunction load<T>(json: string, parse: Parser<T>): T {\n    return parse(JSON.parse(json));\n}\n\nconst toCount: Parser<number> = (raw) => {\n    if (typeof raw !== \"number\") throw new Error(\"not a number\");\n    return raw;\n};\n\n// T is inferred as number from the validator\nconsole.log(load(\"41\", toCount) + 1);",
                                             "expectedOutput": "42",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Infer the selected preference type",
+                                            "language": "ts",
+                                            "code": "type Settings = { compact: boolean; size: number };\nconst values: Settings = { compact: false, size: 24 };\nconst read = <K extends keyof Settings>(key: K): Settings[K] => values[key];\nconsole.assert(read(\"compact\") === false);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Replace overloads with one mapped result",
+                                            "language": "ts",
+                                            "code": "type Schema = { theme: string; retries: number; enabled: boolean };\nconst stored = { theme: \"dark\", retries: \"3\", enabled: \"true\" };\nconst decode: { [K in keyof Schema]: () => Schema[K] } = {\n    theme: () => stored.theme, retries: () => Number(stored.retries), enabled: () => stored.enabled === \"true\",\n};\nexport function read<K extends keyof Schema>(key: K): Schema[K] { return decode[key](); }",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check typed preferences",
+                                            "language": "ts",
+                                            "code": "// With read imported from Solution 1:\nconst count: number = read(\"retries\");\nconst enabled: boolean = read(\"enabled\");\nconsole.assert(count === 3 && enabled);\n// @ts-expect-error Unknown setting.\nread(\"compact\");",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -871,7 +907,7 @@
                                         "Using a conditional return type and asserting every branch: the implementation is no longer checked at all."
                                     ],
                                     "exercise": {
-                                        "prompt": "Replace these three overloads with a single signature that rejects unknown keys and returns the matching type.",
+                                        "prompt": "1. Replace these three overloads with a single signature that rejects unknown keys and returns the matching type.\n\n2. Add numeric and boolean preference decoders and verify the two return types at assignment.",
                                         "starterCode": "export function read(key: \"count\"): number;\nexport function read(key: \"name\"): string;\nexport function read(key: \"admin\"): boolean;\nexport function read(key: string): unknown {\n    return localStorage.getItem(key);\n}",
                                         "hints": [
                                             "Declare a type that maps each key to its value type.",
@@ -897,7 +933,7 @@
                                     "level": "subsection",
                                     "title": "Call and Construct Signatures",
                                     "parentId": "9.2.1.1",
-                                    "explanation": "A function type can be written two ways:\n\n- as an arrow: (x: number) => string\n- as a **call signature** inside an object type: { (x: number): string }\n\nThe long form exists because JavaScript functions are objects and can carry properties. A translation function with a locale field, a debounced function with cancel(), or a styled component with a display name needs both a call signature and members.\n\nCall signatures also allow several overloads in one type, and generic signatures whose type parameter belongs to the call, not to the type.\n\n- **type Identity = <T>(value: T) => T** works for any T on every call.\n- **type Identity<T> = (value: T) => T** fixes T once the type is instantiated.\n\nChoosing the wrong position is a common reason for \"I expected this callback to be generic\".\n\nA **construct signature**, new (options: Options) => Client, describes something that can be called with new.\n\nClasses are the usual implementers. Factories, dependency injection containers and plugin registries accept constructors this way.\n\nAn abstract class is not assignable to a plain construct signature, because it cannot be instantiated; use abstract new () => T to accept abstract classes too, for example in mixins. InstanceType and ConstructorParameters extract the two sides of a construct signature.\n\nTo attach properties to a function without assertions:\n\n- **Expando assignments:** after function format() {} you may write format.defaultLocale = \"en\" in the same file, and the compiler records it.\n- **Object.assign(fn, { cancel })**, typed as the intersection of both.\n\nDeclaring the object first and adding the function later does not work.\n\nIn React code, call signatures appear in compound components, where Menu is a component and Menu.Item another, and in typed hooks or helpers that carry configuration.\n\nKeep the surface small: a function with several properties is often a sign that an object with named methods would read better, and a function carrying state is shared by every caller of that module, which matters in tests and on a server.",
+                                    "explanation": "A function type can be written two ways:\n\n- as an arrow: (x: number) => string\n- as a **call signature** inside an object type: { (x: number): string }\n\nThe long form exists because JavaScript functions are objects and can carry properties. A translation function with a locale field, a debounced function with cancel(), or a styled component with a display name needs both a call signature and members.\n\nCall signatures also allow several overloads in one type, and generic signatures whose type parameter belongs to the call, not to the type.\n\n- **type Identity = <T>(value: T) => T** works for any T on every call.\n- **type Identity<T> = (value: T) => T** fixes T once the type is instantiated.\n\nChoosing the wrong position is a common reason for \"I expected this callback to be generic\".\n\nA **construct signature**, new (options: Options) => Client, describes something that can be called with new.\n\nClasses are the usual implementers. Factories, dependency injection containers and plugin registries accept constructors this way.\n\nAn abstract class is not assignable to a plain construct signature, because it cannot be instantiated; use abstract new () => T to accept abstract classes too, for example in mixins. InstanceType and ConstructorParameters extract the two sides of a construct signature.\n\nTo attach properties to a function without assertions:\n\n- **Expando assignments:** after function format() {} you may write format.defaultLocale = \"en\" in the same file, and the compiler records it.\n- **Object.assign(fn, { cancel })**, typed as the intersection of both.\n\nDeclaring the object first and adding the function later does not work.\n\nIn React code, call signatures appear in compound components, where Menu is a component and Menu.Item another, and in typed hooks or helpers that carry configuration.\n\nKeep the surface small: a function with several properties is often a sign that an object with named methods would read better, and a function carrying state is shared by every caller of that module, which matters in tests and on a server.\n\n**Keep callable props and metadata together deliberately**\n\nA callable object can carry metadata for instrumentation without coupling it to React state. Build all members together and preserve the function identity where memoized receivers depend on it. The readonly property documents the TypeScript contract. If consumers in JavaScript also require an immutable value, choose a runtime property descriptor or keep the value in the callback closure.",
                                     "codeExamples": [
                                         {
                                             "title": "A callable type with members",
@@ -912,6 +948,24 @@
                                             "code": "class Cache {\n    readonly limit: number;\n\n    constructor(limit: number) {\n        this.limit = limit;\n    }\n}\n\nfunction create<T>(Type: new (limit: number) => T): T {\n    return new Type(100);\n}\n\nconsole.log(create(Cache).limit);",
                                             "expectedOutput": "100",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Attach query metadata to a formatter",
+                                            "language": "ts",
+                                            "code": "type Formatter = { (value: number): string; readonly unit: string };\nconst format: Formatter = Object.assign((n: number) => n + \" ms\", { unit: \"ms\" });\nconsole.assert(format(4) === \"4 ms\" && format.unit === \"ms\");",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Build the callable logger",
+                                            "language": "ts",
+                                            "code": "type Logger = { (message: string): void; readonly prefix: string; child(name: string): Logger };\nexport function createLogger(prefix: string): Logger {\n    return Object.assign((message: string) => console.log(prefix, message), {\n        prefix, child: (name: string) => createLogger(prefix + \".\" + name),\n    });\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Compare parent and child scopes",
+                                            "language": "ts",
+                                            "code": "// With createLogger imported from Solution 1:\nconst root = createLogger(\"checkout\");\nconst child = root.child(\"payment\");\nchild(\"start\");\nconsole.assert(root.prefix === \"checkout\" && child.prefix === \"checkout.payment\");",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -920,7 +974,7 @@
                                         "Storing per-user state on a function object in a server process: every request shares it."
                                     ],
                                     "exercise": {
-                                        "prompt": "Type a createLogger function that returns a callable logger with a readonly prefix property and a child(name) method that returns another logger.",
+                                        "prompt": "1. Type a createLogger function that returns a callable logger with a readonly prefix property and a child(name) method that returns another logger.\n\n2. Build a child logger and check that it inherits the parent prefix without changing the parent.",
                                         "starterCode": "export function createLogger(prefix: string) {\n    return (message: string) => console.log(prefix, message);\n}",
                                         "hints": [
                                             "Declare the Logger type with a call signature, a property and a method.",
@@ -954,13 +1008,37 @@
                                     "level": "subsection",
                                     "title": "const Type Parameters",
                                     "parentId": "9.2.1.2",
-                                    "explanation": "By default TypeScript **widens** what it infers. Pass [\"a\", \"b\"] to a function with a type parameter T and T becomes string[], because the array might be changed later.\n\nThe older fix was to ask every caller to write as const.\n\nTypeScript 5.0 added the **const modifier** on type parameters: function route<const T extends readonly string[]>(paths: T). It infers the literal, readonly form without any effort from the caller.\n\nIt is a change to **inference only**.\n\n- It affects literals written directly in the call: an array or object built earlier and passed as a variable has already been widened and stays widened.\n- It does not freeze anything, and it has no run-time effect.\n\nThe **constraint** decides whether the modifier can work.\n\n- A readonly tuple does not satisfy a mutable string[], so inference falls back to the constraint and you lose the literals.\n- Write readonly unknown[] or readonly string[]. The same thought applies to object constraints.\n\nIt pays off where the caller's values become part of the types:\n\n- a route table whose paths drive a typed navigate function\n- a list of column keys that limits which cell renderers may exist\n- a set of feature flag names, or the variants of a design system component\n\nBefore 5.0 those relied on documentation saying \"remember as const\", and forgetting it silently turned precise unions into string.\n\nIt is also a cost.\n\n- Literal types make error messages longer.\n- A caller cannot later push to the array or assign another string.\n- Do not use it for general containers: a counter would be typed as 0, which is why useState does not do it.\n\nAlternatives worth knowing: satisfies preserves literals for a value declared on its own, and a const object with keyof typeof derives the union where it is defined. Use a const type parameter when the literals only exist at the call site.",
+                                    "explanation": "By default TypeScript **widens** what it infers. Pass [\"a\", \"b\"] to a function with a type parameter T and T becomes string[], because the array might be changed later.\n\nThe older fix was to ask every caller to write as const.\n\nTypeScript 5.0 added the **const modifier** on type parameters: function route<const T extends readonly string[]>(paths: T). It infers the literal, readonly form without any effort from the caller.\n\nIt is a change to **inference only**.\n\n- It affects literals written directly in the call: an array or object built earlier and passed as a variable has already been widened and stays widened.\n- It does not freeze anything, and it has no run-time effect.\n\nThe **constraint** decides whether the modifier can work.\n\n- A readonly tuple does not satisfy a mutable string[], so inference falls back to the constraint and you lose the literals.\n- Write readonly unknown[] or readonly string[]. The same thought applies to object constraints.\n\nIt pays off where the caller's values become part of the types:\n\n- a route table whose paths drive a typed navigate function\n- a list of column keys that limits which cell renderers may exist\n- a set of feature flag names, or the variants of a design system component\n\nBefore 5.0 those relied on documentation saying \"remember as const\", and forgetting it silently turned precise unions into string.\n\nIt is also a cost.\n\n- Literal types make error messages longer.\n- A caller cannot later push to the array or assign another string.\n- Do not use it for general containers: a counter would be typed as 0, which is why useState does not do it.\n\nAlternatives worth knowing: satisfies preserves literals for a value declared on its own, and a const object with keyof typeof derives the union where it is defined. Use a const type parameter when the literals only exist at the call site.\n\n**Capture literals where they are created**\n\nUse a const parameter for inline arrays that define the legal keys of a React feature or menu. Already-widened variables stay widened. When keys are defined upstream, preserve their literals at that declaration or validate values at runtime. Keep the builder constraint readonly so a readonly tuple can remain a candidate during inference.",
                                     "codeExamples": [
                                         {
                                             "title": "Literal inference without as const",
                                             "language": "ts",
                                             "code": "function defineRoutes<const T extends readonly string[]>(paths: T) {\n    return (path: T[number]) => path;\n}\n\nconst go = defineRoutes([\"/\", \"/users\", \"/settings\"]);\n\ngo(\"/users\");\n// @ts-expect-error: not one of the declared paths\ngo(\"/user\");\n\nconst list = [\"/a\", \"/b\"];\nconst loose = defineRoutes(list);\n// Accepted: list was already widened to string[]\nloose(\"/zzz\");",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Capture a typed menu key",
+                                            "language": "ts",
+                                            "code": "function menu<const T extends readonly string[]>(ids: T) { return ids[0]; }\nconst first: \"home\" | undefined = menu([\"home\"]);\nvoid first;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Check a predeclared tuple",
+                                            "language": "ts",
+                                            "code": "const tabs = [\"home\",\"billing\"] as const;\ntype Tab = (typeof tabs)[number];\nconst current: Tab = \"billing\";\nconsole.assert(tabs.includes(current));",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Return a membership checker",
+                                            "language": "ts",
+                                            "code": "export function createFlags<const T extends readonly string[]>(names: T) {\n    const known = new Set<string>(names);\n    return { isEnabled: (name: T[number]) => known.has(name) };\n}\nconsole.assert(createFlags([\"new-nav\"]).isEnabled(\"new-nav\"));",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Observe where widening happened",
+                                            "language": "ts",
+                                            "code": "// With createFlags imported from Solution 1:\nconst loose = [\"billing\"];\ncreateFlags(loose).isEnabled(\"other\");\nconst fixed = [\"billing\"] as const;\n// @ts-expect-error The original tuple retained its only legal key.\ncreateFlags(fixed).isEnabled(\"other\");",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -969,7 +1047,7 @@
                                         "Adding it to general state or container helpers: callers can no longer assign another value of the same kind."
                                     ],
                                     "exercise": {
-                                        "prompt": "Make createFlags return an isEnabled function that only accepts the names that were passed in, without asking callers for as const.",
+                                        "prompt": "1. Make createFlags return an isEnabled function that only accepts the names that were passed in, without asking callers for as const.\n\n2. Compare the inferred key type for a plain array variable and a readonly tuple.",
                                         "starterCode": "export function createFlags(names: string[]) {\n    const on = new Set<string>();\n    return (name: string) => on.has(name) && names.includes(name);\n}",
                                         "hints": [
                                             "Add a const type parameter with a readonly string[] constraint.",
@@ -995,7 +1073,7 @@
                                     "level": "subsection",
                                     "title": "Blocking Inference with NoInfer",
                                     "parentId": "9.2.1.2",
-                                    "explanation": "When a type parameter appears in several places, TypeScript gathers a candidate from each and picks one that fits them all, sometimes by widening to a union.\n\nOften one position should decide and the others should only be checked.\n\n**NoInfer<T>**, built in since TypeScript 5.4, marks a position as not contributing to inference. M7 used it on a component prop; here the point is how inference picks, and when you need it.\n\nThe typical shape is a **source of truth** plus a value that must belong to it:\n\n- options and a default\n- a list of columns and the sort key\n- a state machine's states and its initial state\n\nWithout NoInfer, a typo in the second argument becomes a new member of T, so the mistake type checks. With it, T comes from the source of truth and the second argument is an error.\n\nLimits:\n\n- It does not change what is assignable: NoInfer<T> is T for every purpose except inference.\n- It does not stop inference in other positions.\n- If every occurrence of T is wrapped, TypeScript falls back to the constraint or unknown, which makes the check useless.\n\nBefore 5.4 you needed **workarounds**: a second type parameter, <T extends string, D extends T>, or the intersection trick value & {}.\n\nThose still appear in older code and library types. The extra type parameter is still useful when you want to keep the exact literal of the default in the return type.\n\nRelated controls on inference:\n\n- **Explicit type arguments** are all or nothing, so APIs often split into two calls, create<State>()(initializer).\n- **Default type arguments** apply only when nothing can be inferred.\n- **Return type annotations** on a callback can steer inference of the whole call.",
+                                    "explanation": "When a type parameter appears in several places, TypeScript gathers a candidate from each and picks one that fits them all, sometimes by widening to a union.\n\nOften one position should decide and the others should only be checked.\n\n**NoInfer<T>**, built in since TypeScript 5.4, marks a position as not contributing to inference. M7 used it on a component prop; here the point is how inference picks, and when you need it.\n\nThe typical shape is a **source of truth** plus a value that must belong to it:\n\n- options and a default\n- a list of columns and the sort key\n- a state machine's states and its initial state\n\nWithout NoInfer, a typo in the second argument becomes a new member of T, so the mistake type checks. With it, T comes from the source of truth and the second argument is an error.\n\nLimits:\n\n- It does not change what is assignable: NoInfer<T> is T for every purpose except inference.\n- It does not stop inference in other positions.\n- If every occurrence of T is wrapped, TypeScript falls back to the constraint or unknown, which makes the check useless.\n\nBefore 5.4 you needed **workarounds**: a second type parameter, <T extends string, D extends T>, or the intersection trick value & {}.\n\nThose still appear in older code and library types. The extra type parameter is still useful when you want to keep the exact literal of the default in the return type.\n\nRelated controls on inference:\n\n- **Explicit type arguments** are all or nothing, so APIs often split into two calls, create<State>()(initializer).\n- **Default type arguments** apply only when nothing can be inferred.\n- **Return type annotations** on a callback can steer inference of the whole call.\n\n**Let the option list define the contract**\n\nA default value in a typed picker is a consumer of the item union. If both props participate in inference, an invalid default can broaden the result until the call looks valid. Block inference at the default and keep literal inference at the list. For a user-selected value read from a URL, additionally look it up at runtime before setting the controlled value.",
                                     "declarations": [
                                         {
                                             "type": "NoInfer<T>",
@@ -1021,6 +1099,24 @@
                                             "language": "ts",
                                             "code": "function createStore<State>() {\n    return <Actions>(build: (get: () => State) => Actions) => build;\n}\n\ntype Counter = { count: number };\n\n// State is written, Actions is inferred\nexport const build = createStore<Counter>()((get) => ({\n    double: () => get().count * 2,\n}));",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Resolve a URL value at runtime",
+                                            "language": "ts",
+                                            "code": "const tabs = [\"summary\",\"activity\"] as const;\nconst resolve = (input: string) => tabs.find(tab => tab === input) ?? \"summary\";\nconsole.assert(resolve(\"missing\") === \"summary\" && resolve(\"activity\") === \"activity\");",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Infer keys from items only",
+                                            "language": "ts",
+                                            "code": "export function pickDefault<const T extends string>(items: readonly T[], fallback: NoInfer<T>): T {\n    return items.find(item => item === fallback) ?? fallback;\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify rejection and the retained union",
+                                            "language": "ts",
+                                            "code": "// With pickDefault imported from Solution 1:\nconst tab: \"summary\" | \"activity\" = pickDefault([\"summary\",\"activity\"], \"summary\");\nconsole.assert(tab === \"summary\");\n// @ts-expect-error Missing is outside the configured choices.\npickDefault([\"summary\",\"activity\"], \"missing\");",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1029,7 +1125,7 @@
                                         "Expecting partial explicit type arguments: supplying one means supplying all that have no default."
                                     ],
                                     "exercise": {
-                                        "prompt": "Make pickDefault reject a default that is not one of the items, while the return type stays the union of the items.",
+                                        "prompt": "1. Make pickDefault reject a default that is not one of the items, while the return type stays the union of the items.\n\n2. Write a negative test with a fallback outside the configured tabs and a positive test that keeps the inferred tab union.",
                                         "starterCode": "export function pickDefault<T extends string>(items: T[], fallback: T): T {\n    return items[0] ?? fallback;\n}",
                                         "hints": [
                                             "Only the second parameter should be wrapped.",
@@ -1072,7 +1168,7 @@
                                     "level": "subsection",
                                     "title": "Indexed Access Types",
                                     "parentId": "9.2.2.1",
-                                    "explanation": "An **indexed access type**, T[K], reads the type of a property the way a member expression reads a value.\n\n- User[\"address\"][\"city\"] gives the city type.\n- Items[number] gives the element type of an array.\n\nIt lets one type be the source of truth and the rest be derived, so a change in an API response flows through without edits.\n\nThe index can be a **union**.\n\n- User[\"id\" | \"name\"] is the union of the two property types, and T[keyof T] is every value type.\n- With as const data, typeof roles[number] turns a list into a union of its literals. That removes the classic duplication of a union type next to an array of the same strings.\n\nConstraints that catch people:\n\n- The index must be a type, so user[\"name\"] with a const variable needs typeof key.\n- K must be provably a key of T: write K extends keyof T.\n- Optional properties include undefined, so wrap with **NonNullable** when you want the underlying type.\n\nUnions are easy to misread.\n\n- For a union A | B, (A | B)[\"type\"] is the union of the tags.\n- Reading a property that exists only in A is an error, because indexed access sees only the common keys.\n- Use Extract<Union, { type: \"a\" }>[\"data\"] to get one member first.\n\nnoUncheckedIndexedAccess changes what value reads return but not the type-level element of an array type. It is worth distinguishing those in a discussion.\n\nIn React, indexed access keeps wrappers in step with a library without copying types: ComponentProps<typeof Button>[\"variant\"], or ComponentProps<\"input\">[\"onChange\"].\n\nDeriving from the component means an upgrade that adds a variant updates your wrapper automatically, and one that removes it breaks the build where you rely on it, which is what you want.",
+                                    "explanation": "An **indexed access type**, T[K], reads the type of a property the way a member expression reads a value.\n\n- User[\"address\"][\"city\"] gives the city type.\n- Items[number] gives the element type of an array.\n\nIt lets one type be the source of truth and the rest be derived, so a change in an API response flows through without edits.\n\nThe index can be a **union**.\n\n- User[\"id\" | \"name\"] is the union of the two property types, and T[keyof T] is every value type.\n- With as const data, typeof roles[number] turns a list into a union of its literals. That removes the classic duplication of a union type next to an array of the same strings.\n\nConstraints that catch people:\n\n- The index must be a type, so user[\"name\"] with a const variable needs typeof key.\n- K must be provably a key of T: write K extends keyof T.\n- Optional properties include undefined, so wrap with **NonNullable** when you want the underlying type.\n\nUnions are easy to misread.\n\n- For a union A | B, (A | B)[\"type\"] is the union of the tags.\n- Reading a property that exists only in A is an error, because indexed access sees only the common keys.\n- Use Extract<Union, { type: \"a\" }>[\"data\"] to get one member first.\n\nnoUncheckedIndexedAccess changes what value reads return but not the type-level element of an array type. It is worth distinguishing those in a discussion.\n\nIn React, indexed access keeps wrappers in step with a library without copying types: ComponentProps<typeof Button>[\"variant\"], or ComponentProps<\"input\">[\"onChange\"].\n\nDeriving from the component means an upgrade that adds a variant updates your wrapper automatically, and one that removes it breaks the build where you rely on it, which is what you want.\n\n**Extract at the adapter layer**\n\nDerive the row and status types from the query contract near the adapter. The component can then depend on a named model without duplicating the upstream literals. NonNullable in a type expression removes nullish variants for indexing. It does not prove that a request has completed, so the render path still needs a loading or error case before mapping the response.",
                                     "declarations": [
                                         {
                                             "type": "NonNullable<T>",
@@ -1105,6 +1201,24 @@
                                             "language": "tsx",
                                             "code": "import type { ComponentProps } from \"react\";\n\ntype ButtonProps = ComponentProps<\"button\">;\n\ntype ToolbarAction = {\n    label: string;\n    onClick: NonNullable<ButtonProps[\"onClick\"]>;\n    type?: ButtonProps[\"type\"];\n};\n\nexport function Action({ label, onClick, type }: ToolbarAction) {\n    return (\n        <button type={type ?? \"button\"} onClick={onClick}>\n            {label}\n        </button>\n    );\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Derive typed labels from the delivery status",
+                                            "language": "ts",
+                                            "code": "type Response = { data?: { rows: { status: \"ready\" | \"queued\" }[] } };\ntype Status = NonNullable<Response[\"data\"]>[\"rows\"][number][\"status\"];\nconst labels: Record<Status, string> = { ready: \"Ready\", queued: \"Queued\" };\nconsole.assert(labels.queued === \"Queued\");",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Index through the query result",
+                                            "language": "ts",
+                                            "code": "type Query = { data?: { rows: { id: string; status: \"ready\" | \"queued\" }[] } };\nexport type Row = NonNullable<Query[\"data\"]>[\"rows\"][number];\nexport type Status = Row[\"status\"];",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Handle the absent request at runtime",
+                                            "language": "ts",
+                                            "code": "type Query = { data?: { rows: { status: \"ready\" | \"queued\" }[] } };\nconst rows = (result: Query) => result.data?.rows ?? [];\nconsole.assert(rows({}).length === 0 && rows({ data: { rows: [{ status: \"ready\" }] } })[0]?.status === \"ready\");",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1113,7 +1227,7 @@
                                         "Indexing a union for a property only some members have: narrow with Extract first."
                                     ],
                                     "exercise": {
-                                        "prompt": "Derive the types of a single row and of its status from the query result type, without naming them by hand.",
+                                        "prompt": "1. Derive the types of a single row and of its status from the query result type, without naming them by hand.\n\n2. Return an empty collection while data is absent, then verify a present row retains its status type.",
                                         "starterCode": "export type Result = {\n    data?: { rows: { id: number; status: \"open\" | \"closed\" }[] };\n};\n\nexport type Row = unknown;\nexport type Status = unknown;",
                                         "hints": [
                                             "NonNullable removes the optional data.",
@@ -1139,7 +1253,7 @@
                                     "level": "subsection",
                                     "title": "Distributive Conditional Types",
                                     "parentId": "9.2.2.1",
-                                    "explanation": "A conditional type T extends U ? X : Y **distributes** over unions when T is a naked type parameter: it is applied to each member and the results are unioned.\n\nThat is how Exclude<T, U> = T extends U ? never : T works: every member either survives or becomes never, which vanishes from a union.\n\nDistribution is usually what you want and sometimes a surprise.\n\n- type ToArray<T> = T extends any ? T[] : never turns string | number into string[] | number[].\n- To switch it off, wrap both sides in a tuple: [T] extends [U].\n- **never** is the empty union, so test for it with IsNever<T> = [T] extends [never] ? true : false.\n- **boolean** is true | false, so it distributes too.\n- **any** yields the union of both branches.\n\n**infer** declares a type variable inside the extends clause and captures part of the matched type: T extends (infer E)[] ? E : never.\n\n- You can constrain it: infer E extends string (since 4.7).\n- Several covariant positions are unioned, and contravariant ones, such as parameters, are intersected.\n\nThat is the basis of the UnionToIntersection trick you will see in library code. Recognise it, and avoid writing it in application code.\n\nDistributive types are how you transform discriminated unions member by member: turning a union of events into a union of handlers, or omitting a key from each member.\n\nThe built-in **Omit is not distributive**, so on a union it keeps only the common keys and destroys the discrimination.\n\nA one-line DistributiveOmit fixes it, and it is one of the more useful helpers in a component library.",
+                                    "explanation": "A conditional type T extends U ? X : Y **distributes** over unions when T is a naked type parameter: it is applied to each member and the results are unioned.\n\nThat is how Exclude<T, U> = T extends U ? never : T works: every member either survives or becomes never, which vanishes from a union.\n\nDistribution is usually what you want and sometimes a surprise.\n\n- type ToArray<T> = T extends any ? T[] : never turns string | number into string[] | number[].\n- To switch it off, wrap both sides in a tuple: [T] extends [U].\n- **never** is the empty union, so test for it with IsNever<T> = [T] extends [never] ? true : false.\n- **boolean** is true | false, so it distributes too.\n- **any** yields the union of both branches.\n\n**infer** declares a type variable inside the extends clause and captures part of the matched type: T extends (infer E)[] ? E : never.\n\n- You can constrain it: infer E extends string (since 4.7).\n- Several covariant positions are unioned, and contravariant ones, such as parameters, are intersected.\n\nThat is the basis of the UnionToIntersection trick you will see in library code. Recognise it, and avoid writing it in application code.\n\nDistributive types are how you transform discriminated unions member by member: turning a union of events into a union of handlers, or omitting a key from each member.\n\nThe built-in **Omit is not distributive**, so on a union it keeps only the common keys and destroys the discrimination.\n\nA one-line DistributiveOmit fixes it, and it is one of the more useful helpers in a component library.\n\n**Keep each union member’s payload intact**\n\nA component receiving events should retain the fields correlated with each tag. Applying Omit directly to a union can reduce it to the common surface. Verify the result from both directions: construct legal variants and check that an event cannot borrow fields from a different case. The boundary where you attach a timestamp is separate from the component that holds a draft.",
                                     "declarations": [
                                         {
                                             "type": "Exclude<T, U>",
@@ -1166,6 +1280,24 @@
                                             "language": "ts",
                                             "code": "type DistributiveOmit<T, K extends PropertyKey> = T extends unknown\n    ? Omit<T, K>\n    : never;\n\ntype Field =\n    | { id: string; kind: \"text\"; maxLength: number }\n    | { id: string; kind: \"select\"; options: string[] };\n\ntype Draft = DistributiveOmit<Field, \"id\">;\n\nexport const draft: Draft = { kind: \"text\", maxLength: 10 };\n\nexport const plain: Omit<Field, \"id\"> = {\n    kind: \"text\",\n    // @ts-expect-error: only the common keys survive Omit\n    maxLength: 10,\n};",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Preserve a variant-specific form payload",
+                                            "language": "ts",
+                                            "code": "type Event = { kind: \"edit\"; text: string; at: number } | { kind: \"clear\"; at: number };\ntype WithoutTime<T> = T extends unknown ? Omit<T,\"at\"> : never;\nconst edit: WithoutTime<Event> = { kind: \"edit\", text: \"draft\" };\nconsole.assert(edit.text === \"draft\");",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Omit a property from each variant",
+                                            "language": "ts",
+                                            "code": "type Event = { kind: \"edit\"; text: string; timestamp: number } | { kind: \"clear\"; timestamp: number };\ntype DistributivePick<T, K extends PropertyKey> = T extends unknown ? Pick<T, Extract<keyof T, K>> : never;\ntype DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;\nexport type Draft = DistributiveOmit<Event, \"timestamp\">;\nexport type KindOnly = DistributivePick<Event, \"kind\">;",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check completeness of each draft",
+                                            "language": "ts",
+                                            "code": "// With Draft imported from Solution 1:\nconst clear: Draft = { kind: \"clear\" };\nconst edit: Draft = { kind: \"edit\", text: \"draft\" };\n// @ts-expect-error Missing payload for an edit.\nconst malformed: Draft = { kind: \"edit\" };\nvoid [clear, edit, malformed];",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1174,7 +1306,7 @@
                                         "Forgetting that boolean and any distribute or branch both ways, producing unions you did not expect."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write DistributivePick and use it to get a draft of each event without the timestamp but keeping the tag.",
+                                        "prompt": "1. Write DistributivePick and use it to get a draft of each event without the timestamp but keeping the tag.\n\n2. Check that a draft of the edit case requires text while a clear draft does not.",
                                         "starterCode": "export type AppEvent =\n    | { type: \"login\"; userId: string; at: number }\n    | { type: \"purchase\"; total: number; at: number };\n\nexport type Draft = Omit<AppEvent, \"at\">;",
                                         "hints": [
                                             "Wrap Omit in T extends unknown ? ... : never.",
@@ -1200,7 +1332,7 @@
                                     "level": "subsection",
                                     "title": "Recursive Types and Their Limits",
                                     "parentId": "9.2.2.1",
-                                    "explanation": "A type alias may refer to **itself**, which is how you describe JSON, trees, menus or deeply nested partials.\n\ntype Json = string | number | boolean | null | Json[] | { [key: string]: Json } is accepted directly since 3.7. Recursive conditional types arrived in 4.1 and make it possible to flatten arrays, parse template literal strings or walk object paths.\n\nThe compiler protects itself with **limits**.\n\n- Deep recursion produces error 2589, \"Type instantiation is excessively deep and possibly infinite\".\n- A conditional type written in **tail position** can recurse much further, around a thousand levels (since 4.5).\n- The exact numbers are implementation details; design so you never depend on them.\n\nThe bigger problem is **cost**.\n\n- Recursion over a wide union or a large object multiplies.\n- Path<T> helpers are lovely on a ten-field object and can add seconds to type checking, and slow completion in the editor, on a real API type.\n- Protect yourself with a depth counter, by stopping at built-ins such as Date, Map and functions, and by checking for any early.\n\nDeep utilities also lie if they are naive.\n\n- A DeepReadonly that maps every object turns functions into empty objects unless they are excluded.\n- readonly types do not freeze data at run time.\n\nIn React work the honest use cases are few:\n\n- typed form paths in a form library\n- JSON for server payloads\n- recursive component data such as a comment tree\n\nPrefer a recursive interface for data, which is cheap and clear. Keep recursive type computation inside libraries, with tests that assert the results, and measure before adopting it across a large app.",
+                                    "explanation": "A type alias may refer to **itself**, which is how you describe JSON, trees, menus or deeply nested partials.\n\ntype Json = string | number | boolean | null | Json[] | { [key: string]: Json } is accepted directly since 3.7. Recursive conditional types arrived in 4.1 and make it possible to flatten arrays, parse template literal strings or walk object paths.\n\nThe compiler protects itself with **limits**.\n\n- Deep recursion produces error 2589, \"Type instantiation is excessively deep and possibly infinite\".\n- A conditional type written in **tail position** can recurse much further, around a thousand levels (since 4.5).\n- The exact numbers are implementation details; design so you never depend on them.\n\nThe bigger problem is **cost**.\n\n- Recursion over a wide union or a large object multiplies.\n- Path<T> helpers are lovely on a ten-field object and can add seconds to type checking, and slow completion in the editor, on a real API type.\n- Protect yourself with a depth counter, by stopping at built-ins such as Date, Map and functions, and by checking for any early.\n\nDeep utilities also lie if they are naive.\n\n- A DeepReadonly that maps every object turns functions into empty objects unless they are excluded.\n- readonly types do not freeze data at run time.\n\nIn React work the honest use cases are few:\n\n- typed form paths in a form library\n- JSON for server payloads\n- recursive component data such as a comment tree\n\nPrefer a recursive interface for data, which is cheap and clear. Keep recursive type computation inside libraries, with tests that assert the results, and measure before adopting it across a large app.\n\n**Separate recursive shape from traversal cost**\n\nA self-referential type naturally models a comment tree. Measure traversal against the maximum depth and node count arriving from the API. Rendering a tree of replies and counting all descendants are separate operations and may need different limits. For a controlled fixture small recursive code is clear. For externally supplied depth, use an explicit stack and validate cycles at the input boundary.",
                                     "codeExamples": [
                                         {
                                             "title": "Recursive data and a guarded recursive type",
@@ -1213,6 +1345,24 @@
                                             "language": "ts",
                                             "code": "type Repeat<\n    N extends number,\n    Acc extends unknown[] = [],\n> = Acc[\"length\"] extends N ? Acc : Repeat<N, [...Acc, 0]>;\n\nexport const size: Repeat<500>[\"length\"] = 500;",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Flatten one level for a collapsed preview",
+                                            "language": "ts",
+                                            "code": "interface Reply { id: string; replies: readonly Reply[]; }\nconst preview = (comment: Reply) => comment.replies.map(reply => reply.id);\nconsole.assert(preview({id:\"root\",replies:[{id:\"a\",replies:[]}]}).join(\",\") === \"a\");",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Define and walk a recursive interface",
+                                            "language": "ts",
+                                            "code": "export interface Comment { id: string; replies: Comment[]; }\nexport function countReplies(comment: Comment): number {\n    return comment.replies.reduce((count, reply) => count + 1 + countReplies(reply), 0);\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Use an explicit stack",
+                                            "language": "ts",
+                                            "code": "interface Comment { replies: readonly Comment[]; }\nfunction countReplies(root: Comment) {\n    const work = [...root.replies];\n    let count = 0;\n    while (work.length) {\n        const item = work.pop()!;\n        count++;\n        for (const child of item.replies) work.push(child);\n    }\n    return count;\n}\nconsole.assert(countReplies({replies:[]}) === 0 && countReplies({replies:[{replies:[{replies:[]}]}]}) === 2);",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1221,7 +1371,7 @@
                                         "Depending on an exact recursion depth: it changes between compiler versions."
                                     ],
                                     "exercise": {
-                                        "prompt": "Type a comment tree where each comment has replies, and write countReplies recursively. Do not use any computed types.",
+                                        "prompt": "1. Type a comment tree where each comment has replies, and write countReplies recursively. Do not use any computed types.\n\n2. Count descendants iteratively and check empty and two-level trees.",
                                         "starterCode": "export function countReplies(comment: any): number {\n    return 0;\n}",
                                         "hints": [
                                             "An interface may reference itself: replies: Comment[].",
@@ -1255,7 +1405,7 @@
                                     "level": "subsection",
                                     "title": "Naming and Flattening Types",
                                     "parentId": "9.2.2.2",
-                                    "explanation": "The type a developer hovers over is **part of your API**.\n\nAn intersection of five helpers shows up as Omit<A, \"x\"> & Pick<B, \"y\"> & { z: string }, and an error message quotes the whole thing.\n\nTwo habits fix most of it: **name** the types that matter and **flatten** the ones that are computed.\n\nNaming helps people and the compiler.\n\n- An interface or a named alias appears by name in errors and in generated declarations, instead of being printed out in full.\n- The TypeScript performance guide recommends naming a complex conditional return type: a named alias can be cached, whereas an anonymous conditional return type is recomputed at each use.\n- Explicit return types on exported functions have the same effect and keep .d.ts output stable.\n\nFlattening is a small idiom: type **Prettify**<T> = { [K in keyof T]: T[K] } & {}.\n\n- It maps the intersection into a single object type, so hovers show the fields.\n- It costs a mapped type per use, so apply it at the public edge.\n- It drops call signatures, so it is for plain data only.\n\nFor composing object shapes, prefer **interface extends** over long intersections. Interfaces:\n\n- create a single flat type\n- report conflicting properties where they occur\n- display better and have their relationships cached\n\nType aliases remain the right tool for unions, tuples and computed types.\n\nName types after the **domain**, not the construction.\n\nUserDraft says what it is, PartialUserWithoutId describes how it was built and becomes wrong the day the recipe changes. Export the types that callers need to mention, such as props and results, and keep intermediate helpers private so you can rewrite them.",
+                                    "explanation": "The type a developer hovers over is **part of your API**.\n\nAn intersection of five helpers shows up as Omit<A, \"x\"> & Pick<B, \"y\"> & { z: string }, and an error message quotes the whole thing.\n\nTwo habits fix most of it: **name** the types that matter and **flatten** the ones that are computed.\n\nNaming helps people and the compiler.\n\n- An interface or a named alias appears by name in errors and in generated declarations, instead of being printed out in full.\n- The TypeScript performance guide recommends naming a complex conditional return type: a named alias can be cached, whereas an anonymous conditional return type is recomputed at each use.\n- Explicit return types on exported functions have the same effect and keep .d.ts output stable.\n\nFlattening is a small idiom: type **Prettify**<T> = { [K in keyof T]: T[K] } & {}.\n\n- It maps the intersection into a single object type, so hovers show the fields.\n- It costs a mapped type per use, so apply it at the public edge.\n- It drops call signatures, so it is for plain data only.\n\nFor composing object shapes, prefer **interface extends** over long intersections. Interfaces:\n\n- create a single flat type\n- report conflicting properties where they occur\n- display better and have their relationships cached\n\nType aliases remain the right tool for unions, tuples and computed types.\n\nName types after the **domain**, not the construction.\n\nUserDraft says what it is, PartialUserWithoutId describes how it was built and becomes wrong the day the recipe changes. Export the types that callers need to mention, such as props and results, and keep intermediate helpers private so you can rewrite them.\n\n**Treat public props as an API surface**\n\nA readable name lets a code review discuss the public contract without expanding a long intersection or conditional chain. Keep the shape visible where a component overrides an inherited prop. Compare the editor hover on the published declaration and a deliberately wrong call. Favor a named interface when it preserves the desired behavior and makes the changed callback payload clear.",
                                     "declarations": [
                                         {
                                             "type": "Pick<T, K>",
@@ -1276,6 +1426,24 @@
                                             "language": "ts",
                                             "code": "type A = { value: string };\ntype B = { value: number };\n\ntype Both = A & B;\n// The property is never, reported only when used\nexport const read = (both: Both) => both.value satisfies never;\n\ninterface C {\n    value: string;\n}\n// @ts-expect-error: extends reports the conflict here\nexport interface D extends C {\n    value: number;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Give a numeric input a named contract",
+                                            "language": "ts",
+                                            "code": "type Field = { value: number; onChange: (value: string) => void };\ninterface QuantityFieldProps extends Omit<Field, \"onChange\"> { onChange: (value: number) => void; }\nconst props: QuantityFieldProps = { value: 2, onChange: value => console.assert(value === 2) };\nprops.onChange(2);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Name the exported shape at the override",
+                                            "language": "ts",
+                                            "code": "interface Field { id: string; value: string; onChange: (value: string) => void; }\nexport interface QuantityFieldProps extends Omit<Field, \"value\" | \"onChange\"> {\n    value: number;\n    onChange: (value: number) => void;\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Test the consumer contract",
+                                            "language": "ts",
+                                            "code": "// With QuantityFieldProps imported from Solution 1:\nconst ok: QuantityFieldProps = { id: \"units\", value: 2, onChange: n => console.assert(n > 0) };\n// @ts-expect-error The value is a number.\nconst bad: QuantityFieldProps = { id: \"units\", value: 2, onChange: (s: string) => console.log(s) };\nok.onChange(2);\nvoid bad;",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1284,7 +1452,7 @@
                                         "Intersecting conflicting shapes and expecting an error at the declaration: the property just becomes never."
                                     ],
                                     "exercise": {
-                                        "prompt": "Turn this props type into something whose hover and errors are readable, and give it a name that says what it is.",
+                                        "prompt": "1. Turn this props type into something whose hover and errors are readable, and give it a name that says what it is.\n\n2. Check that a replacement number callback is accepted and a string-only callback is rejected.",
                                         "starterCode": "type Field = { label: string; value: string; onChange: (v: string) => void };\n\nexport type P = Omit<Field, \"onChange\"> & Partial<Pick<Field, \"onChange\">> & {\n    disabled?: boolean;\n};",
                                         "hints": [
                                             "Flatten the result at the export.",
@@ -1310,7 +1478,7 @@
                                     "level": "subsection",
                                     "title": "When to Stop Typing Harder",
                                     "parentId": "9.2.2.2",
-                                    "explanation": "The type system is powerful enough to express far more than it should.\n\nA route string parsed by template literal types or a SQL query checked at compile time is a program that runs in the compiler, with no debugger, unclear errors and a maintenance cost. A senior engineer is expected to know when to stop.\n\nWeigh four things:\n\n- **Who benefits:** hundreds of call sites justify clever types, a helper used twice does not.\n- **What breaks without it:** preventing an incident differs from improving autocomplete.\n- **What the errors look like:** if a developer cannot act on the message, the type is hostile.\n- **What it costs the build:** measure before adding recursive or large union machinery.\n\nCheaper tools often do the job:\n\n- a discriminated union instead of conditional props\n- two overloads instead of one conditional signature\n- a runtime schema with the type inferred from it\n- code generated from an OpenAPI or GraphQL description\n- a plain signature with one well tested assertion\n\nWarning signs:\n\n- any or as inside the helper to make it compile\n- a comment that says \"do not touch\"\n- ts-expect-error at call sites, and error 2589\n\nTests for types, using expectTypeOf in Vitest or a file of ts-expect-error assertions, are the price of admission for any type that is complex enough to be wrong.\n\nIt helps to decide as a team.\n\n- Keep advanced types in a small number of modules with owners, document what each guarantees, and expose simple names.\n- It is acceptable for application code to be a little less precise than it could be; clarity is a feature.",
+                                    "explanation": "The type system is powerful enough to express far more than it should.\n\nA route string parsed by template literal types or a SQL query checked at compile time is a program that runs in the compiler, with no debugger, unclear errors and a maintenance cost. A senior engineer is expected to know when to stop.\n\nWeigh four things:\n\n- **Who benefits:** hundreds of call sites justify clever types, a helper used twice does not.\n- **What breaks without it:** preventing an incident differs from improving autocomplete.\n- **What the errors look like:** if a developer cannot act on the message, the type is hostile.\n- **What it costs the build:** measure before adding recursive or large union machinery.\n\nCheaper tools often do the job:\n\n- a discriminated union instead of conditional props\n- two overloads instead of one conditional signature\n- a runtime schema with the type inferred from it\n- code generated from an OpenAPI or GraphQL description\n- a plain signature with one well tested assertion\n\nWarning signs:\n\n- any or as inside the helper to make it compile\n- a comment that says \"do not touch\"\n- ts-expect-error at call sites, and error 2589\n\nTests for types, using expectTypeOf in Vitest or a file of ts-expect-error assertions, are the price of admission for any type that is complex enough to be wrong.\n\nIt helps to decide as a team.\n\n- Keep advanced types in a small number of modules with owners, document what each guarantees, and expose simple names.\n- It is acceptable for application code to be a little less precise than it could be; clarity is a feature.\n\n**Make the component mode visible at the call site**\n\nWhen a component supports two distinct behaviors, give the shape a literal tag that appears in the error and narrows inside the renderer. If the tag is a boolean supplied by another state machine, branch first and construct a complete object in each case. This keeps the value and callback paired even when the page switches modes.",
                                     "codeExamples": [
                                         {
                                             "title": "Testing a type you decided to keep",
@@ -1323,6 +1491,24 @@
                                             "language": "tsx",
                                             "code": "type LinkProps =\n    | { kind: \"internal\"; to: string }\n    | { kind: \"external\"; href: string };\n\nexport function NavItem(props: LinkProps) {\n    const url = props.kind === \"internal\" ? props.to : props.href;\n    return <a href={url}>{url}</a>;\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Read selection in each mode",
+                                            "language": "ts",
+                                            "code": "type Selection = { multiple: false; value: string } | { multiple: true; value: readonly string[] };\nfunction count(props: Selection) { return props.multiple ? props.value.length : Number(Boolean(props.value)); }\nconsole.assert(count({ multiple: true, value: [\"a\",\"b\"] }) === 2);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Publish two complete prop shapes",
+                                            "language": "ts",
+                                            "code": "export type SelectProps =\n    | { multiple: false; value: string; onChange: (value: string) => void }\n    | { multiple: true; value: readonly string[]; onChange: (value: readonly string[]) => void };\nexport function clearSelection(props: SelectProps) {\n    if (props.multiple) props.onChange([]);\n    else props.onChange(\"\");\n}\n// A missing or incorrect value is reported against the selected branch.",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Verify mismatched mode fails",
+                                            "language": "ts",
+                                            "code": "// With SelectProps imported from Solution 1:\n// @ts-expect-error Single-selection value must be a string.\nconst invalid: SelectProps = { multiple: false, value: [\"a\"], onChange: () => {} };\nvoid invalid;",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1331,7 +1517,7 @@
                                         "Optimising for the hover of the author, not the error message a caller sees."
                                     ],
                                     "exercise": {
-                                        "prompt": "Replace the conditional props with a discriminated union, and say what you gain in the error message when a prop is missing.",
+                                        "prompt": "1. Replace the conditional props with a discriminated union, and say what you gain in the error message when a prop is missing.\n\n2. Write a compile-time test for an array value paired with the single-selection mode.",
                                         "starterCode": "type Props<T extends boolean> = { multiple: T } & (T extends true\n    ? { value: string[] }\n    : { value: string });\n\nexport function Select<T extends boolean>(props: Props<T>) {\n    return <p>{String(props.value)}</p>;\n}",
                                         "hints": [
                                             "Two object types with a literal multiple field.",
@@ -1349,6 +1535,18 @@
                                             "name": "TypeScript: Narrowing: discriminated unions",
                                             "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
                                             "license": "CC BY 4.0"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Picker mode and value contract",
+                                            "description": "The discriminant associates each picker mode with its required value and handler input.",
+                                            "columns": ["Mode", "Value", "Callback input"],
+                                            "rows": [
+                                                ["Single", "string", "string"],
+                                                ["Multiple", "readonly string[]", "readonly string[]"]
+                                            ]
                                         }
                                     ]
                                 }
@@ -1374,7 +1572,7 @@
                                     "level": "subsection",
                                     "title": "Fields, Access and Parameter Properties",
                                     "parentId": "9.2.3.1",
-                                    "explanation": "TypeScript adds to JavaScript classes:\n\n- field types\n- the private, protected and public modifiers, and readonly\n- **parameter properties**: constructor(private readonly api: Api) declares and assigns a field in one go\n\nKnowing what survives compilation is the key to all of them.\n\n**private and protected** are checked by the compiler only.\n\nIn the emitted JavaScript the field is an ordinary property: it shows up in JSON.stringify, can be read with bracket notation (which TypeScript allows as an escape hatch) and by any JavaScript caller.\n\nJavaScript's own **#name** fields are enforced by the engine. Use # when the privacy is a security or invariant matter, and private when it is a design hint, or when you need tests to peek.\n\nParameter properties, enums and namespaces with code are **TypeScript-only syntax** that generates JavaScript.\n\n- They do not work with tools that only strip types, such as Node's built-in type stripping.\n- The erasableSyntaxOnly option (5.8) reports them, and Vite's React TypeScript template enables it, so in new projects you declare the field and assign it in the constructor.\n\nField initialisation has a subtlety.\n\n- With **useDefineForClassFields**, a declared field is created even without an initialiser, which can overwrite a value assigned by a base class constructor.\n- Use declare name: Type when you only mean to narrow the type of an inherited field, for example in a subclass of a model class.\n- **strictPropertyInitialization** reports fields never assigned. name!: string silences it and should be rare.\n\nIn React you write few classes: error boundaries, and domain models, clients or errors. Keep mutable class instances out of state, or replace them when they change, since React compares by identity and will not notice an internal mutation.",
+                                    "explanation": "TypeScript adds to JavaScript classes:\n\n- field types\n- the private, protected and public modifiers, and readonly\n- **parameter properties**: constructor(private readonly api: Api) declares and assigns a field in one go\n\nKnowing what survives compilation is the key to all of them.\n\n**private and protected** are checked by the compiler only.\n\nIn the emitted JavaScript the field is an ordinary property: it shows up in JSON.stringify, can be read with bracket notation (which TypeScript allows as an escape hatch) and by any JavaScript caller.\n\nJavaScript's own **#name** fields are enforced by the engine. Use # when the privacy is a security or invariant matter, and private when it is a design hint, or when you need tests to peek.\n\nParameter properties, enums and namespaces with code are **TypeScript-only syntax** that generates JavaScript.\n\n- They do not work with tools that only strip types, such as Node's built-in type stripping.\n- The erasableSyntaxOnly option (5.8) reports them, and Vite's React TypeScript template enables it, so in new projects you declare the field and assign it in the constructor.\n\nField initialisation has a subtlety.\n\n- With **useDefineForClassFields**, a declared field is created even without an initialiser, which can overwrite a value assigned by a base class constructor.\n- Use declare name: Type when you only mean to narrow the type of an inherited field, for example in a subclass of a model class.\n- **strictPropertyInitialization** reports fields never assigned. name!: string silences it and should be rare.\n\nIn React you write few classes: error boundaries, and domain models, clients or errors. Keep mutable class instances out of state, or replace them when they change, since React compares by identity and will not notice an internal mutation.\n\n**Review emitted JavaScript at storage boundaries**\n\nFields initialized in the constructor work with tools that erase types without supporting TypeScript-specific runtime transformations. A JavaScript private field prevents normal external property access. It does not make a value shipped in the frontend bundle confidential. Use a build fixture and a runtime access test to verify the two separate guarantees.",
                                     "codeExamples": [
                                         {
                                             "title": "Compile-time private against run-time private",
@@ -1388,6 +1586,24 @@
                                             "language": "ts",
                                             "code": "export class UserClient {\n    readonly #baseUrl: string;\n\n    constructor(baseUrl: string) {\n        this.#baseUrl = baseUrl;\n    }\n\n    async find(id: string): Promise<unknown> {\n        const response = await fetch(`${this.#baseUrl}/users/${id}`);\n        if (!response.ok) throw new Error(`HTTP ${response.status}`);\n        return response.json();\n    }\n}",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Use standard syntax for a local draft key",
+                                            "language": "ts",
+                                            "code": "class DraftKey {\n    readonly #key: string;\n    constructor(key: string) { this.#key = key; }\n    matches(value: string) { return this.#key === value; }\n}\nconsole.assert(new DraftKey(\"draft\").matches(\"draft\"));",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Declare a standard private field",
+                                            "language": "ts",
+                                            "code": "export class CacheKey {\n    readonly #key: string;\n    constructor(key: string) { this.#key = key; }\n    matches(candidate: string) { return this.#key === candidate; }\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Check surface and behavior",
+                                            "language": "ts",
+                                            "code": "// With CacheKey imported from Solution 1:\nconst key = new CacheKey(\"draft\");\nconsole.assert(Object.keys(key).length === 0 && key.matches(\"draft\") && !key.matches(\"other\"));",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1396,7 +1612,7 @@
                                         "Redeclaring an inherited field to narrow it without declare: the new field resets it to undefined."
                                     ],
                                     "exercise": {
-                                        "prompt": "Rewrite the class so that it compiles under erasableSyntaxOnly and the key cannot be read at run time.",
+                                        "prompt": "1. Rewrite the class so that it compiles under erasableSyntaxOnly and the key cannot be read at run time.\n\n2. Verify the class does not expose a public enumerable key and retains its supported lookup behavior.",
                                         "starterCode": "export class Signer {\n    constructor(private readonly key: string) {}\n\n    sign(payload: string) {\n        return `${payload}.${this.key.length}`;\n    }\n}",
                                         "hints": ["Declare readonly #key: string and assign it in the constructor."]
                                     },
@@ -1431,7 +1647,7 @@
                                     "level": "subsection",
                                     "title": "implements, abstract and this Types",
                                     "parentId": "9.2.3.1",
-                                    "explanation": "**implements** is a check, not inheritance.\n\n- class Repo implements Store asks the compiler to verify that the instance satisfies Store.\n- It adds no members, and a method parameter is not inferred from the interface.\n- An optional property in the interface is not created on the class either.\n\nBecause typing is structural, a class can satisfy an interface without saying implements; the clause documents intent and moves the error to the class instead of a distant call.\n\nAn **abstract class** can hold both implementation and abstract members that subclasses must provide, and cannot be instantiated.\n\nIt is the template method pattern: the base owns the sequence, subclasses fill in the steps.\n\nPrefer an interface plus plain functions when there is no shared behaviour, and composition when subclasses would combine features in several ways, since a class has only one base. protected members are part of the contract with subclasses and are hard to change later.\n\nThe override keyword, with noImplicitOverride, catches the refactor where a base method is renamed and a subclass method silently stops overriding anything.\n\nThe **this type** refers to the type of the current instance, including subclasses. A method that returns this keeps fluent chains typed: a subclass builder calling a base method still has the subclass's methods afterwards.\n\nA **this parameter**, function save(this: Store), declares the receiver a function needs and reports detached calls.\n\nIn React, passing a method as an event handler loses the receiver.\n\n- The fix is an arrow function property or a wrapper.\n- Arrow properties capture this but are created per instance and are not on the prototype, so subclasses cannot call super on them.\n\nthis is Type as a return type narrows the object itself, useful for state checks such as isLoaded().",
+                                    "explanation": "**implements** is a check, not inheritance.\n\n- class Repo implements Store asks the compiler to verify that the instance satisfies Store.\n- It adds no members, and a method parameter is not inferred from the interface.\n- An optional property in the interface is not created on the class either.\n\nBecause typing is structural, a class can satisfy an interface without saying implements; the clause documents intent and moves the error to the class instead of a distant call.\n\nAn **abstract class** can hold both implementation and abstract members that subclasses must provide, and cannot be instantiated.\n\nIt is the template method pattern: the base owns the sequence, subclasses fill in the steps.\n\nPrefer an interface plus plain functions when there is no shared behaviour, and composition when subclasses would combine features in several ways, since a class has only one base. protected members are part of the contract with subclasses and are hard to change later.\n\nThe override keyword, with noImplicitOverride, catches the refactor where a base method is renamed and a subclass method silently stops overriding anything.\n\nThe **this type** refers to the type of the current instance, including subclasses. A method that returns this keeps fluent chains typed: a subclass builder calling a base method still has the subclass's methods afterwards.\n\nA **this parameter**, function save(this: Store), declares the receiver a function needs and reports detached calls.\n\nIn React, passing a method as an event handler loses the receiver.\n\n- The fix is an arrow function property or a wrapper.\n- Arrow properties capture this but are created per instance and are not on the prototype, so subclasses cannot call super on them.\n\nthis is Type as a return type narrows the object itself, useful for state checks such as isLoaded().\n\n**Adapt receiver-dependent methods at the React edge**\n\nThe browser gives an event handler its event. It cannot supply the receiver expected by an unrelated class method. Put a closure around the method at the component boundary or use a stable arrow property for an instance-local callback. An explicit this parameter can catch detached use of a prototype method during review even though it disappears from the emitted JavaScript.",
                                     "codeExamples": [
                                         {
                                             "title": "A this type keeps the subclass in a chain",
@@ -1446,6 +1662,24 @@
                                             "code": "interface Exporter {\n    export(rows: string[]): string;\n}\n\nabstract class TextExporter implements Exporter {\n    export(rows: string[]): string {\n        return rows.map((row) => this.format(row)).join(\"\\n\");\n    }\n\n    protected abstract format(row: string): string;\n}\n\nclass Bullets extends TextExporter {\n    protected override format(row: string) {\n        return `- ${row}`;\n    }\n}\n\nconsole.log(new Bullets().export([\"a\", \"b\"]));",
                                             "expectedOutput": "- a\n- b",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Pass a stable instance callback",
+                                            "language": "ts",
+                                            "code": "class Editor {\n    open = false;\n    readonly show = () => { this.open = true; };\n}\nconst editor = new Editor();\nconst handler = editor.show;\nhandler();\nconsole.assert(editor.open);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Reject a detached method and bind the button",
+                                            "language": "ts",
+                                            "code": "class Draft {\n    saved = false;\n    save(this: Draft) { this.saved = true; }\n}\nconst draft = new Draft();\nconst buttonProps = { onClick: () => draft.save() };\nbuttonProps.onClick();\nconst detached = draft.save;\n// @ts-expect-error The required receiver is missing.\nif (false) detached();\nconsole.assert(draft.saved);",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Use an instance-owned arrow callback",
+                                            "language": "ts",
+                                            "code": "class Draft {\n    saved = false;\n    save = () => { this.saved = true; };\n}\nconst first = new Draft();\nconst second = new Draft();\nconst callback = first.save;\ncallback();\nconsole.assert(first.saved && !second.saved);",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1454,7 +1688,7 @@
                                         "Building deep class hierarchies for variation that composition handles: the base becomes impossible to change."
                                     ],
                                     "exercise": {
-                                        "prompt": "Fix the handler so that save works when passed to a button, and have the compiler reject a detached call.",
+                                        "prompt": "1. Fix the handler so that save works when passed to a button, and have the compiler reject a detached call.\n\n2. Show that a detached arrow callback still updates its originating instance.",
                                         "starterCode": "export class Draft {\n    text = \"\";\n\n    save() {\n        console.log(this.text);\n    }\n}",
                                         "hints": [
                                             "Add a this: Draft parameter to see the detached call rejected.",
@@ -1480,7 +1714,7 @@
                                     "level": "subsection",
                                     "title": "Classes as Types and Values",
                                     "parentId": "9.2.3.1",
-                                    "explanation": "A class declaration creates two things with one name.\n\n- **User** in type positions is the instance type.\n- **User** in value positions is the constructor, and its type is typeof User, which holds the static members.\n\nMixing them up produces errors like \"Property does not exist on type User\" when you meant the class itself.\n\nMost parameters that receive a class should ask for the narrowest thing they need: a construct signature to create instances, or a specific static method. InstanceType<typeof User> recovers the instance type from a constructor, useful in generic factories.\n\nClasses are structural, so an object literal with the right members is assignable, although **instanceof** returns false for it.\n\ninstanceof checks the prototype chain at run time, so it fails for:\n\n- objects parsed from JSON\n- instances from another realm, such as an iframe\n- two copies of the same library in node_modules\n\n**Static members** belong to the constructor.\n\n- implements does not check them. To require one, type the constructor, or check with satisfies.\n- Static members cannot use the class's type parameters, since there is one constructor for all instantiations.\n- Static blocks can run set-up code.\n\n**Errors** are the class you will meet most.\n\n- Extend Error, set name, and pass cause in the options.\n- The old problem of instanceof failing on subclassed errors came from ES5 output, which TypeScript 6 deprecates and 7 removes.\n- Where a value crosses a boundary, such as a web worker or structuredClone, the prototype and custom fields are dropped, so check a code or name that you serialise yourself.\n- React Server Functions likewise accept only serialisable values, not instances of your classes.\n\nIn review, look for a class used only as a bag of data: a type plus functions is usually simpler, serialises without surprises and needs no constructor to test.",
+                                    "explanation": "A class declaration creates two things with one name.\n\n- **User** in type positions is the instance type.\n- **User** in value positions is the constructor, and its type is typeof User, which holds the static members.\n\nMixing them up produces errors like \"Property does not exist on type User\" when you meant the class itself.\n\nMost parameters that receive a class should ask for the narrowest thing they need: a construct signature to create instances, or a specific static method. InstanceType<typeof User> recovers the instance type from a constructor, useful in generic factories.\n\nClasses are structural, so an object literal with the right members is assignable, although **instanceof** returns false for it.\n\ninstanceof checks the prototype chain at run time, so it fails for:\n\n- objects parsed from JSON\n- instances from another realm, such as an iframe\n- two copies of the same library in node_modules\n\n**Static members** belong to the constructor.\n\n- implements does not check them. To require one, type the constructor, or check with satisfies.\n- Static members cannot use the class's type parameters, since there is one constructor for all instantiations.\n- Static blocks can run set-up code.\n\n**Errors** are the class you will meet most.\n\n- Extend Error, set name, and pass cause in the options.\n- The old problem of instanceof failing on subclassed errors came from ES5 output, which TypeScript 6 deprecates and 7 removes.\n- Where a value crosses a boundary, such as a web worker or structuredClone, the prototype and custom fields are dropped, so check a code or name that you serialise yourself.\n- React Server Functions likewise accept only serialisable values, not instances of your classes.\n\nIn review, look for a class used only as a bag of data: a type plus functions is usually simpler, serialises without surprises and needs no constructor to test.\n\n**Keep lookup failure explicit**\n\nA runtime registry bridges a name from configuration to a constructor value. Type the common instance protocol and use a lookup that represents absence, such as Map. A constructor is a value and can require dependencies. Model those parameters explicitly or register factories if entries use different construction inputs. A fallback decision belongs near the component that displays the unavailable renderer.",
                                     "codeExamples": [
                                         {
                                             "title": "Instance type and constructor type",
@@ -1495,6 +1729,24 @@
                                             "code": "class HttpError extends Error {\n    readonly status: number;\n\n    constructor(status: number, options?: ErrorOptions) {\n        super(`Request failed: ${status}`, options);\n        this.name = \"HttpError\";\n        this.status = status;\n    }\n}\n\nconst copy = structuredClone(new HttpError(404));\n\nconsole.log(copy instanceof Error, copy instanceof HttpError);\nconsole.log(copy.message);",
                                             "expectedOutput": "true false\nRequest failed: 404",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Register a renderer factory",
+                                            "language": "ts",
+                                            "code": "type View = { render(): string };\nconst views = new Map<string, () => View>([[\"empty\", () => ({render: () => \"No rows\"})]]);\nconsole.assert(views.get(\"empty\")?.().render() === \"No rows\");",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 1 — Instantiate through a constructor contract",
+                                            "language": "ts",
+                                            "code": "type Renderer = { render(): string };\ntype RendererClass = new () => Renderer;\nclass Empty { render() { return \"No rows\"; } }\nconst registry = new Map<string, RendererClass>([[\"empty\", Empty]]);\nexport function create(name: string): Renderer | undefined {\n    const Renderer = registry.get(name);\n    return Renderer ? new Renderer() : undefined;\n}",
+                                            "runnable": false
+                                        },
+                                        {
+                                            "title": "Solution 2 — Render the explicit unknown case",
+                                            "language": "ts",
+                                            "code": "// With create imported from Solution 1:\nconst view = (name: string) => create(name)?.render() ?? \"View unavailable\";\nconsole.assert(view(\"empty\") === \"No rows\" && view(\"other\") === \"View unavailable\");",
+                                            "runnable": false
                                         }
                                     ],
                                     "pitfalls": [
@@ -1503,7 +1755,7 @@
                                         "Expecting implements to check statics: only the instance side is verified."
                                     ],
                                     "exercise": {
-                                        "prompt": "Type a registry that maps names to classes with a render method and creates a new instance on demand.",
+                                        "prompt": "1. Type a registry that maps names to classes with a render method and creates a new instance on demand.\n\n2. Choose a fallback message for a missing renderer and verify both branches.",
                                         "starterCode": "export const registry: Record<string, unknown> = {};\n\nexport function create(name: string) {\n    return registry[name];\n}",
                                         "hints": [
                                             "The value type is new () => { render(): string }.",
