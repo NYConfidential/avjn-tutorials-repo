@@ -4084,14 +4084,14 @@
             "title": "Server State with TanStack Query",
             "goal": "Manage data that lives on the server with caching, refetching and updates.",
             "parentId": "6",
-            "introduction": "Coming soon",
+            "introduction": "Use TanStack Query to share decoded server state by key and coordinate changes without losing consistency during refetch, paging or rollback.",
             "children": [
                 {
                     "id": "6.4.1",
                     "level": "topic",
                     "title": "Why Server State Differs",
                     "parentId": "6.4",
-                    "introduction": "Coming soon",
+                    "introduction": "Describe why caching and freshness are separate. Reuse one QueryClient within the client tree and use diagnostics to inspect request status.",
                     "children": [
                         {
                             "id": "6.4.1.1",
@@ -4104,7 +4104,7 @@
                                     "level": "subsection",
                                     "title": "Caching and Staleness",
                                     "parentId": "6.4.1.1",
-                                    "explanation": "State you own, such as an open menu, is always current. **Server state** is a copy of something elsewhere that can change without telling you. From the moment it arrives it is getting old.\n\n**A cache** keeps the copy so the next screen can show it at once. It must answer:\n\n- under which key is it stored?\n- when is it too old?\n- when should it be fetched again?\n- when may it be thrown away?\n\nA widely used answer is **stale-while-revalidate**: show what you have, fetch in the background and swap in new data. TanStack Query does this. Keep client-only state, such as drafts and theme, out of it.\n\nTeams that put server data into a global store end up writing loading flags, timestamps and invalidation by hand. Moving it into a query cache often leaves so little client state that useState and context are enough.\n\nThe strategy **has a cost**: old data shows and can change under the user's eyes. That is right for a feed and wrong for a confirmation screen with yesterday's price.\n\nAsk the product owner how old each kind of data may be, and set it per query.\n\nA cache is also a **security surface**: clear it on sign-out, and include the tenant or user in keys when they can change. Server and HTTP caches add their own staleness.",
+                                    "explanation": "State you own, such as an open menu, is always current. **Server state** is a copy of something elsewhere that can change without telling you. From the moment it arrives it is getting old.\n\n**A cache** keeps the copy so the next screen can show it at once. It must answer:\n\n- under which key is it stored?\n- when is it too old?\n- when should it be fetched again?\n- when may it be thrown away?\n\nA widely used answer is **stale-while-revalidate**: show what you have, fetch in the background and swap in new data. TanStack Query does this. Keep client-only state, such as drafts and theme, out of it.\n\nTeams that put server data into a global store end up writing loading flags, timestamps and invalidation by hand. Moving it into a query cache often leaves so little client state that useState and context are enough.\n\nThe strategy **has a cost**: old data shows and can change under the user's eyes. That is right for a feed and wrong for a confirmation screen with yesterday's price.\n\nAsk the product owner how old each kind of data may be, and set it per query.\n\nA cache is also a **security surface**: clear it on sign-out, and include the tenant or user in keys when they can change. Server and HTTP caches add their own staleness.\n\n**Classify state by authority over changes**\n\nA cached copy is useful even when stale, since it can keep the screen readable during revalidation. It still represents server data that another actor can change. An unsaved filter input is locally authoritative until Apply, even though the applied value shapes a remote query. Document both lifetimes before wiring a cache.",
                                     "declarations": [
                                         {
                                             "type": "cache",
@@ -4125,6 +4125,26 @@
                                             "code": "const cache = new Map<string, { data: string; at: number }>();\nconst FRESH_FOR = 1000;\n\nfunction read(key: string, now: number): string {\n    const entry = cache.get(key);\n    if (!entry) return \"missing: fetch and wait\";\n    return now - entry.at < FRESH_FOR ? \"fresh: just use it\" : \"stale: show it and refetch\";\n}\n\nconsole.log(read(\"user:1\", 0)); // Output 1: missing: fetch and wait\ncache.set(\"user:1\", { data: \"Ada\", at: 0 });\nconsole.log(read(\"user:1\", 500)); // Output 2: fresh: just use it\nconsole.log(read(\"user:1\", 5000)); // Output 3: stale: show it and refetch",
                                             "expectedOutput": "missing: fetch and wait\nfresh: just use it\nstale: show it and refetch",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Search example",
+                                            "language": "text",
+                                            "code": "Input draft is local; applied search is URL state; results matching the applied value are server state."
+                                        },
+                                        {
+                                            "title": "Identify an externally changed record",
+                                            "language": "text",
+                                            "code": "A coworker updates a shared issue; the cached record may remain readable but needs revalidation. A local dialog's open flag never requires that server read."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Task screen: server list, server permissions, and server task detail; local unsaved draft and open drawer; URL-owned applied filter. Each item is owned by the system that can authoritatively change and restore it."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Keep the confirmed preference in server data and the unsaved form value local. After a successful save, refresh or update the preference query. Avoid replacing in-progress user edits on unrelated refetches."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4132,7 +4152,7 @@
                                         "Treating cached data as the truth when making important decisions."
                                     ],
                                     "exercise": {
-                                        "prompt": "List the data in one of your screens and mark each item as server or client state.",
+                                        "prompt": "1. List the data in one of your screens and mark each item as server or client state.\n\n2. Where should a server-confirmed saved filter preference live relative to the current form value?",
                                         "starterCode": "",
                                         "hints": ["Ask who can change it."]
                                     },
@@ -4155,12 +4175,32 @@
                                     "level": "subsection",
                                     "title": "Duplicate Requests",
                                     "parentId": "6.4.1.1",
-                                    "explanation": "With fetching in Effects, three components that need the current user send **three requests**, and each may show a different answer. Lifting the request to a common parent solves it, at the price of passing props through everything between.\n\nA query library identifies data by a **key**. Components with the same key share one cache entry, and overlapping requests are merged. Each component asks for what it needs, where it needs it.\n\nSharing depends on **equal keys**. [\"user\", 1] and [\"user\", \"1\"] are different entries, so build keys in one place. Deduplication covers reads; it does not stop a double submit.\n\nIt works **while a request is in flight**. Afterwards, what prevents the next request is freshness. With the default staleTime of 0, a component mounting a second later triggers a background refetch, often reported as broken deduplication. It is working; the data is stale.\n\nEach observer can read a slice through **select**, and re-renders only when it changes, thanks to tracked properties and **structural sharing**, where unchanged parts of new data keep their old references.\n\nSpreading the whole result object defeats the tracking, because every property counts as used.\n\nTwo query functions under one key also cause trouble: the cache keeps one of the results, and which function ran depends on mounting order. Define key and function together.",
+                                    "explanation": "With fetching in Effects, three components that need the current user send **three requests**, and each may show a different answer. Lifting the request to a common parent solves it, at the price of passing props through everything between.\n\nA query library identifies data by a **key**. Components with the same key share one cache entry, and overlapping requests are merged. Each component asks for what it needs, where it needs it.\n\nSharing depends on **equal keys**. [\"user\", 1] and [\"user\", \"1\"] are different entries, so build keys in one place. Deduplication covers reads; it does not stop a double submit.\n\nIt works **while a request is in flight**. Afterwards, what prevents the next request is freshness. With the default staleTime of 0, a component mounting a second later triggers a background refetch, often reported as broken deduplication. It is working; the data is stale.\n\nEach observer can read a slice through **select**, and re-renders only when it changes, thanks to tracked properties and **structural sharing**, where unchanged parts of new data keep their old references.\n\nSpreading the whole result object defeats the tracking, because every property counts as used.\n\nTwo query functions under one key also cause trouble: the cache keeps one of the results, and which function ran depends on mounting order. Define key and function together.\n\n**Prove request sharing through key and client identity**\n\nSeveral observers for the same in-flight query reuse its request when they share a QueryClient and query key. A new client, a key with a different filter or a later refetch changes that observation. Use an isolated cache and a controlled pending request when counting only concurrent network calls.",
                                     "codeExamples": [
                                         {
                                             "title": "Two components, one request",
                                             "language": "tsx",
                                             "code": "import { useQuery } from \"@tanstack/react-query\";\n\ndeclare function getMe(): Promise<{ name: string; email: string }>;\n\nfunction useMe() {\n    return useQuery({ queryKey: [\"me\"], queryFn: getMe });\n}\n\nfunction Avatar() {\n    const { data } = useMe();\n    return <span>{data?.name[0]}</span>;\n}\n\nfunction Profile() {\n    const { data } = useMe();\n    return <p>{data?.email}</p>;\n}\n\nexport function Header() {\n    return (\n        <>\n            <Avatar />\n            <Profile />\n        </>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Three observers share a request",
+                                            "language": "text",
+                                            "code": "Header, list and count all use [\"tasks\",\"open\"] under one client. Mount them while the promise is pending: the request function runs once."
+                                        },
+                                        {
+                                            "title": "Independent keys intentionally differ",
+                                            "language": "text",
+                                            "code": "[\"tasks\",\"open\"] and [\"tasks\",\"done\"] fetch separately. Combining them would incorrectly publish the same results."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Mount three copies of the query component beneath the same provider, using the same key and query function. Clear the cache or use a new test client. Delay the response and inspect Network after mounting all three. Only one initial request should be in flight."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Compare timestamps and initiators. If it follows settlement of the initial request and focus-triggered stale revalidation, initial deduplication succeeded. For the isolated check, disable refetch on window focus or keep the tab state fixed until the first assertion."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4168,7 +4208,7 @@
                                         "Two query functions that return different shapes for one key."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a third component and confirm in the Network panel that one request is still sent.",
+                                        "prompt": "1. Add a third component and confirm in the Network panel that one request is still sent.\n\n2. A second request starts after all three mount and the tab is refocused. Explain how to tell whether deduplication failed.",
                                         "starterCode": "",
                                         "hints": ["Turn off the browser cache while you test."]
                                     },
@@ -4183,6 +4223,14 @@
                                             "name": "TanStack Query: Query Keys",
                                             "url": "https://tanstack.com/query/latest/docs/framework/react/guides/query-keys",
                                             "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Three readers, one pending request",
+                                            "definition": "flowchart TD\nHeader[Header] --> Key[Shared query key]\nCount[Count badge] --> Key\nList[Task list] --> Key\nKey --> Fetch[One in-flight request]",
+                                            "description": "The three observers use the same client and query key while the first request is pending."
                                         }
                                     ]
                                 }
@@ -4199,7 +4247,7 @@
                                     "level": "subsection",
                                     "title": "Adding the QueryClient",
                                     "parentId": "6.4.1.2",
-                                    "explanation": "1. Install @tanstack/react-query.\n2. Create one **QueryClient**.\n3. Put a **QueryClientProvider** around the app.\n\nThe client holds the cache, and hooks find it through the provider.\n\nCreate it outside your components, or once with useState. A client created during render is a new, empty cache each time.\n\n**Out of the box:**\n\n- data is stale at once\n- failed queries are retried three times in the browser\n- stale queries refetch on mount, window focus and reconnect\n- unused data is removed after five minutes\n\nMany apps raise **staleTime** to fit how often data changes, which beats switching refetch options off one by one.\n\nOne client per browser app, but **not per process**. In server rendering a module-level client is shared by all requests and leaks data, so create it per request. In tests, use a new client per test with retry off.\n\n**Treat the defaults as policy.** A global staleTime, a retry function that skips 4xx, and error reporting through QueryCache onError are good central rules.\n\nCache callbacks run once per query. An Effect watching isError runs in every component using it and produces a stack of identical toasts. Version 5 removed onSuccess and onError from useQuery for related reasons.\n\n**setQueryDefaults** sets rules for a whole key prefix.",
+                                    "explanation": "1. Install @tanstack/react-query.\n2. Create one **QueryClient**.\n3. Put a **QueryClientProvider** around the app.\n\nThe client holds the cache, and hooks find it through the provider.\n\nCreate it outside your components, or once with useState. A client created during render is a new, empty cache each time.\n\n**Out of the box:**\n\n- data is stale at once\n- failed queries are retried three times in the browser\n- stale queries refetch on mount, window focus and reconnect\n- unused data is removed after five minutes\n\nMany apps raise **staleTime** to fit how often data changes, which beats switching refetch options off one by one.\n\nOne client per browser app, but **not per process**. In server rendering a module-level client is shared by all requests and leaks data, so create it per request. In tests, use a new client per test with retry off.\n\n**Treat the defaults as policy.** A global staleTime, a retry function that skips 4xx, and error reporting through QueryCache onError are good central rules.\n\nCache callbacks run once per query. An Effect watching isError runs in every component using it and produces a stack of identical toasts. Version 5 removed onSuccess and onError from useQuery for related reasons.\n\n**setQueryDefaults** sets rules for a whole key prefix.\n\n**Put defaults on the stable client**\n\nAn application-wide retry default provides a baseline for transient read failures. Override it for operations whose errors are deterministic, such as invalid ids or unsupported requests. Keep the QueryClient stable across rerenders. A new instance destroys cache and lifecycle continuity regardless of retry settings.",
                                     "declarations": [
                                         {
                                             "type": "QueryClient",
@@ -4212,6 +4260,26 @@
                                             "title": "The provider",
                                             "language": "tsx",
                                             "code": "import { QueryClient, QueryClientProvider } from \"@tanstack/react-query\";\nimport { StrictMode } from \"react\";\nimport { createRoot } from \"react-dom/client\";\n\nconst queryClient = new QueryClient({\n    defaultOptions: {\n        queries: { staleTime: 30_000 },\n    },\n});\n\nfunction App() {\n    return <h1>Orders</h1>;\n}\n\ncreateRoot(document.getElementById(\"root\")!).render(\n    <StrictMode>\n        <QueryClientProvider client={queryClient}>\n            <App />\n        </QueryClientProvider>\n    </StrictMode>,\n);"
+                                        },
+                                        {
+                                            "title": "Retry at most once",
+                                            "language": "text",
+                                            "code": "retry:1 allows the initial attempt plus one retry. A transient connection error can recover automatically."
+                                        },
+                                        {
+                                            "title": "Opt out for a known missing row",
+                                            "language": "text",
+                                            "code": "A 404 for a permanent missing id should go directly to a missing-record view when the endpoint defines that status as final."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "import {QueryClient} from \"@tanstack/react-query\";\nexport const queryClient=new QueryClient({defaultOptions:{queries:{retry:1}}});\n// Hold one instance per browser app; use per-request instances in SSR."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Use a query-specific retry predicate that returns false for 401, and show the sign-in UI or a safe auth error. Once authentication succeeds, invalidate or explicitly refetch under the current account's key."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4219,7 +4287,7 @@
                                         "Using a query hook above the provider."
                                     ],
                                     "exercise": {
-                                        "prompt": "Set retry to 1 for all queries and explain when that is a good idea.",
+                                        "prompt": "1. Set retry to 1 for all queries and explain when that is a good idea.\n\n2. A server responds 401 before any data is read. How would you override retry and preserve useful feedback for a later retry after sign-in?",
                                         "starterCode": "",
                                         "hints": ["defaultOptions.queries.retry"]
                                     },
@@ -4242,12 +4310,32 @@
                                     "level": "subsection",
                                     "title": "Using the Query DevTools",
                                     "parentId": "6.4.1.2",
-                                    "explanation": "The devtools show **what the cache is doing**: every query key, its data, whether it is fresh, stale, fetching or inactive, and how many components watch it.\n\nInstall @tanstack/react-query-devtools and add ReactQueryDevtools inside the provider. A floating button opens the panel. It includes itself only in development builds.\n\n**Use it to answer questions:**\n\n- Why did this refetch? Look at staleness and observers.\n- Why a second request? Look for two keys that differ slightly.\n\nYou can also refetch, invalidate or remove a query, and force loading and error states without breaking your server.\n\n**Read the labels precisely:**\n\n- **Fresh**: no automatic refetch yet.\n- **Stale**: the next trigger will refetch.\n- **Inactive**: no observers, and the gcTime timer is running.\n\nFar more observers than expected often means a query is called in every row of a list. Fetching once in the parent may be better.\n\nA separate **production entry** can be lazy loaded behind a flag for support engineers, but it exposes everything cached, so screenshots with personal data become easy.\n\nDevtools explain cache behaviour, not network timing, so keep the network panel beside them when hunting a waterfall.",
+                                    "explanation": "The devtools show **what the cache is doing**: every query key, its data, whether it is fresh, stale, fetching or inactive, and how many components watch it.\n\nInstall @tanstack/react-query-devtools and add ReactQueryDevtools inside the provider. A floating button opens the panel. It includes itself only in development builds.\n\n**Use it to answer questions:**\n\n- Why did this refetch? Look at staleness and observers.\n- Why a second request? Look for two keys that differ slightly.\n\nYou can also refetch, invalidate or remove a query, and force loading and error states without breaking your server.\n\n**Read the labels precisely:**\n\n- **Fresh**: no automatic refetch yet.\n- **Stale**: the next trigger will refetch.\n- **Inactive**: no observers, and the gcTime timer is running.\n\nFar more observers than expected often means a query is called in every row of a list. Fetching once in the parent may be better.\n\nA separate **production entry** can be lazy loaded behind a flag for support engineers, but it exposes everything cached, so screenshots with personal data become easy.\n\nDevtools explain cache behaviour, not network timing, so keep the network panel beside them when hunting a waterfall.\n\n**Diagnose errors without changing real data**\n\nUse development tools or a mock query function to simulate a rejected read. Try a cold failure and a failed refresh with cached data; their UI and evidence differ. Record the query key and whether data already exists when reporting the result, since an error status alone does not determine which screen to show.",
                                     "codeExamples": [
                                         {
                                             "title": "Adding the devtools",
                                             "language": "tsx",
                                             "code": "import { QueryClient, QueryClientProvider } from \"@tanstack/react-query\";\nimport { ReactQueryDevtools } from \"@tanstack/react-query-devtools\";\nimport type { ReactNode } from \"react\";\n\nconst queryClient = new QueryClient();\n\nexport function Providers({ children }: { children: ReactNode }) {\n    return (\n        <QueryClientProvider client={queryClient}>\n            {children}\n            <ReactQueryDevtools initialIsOpen={false} />\n        </QueryClientProvider>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Cold error",
+                                            "language": "text",
+                                            "code": "No cached data, request fails → error view with retry."
+                                        },
+                                        {
+                                            "title": "Background error",
+                                            "language": "text",
+                                            "code": "Cached rows stay visible, refetch fails → keep rows and show a less disruptive updating error."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Select an active query in development tools and trigger its simulated error if the version provides that control. Otherwise replace its query function with a controlled rejection and refetch. Verify the intended alert and reset the fixture after the check."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The cache shares query state across observers. Make one chosen container render the banner and let smaller sibling widgets consume their selected data without duplicating status announcements."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4255,7 +4343,7 @@
                                         "Debugging cache behaviour from the Network panel alone."
                                     ],
                                     "exercise": {
-                                        "prompt": "Use the panel to trigger the error state of a query and check your error screen.",
+                                        "prompt": "1. Use the panel to trigger the error state of a query and check your error screen.\n\n2. How can two observers of one key both reflect the same error but only one owns the error banner?",
                                         "starterCode": "",
                                         "hints": ["Select the query and use the error trigger button."]
                                     },
@@ -4277,7 +4365,7 @@
                     "level": "topic",
                     "title": "Querying Data",
                     "parentId": "6.4",
-                    "introduction": "Coming soon",
+                    "introduction": "Build complete keys and typed functions that can be shared between routes and readers. Treat dependency and visibility conditions explicitly.",
                     "children": [
                         {
                             "id": "6.4.2.1",
@@ -4290,7 +4378,7 @@
                                     "level": "subsection",
                                     "title": "Query Keys",
                                     "parentId": "6.4.2.1",
-                                    "explanation": "The **query key** names a piece of server data. It is an array of strings, numbers and plain objects.\n\n**Everything the query function uses to choose data belongs in it**: IDs, filters, page. When the key changes, the query reads another cache entry and fetches if needed.\n\nKeys are compared by value. Object property order does not matter; array item order does.\n\nArrange keys **general to specific**: [\"todos\", \"list\", { status }] and [\"todos\", \"detail\", id]. You can then invalidate all todos or only lists. A small factory keeps them consistent.\n\n**Keys are hashed by serialising them**, which explains the edge cases:\n\n- undefined properties are dropped, so { status: undefined } and {} are the same entry; null differs.\n- Functions, Map or Set make different inputs look identical.\n\nKeep keys to JSON-like data and convert a Date to a string.\n\nThink of the key as the **dependency list** of the query function. A value read but not in the key means one filter shows another's results. The exhaustive-deps rule of the TanStack Query ESLint plugin catches this.\n\nValues that do not change the answer, such as a logger or API client, stay out. Decide early how keys encode tenancy and language.",
+                                    "explanation": "The **query key** names a piece of server data. It is an array of strings, numbers and plain objects.\n\n**Everything the query function uses to choose data belongs in it**: IDs, filters, page. When the key changes, the query reads another cache entry and fetches if needed.\n\nKeys are compared by value. Object property order does not matter; array item order does.\n\nArrange keys **general to specific**: [\"todos\", \"list\", { status }] and [\"todos\", \"detail\", id]. You can then invalidate all todos or only lists. A small factory keeps them consistent.\n\n**Keys are hashed by serialising them**, which explains the edge cases:\n\n- undefined properties are dropped, so { status: undefined } and {} are the same entry; null differs.\n- Functions, Map or Set make different inputs look identical.\n\nKeep keys to JSON-like data and convert a Date to a string.\n\nThink of the key as the **dependency list** of the query function. A value read but not in the key means one filter shows another's results. The exhaustive-deps rule of the TanStack Query ESLint plugin catches this.\n\nValues that do not change the answer, such as a logger or API client, stay out. Decide early how keys encode tenancy and language.\n\n**Use a key hierarchy that mirrors invalidation**\n\nKey factories make identity and invalidation reviewable. Include any input that changes the fetched records, such as locale or account when relevant. Keep the stable prefix broadly usable for family operations, and add specific ids or parameters for precise invalidation. Use readonly tuples for consistent inference.",
                                     "codeExamples": [
                                         {
                                             "title": "A key factory",
@@ -4298,6 +4386,26 @@
                                             "code": "import { hashKey } from \"@tanstack/react-query\";\n\nexport const todoKeys = {\n    all: [\"todos\"] as const,\n    list: (filter: { status: string; page: number }) => [...todoKeys.all, \"list\", filter] as const,\n    detail: (id: number) => [...todoKeys.all, \"detail\", id] as const,\n};\n\n// hashKey shows how the cache compares keys.\nconst a = hashKey([\"todos\", { page: 1, status: \"open\" }]);\nconst b = hashKey([\"todos\", { status: \"open\", page: 1 }]);\n\nconsole.log(a === b); // Output 1: true\nconsole.log(hashKey(todoKeys.detail(1)) === hashKey([\"todos\", \"detail\", \"1\"])); // Output 2: false",
                                             "expectedOutput": "true\nfalse",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Target just the posts for user u1",
+                                            "language": "text",
+                                            "code": "Key [\"users\",\"u1\",\"posts\"] identifies this collection independently of user detail [\"users\",\"u1\"]."
+                                        },
+                                        {
+                                            "title": "Invalidate all user-scoped records",
+                                            "language": "text",
+                                            "code": "Prefix [\"users\"] covers user detail and posts. An exact match against [\"users\",\"u1\"] targets only that detail."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "export const userKeys={all:()=>[\"users\"] as const,detail:(id:string)=>[\"users\",id] as const,posts:(id:string)=>[\"users\",id,\"posts\"] as const};"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Use [\"users\",id,\"posts\",{sort}] for each variant. Keep [\"users\",id,\"posts\"] as the prefix for invalidating both sorts. Fill defaults before key building so omitted and explicit default sorts share identity."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4305,7 +4413,7 @@
                                         "Using the same key for queries that return different shapes."
                                     ],
                                     "exercise": {
-                                        "prompt": "Write a key factory for users and their posts.",
+                                        "prompt": "1. Write a key factory for users and their posts.\n\n2. User posts can be sorted newest or oldest. Extend the key without losing the ability to invalidate both variants together.",
                                         "starterCode": "",
                                         "hints": ["userKeys.posts(userId) can start with the user's detail key."]
                                     },
@@ -4323,7 +4431,7 @@
                                     "level": "subsection",
                                     "title": "Typed Query Functions",
                                     "parentId": "6.4.2.1",
-                                    "explanation": "The query function returns a promise of the data. It **must throw or reject** on failure, because that is how the query learns of it. fetch does not throw on HTTP errors, so check ok. Returning undefined is not allowed.\n\nThe **data type is inferred** from the function's return type. You rarely need type arguments to useQuery, and writing one can hide a mismatch.\n\nThe function receives a context with the queryKey and an **AbortSignal**. Pass the signal to fetch, and an outdated request is cancelled.\n\nThe error type defaults to Error, a convention rather than a guarantee: narrow it before using special fields.\n\n**Audit helpers that swallow errors.** A wrapper that catches and returns null turns a failure into successful empty data: cached, not retried, and shown as \"no items\". GraphQL can respond 200 with an errors array; check it and throw.\n\n**The signal counts only if you read it.** When the last observer unmounts, a function that used it is aborted; one that ignored it runs to completion and fills the cache, which may be what you want.\n\nYou can register a global Error type through module augmentation, but it is still a claim. Prefer a small type guard for your HttpError where the status is needed.",
+                                    "explanation": "The query function returns a promise of the data. It **must throw or reject** on failure, because that is how the query learns of it. fetch does not throw on HTTP errors, so check ok. Returning undefined is not allowed.\n\nThe **data type is inferred** from the function's return type. You rarely need type arguments to useQuery, and writing one can hide a mismatch.\n\nThe function receives a context with the queryKey and an **AbortSignal**. Pass the signal to fetch, and an outdated request is cancelled.\n\nThe error type defaults to Error, a convention rather than a guarantee: narrow it before using special fields.\n\n**Audit helpers that swallow errors.** A wrapper that catches and returns null turns a failure into successful empty data: cached, not retried, and shown as \"no items\". GraphQL can respond 200 with an errors array; check it and throw.\n\n**The signal counts only if you read it.** When the last observer unmounts, a function that used it is aborted; one that ignored it runs to completion and fills the cache, which may be what you want.\n\nYou can register a global Error type through module augmentation, but it is still a claim. Prefer a small type guard for your HttpError where the status is needed.\n\n**Preserve the cache shape while projecting observer data**\n\nselect changes what the observer receives, leaving the original result available for other consumers. Decode response data before returning it from queryFn, then use select for projection. Define a stable select function outside the component when it has no component-state dependencies. That makes its dependencies obvious.",
                                     "declarations": [
                                         {
                                             "type": "useQuery",
@@ -4346,6 +4454,26 @@
                                             "title": "A typed query",
                                             "language": "tsx",
                                             "code": "import { useQuery } from \"@tanstack/react-query\";\nimport { z } from \"zod\";\n\nconst Todo = z.object({ id: z.number(), title: z.string() });\n\nasync function getTodos(signal: AbortSignal) {\n    const response = await fetch(\"/api/todos\", { signal });\n    if (!response.ok) {\n        throw new Error(`HTTP ${response.status}`);\n    }\n    return z.array(Todo).parse(await response.json());\n}\n\nexport function TodoCount() {\n    // data is { id: number; title: string }[] | undefined\n    const { data } = useQuery({ queryKey: [\"todos\"], queryFn: ({ signal }) => getTodos(signal) });\n\n    return <p>{data?.length ?? \"…\"} todos</p>;\n}"
+                                        },
+                                        {
+                                            "title": "One cache, two views",
+                                            "language": "text",
+                                            "code": "Cache stores Task[]. Count selects length. TitleList selects title strings and does not need full task editing fields."
+                                        },
+                                        {
+                                            "title": "Typed selector with immutable read",
+                                            "language": "ts",
+                                            "code": "type Task={id:string;title:string};\nexport const titles=(tasks:readonly Task[])=>tasks.map(task=>task.title);"
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "import {queryOptions} from \"@tanstack/react-query\";\ntype Task={id:string;title:string};\nconst selectTitles=(items:readonly Task[])=>items.map(item=>item.title);\nexport function options(load:()=>Promise<readonly Task[]>){return queryOptions({queryKey:[\"tasks\"],queryFn:load,select:selectTitles});}\n// useQuery(options(load)).data is a string array when present."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Keep the cache and key for the same underlying server data. Change that observer to select {id,title} rows or read decoded tasks as-is. Use a different key only when the remote response identity changes."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4353,7 +4481,7 @@
                                         "useQuery<Todo[]>(...) over a function that returns any."
                                     ],
                                     "exercise": {
-                                        "prompt": "Use the select option to give the component only the titles.",
+                                        "prompt": "1. Use the select option to give the component only the titles.\n\n2. The app later renders editable titles and needs ids. Should it change the cached result, the projection, or the key?",
                                         "starterCode": "",
                                         "hints": ["select: (todos) => todos.map((t) => t.title)"]
                                     },
@@ -4376,7 +4504,7 @@
                                     "level": "subsection",
                                     "title": "Reading Query Status",
                                     "parentId": "6.4.2.1",
-                                    "explanation": "**Two independent questions** describe a query:\n\n- **status** is about data: \"pending\" (none), \"success\", or \"error\" (latest attempt failed).\n- **fetchStatus** is about the network: \"fetching\", \"paused\" (such as offline) or \"idle\".\n\nThe booleans follow: isPending, isError, isSuccess and isFetching. **isLoading** means pending and fetching; a disabled query is pending but not loading.\n\nCheck isPending, then isError, and TypeScript narrows data afterwards.\n\nDuring a background refetch, status stays \"success\" while isFetching is true. If it fails, isError becomes true and data still holds the previous result, so consider showing both.\n\n**Real screens combine the axes:**\n\n- Pending and paused: the first load waits for a network, and an isLoading spinner shows nothing.\n- Success and paused: cached data that cannot refresh.\n- Error with data: a background refetch failed, so returning early on isError replaces a good list with an error. The short example does that, which is acceptable only when stale data is useless.\n\nA safer order:\n\n1. If there is data, show it, with a note when isError.\n2. Otherwise, if isError, show the error.\n3. Otherwise show loading.\n\nTypeScript narrows correctly in both orders.\n\nWith **useSuspenseQuery**, pending moves to a Suspense boundary and errors with no data go to an error boundary. Data is always defined, but queries in one component run one after another unless you use useSuspenseQueries or prefetch.",
+                                    "explanation": "**Two independent questions** describe a query:\n\n- **status** is about data: \"pending\" (none), \"success\", or \"error\" (latest attempt failed).\n- **fetchStatus** is about the network: \"fetching\", \"paused\" (such as offline) or \"idle\".\n\nThe booleans follow: isPending, isError, isSuccess and isFetching. **isLoading** means pending and fetching; a disabled query is pending but not loading.\n\nCheck isPending, then isError, and TypeScript narrows data afterwards.\n\nDuring a background refetch, status stays \"success\" while isFetching is true. If it fails, isError becomes true and data still holds the previous result, so consider showing both.\n\n**Real screens combine the axes:**\n\n- Pending and paused: the first load waits for a network, and an isLoading spinner shows nothing.\n- Success and paused: cached data that cannot refresh.\n- Error with data: a background refetch failed, so returning early on isError replaces a good list with an error. The short example does that, which is acceptable only when stale data is useless.\n\nA safer order:\n\n1. If there is data, show it, with a note when isError.\n2. Otherwise, if isError, show the error.\n3. Otherwise show loading.\n\nTypeScript narrows correctly in both orders.\n\nWith **useSuspenseQuery**, pending moves to a Suspense boundary and errors with no data go to an error boundary. Data is always defined, but queries in one component run one after another unless you use useSuspenseQueries or prefetch.\n\n**Prioritize data availability over a global error flag**\n\nWhen valid rows exist, a failed refetch should not blank the screen. First decide whether data is usable for the current key, and show stale status alongside it. For a cold failure, the same error should lead to a stand-alone recovery view. Do not promise the old rows reflect the latest server state.",
                                     "declarations": [
                                         {
                                             "type": "useQuery",
@@ -4395,6 +4523,26 @@
                                             "title": "Narrowing by status",
                                             "language": "tsx",
                                             "code": "import { useQuery } from \"@tanstack/react-query\";\n\ndeclare function getUsers(): Promise<string[]>;\n\nexport function Users() {\n    const { data, error, isPending, isError, isFetching, refetch } = useQuery({ queryKey: [\"users\"], queryFn: getUsers });\n\n    if (isPending) return <p>Loading…</p>;\n\n    if (isError) {\n        return (\n            <p role=\"alert\">\n                {error.message}{\" \"}\n                <button type=\"button\" onClick={() => void refetch()}>\n                    Retry\n                </button>\n            </p>\n        );\n    }\n\n    return (\n        <p aria-busy={isFetching}>\n            {data.length} users\n        </p>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Cold failure",
+                                            "language": "text",
+                                            "code": "error=true, data undefined → show \"Could not load\" and Retry."
+                                        },
+                                        {
+                                            "title": "Background failure",
+                                            "language": "text",
+                                            "code": "error=true, valid data exists → show rows, mark refresh failed, offer Retry in place."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "export function TaskList({data,isError,retry}:{data:readonly string[] | undefined;isError:boolean;retry:()=>void}){\n    if(data===undefined)return isError?<button onClick={retry}>Retry loading tasks</button>:<p>Loading…</p>;\n    return <>{isError&&<p role=\"status\">Refresh failed. Showing last results.</p>}<ul>{data.map((title,i)=><li key={i}>{title}</li>)}</ul></>;\n}\n// For editable rows use stable task IDs as keys."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "No. An empty list can be confirmed data. Show the last-known empty result and the refresh failure separately. Checking data.length instead of data presence would misclassify it."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4402,7 +4550,7 @@
                                         "Hiding good data because a background refetch failed."
                                     ],
                                     "exercise": {
-                                        "prompt": "Change the example so that old data stays visible when isError is true.",
+                                        "prompt": "1. Change the example so that old data stays visible when isError is true.\n\n2. The existing data is [] and a refetch fails. Is it a cold error? What should the empty view say?",
                                         "starterCode": "",
                                         "hints": ["Branch on data === undefined first."]
                                     },
@@ -4428,7 +4576,7 @@
                                     "level": "subsection",
                                     "title": "Sharing queryOptions",
                                     "parentId": "6.4.2.2",
-                                    "explanation": "A query is used in more than one place: a component, a hover prefetch, a route loader, a cache update. Repeating key and function invites them to disagree.\n\nDefine them once with **queryOptions**, usually as a function of the parameters.\n\nIt returns the object unchanged at runtime. **Its value is in the types**: it checks option names at the definition, and tags the key with the data type, so getQueryData is typed without a cast.\n\nSpread the result to add options for one caller, such as select or a longer staleTime. This is often better than one custom hook per query, because it also works outside components.\n\nMismatches are **silent**: a loader priming [\"product\", id] while a component reads [\"products\", id] compiles, works and fetches twice. With one factory per resource the mistake cannot be written.\n\nTyped keys also check **setQueryData**, catching an updater that returns a different shape.\n\n- The tag validates nothing at runtime, so version a persisted cache and discard on mismatch.\n- Options that depend on hooks belong in a factory parameter.\n- select is applied per observer, so getQueryData returns the unselected data.\n- For infinite queries there is infiniteQueryOptions.",
+                                    "explanation": "A query is used in more than one place: a component, a hover prefetch, a route loader, a cache update. Repeating key and function invites them to disagree.\n\nDefine them once with **queryOptions**, usually as a function of the parameters.\n\nIt returns the object unchanged at runtime. **Its value is in the types**: it checks option names at the definition, and tags the key with the data type, so getQueryData is typed without a cast.\n\nSpread the result to add options for one caller, such as select or a longer staleTime. This is often better than one custom hook per query, because it also works outside components.\n\nMismatches are **silent**: a loader priming [\"product\", id] while a component reads [\"products\", id] compiles, works and fetches twice. With one factory per resource the mistake cannot be written.\n\nTyped keys also check **setQueryData**, catching an updater that returns a different shape.\n\n- The tag validates nothing at runtime, so version a persisted cache and discard on mismatch.\n- Options that depend on hooks belong in a factory parameter.\n- select is applied per observer, so getQueryData returns the unselected data.\n- For infinite queries there is infiniteQueryOptions.\n\n**Share route and component fetch options by construction**\n\nBuild key and queryFn with the same factory for a route loader and its component. Otherwise navigation might warm one key while the destination reads another or uses a different freshness setting. Decide whether to wait on fresh data for navigation or accept cached data followed by background validation.",
                                     "declarations": [
                                         {
                                             "type": "queryOptions",
@@ -4441,6 +4589,26 @@
                                             "title": "One definition, several uses",
                                             "language": "tsx",
                                             "code": "import { QueryClient, queryOptions, useQuery } from \"@tanstack/react-query\";\n\ndeclare function getProduct(id: string): Promise<{ name: string; price: number }>;\n\nexport const productQuery = (id: string) =>\n    queryOptions({\n        queryKey: [\"product\", id],\n        queryFn: () => getProduct(id),\n        staleTime: 60_000,\n    });\n\nexport function Price({ id }: { id: string }) {\n    const { data } = useQuery({ ...productQuery(id), select: (p) => p.price });\n    return <strong>{data}</strong>;\n}\n\nexport async function productLoader(client: QueryClient, id: string) {\n    // The cached data is typed from the key, without a cast.\n    await client.query(productQuery(id));\n    return client.getQueryData(productQuery(id).queryKey)?.name;\n}"
+                                        },
+                                        {
+                                            "title": "Prefill before render",
+                                            "language": "text",
+                                            "code": "Route calls ensureQueryData(productQuery(id)). Component reads useQuery(productQuery(id)); matching keys share data."
+                                        },
+                                        {
+                                            "title": "Revalidate when freshness is required",
+                                            "language": "text",
+                                            "code": "Route can use fetchQuery with the same options to await data when stale. Communicate pending navigation if that delays the view."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "import {QueryClient,queryOptions} from \"@tanstack/react-query\";\ntype Product={id:string;name:string};\nexport function productQuery(id:string,load:(id:string)=>Promise<Product>){return queryOptions({queryKey:[\"product\",id] as const,queryFn:()=>load(id),staleTime:60_000});}\nexport const makeLoader=(client:QueryClient,load:(id:string)=>Promise<Product>)=>({params}:{params:{id?:string}})=>{if(!params.id)throw new Response(\"Not found\",{status:404});return client.ensureQueryData(productQuery(params.id,load));};"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Number and string produce different identities. Normalize id consistently, for example decode the route to a string ProductId and pass it to the shared key factory. Ensure tests mount both loader and view against the same QueryClient."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4448,7 +4616,7 @@
                                         "A plain object variable, which loses the typed key."
                                     ],
                                     "exercise": {
-                                        "prompt": "Use productQuery in a route loader so the page opens with data.",
+                                        "prompt": "1. Use productQuery in a route loader so the page opens with data.\n\n2. A route loads key [\"product\",7], then component reads [\"product\",\"7\"]. Explain the duplicate request and a type-safe fix.",
                                         "starterCode": "",
                                         "hints": ["queryClient.query returns cached data while it is fresh."]
                                     },
@@ -4471,12 +4639,32 @@
                                     "level": "subsection",
                                     "title": "Dependent and Parallel Queries",
                                     "parentId": "6.4.2.2",
-                                    "explanation": "Independent queries in one component simply **run in parallel**. Call useQuery more than once. For a list whose length varies, use **useQueries**, because hooks cannot be called in a loop.\n\nA **dependent query** is held back with **enabled** until the value exists. While disabled it is pending with fetchStatus \"idle\", so do not show a spinner for it.\n\n**skipToken** as the query function disables a query and narrows the type, without a non-null assertion.\n\nEach dependency is a step in a **waterfall**. If the first call only learns an ID, ask whether the server could answer both in one.\n\n**enabled changes meaning, not only timing:**\n\n- A disabled query ignores invalidation and does not refetch in the background.\n- refetch() does nothing with skipToken, so use enabled: false for a manual trigger.\n- A disabled query with cached data still returns it.\n\nAt 200 milliseconds per round trip, three dependent queries cost at least 600. Options in rising effort:\n\n1. Prefetch the first step on hover or in the loader.\n2. Start independent parts in parallel and chain only the dependent one.\n3. Add an endpoint that joins them.\n\nFor useQueries, **combine** derives one value from all results, which keeps the component simple and avoids re-rendering on changes it does not use. Very long lists of parallel queries are N plus 1 again and call for a batch endpoint.",
+                                    "explanation": "Independent queries in one component simply **run in parallel**. Call useQuery more than once. For a list whose length varies, use **useQueries**, because hooks cannot be called in a loop.\n\nA **dependent query** is held back with **enabled** until the value exists. While disabled it is pending with fetchStatus \"idle\", so do not show a spinner for it.\n\n**skipToken** as the query function disables a query and narrows the type, without a non-null assertion.\n\nEach dependency is a step in a **waterfall**. If the first call only learns an ID, ask whether the server could answer both in one.\n\n**enabled changes meaning, not only timing:**\n\n- A disabled query ignores invalidation and does not refetch in the background.\n- refetch() does nothing with skipToken, so use enabled: false for a manual trigger.\n- A disabled query with cached data still returns it.\n\nAt 200 milliseconds per round trip, three dependent queries cost at least 600. Options in rising effort:\n\n1. Prefetch the first step on hover or in the loader.\n2. Start independent parts in parallel and chain only the dependent one.\n3. Add an endpoint that joins them.\n\nFor useQueries, **combine** derives one value from all results, which keeps the component simple and avoids re-rendering on changes it does not use. Very long lists of parallel queries are N plus 1 again and call for a batch endpoint.\n\n**Distinguish pending from actively fetching**\n\nA query can be pending with no data while disabled or paused. For an indicator that claims network work is underway, use active fetch status. For a count of items without completed data, pending can be appropriate. Explain which is being counted and how failed queries are classified.",
                                     "codeExamples": [
                                         {
                                             "title": "Wait for the ID",
                                             "language": "tsx",
                                             "code": "import { skipToken, useQueries, useQuery } from \"@tanstack/react-query\";\n\ndeclare function getUser(email: string): Promise<{ id: number }>;\ndeclare function getProjects(userId: number): Promise<string[]>;\n\nexport function Projects({ email }: { email: string }) {\n    const user = useQuery({ queryKey: [\"user\", email], queryFn: () => getUser(email) });\n    const userId = user.data?.id;\n\n    const projects = useQuery({\n        queryKey: [\"projects\", userId],\n        queryFn: userId === undefined ? skipToken : () => getProjects(userId),\n    });\n\n    return <p>{projects.data?.join(\", \")}</p>;\n}\n\nexport function useManyProjects(userIds: number[]) {\n    return useQueries({\n        queries: userIds.map((id) => ({ queryKey: [\"projects\", id], queryFn: () => getProjects(id) })),\n    });\n}"
+                                        },
+                                        {
+                                            "title": "Count unresolved queries",
+                                            "language": "text",
+                                            "code": "[pending,success,pending,error] → two pending. Treat failed rows as failed, not silently pending."
+                                        },
+                                        {
+                                            "title": "Disabled dependency",
+                                            "language": "text",
+                                            "code": "A project query without id can be pending and idle. It contributes to unresolved queries but not the active network count."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "export function pendingCount(results:readonly {isPending:boolean}[]):number{return results.filter(result=>result.isPending).length;}\n// Call with the results returned by useManyProjects."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The unresolved count is two (disabled and initial). The actively fetching count is two (background and initial), but the members differ. If the dashboard displays a spinner, count the active fetches whose UI needs an indicator."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4484,7 +4672,7 @@
                                         "A spinner for a disabled query that will never start."
                                     ],
                                     "exercise": {
-                                        "prompt": "Show how many of the queries from useManyProjects are still pending.",
+                                        "prompt": "1. Show how many of the queries from useManyProjects are still pending.\n\n2. A dashboard has one disabled query, one background refetch of successful data and one initial request. Give pending and active fetching counts.",
                                         "starterCode": "",
                                         "hints": ["results.filter((r) => r.isPending).length"]
                                     },
@@ -4511,7 +4699,7 @@
                     "level": "topic",
                     "title": "Managing the Cache",
                     "parentId": "6.4",
-                    "introduction": "Coming soon",
+                    "introduction": "Choose freshness and retention separately, then trigger invalidation or prefetch using the same identity as the consumer.",
                     "children": [
                         {
                             "id": "6.4.3.1",
@@ -4524,12 +4712,32 @@
                                     "level": "subsection",
                                     "title": "staleTime Versus gcTime",
                                     "parentId": "6.4.3.1",
-                                    "explanation": "**Two clocks** govern a cached query:\n\n- **staleTime**: how long data counts as fresh. While fresh, mounting or focusing causes no request. Default 0.\n- **gcTime**: how long an unused entry stays in memory. Default five minutes. It decides whether a page you return to shows something at once.\n\nThey answer different questions: \"should I ask again?\" and \"may I forget this?\". Stale data is still shown until the new answer arrives.\n\nChoose staleTime from how fast data changes and how wrong old data would be. Version 5 renamed cacheTime to gcTime.\n\n**The interaction is where mistakes happen:**\n\n- gcTime shorter than staleTime is legal and pointless for unused entries: fresh for an hour, thrown away after five minutes.\n- With a persisted cache, gcTime must be at least the persistence maxAge, or restored entries are collected at once.\n\n**Memory** is the other side. A search box that puts every keystroke into the key keeps each result set until its timer ends. That makes backspacing instant, but debounce or lower gcTime for large payloads.\n\nFreshness is judged from when data **arrived**, not when the server produced it. A CDN or HTTP cache can hand you old data that looks new, so align both layers or set Cache-Control to revalidate.",
+                                    "explanation": "**Two clocks** govern a cached query:\n\n- **staleTime**: how long data counts as fresh. While fresh, mounting or focusing causes no request. Default 0.\n- **gcTime**: how long an unused entry stays in memory. Default five minutes. It decides whether a page you return to shows something at once.\n\nThey answer different questions: \"should I ask again?\" and \"may I forget this?\". Stale data is still shown until the new answer arrives.\n\nChoose staleTime from how fast data changes and how wrong old data would be. Version 5 renamed cacheTime to gcTime.\n\n**The interaction is where mistakes happen:**\n\n- gcTime shorter than staleTime is legal and pointless for unused entries: fresh for an hour, thrown away after five minutes.\n- With a persisted cache, gcTime must be at least the persistence maxAge, or restored entries are collected at once.\n\n**Memory** is the other side. A search box that puts every keystroke into the key keeps each result set until its timer ends. That makes backspacing instant, but debounce or lower gcTime for large payloads.\n\nFreshness is judged from when data **arrived**, not when the server produced it. A CDN or HTTP cache can hand you old data that looks new, so align both layers or set Cache-Control to revalidate.\n\n**Set data freshness and subsequent retention independently**\n\nstaleTime describes when confirmed data becomes eligible for ordinary staleness-based refresh. gcTime governs when unused cache entries may be collected. Set these by the acceptable display lag and the likely revisit interval, respectively. A cache entry staying resident never substitutes for server permission checks on protected actions.",
                                     "codeExamples": [
                                         {
                                             "title": "Freshness and retention",
                                             "language": "tsx",
                                             "code": "import { queryOptions } from \"@tanstack/react-query\";\n\ndeclare function getCountries(): Promise<string[]>;\ndeclare function getQuotes(): Promise<number[]>;\n\n// Rarely changes: ask once an hour, keep it for a day.\nexport const countriesQuery = queryOptions({\n    queryKey: [\"countries\"],\n    queryFn: getCountries,\n    staleTime: 60 * 60 * 1000,\n    gcTime: 24 * 60 * 60 * 1000,\n});\n\n// Changes constantly: always stale, and refreshed every 5 seconds.\nexport const quotesQuery = queryOptions({\n    queryKey: [\"quotes\"],\n    queryFn: getQuotes,\n    staleTime: 0,\n    refetchInterval: 5000,\n});"
+                                        },
+                                        {
+                                            "title": "A short freshness window",
+                                            "language": "text",
+                                            "code": "Permissions marked stale quickly so mount or focus can revalidate when policy allows. A stale flag does not itself revoke access to an operation."
+                                        },
+                                        {
+                                            "title": "Unused retention window",
+                                            "language": "text",
+                                            "code": "Keep unused data for a few minutes to make nearby navigation responsive. Clear or namespace cached data when the account changes."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Choose staleTime around 15–30 seconds if permission-label lag should be low and queries can refresh cheaply. Use gcTime around five minutes for same-account revisits, or shorten it for sensitivity and memory constraints. Always enforce the real permission server-side."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "No. An active query is not subject to unused-entry collection. Clear sensitive cache on sign-out and key by subject where appropriate. Remove or remount old account consumers before showing the next account."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4537,7 +4745,7 @@
                                         "A gcTime shorter than staleTime, so fresh data is thrown away."
                                     ],
                                     "exercise": {
-                                        "prompt": "Choose both values for a user's permissions and explain them.",
+                                        "prompt": "1. Choose both values for a user's permissions and explain them.\n\n2. A user signs out while the previous account's permissions remain cached. Is reducing gcTime to zero enough to ensure the next user never sees them?",
                                         "starterCode": "",
                                         "hints": ["Consider the cost of showing old permissions."]
                                     },
@@ -4553,6 +4761,24 @@
                                             "url": "https://tanstack.com/query/latest/docs/framework/react/guides/caching",
                                             "license": "MIT"
                                         }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "table",
+                                            "title": "Freshness and retention can differ",
+                                            "description": "An active stale record and an unused retained record are distinct conditions.",
+                                            "columns": ["State", "May be rendered", "Next decision"],
+                                            "rows": [
+                                                ["Fresh and active", "Yes", "Use current cache"],
+                                                ["Stale and active", "Yes", "Revalidate on configured triggers"],
+                                                [
+                                                    "Unused but retained",
+                                                    "On a later subscribe",
+                                                    "Revisit before garbage collection"
+                                                ],
+                                                ["Collected", "No", "Fetch again"]
+                                            ]
+                                        }
                                     ]
                                 },
                                 {
@@ -4560,12 +4786,32 @@
                                     "level": "subsection",
                                     "title": "When Queries Refetch",
                                     "parentId": "6.4.3.1",
-                                    "explanation": "Stale queries refetch automatically when something suggests data may have changed:\n\n- a component using the query mounts\n- the window gets focus\n- the network comes back\n\nA changed key fetches its own entry, and **refetchInterval** polls on a timer.\n\nSwitching to DevTools and back sends requests. That is the focus refetch doing its job.\n\n- Set **staleTime** to say how fresh data must be, and most extra requests stop.\n- Turn off refetchOnWindowFocus only where a refresh disturbs, such as a form filled from the data.\n- With staleTime: \"static\" data is never refetched, not even by invalidation.\n\nrefetch() and invalidation fetch on demand.\n\nThe focus trigger is based on **page visibility**, so it fires when a tab becomes visible again. Without any trigger stale data can stay for hours, because becoming stale does not start a request.\n\n**Polling needs limits.** It pauses while the tab is hidden unless refetchIntervalInBackground is set, and many dashboards can be the backend's largest load.\n\nStop when the job finishes, and also when it fails, or the failing request repeats for ever. Back off for long jobs.\n\nFor immediate updates, a **WebSocket or Server-Sent Events** push that calls invalidateQueries or setQueryData beats a short interval, with a refetch after reconnect.",
+                                    "explanation": "Stale queries refetch automatically when something suggests data may have changed:\n\n- a component using the query mounts\n- the window gets focus\n- the network comes back\n\nA changed key fetches its own entry, and **refetchInterval** polls on a timer.\n\nSwitching to DevTools and back sends requests. That is the focus refetch doing its job.\n\n- Set **staleTime** to say how fresh data must be, and most extra requests stop.\n- Turn off refetchOnWindowFocus only where a refresh disturbs, such as a form filled from the data.\n- With staleTime: \"static\" data is never refetched, not even by invalidation.\n\nrefetch() and invalidation fetch on demand.\n\nThe focus trigger is based on **page visibility**, so it fires when a tab becomes visible again. Without any trigger stale data can stay for hours, because becoming stale does not start a request.\n\n**Polling needs limits.** It pauses while the tab is hidden unless refetchIntervalInBackground is set, and many dashboards can be the backend's largest load.\n\nStop when the job finishes, and also when it fails, or the failing request repeats for ever. Back off for long jobs.\n\nFor immediate updates, a **WebSocket or Server-Sent Events** push that calls invalidateQueries or setQueryData beats a short interval, with a refetch after reconnect.\n\n**Define failure counting for the policy you want**\n\nRefetch interval and internal retry are independent mechanisms. If polling must stop after three consecutive failed polls, count those outcomes in a dedicated policy; an internal retry failure counter can include attempts within one poll. Reset the policy on a confirmed success, and provide a manual restart path.",
                                     "codeExamples": [
                                         {
                                             "title": "Controlling the triggers",
                                             "language": "tsx",
                                             "code": "import { useQuery } from \"@tanstack/react-query\";\n\ndeclare function getDraft(): Promise<{ text: string }>;\ndeclare function getJob(): Promise<{ done: boolean }>;\n\nexport function useDraft() {\n    // Do not replace the text while someone is editing it.\n    return useQuery({ queryKey: [\"draft\"], queryFn: getDraft, staleTime: Infinity, refetchOnWindowFocus: false });\n}\n\nexport function useJob() {\n    return useQuery({\n        queryKey: [\"job\"],\n        queryFn: getJob,\n        // Poll until the job is done.\n        refetchInterval: (query) => (query.state.data?.done ? false : 2000),\n    });\n}"
+                                        },
+                                        {
+                                            "title": "Three failed attempts within one poll",
+                                            "language": "text",
+                                            "code": "Retries can consume the failure budget before a separate polling tick occurs if using internal failureCount. Decide whether that is intended."
+                                        },
+                                        {
+                                            "title": "Three failed polls",
+                                            "language": "text",
+                                            "code": "Set retry:false, increment a poll-outcome counter on each failed fetch, reset it on success, and stop scheduling after it reaches three."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Disable internal retries for this experiment. Have the query function report each completed attempt to a consecutive failure tracker scoped to its key, reset on success, and return false from refetchInterval once the tracker reaches three. A manual recovery resets it and invalidates or refetches the active query."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Reset the consecutive failures counter, run a fresh refetch and allow polling again if the refreshed query succeeds or has remaining budget. Verify one success clears the counter and schedules the next interval normally."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4573,7 +4819,7 @@
                                         "Polling for ever after the result can no longer change."
                                     ],
                                     "exercise": {
-                                        "prompt": "Stop the polling when the query has failed three times.",
+                                        "prompt": "1. Stop the polling when the query has failed three times.\n\n2. A user presses Retry after polling stopped. Which variables must reset and what result proves recovery?",
                                         "starterCode": "",
                                         "hints": ["Look at query.state.fetchFailureCount."]
                                     },
@@ -4599,7 +4845,7 @@
                                     "level": "subsection",
                                     "title": "Invalidating Queries",
                                     "parentId": "6.4.3.2",
-                                    "explanation": "When you know data changed, say so. **queryClient.invalidateQueries** marks matching queries stale: those in use refetch at once, the rest on next use.\n\nMatching is **by prefix**. { queryKey: [\"todos\"] } covers [\"todos\", \"list\", ...] and [\"todos\", \"detail\", 5]. Add exact: true for one key. With no filter it invalidates everything.\n\nInvalidate instead of editing the cache when the server computes things you cannot predict: order, totals, permissions. It returns a promise that resolves when refetches finish, so await it when the next step needs the new data.\n\nInvalidation is **blunt and therefore reliable**: the client need not know how the server computes the result. Its cost is requests, and a broad prefix on a busy screen can mean a dozen calls. Structure keys so lists and details can be targeted separately.\n\n**Behaviours that matter:**\n\n- By default, an invalidation during a running fetch cancels and restarts it; a query without data is the exception.\n- The promise does not reject when a refetch fails unless you pass throwOnError, so awaiting it says the refetches ended, not that they succeeded.\n- Disabled queries are only marked.\n- refetchType can restrict or widen what refetches immediately.\n\nInvalidation is **local to one tab**. Other users learn of the change through their own triggers or a server push.",
+                                    "explanation": "When you know data changed, say so. **queryClient.invalidateQueries** marks matching queries stale: those in use refetch at once, the rest on next use.\n\nMatching is **by prefix**. { queryKey: [\"todos\"] } covers [\"todos\", \"list\", ...] and [\"todos\", \"detail\", 5]. Add exact: true for one key. With no filter it invalidates everything.\n\nInvalidate instead of editing the cache when the server computes things you cannot predict: order, totals, permissions. It returns a promise that resolves when refetches finish, so await it when the next step needs the new data.\n\nInvalidation is **blunt and therefore reliable**: the client need not know how the server computes the result. Its cost is requests, and a broad prefix on a busy screen can mean a dozen calls. Structure keys so lists and details can be targeted separately.\n\n**Behaviours that matter:**\n\n- By default, an invalidation during a running fetch cancels and restarts it; a query without data is the exception.\n- The promise does not reject when a refetch fails unless you pass throwOnError, so awaiting it says the refetches ended, not that they succeeded.\n- Disabled queries are only marked.\n- refetchType can restrict or widen what refetches immediately.\n\nInvalidation is **local to one tab**. Other users learn of the change through their own triggers or a server push.\n\n**Match detail identity deliberately**\n\nUse exact matching when cache maintenance targets one independently addressed record. A mutation can also affect list data, so explicitly invalidate lists if their membership or summary needs revalidation. Separate the intent to update one detail from the consequences of the actual write.",
                                     "declarations": [
                                         {
                                             "type": "QueryClient",
@@ -4614,6 +4860,26 @@
                                             "code": "import { QueryClient } from \"@tanstack/react-query\";\n\nconst client = new QueryClient();\nclient.setQueryData([\"todos\", \"list\"], []);\nclient.setQueryData([\"todos\", \"detail\", 5], {});\nclient.setQueryData([\"users\"], []);\n\nconst stale = () =>\n    client\n        .getQueryCache()\n        .getAll()\n        .filter((q) => q.state.isInvalidated)\n        .map((q) => q.queryKey.join(\"/\"));\n\nawait client.invalidateQueries({ queryKey: [\"todos\"] });\n\nconsole.log(stale()); // Output 1: [ 'todos/list', 'todos/detail/5' ]\nclient.clear();",
                                             "expectedOutput": "[ 'todos/list', 'todos/detail/5' ]",
                                             "runnable": true
+                                        },
+                                        {
+                                            "title": "Target only one detail",
+                                            "language": "text",
+                                            "code": "invalidateQueries({queryKey:[\"todos\",\"detail\",5],exact:true}) selects the key for todo 5."
+                                        },
+                                        {
+                                            "title": "A broader invalidation has different cost",
+                                            "language": "text",
+                                            "code": "invalidateQueries({queryKey:[\"todos\"]}) can tag list and detail queries stale. Active ones may refetch together."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "import type {QueryClient} from \"@tanstack/react-query\";\nexport const refreshTodo5=(client:QueryClient)=>client.invalidateQueries({queryKey:[\"todos\",\"detail\",5],exact:true});"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The exact match will not find the string-key entry. Use the shared factory with \"5\", or canonicalize numeric identifiers consistently before both fetching and invalidating."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4621,7 +4887,7 @@
                                         "A key with a typo, which matches nothing and raises no error."
                                     ],
                                     "exercise": {
-                                        "prompt": "Invalidate only the detail of todo 5.",
+                                        "prompt": "1. Invalidate only the detail of todo 5.\n\n2. Your detail factory uses a string id and the invalidation uses number 5. Which result do you expect? How should the call be written?",
                                         "starterCode": "",
                                         "hints": ["queryKey: [\"todos\", \"detail\", 5], exact: true"]
                                     },
@@ -4639,7 +4905,7 @@
                                     "level": "subsection",
                                     "title": "Prefetching Data",
                                     "parentId": "6.4.3.2",
-                                    "explanation": "**Prefetching** fetches data before a component asks, such as when the pointer rests on a link or it receives focus. If the user follows, the page opens with data.\n\nSince TanStack Query 5.102, use **queryClient.query**: it returns cached data while fresh and fetches otherwise. For a prefetch, add .catch(noop), since a failure here should not surface and the component will try again. prefetchQuery still works but is deprecated.\n\nGive the query a **staleTime** longer than the expected pause, or the component refetches on mount. Prefetch only what is likely to be used. Every guess costs the server a request and the user data, and touch screens have no hover.\n\n**Where you prefetch decides what you gain:**\n\n- **On hover**: the few hundred milliseconds between intent and click. A guess.\n- **In a route loader**: the time the component code takes to load. Certain to be used.\n- **In a parent component**: it flattens a waterfall. Certain to be used.\n\nIt is the same trade-off as blocking versus streaming. In a loader, **await** to block until data is there and let errors reach the error boundary. Or do not await, so navigation is instant and the component shows loading.\n\nGuard hover prefetching in long tables: fifty rows means fifty requests unless staleTime and a short delay damp it.\n\nRespect metered connections, and **never prefetch a URL whose GET has side effects**, such as one-click unsubscribe.",
+                                    "explanation": "**Prefetching** fetches data before a component asks, such as when the pointer rests on a link or it receives focus. If the user follows, the page opens with data.\n\nSince TanStack Query 5.102, use **queryClient.query**: it returns cached data while fresh and fetches otherwise. For a prefetch, add .catch(noop), since a failure here should not surface and the component will try again. prefetchQuery still works but is deprecated.\n\nGive the query a **staleTime** longer than the expected pause, or the component refetches on mount. Prefetch only what is likely to be used. Every guess costs the server a request and the user data, and touch screens have no hover.\n\n**Where you prefetch decides what you gain:**\n\n- **On hover**: the few hundred milliseconds between intent and click. A guess.\n- **In a route loader**: the time the component code takes to load. Certain to be used.\n- **In a parent component**: it flattens a waterfall. Certain to be used.\n\nIt is the same trade-off as blocking versus streaming. In a loader, **await** to block until data is there and let errors reach the error boundary. Or do not await, so navigation is instant and the component shows loading.\n\nGuard hover prefetching in long tables: fifty rows means fifty requests unless staleTime and a short delay damp it.\n\nRespect metered connections, and **never prefetch a URL whose GET has side effects**, such as one-click unsubscribe.\n\n**Use the destination query options for speculative work**\n\nPrefetch uses bandwidth against a prediction. Run it only if a next page exists and the user is likely to need it. Use the exact options that the upcoming observer will use so the result is reusable. An appropriate staleTime prevents immediate duplicate work when the user proceeds.",
                                     "declarations": [
                                         {
                                             "type": "QueryClient",
@@ -4652,6 +4918,26 @@
                                             "title": "Prefetch on hover and focus",
                                             "language": "tsx",
                                             "code": "import { noop, queryOptions, useQueryClient } from \"@tanstack/react-query\";\nimport { Link } from \"react-router\";\n\ndeclare function getUser(id: number): Promise<{ name: string }>;\n\nconst userQuery = (id: number) => queryOptions({ queryKey: [\"user\", id], queryFn: () => getUser(id), staleTime: 30_000 });\n\nexport function UserLink({ id, name }: { id: number; name: string }) {\n    const client = useQueryClient();\n    const prefetch = () => void client.query(userQuery(id)).catch(noop);\n\n    return (\n        <Link to={`/users/${id}`} onPointerEnter={prefetch} onFocus={prefetch}>\n            {name}\n        </Link>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Warm a next page",
+                                            "language": "text",
+                                            "code": "Current page 2 hasNext=true → prefetch page 3 under the same sort and filter key."
+                                        },
+                                        {
+                                            "title": "Don't warm a phantom page",
+                                            "language": "text",
+                                            "code": "Current page hasNext=false → skip. A sort change should not treat a prefetched page for the old sort as current data."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "import {QueryClient,queryOptions} from \"@tanstack/react-query\";\nexport function pageOptions(page:number,fetchPage:(page:number)=>Promise<string[]>){return queryOptions({queryKey:[\"tasks\",\"page\",page],queryFn:()=>fetchPage(page),staleTime:30_000});}\nexport function warmNext(client:QueryClient,page:number,hasNext:boolean,load:(page:number)=>Promise<string[]>){if(hasNext)return client.prefetchQuery(pageOptions(page+1,load));}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "The unused entry can be collected after gcTime. Measure the fraction of warm pages used within their freshness interval, added transfer and improvements on Next. If very few are used, consider intent-based prefetch on focus or pointer hover."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4659,7 +4945,7 @@
                                         "A prefetch with staleTime 0 followed at once by a second request."
                                     ],
                                     "exercise": {
-                                        "prompt": "Prefetch the next page of a list while the current one is shown.",
+                                        "prompt": "1. Prefetch the next page of a list while the current one is shown.\n\n2. A user never clicks Next after prefetch. What should eventually happen to that cached page, and how would you judge whether prefetch is worth keeping?",
                                         "starterCode": "",
                                         "hints": ["Call query for page + 1 in an Effect."]
                                     },
@@ -4681,7 +4967,7 @@
                     "level": "topic",
                     "title": "Changing Data",
                     "parentId": "6.4",
-                    "introduction": "Coming soon",
+                    "introduction": "Handle mutation outcomes without overwriting newer data. Decide whether optimistic presentation belongs in the cache or in one view.",
                     "children": [
                         {
                             "id": "6.4.4.1",
@@ -4694,7 +4980,7 @@
                                     "level": "subsection",
                                     "title": "Sending a Mutation",
                                     "parentId": "6.4.4.1",
-                                    "explanation": "Queries read; **mutations change**.\n\n**useMutation** takes a mutationFn and returns mutate, along with isPending, isError, error, data and reset. Nothing runs until you call mutate, and there is no key-based caching.\n\nThe variables' type is inferred from the function's parameter.\n\n- **mutate** returns nothing and reports through callbacks and state.\n- **mutateAsync** returns a promise that rejects on failure, so use it only when you await and catch.\n\nCallbacks given to useMutation run for every call. Callbacks given to mutate run only for the latest, and not at all if the component is gone. So put **cache work in the hook** and screen work, such as closing a dialog, at the call.\n\nRepeating a mutation is **not safe**, so they are not cached, deduplicated or retried by default. If order matters, give mutations a **scope** with the same id so they run one after another.\n\n**Offline**, a mutation is paused, not failed, and isPending stays true. Show isPaused, or a reload may lose the change.\n\nResuming after a reload needs a persisted cache and a registered default mutation function.\n\nHandle errors in one place or deliberately in two: a **MutationCache** callback for logging, and local handling for field errors.",
+                                    "explanation": "Queries read; **mutations change**.\n\n**useMutation** takes a mutationFn and returns mutate, along with isPending, isError, error, data and reset. Nothing runs until you call mutate, and there is no key-based caching.\n\nThe variables' type is inferred from the function's parameter.\n\n- **mutate** returns nothing and reports through callbacks and state.\n- **mutateAsync** returns a promise that rejects on failure, so use it only when you await and catch.\n\nCallbacks given to useMutation run for every call. Callbacks given to mutate run only for the latest, and not at all if the component is gone. So put **cache work in the hook** and screen work, such as closing a dialog, at the call.\n\nRepeating a mutation is **not safe**, so they are not cached, deduplicated or retried by default. If order matters, give mutations a **scope** with the same id so they run one after another.\n\n**Offline**, a mutation is paused, not failed, and isPending stays true. Show isPaused, or a reload may lose the change.\n\nResuming after a reload needs a persisted cache and a registered default mutation function.\n\nHandle errors in one place or deliberately in two: a **MutationCache** callback for logging, and local handling for field errors.\n\n**Clear the draft only after that attempt succeeds**\n\nA failed mutation must preserve user input for retry. If the input can change while the request is pending, don't erase unrelated newer edits. Capture the submitted value and clear only when the current draft still matches it, or disable editing deliberately during the request.",
                                     "declarations": [
                                         {
                                             "type": "useMutation",
@@ -4708,6 +4994,26 @@
                                             "title": "Adding a todo",
                                             "language": "tsx",
                                             "code": "import { useMutation } from \"@tanstack/react-query\";\n\nasync function addTodo(input: { title: string }) {\n    const response = await fetch(\"/api/todos\", {\n        method: \"POST\",\n        headers: { \"Content-Type\": \"application/json\" },\n        body: JSON.stringify(input),\n    });\n    if (!response.ok) throw new Error(`HTTP ${response.status}`);\n}\n\nexport function AddTodo() {\n    const mutation = useMutation({ mutationFn: addTodo });\n\n    return (\n        <>\n            <button type=\"button\" disabled={mutation.isPending} onClick={() => mutation.mutate({ title: \"Write tests\" })}>\n                Add\n            </button>\n            {mutation.isError && <p role=\"alert\">{mutation.error.message}</p>}\n        </>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Successful acknowledged write",
+                                            "language": "text",
+                                            "code": "Submit \"Pack\"; success arrives while the input still says \"Pack\" → clear draft."
+                                        },
+                                        {
+                                            "title": "Newer draft is independent",
+                                            "language": "text",
+                                            "code": "Submit \"Pack\"; edit input to \"Ship\" while pending → success for Pack must preserve Ship."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {useMutation} from \"@tanstack/react-query\";\nimport {useState} from \"react\";\nexport function Add({save}:{save:(title:string)=>Promise<void>}){\n    const [draft,setDraft]=useState(\"\");const mutation=useMutation({mutationFn:save});\n    return <form onSubmit={e=>{e.preventDefault();mutation.mutate(draft,{onSuccess:(_data,sent)=>setDraft(current=>current===sent?\"\":current)});}}>\n        <label>Task <input value={draft} onChange={e=>setDraft(e.target.value)}/></label><button disabled={mutation.isPending}>Add</button>{mutation.isError&&<p role=\"alert\">Could not add task.</p>}\n    </form>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "After rejection, the draft remains populated and an error is visible. On a successful retry, if the draft matches submitted variables, clear it and remove the failure message. If new text was entered while pending, assert it stays visible."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4715,7 +5021,7 @@
                                         "mutateAsync without a catch, leaving an unhandled rejection."
                                     ],
                                     "exercise": {
-                                        "prompt": "Clear an input after success using the callbacks of mutate.",
+                                        "prompt": "1. Clear an input after success using the callbacks of mutate.\n\n2. Run a simulated rejection and then a success. State the draft and error assertions after each result.",
                                         "starterCode": "",
                                         "hints": ["mutate(value, { onSuccess: () => setText(\"\") })"]
                                     },
@@ -4733,7 +5039,7 @@
                                     "level": "subsection",
                                     "title": "Refreshing After Success",
                                     "parentId": "6.4.4.1",
-                                    "explanation": "After a change, cached lists are wrong. In **onSuccess**, or **onSettled** to cover failures too, invalidate the affected queries.\n\n**Return the promise** from the callback: the mutation stays pending until fresh data arrives, so the button does not re-enable over an old list.\n\nIf the server returns the updated record, write it into its detail entry with **setQueryData** and save a request. Never modify cached objects in place; return new ones, or nothing will re-render. The callbacks also receive a context whose client is the QueryClient.\n\nThink about everything the change touches: lists, counts, details. Invalidating a little too much beats leaving a stale number.\n\n**Write or invalidate by what you can know:**\n\n- The returned record is authoritative for its detail entry.\n- It does not say where the item now sorts in a filtered, paginated list, so invalidate lists. Writing to the cache also resets that entry's freshness, which prevents an immediate refetch of the same thing.\n\nA slow refetch keeps the button busy, so if the user need not see the list, do not return the promise.\n\nA failed refetch after a successful write should **not look like a failed write**, or the user repeats it.\n\nIf lists are served from a lagging **read replica** or search index, the refetch can return old data and undo your update. Then write the known result into the cache and refetch later.",
+                                    "explanation": "After a change, cached lists are wrong. In **onSuccess**, or **onSettled** to cover failures too, invalidate the affected queries.\n\n**Return the promise** from the callback: the mutation stays pending until fresh data arrives, so the button does not re-enable over an old list.\n\nIf the server returns the updated record, write it into its detail entry with **setQueryData** and save a request. Never modify cached objects in place; return new ones, or nothing will re-render. The callbacks also receive a context whose client is the QueryClient.\n\nThink about everything the change touches: lists, counts, details. Invalidating a little too much beats leaving a stale number.\n\n**Write or invalidate by what you can know:**\n\n- The returned record is authoritative for its detail entry.\n- It does not say where the item now sorts in a filtered, paginated list, so invalidate lists. Writing to the cache also resets that entry's freshness, which prevents an immediate refetch of the same thing.\n\nA slow refetch keeps the button busy, so if the user need not see the list, do not return the promise.\n\nA failed refetch after a successful write should **not look like a failed write**, or the user repeats it.\n\nIf lists are served from a lagging **read replica** or search index, the refetch can return old data and undo your update. Then write the known result into the cache and refetch later.\n\n**Update list and detail as related but distinct caches**\n\nOn confirmed deletion, invalidate affected collections and evict the exact detail key. If a detail observer is still mounted, transition it to an appropriate not-found or list screen to avoid fetching a deleted entity. Group list queries with a prefix that does not unintentionally select unrelated features.",
                                     "declarations": [
                                         {
                                             "type": "useMutation",
@@ -4752,6 +5058,26 @@
                                             "title": "Invalidate and write",
                                             "language": "tsx",
                                             "code": "import { useMutation, useQueryClient } from \"@tanstack/react-query\";\n\ninterface Todo {\n    id: number;\n    title: string;\n}\n\ndeclare function renameTodo(todo: Todo): Promise<Todo>;\n\nexport function useRenameTodo() {\n    const client = useQueryClient();\n\n    return useMutation({\n        mutationFn: renameTodo,\n        onSuccess: (saved) => {\n            client.setQueryData([\"todos\", \"detail\", saved.id], saved);\n            // Returning the promise keeps the mutation pending until the list is fresh.\n            return client.invalidateQueries({ queryKey: [\"todos\", \"list\"] });\n        },\n    });\n}"
+                                        },
+                                        {
+                                            "title": "Delete one entity",
+                                            "language": "text",
+                                            "code": "After deleting todo 5, detail key 5 is removed, detail key 6 stays cached, and affected lists are invalidated."
+                                        },
+                                        {
+                                            "title": "Unmount deleted detail view",
+                                            "language": "text",
+                                            "code": "A delete inside detail navigates to the list after success. The old detail must no longer continue polling the deleted id."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "import {useMutation,useQueryClient} from \"@tanstack/react-query\";\nexport function useRemove(remove:(id:string)=>Promise<void>){\n    const client=useQueryClient();\n    return useMutation({mutationFn:remove,onSuccess:async(_value,id)=>{\n        client.removeQueries({queryKey:[\"todos\",\"detail\",id],exact:true});\n        await client.invalidateQueries({queryKey:[\"todos\",\"list\"]});\n    }});\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "No. Invalidate collection queries or update their exact data consistently. The completed count may come from the list or a summary key, so include the affected summary data. Keep unrelated details cached."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4759,7 +5085,7 @@
                                         "Mutating the cached array with push."
                                     ],
                                     "exercise": {
-                                        "prompt": "Do the same for deleting a todo, and remove its detail entry.",
+                                        "prompt": "1. Do the same for deleting a todo, and remove its detail entry.\n\n2. A list caches a count of completed items. Does removing only the detail key fix the count? Explain what the updated cache operations should cover.",
                                         "starterCode": "",
                                         "hints": ["client.removeQueries({ queryKey: [\"todos\", \"detail\", id] })"]
                                     },
@@ -4790,12 +5116,32 @@
                                     "level": "subsection",
                                     "title": "Updating the Cache Early",
                                     "parentId": "6.4.4.2",
-                                    "explanation": "For an instant result, **change the cache before the server answers**. In onMutate:\n\n1. Cancel running queries for that key with **cancelQueries**, or an older response may overwrite your change.\n2. Keep a snapshot.\n3. Write the new value with setQueryData.\n4. Return the snapshot.\n\nWhen the change appears in **one place only**, there is a simpler way: render mutation.variables as an extra, faded row while isPending is true. Nothing to undo.\n\nUse the cache method when several parts of the screen must agree. Give temporary items a non-clashing ID, and always refetch at the end.\n\nThe cancel step is **easy to leave out** because tests pass without it. It can abort the request only if the query function uses the signal, but either way the late result is discarded. A background refetch started just before the click puts the old value back, so the item flickers away and reappears.\n\n**Prefer the variables approach** by default. It has no rollback, works with several pending items through useMutationState, and cannot corrupt the cache. Only components that look at the mutation see the pending item.\n\nCache updates are needed when a header count, list and detail must change at once, each with snapshot and restore. Lists keyed by filters are the hard part, since you may not know which should contain the new item: update the visible one and invalidate the rest.",
+                                    "explanation": "For an instant result, **change the cache before the server answers**. In onMutate:\n\n1. Cancel running queries for that key with **cancelQueries**, or an older response may overwrite your change.\n2. Keep a snapshot.\n3. Write the new value with setQueryData.\n4. Return the snapshot.\n\nWhen the change appears in **one place only**, there is a simpler way: render mutation.variables as an extra, faded row while isPending is true. Nothing to undo.\n\nUse the cache method when several parts of the screen must agree. Give temporary items a non-clashing ID, and always refetch at the end.\n\nThe cancel step is **easy to leave out** because tests pass without it. It can abort the request only if the query function uses the signal, but either way the late result is discarded. A background refetch started just before the click puts the old value back, so the item flickers away and reappears.\n\n**Prefer the variables approach** by default. It has no rollback, works with several pending items through useMutationState, and cannot corrupt the cache. Only components that look at the mutation see the pending item.\n\nCache updates are needed when a header count, list and detail must change at once, each with snapshot and restore. Lists keyed by filters are the hard part, since you may not know which should contain the new item: update the visible one and invalidate the rest.\n\n**Scope optimistic presentation to the writer when possible**\n\nA local pending item can satisfy immediate feedback without mutating cache state. Render mutation variables as a distinct, temporary item until the server reply or refetch supplies the canonical row. Distinguish multiple in-flight writes by identity, and label failed submissions separately rather than implying they were saved.",
                                     "codeExamples": [
                                         {
                                             "title": "Update before the answer",
                                             "language": "tsx",
                                             "code": "import { useMutation, useQueryClient } from \"@tanstack/react-query\";\n\ndeclare function addTag(tag: string): Promise<void>;\n\nexport function useAddTag() {\n    const client = useQueryClient();\n\n    return useMutation({\n        mutationFn: addTag,\n        onMutate: async (tag) => {\n            await client.cancelQueries({ queryKey: [\"tags\"] });\n            const previous = client.getQueryData<string[]>([\"tags\"]);\n            client.setQueryData<string[]>([\"tags\"], (old = []) => [...old, tag]);\n            return { previous };\n        },\n        onSettled: () => client.invalidateQueries({ queryKey: [\"tags\"] }),\n    });\n}"
+                                        },
+                                        {
+                                            "title": "One pending row",
+                                            "language": "text",
+                                            "code": "Mutation variables \"frontend\" and isPending=true → show a temporary frontend tag with Saving. Cached tags remain identical."
+                                        },
+                                        {
+                                            "title": "Error result",
+                                            "language": "text",
+                                            "code": "isPending becomes false; temporary pending tag is removed. Keep the error displayed and allow retry of its variables if the feature supports it."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "import {useMutation} from \"@tanstack/react-query\";\nexport function TagWriter({save}:{save:(tag:string)=>Promise<void>}){\n    const mutation=useMutation({mutationFn:save});\n    return <><button disabled={mutation.isPending} onClick={()=>mutation.mutate(\"frontend\")}>Add frontend</button>{mutation.isPending&&<span role=\"status\">Saving {mutation.variables}…</span>}{mutation.isError&&<p role=\"alert\">Could not save tag.</p>}</>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "One observer gives the variables of its observed mutation, not a complete set of other pending writes. Use a shared mutation key with mutation-state selection and render each pending entry under a suitable deduplication identity, or choose a cache-level strategy when the domain needs it."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4803,7 +5149,7 @@
                                         "Changing the old array instead of returning a new one."
                                     ],
                                     "exercise": {
-                                        "prompt": "Show a pending tag using only mutation.variables and isPending, without touching the cache.",
+                                        "prompt": "1. Show a pending tag using only mutation.variables and isPending, without touching the cache.\n\n2. Two separate components need to show all pending additions to one list. Explain why one mutation instance's variables are insufficient.",
                                         "starterCode": "",
                                         "hints": ["Render variables after the list while isPending."]
                                     },
@@ -4821,12 +5167,32 @@
                                     "level": "subsection",
                                     "title": "Restoring the Cache on Error",
                                     "parentId": "6.4.4.2",
-                                    "explanation": "If the server refuses, the screen must go back. Whatever onMutate returns is passed to **onError** and onSettled, so restore the snapshot there.\n\nThen **invalidate in onSettled**: after success or failure, the cache is checked against the server.\n\nTell the user what failed. A row that vanishes silently looks like lost data.\n\nWith **several mutations in flight**, restoring a snapshot can erase others' changes. The refetch repairs it. To avoid flicker, invalidate only when the last finishes, by checking client.isMutating with a mutation key.\n\nDo not restore an undefined snapshot over data that now exists.\n\nA snapshot **restores a whole list to a past moment**. Remove tags A and B quickly, let A fail, and restoring A's snapshot brings back B too until the refetch. A more precise rollback reverses only your change with a functional update.\n\nWhen using isMutating this way, the current mutation still counts inside onSettled, so check for a count of 1. **Test the failure path** with a mock that rejects after a delay while another succeeds, because this path rarely runs in development and often contains the bug.\n\nIs rollback even right? For long typed text, restoring the old value destroys work. Keep it, mark it unsaved and offer retry; reserve rollback for small toggles and lists.",
+                                    "explanation": "If the server refuses, the screen must go back. Whatever onMutate returns is passed to **onError** and onSettled, so restore the snapshot there.\n\nThen **invalidate in onSettled**: after success or failure, the cache is checked against the server.\n\nTell the user what failed. A row that vanishes silently looks like lost data.\n\nWith **several mutations in flight**, restoring a snapshot can erase others' changes. The refetch repairs it. To avoid flicker, invalidate only when the last finishes, by checking client.isMutating with a mutation key.\n\nDo not restore an undefined snapshot over data that now exists.\n\nA snapshot **restores a whole list to a past moment**. Remove tags A and B quickly, let A fail, and restoring A's snapshot brings back B too until the refetch. A more precise rollback reverses only your change with a functional update.\n\nWhen using isMutating this way, the current mutation still counts inside onSettled, so check for a count of 1. **Test the failure path** with a mock that rejects after a delay while another succeeds, because this path rarely runs in development and often contains the bug.\n\nIs rollback even right? For long typed text, restoring the old value destroys work. Keep it, mark it unsaved and offer retry; reserve rollback for small toggles and lists.\n\n**Restore only the failed change when writes overlap**\n\nSnapshot rollback is safe for a single isolated operation but can erase another success when mutation work overlaps. Cancel relevant outgoing refetches before the optimistic write. On error use either a version-aware inverse or a straightforward snapshot under serialized writes. Revalidate the affected key after settlement.",
                                     "codeExamples": [
                                         {
                                             "title": "Restore the snapshot",
                                             "language": "tsx",
                                             "code": "import { useMutation, useQueryClient } from \"@tanstack/react-query\";\n\ndeclare function removeTag(tag: string): Promise<void>;\n\nexport function useRemoveTag() {\n    const client = useQueryClient();\n\n    return useMutation({\n        mutationFn: removeTag,\n        onMutate: async (tag) => {\n            await client.cancelQueries({ queryKey: [\"tags\"] });\n            const previous = client.getQueryData<string[]>([\"tags\"]);\n            client.setQueryData<string[]>([\"tags\"], (old) => old?.filter((t) => t !== tag));\n            return { previous };\n        },\n        onError: (_error, _tag, result) => {\n            if (result?.previous) {\n                client.setQueryData([\"tags\"], result.previous);\n            }\n        },\n        onSettled: () => client.invalidateQueries({ queryKey: [\"tags\"] }),\n    });\n}"
+                                        },
+                                        {
+                                            "title": "Single-write rollback",
+                                            "language": "text",
+                                            "code": "[a,b] → optimistically remove a → [b] → rejection → restore [a,b] and revalidate."
+                                        },
+                                        {
+                                            "title": "Overlap hazard",
+                                            "language": "text",
+                                            "code": "Optimistically remove a then b. If b succeeds, restoring snapshot [a,b] for failed a revives b incorrectly. Roll back only a or serialize the operations."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "ts",
+                                            "code": "export function removeTag(_id:string):Promise<never>{return Promise.reject(Error(\"Forced failure\"));}\n// Inject into the optimistic removeTag mutation, record cache before/after onMutate, and verify onError restores the captured state for one isolated write."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Start [A,B]. Make both deletions pending, resolve B successfully and reject A. Final state contains A only. Roll back the failed A by id with a compatible local patch and refetch, or serialize writes so the second mutation operates after A is restored."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4834,7 +5200,7 @@
                                         "Invalidating only on success, so a failed request leaves a wrong cache."
                                     ],
                                     "exercise": {
-                                        "prompt": "Make removeTag fail and watch the tag return.",
+                                        "prompt": "1. Make removeTag fail and watch the tag return.\n\n2. Draft a controlled overlap test where A fails after B succeeds. State what the final list should be and one policy that produces it.",
                                         "starterCode": "",
                                         "hints": ["Throw from it after a delay."]
                                     },
@@ -4844,6 +5210,14 @@
                                             "name": "TanStack Query: Optimistic Updates",
                                             "url": "https://tanstack.com/query/latest/docs/framework/react/guides/optimistic-updates",
                                             "license": "MIT"
+                                        }
+                                    ],
+                                    "visuals": [
+                                        {
+                                            "type": "diagram",
+                                            "title": "Optimistic removal and recovery",
+                                            "definition": "stateDiagram-v2\n[*] --> Confirmed\nConfirmed --> Removing: mutation starts\nRemoving --> Confirmed: restore on failure\nRemoving --> Updated: commit on success\nUpdated --> Confirmed: reconcile with server",
+                                            "description": "An isolated removal keeps the confirmed snapshot available for rollback, then reconciles with the server."
                                         }
                                     ]
                                 }
@@ -4856,7 +5230,7 @@
                     "level": "topic",
                     "title": "Loading Long Lists",
                     "parentId": "6.4",
-                    "introduction": "Coming soon",
+                    "introduction": "Choose a page key or cursor chain. Keep loading state visible without letting a fast observer duplicate requests or skip pages.",
                     "children": [
                         {
                             "id": "6.4.5.1",
@@ -4869,12 +5243,32 @@
                                     "level": "subsection",
                                     "title": "Page Numbers in Query Keys",
                                     "parentId": "6.4.5.1",
-                                    "explanation": "With numbered pages, each page is its own data, so **the page number belongs in the query key**. Changing page changes the key: it fetches, or shows at once if cached. Going back costs nothing while it is fresh.\n\nPut the number in the URL too, so a page can be reloaded and shared, and include page size and filters in the key.\n\nThe server should say the total or whether more exists, so you can disable \"Next\".\n\n**Offset or cursor:**\n\n- An **offset** reads and discards all earlier rows, so page 5000 is slow, and rows can repeat or skip when items are added.\n- A **cursor** costs the same at any depth and avoids that, but cannot jump to page 7. It needs a stable, unique sort order, such as creation time plus ID.\n\nTotals are expensive on large tables, so many APIs return only whether there is a next page.\n\n**Handle the addresses people will try:**\n\n- After deletions page 9 may not exist: show the last page or a clear empty state.\n- Reset to page 1 when filter or page size changes, in the same URL update, or the client first requests a page that does not exist.\n\nPrefetching the next page makes \"Next\" instant. Each page has its own age, so a row can appear on two cached pages after an insert; invalidate the shared prefix after changes.",
+                                    "explanation": "With numbered pages, each page is its own data, so **the page number belongs in the query key**. Changing page changes the key: it fetches, or shows at once if cached. Going back costs nothing while it is fresh.\n\nPut the number in the URL too, so a page can be reloaded and shared, and include page size and filters in the key.\n\nThe server should say the total or whether more exists, so you can disable \"Next\".\n\n**Offset or cursor:**\n\n- An **offset** reads and discards all earlier rows, so page 5000 is slow, and rows can repeat or skip when items are added.\n- A **cursor** costs the same at any depth and avoids that, but cannot jump to page 7. It needs a stable, unique sort order, such as creation time plus ID.\n\nTotals are expensive on large tables, so many APIs return only whether there is a next page.\n\n**Handle the addresses people will try:**\n\n- After deletions page 9 may not exist: show the last page or a clear empty state.\n- Reset to page 1 when filter or page size changes, in the same URL update, or the client first requests a page that does not exist.\n\nPrefetching the next page makes \"Next\" instant. Each page has its own age, so a row can appear on two cached pages after an insert; invalidate the shared prefix after changes.\n\n**Include every stable page input in prefetch identity**\n\nCurrent and next page queries differ by page index but share all applied filter dimensions. Schedule prefetch after confirming that the current result has a next page. Avoid issuing it repeatedly on unrelated rerenders by relying on query deduplication and effect dependencies over stable inputs.",
                                     "codeExamples": [
                                         {
                                             "title": "The page is part of the key",
                                             "language": "tsx",
                                             "code": "import { useQuery } from \"@tanstack/react-query\";\nimport { useSearchParams } from \"react-router\";\n\ndeclare function getOrders(page: number): Promise<{ items: string[]; totalPages: number }>;\n\nexport function Orders() {\n    const [params, setParams] = useSearchParams();\n    const page = Math.max(1, Math.trunc(Number(params.get(\"page\"))) || 1);\n    const { data } = useQuery({ queryKey: [\"orders\", { page }], queryFn: () => getOrders(page) });\n\n    return (\n        <>\n            <ul>\n                {data?.items.map((item) => (\n                    <li key={item}>{item}</li>\n                ))}\n            </ul>\n            <button type=\"button\" disabled={page === 1} onClick={() => setParams({ page: String(page - 1) })}>\n                Previous\n            </button>\n            <button type=\"button\" disabled={!data || page >= data.totalPages} onClick={() => setParams({ page: String(page + 1) })}>\n                Next\n            </button>\n        </>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "After page two arrives",
+                                            "language": "text",
+                                            "code": "Current query key [\"projects\",\"open\",2], hasNext=true → prefetch [\"projects\",\"open\",3]."
+                                        },
+                                        {
+                                            "title": "If the filter changes first",
+                                            "language": "text",
+                                            "code": "Project list moves to \"closed\", page 1. The \"open\",3 entry remains separate and does not populate the new query."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "text",
+                                            "code": "Use an Effect that runs after current page data is confirmed and hasNext is true. It calls queryClient.prefetchQuery(pageOptions(filter,page+1)). Guard against placeholder data so prefetch uses the active page's server result."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "No. Wait until the current page's confirmed result arrives. Its own hasNext determines whether warming a successor makes sense; the placeholder may describe a different page."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4882,7 +5276,7 @@
                                         "Trusting a page number from the URL without checking it."
                                     ],
                                     "exercise": {
-                                        "prompt": "Prefetch the next page as soon as the current one has arrived.",
+                                        "prompt": "1. Prefetch the next page as soon as the current one has arrived.\n\n2. The list reached its last page with a previous placeholder still visible. Should that placeholder's hasNext flag trigger another prefetch?",
                                         "starterCode": "",
                                         "hints": ["An Effect that calls client.query for page + 1."]
                                     },
@@ -4905,12 +5299,32 @@
                                     "level": "subsection",
                                     "title": "Keeping the Previous Page Visible",
                                     "parentId": "6.4.5.1",
-                                    "explanation": "A new page means a new key with no data yet, so by default the list disappears, the layout collapses and buttons jump.\n\nSet **placeholderData: keepPreviousData** and the previous page stays visible while the next loads.\n\nThe query reports success with **isPlaceholderData** true. Use it to dim rows and disable \"Next\". isFetching can drive a small indicator.\n\nPlaceholder data is not written to the cache under the new key. If the new page fails, the error state takes over, so offer a retry. Do not use it across unrelated things, such as two customers.\n\nWhile isPlaceholderData is true, **the rows belong to the previous key**:\n\n- Actions must use IDs from the rows, not the current page number or filter.\n- \"Page 3\" above page 2's rows misleads, so dimming matters.\n- isPending stays false after the first load, so a skeleton checking only it never reappears.\n\nThe previous data comes from the **same observer**, so it works for a component that changes key, not a freshly mounted one.\n\nplaceholderData can also be a function reading cached data elsewhere, such as a title from a list. Unlike initialData it is not stored, so the real request still happens.\n\nuseSuspenseQuery has no placeholderData; change the page inside a transition instead.",
+                                    "explanation": "A new page means a new key with no data yet, so by default the list disappears, the layout collapses and buttons jump.\n\nSet **placeholderData: keepPreviousData** and the previous page stays visible while the next loads.\n\nThe query reports success with **isPlaceholderData** true. Use it to dim rows and disable \"Next\". isFetching can drive a small indicator.\n\nPlaceholder data is not written to the cache under the new key. If the new page fails, the error state takes over, so offer a retry. Do not use it across unrelated things, such as two customers.\n\nWhile isPlaceholderData is true, **the rows belong to the previous key**:\n\n- Actions must use IDs from the rows, not the current page number or filter.\n- \"Page 3\" above page 2's rows misleads, so dimming matters.\n- isPending stays false after the first load, so a skeleton checking only it never reappears.\n\nThe previous data comes from the **same observer**, so it works for a component that changes key, not a freshly mounted one.\n\nplaceholderData can also be a function reading cached data elsewhere, such as a title from a list. Unlike initialData it is not stored, so the real request still happens.\n\nuseSuspenseQuery has no placeholderData; change the page inside a transition instead.\n\n**Keep target identity visible during pagination**\n\nWhen placeholder rows come from an earlier page, say which new page is loading. Disable Next if the currently displayed can-next signal applies only to the old page. This helps users distinguish temporary continuity from a duplicated or missing page, and prevents racing through guessed pages.",
                                     "codeExamples": [
                                         {
                                             "title": "keepPreviousData",
                                             "language": "tsx",
                                             "code": "import { keepPreviousData, useQuery } from \"@tanstack/react-query\";\nimport { useState } from \"react\";\n\ndeclare function getPage(page: number): Promise<{ items: string[]; hasMore: boolean }>;\n\nexport function Pager() {\n    const [page, setPage] = useState(1);\n    const { data, isPlaceholderData } = useQuery({\n        queryKey: [\"items\", page],\n        queryFn: () => getPage(page),\n        placeholderData: keepPreviousData,\n    });\n\n    return (\n        <>\n            <ul style={{ opacity: isPlaceholderData ? 0.5 : 1 }}>\n                {data?.items.map((item) => (\n                    <li key={item}>{item}</li>\n                ))}\n            </ul>\n            <button type=\"button\" disabled={isPlaceholderData || !data?.hasMore} onClick={() => setPage((p) => p + 1)}>\n                Next\n            </button>\n        </>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "From page two to page three",
+                                            "language": "text",
+                                            "code": "The page label targets 3. Rows from 2 may remain briefly with \"Loading page 3…\"."
+                                        },
+                                        {
+                                            "title": "A page-three failure",
+                                            "language": "text",
+                                            "code": "Keep a useful explanation about the target load. Do not relabel old page-two rows as confirmed page-three data."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "export function PageStatus({page,isPlaceholderData}:{page:number;isPlaceholderData:boolean}){\n    return <p role=\"status\">{isPlaceholderData?`Loading page ${page}…`:`Page ${page}`}</p>;\n}"
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "They may request page 4 without knowing whether page 3 exists or whether it is the last one. Disable Next while placeholder data is shown unless a separate authoritative page index supplies safe navigation."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4918,7 +5332,7 @@
                                         "Letting users act on rows that belong to the previous page."
                                     ],
                                     "exercise": {
-                                        "prompt": "Show \"Loading page 3…\" while placeholder data is on screen.",
+                                        "prompt": "1. Show \"Loading page 3…\" while placeholder data is on screen.\n\n2. A screen lets a user click Next during placeholder mode. Describe one outcome that can confuse the user and a mitigation.",
                                         "starterCode": "",
                                         "hints": ["Use page together with isPlaceholderData."]
                                     },
@@ -4944,7 +5358,7 @@
                                     "level": "subsection",
                                     "title": "useInfiniteQuery",
                                     "parentId": "6.4.5.2",
-                                    "explanation": "**useInfiniteQuery** keeps a growing list as one cache entry holding several pages.\n\n- The query function receives a **pageParam**.\n- **initialPageParam** says where to start.\n- **getNextPageParam** reads the next cursor from the last page; undefined or null means no more.\n\ndata has pages and pageParams; flatten the pages for rendering. **fetchNextPage**, **hasNextPage** and **isFetchingNextPage** drive loading more.\n\nOn refetch, pages are fetched again **in order** so cursors stay consistent, which is costly for long lists: ten pages mean ten requests one after another, because each cursor comes from the previous response.\n\n**maxPages** limits how many are kept, and then you need getPreviousPageParam to load dropped pages when the user scrolls back.\n\nDo not share a key between a normal and an infinite query: their shapes differ.\n\n**Watch for:**\n\n- fetchNextPage cancels a running fetch by default, so calling it from a scroll handler can restart requests; check isFetching or pass cancelRefetch: false.\n- Updating one item means mapping over pages, keeping pages and pageParams the same length.\n- Offset cursors duplicate items when new ones are inserted at the top, which React reports as duplicate keys, so use a real cursor or remove duplicates by ID.\n- getNextPageParam must not return 0 or an empty string by accident at the end.",
+                                    "explanation": "**useInfiniteQuery** keeps a growing list as one cache entry holding several pages.\n\n- The query function receives a **pageParam**.\n- **initialPageParam** says where to start.\n- **getNextPageParam** reads the next cursor from the last page; undefined or null means no more.\n\ndata has pages and pageParams; flatten the pages for rendering. **fetchNextPage**, **hasNextPage** and **isFetchingNextPage** drive loading more.\n\nOn refetch, pages are fetched again **in order** so cursors stay consistent, which is costly for long lists: ten pages mean ten requests one after another, because each cursor comes from the previous response.\n\n**maxPages** limits how many are kept, and then you need getPreviousPageParam to load dropped pages when the user scrolls back.\n\nDo not share a key between a normal and an infinite query: their shapes differ.\n\n**Watch for:**\n\n- fetchNextPage cancels a running fetch by default, so calling it from a scroll handler can restart requests; check isFetching or pass cancelRefetch: false.\n- Updating one item means mapping over pages, keeping pages and pageParams the same length.\n- Offset cursors duplicate items when new ones are inserted at the top, which React reports as duplicate keys, so use a real cursor or remove duplicates by ID.\n- getNextPageParam must not return 0 or an empty string by accident at the end.\n\n**Read hasNextPage alongside lifecycle state**\n\nA false or undefined hasNextPage is not enough to declare exhaustion until at least one page succeeded. Consider initial failure and pending separately. End-of-list language should reflect all loaded pages, with an independent Next page error that leaves prior rows usable.",
                                     "declarations": [
                                         {
                                             "type": "useInfiniteQuery",
@@ -4957,6 +5371,26 @@
                                             "title": "Cursor pages",
                                             "language": "tsx",
                                             "code": "import { useInfiniteQuery } from \"@tanstack/react-query\";\n\ninterface Page {\n    items: string[];\n    nextCursor?: number;\n}\n\ndeclare function getFeed(cursor: number): Promise<Page>;\n\nexport function Feed() {\n    const { data, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({\n        queryKey: [\"feed\"],\n        queryFn: ({ pageParam }) => getFeed(pageParam),\n        initialPageParam: 0,\n        getNextPageParam: (lastPage) => lastPage.nextCursor,\n    });\n\n    return (\n        <>\n            <ul>\n                {data?.pages.flatMap((page) => page.items).map((item) => <li key={item}>{item}</li>)}\n            </ul>\n            {hasNextPage && (\n                <button type=\"button\" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>\n                    {isFetchingNextPage ? \"Loading…\" : \"Load more\"}\n                </button>\n            )}\n        </>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "Successful empty first response",
+                                            "language": "text",
+                                            "code": "Data exists with no rows and no next cursor → show No items."
+                                        },
+                                        {
+                                            "title": "Exhausted after several pages",
+                                            "language": "text",
+                                            "code": "Data has rows and no next cursor → show No more items. Previously loaded rows remain visible."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "export function Tail({ready,hasNextPage,rows}:{ready:boolean;hasNextPage:boolean;rows:number}){\n    return ready&&!hasNextPage?<p>{rows===0?\"No items\":\"No more items\"}</p>:null;\n}\n// ready means a confirmed page is available; handle errors and pending separately."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Keep the two pages and display a Next page failed notice with a Retry action. hasNextPage describes the possibility of more data; a failure does not establish exhaustion."
                                         }
                                     ],
                                     "pitfalls": [
@@ -4964,7 +5398,7 @@
                                         "Calling fetchNextPage while a fetch is already running."
                                     ],
                                     "exercise": {
-                                        "prompt": "Add a message that appears when there are no more items.",
+                                        "prompt": "1. Add a message that appears when there are no more items.\n\n2. Fetching the next page fails after the first two pages are rendered. What should appear instead of No more items?",
                                         "starterCode": "",
                                         "hints": ["data && !hasNextPage"]
                                     },
@@ -4982,7 +5416,7 @@
                                     "level": "subsection",
                                     "title": "Loading More on Scroll",
                                     "parentId": "6.4.5.2",
-                                    "explanation": "To load as the user scrolls, watch a small element after the list with **IntersectionObserver**.\n\nWhen it comes near the viewport, call fetchNextPage. A **rootMargin** starts the request a little early. Unlike a scroll listener, the observer runs only when visibility changes.\n\n**Guard the call:** only when there is a next page and nothing is already being fetched. In React 19 a ref callback can set up the observer and return its cleanup.\n\n**Endless loading has costs:**\n\n- The footer becomes unreachable.\n- Keyboard and screen reader users need another way.\n- Thousands of rows slow the page.\n\nKeep a \"Load more\" button as the fallback, and **virtualize** very long lists.\n\nThe observer reports **changes** of intersection. If a new page is so short that the trigger stays visible, no change occurs.\n\nThe example avoids this because the callback depends on loading, so a new observer reports the state after each request. That can also fire in a loop after an error, so stop when the last request failed and leave the button for a manual retry.\n\n**Plan the return journey.** A user opens item 80, presses Back and expects the same place. That needs the pages still cached, the same height and scroll restoration after rendering.\n\nVirtualization cuts DOM size but breaks find in page, and needs aria-setsize and aria-posinset for screen readers.\n\nFor many business tables, **numbered pages** are the better product. Infinite scrolling suits browsing where no position matters.",
+                                    "explanation": "To load as the user scrolls, watch a small element after the list with **IntersectionObserver**.\n\nWhen it comes near the viewport, call fetchNextPage. A **rootMargin** starts the request a little early. Unlike a scroll listener, the observer runs only when visibility changes.\n\n**Guard the call:** only when there is a next page and nothing is already being fetched. In React 19 a ref callback can set up the observer and return its cleanup.\n\n**Endless loading has costs:**\n\n- The footer becomes unreachable.\n- Keyboard and screen reader users need another way.\n- Thousands of rows slow the page.\n\nKeep a \"Load more\" button as the fallback, and **virtualize** very long lists.\n\nThe observer reports **changes** of intersection. If a new page is so short that the trigger stays visible, no change occurs.\n\nThe example avoids this because the callback depends on loading, so a new observer reports the state after each request. That can also fire in a loop after an error, so stop when the last request failed and leave the button for a manual retry.\n\n**Plan the return journey.** A user opens item 80, presses Back and expects the same place. That needs the pages still cached, the same height and scroll restoration after rendering.\n\nVirtualization cuts DOM size but breaks find in page, and needs aria-setsize and aria-posinset for screen readers.\n\nFor many business tables, **numbered pages** are the better product. Infinite scrolling suits browsing where no position matters.\n\n**Guard the trigger and offer a manual path**\n\nAn intersection observer can emit several notifications near the threshold, especially as layout changes. Check the active query's next-page status before fetching, avoid racing a background refetch with a load that would interfere, and supply a button for keyboard users. Include a cleanup that disconnects observers when the list changes.",
                                     "declarations": [
                                         {
                                             "type": "IntersectionObserver",
@@ -4995,6 +5429,26 @@
                                             "title": "A sentinel with a ref callback",
                                             "language": "tsx",
                                             "code": "import { useCallback } from \"react\";\n\ninterface Props {\n    hasMore: boolean;\n    loading: boolean;\n    onLoad: () => void;\n}\n\nexport function LoadMore({ hasMore, loading, onLoad }: Props) {\n    const watch = useCallback(\n        (node: HTMLButtonElement | null) => {\n            if (!node || !hasMore || loading) return;\n\n            const observer = new IntersectionObserver(\n                ([entry]) => {\n                    if (entry?.isIntersecting) onLoad();\n                },\n                { rootMargin: \"200px\" },\n            );\n            observer.observe(node);\n            return () => observer.disconnect();\n        },\n        [hasMore, loading, onLoad],\n    );\n\n    if (!hasMore) return <p>No more items.</p>;\n\n    return (\n        <button ref={watch} type=\"button\" disabled={loading} onClick={onLoad}>\n            {loading ? \"Loading…\" : \"Load more\"}\n        </button>\n    );\n}"
+                                        },
+                                        {
+                                            "title": "An observer event during a fetch",
+                                            "language": "text",
+                                            "code": "isFetching=true → keep waiting. When settled, the next eligible event can load the next cursor."
+                                        },
+                                        {
+                                            "title": "Manual control uses the same command",
+                                            "language": "text",
+                                            "code": "Button press checks hasNextPage and no active fetch, then invokes fetchNextPage. Hide or disable it once the cursor is exhausted."
+                                        },
+                                        {
+                                            "title": "Exercise 1 solution",
+                                            "language": "tsx",
+                                            "code": "export function LoadMore({hasNextPage,isFetching,fetchNextPage}:{hasNextPage:boolean;isFetching:boolean;fetchNextPage:()=>Promise<unknown>}){\n    const load=()=>{if(hasNextPage&&!isFetching)void fetchNextPage().catch(()=>{});};\n    return <button disabled={!hasNextPage||isFetching} onClick={load}>{isFetching?\"Loading…\":\"Load more\"}</button>;\n}\n// Render query error state separately and pass a guarded callback to the observer too."
+                                        },
+                                        {
+                                            "title": "Exercise 2 solution",
+                                            "language": "text",
+                                            "code": "Set a pending ref immediately before calling fetchNextPage and clear it in finally. Share that same guard between observer and button. Keep query status as a separate protection against unrelated background work."
                                         }
                                     ],
                                     "pitfalls": [
@@ -5002,7 +5456,7 @@
                                         "No button, so people who cannot scroll that way are stuck."
                                     ],
                                     "exercise": {
-                                        "prompt": "Connect LoadMore to the values returned by useInfiniteQuery.",
+                                        "prompt": "1. Connect LoadMore to the values returned by useInfiniteQuery.\n\n2. Two notifications arrive before React re-renders the button as disabled. What extra guard makes the expected one-fetch behavior deterministic?",
                                         "starterCode": "",
                                         "hints": ["Wrap fetchNextPage in useCallback before passing it as onLoad."]
                                     },
